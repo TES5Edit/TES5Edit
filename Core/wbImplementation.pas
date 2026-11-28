@@ -31273,6 +31273,9 @@ begin
     Exit;
   end;
 
+  if (aIndex = wbAssignThis) and not Assigned(aElement) then
+    Exit;
+
   if (aIndex = wbAssignThis) and arcDef.CanAssign(Self, aIndex, aElement.Def) then begin
 
     if aOnlySK then
@@ -31304,8 +31307,17 @@ begin
       else
         Element := cntElements[0];
       Exclude(cntStates, csAsCreatedEmpty);
-    end else
-      RefuseEntryAtMaxCount;
+    end else begin
+      var lWasCreatedEmpty := csAsCreatedEmpty in cntStates;
+      Exclude(cntStates, csAsCreatedEmpty);
+      try
+        RefuseEntryAtMaxCount;
+      except
+        if lWasCreatedEmpty then
+          Include(cntStates, csAsCreatedEmpty);
+        raise;
+      end;
+    end;
 
     if not Assigned(Element) then begin
       ElementDef := arcDef.Element;
