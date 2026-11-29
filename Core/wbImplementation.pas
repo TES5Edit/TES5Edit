@@ -15021,6 +15021,8 @@ procedure TwbContainer.NotifyChanged(aContainer: Pointer);
 begin
   if csInitializing in cntStates then
     Exit;
+  if not (csReseting in cntStates) then
+    Exclude(cntStates, csAsCreatedEmpty);
   inherited;
 end;
 
