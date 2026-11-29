@@ -35,8 +35,8 @@ function Initialize: Integer;
 begin
   Result := 1;
 
-  if not wbGameMode = gmTES5 and not wbGameMode = gmSSE then begin
-    AddMessage('Filtering by papyrus script works only for Skyrim.');
+  if (wbGameMode = gmTES3) or (wbGameMode = gmTES4) or (wbGameMode = gmTES4R) or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
+    AddMessage('Filtering by papyrus script works only for games with papyrus scripts.');
     Exit;
   end;
 

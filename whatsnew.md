@@ -29,6 +29,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Morrowind: a script's Script Variables are shown in the order the script stores them, which is the order of its short, long and float variables (they were sorted by name, so a name no longer showed which variable it belongs to), and the Script Header's summary no longer labels the number of long variables as shorts and the number of short variables as longs.
 * A script's RemoveNode now refuses what the editor's own Remove refuses: a file, a record or group of a plugin that can not be edited (such as the game master), a plugin's file header, and a record or group that can not be removed. It used to remove them from what was loaded (for a file, its entry in the tree, the file still loaded), and a plugin whose header it removed could no longer be saved.
 * The bundled script "Remove excess references" removes only temporary references, as it says it does; it also removed the persistent references of interior cells.
+* The bundled script "Skyrim - Filter by script" now refuses, with a message, only the games that have no Papyrus scripts (Morrowind, Oblivion and Oblivion Remastered, Fallout 3, Fallout New Vegas). Its game check never refused anything; it goes on working in every Skyrim, Fallout 4, Fallout 76 and Starfield.
 
 # What's New in xEdit 4.1.5s?
 
