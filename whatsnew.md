@@ -30,6 +30,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A script's RemoveNode now refuses what the editor's own Remove refuses: a file, a record or group of a plugin that can not be edited (such as the game master), a plugin's file header, and a record or group that can not be removed. It used to remove them from what was loaded (for a file, its entry in the tree, the file still loaded), and a plugin whose header it removed could no longer be saved.
 * The bundled script "Remove excess references" removes only temporary references, as it says it does; it also removed the persistent references of interior cells.
 * The bundled script "Skyrim - Filter by script" now refuses, with a message, only the games that have no Papyrus scripts (Morrowind, Oblivion and Oblivion Remastered, Fallout 3, Fallout New Vegas). Its game check never refused anything; it goes on working in every Skyrim, Fallout 4, Fallout 76 and Starfield.
+* In scripts, Format's %d, %u and %x (and a * width or precision) accept every kind of whole number: a list's Count, IndexOf or Add, a record's FormID, a Byte variable, an integer field's native value. They used to stop the script with "invalid or incompatible with argument", as the bundled script "Fallout4 - Filter for precombined statics" did at its summary line. %s with such a number works as before. Passing a script array that holds a floating-point value to Format no longer fails with "Type mismatch".
 
 # What's New in xEdit 4.1.5s?
 
