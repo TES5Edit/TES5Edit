@@ -2162,7 +2162,7 @@ begin
     wbFormIDCk(XEMI, 'Emittance', [LIGH, REGN]),
     wbFormIDCk(XMBR, 'MultiBound Reference', [REFR]),
     wbEmpty(XIS2, 'Ignored by Sandbox'),
-    wbArray(XLRT, 'Location Ref Type', wbFormIDCk('Ref', [LCRT, NULL])),
+    wbFormIDCk(XLRT, 'Location Ref Type', [LCRT, NULL]),
     wbFormIDCk(XLRL, 'Location Reference', [LCRT, LCTN, NULL], False, cpBenignIfAdded),
     wbXLOD,
     wbXSCL,
@@ -3270,7 +3270,7 @@ begin
     wbFormIDCk(XLCN, 'Persist Location', [LCTN]).SetToStr(wbREFRPersistLocToStr),
     wbFormIDCk(XLRL, 'Location Reference', [LCRT, LCTN, NULL], False, cpBenignIfAdded),
     wbEmpty(XIS2, 'Ignored by Sandbox'),
-    wbArray(XLRT, 'Location Ref Type', wbFormIDCk('Ref', [LCRT, NULL])),
+    wbFormIDCk(XLRT, 'Location Ref Type', [LCRT, NULL]),
     wbFormIDCk(XHOR, 'Horse', [ACHR]),
     wbFloat(XHTW, 'Head-Tracking Weight'),
     wbFloat(XFVC, 'Favor Cost'),
@@ -9872,7 +9872,7 @@ begin
       wbUnused(2)
     ]),
 
-    wbArray(XLRT, 'Location Ref Type', wbFormIDCk('Ref', [LCRT, NULL])),
+    wbFormIDCk(XLRT, 'Location Ref Type', [LCRT, NULL]),
     wbEmpty(XIS2, 'Ignored by Sandbox'),
 
     {--- Ownership ---}
