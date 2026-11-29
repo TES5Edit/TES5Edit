@@ -8647,10 +8647,10 @@ begin
             wbRArray('Branches',
               wbRRecursive('Branch', 4)
             ).SetCountPath('PRCB\[0]', True),
-            wbRUnion('Flags Override', [
-            {0} wbPFO2,
-            {1} wbPFOR
-            ])
+            wbRUnion('Flags Override', wbPACKProcedureTreePFODecider, [
+            {0} wbPFOR,
+            {1} wbPFO2
+            ]).SetDontShow(wbPACKFlagOverridesDontShow)
           ]),
       {2} wbRStruct('Branch Data', [
             wbString(PNAM, 'Procedure Type'),
@@ -8658,9 +8658,9 @@ begin
             wbRArray('Data Input Indexes',
               wbInteger(PKC2, 'Index', itU8).SetToStr(wbPACKDataInputIndexToStr)
             ),
-            wbRUnion('Flags Override', [
-            {0} wbPFO2,
-            {1} wbPFOR
+            wbRUnion('Flags Override', wbPACKProcedureTreePFODecider, [
+            {0} wbPFOR.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable),
+            {1} wbPFO2.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable)
             ])
           ])
       ])
