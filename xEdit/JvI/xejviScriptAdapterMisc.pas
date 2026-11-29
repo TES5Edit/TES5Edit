@@ -123,6 +123,11 @@ begin
       varInteger : Value := IfThen(Boolean(Args.Values[0]), Integer(Args.Values[1]), Integer(Args.Values[2]));
       varSingle  : Value := IfThen(Boolean(Args.Values[0]), Single(Args.Values[1]), Single(Args.Values[2]));
       varDouble  : Value := IfThen(Boolean(Args.Values[0]), Double(Args.Values[1]), Double(Args.Values[2]));
+    else
+      if Boolean(Args.Values[0]) then
+        Value := Variant(Args.Values[1])
+      else
+        Value := Variant(Args.Values[2]);
     end
   else
     if Boolean(Args.Values[0]) then
@@ -204,7 +209,7 @@ end;
 
 procedure JvInterpreter_StuffString(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := StuffString(String(Args.Values[0]), Cardinal(Args.Values[1]), Cardinal(Args.Values[2]), String(Args.Values[3]));
+  Value := StuffString(String(Args.Values[0]), Cardinal(Int64(Args.Values[1])), Cardinal(Int64(Args.Values[2])), String(Args.Values[3]));
 end;
 
 { Variants }
@@ -723,7 +728,7 @@ begin
     nil,
     StartUpInfo, ProcessInfo)
   then begin
-    WaitforSingleObject(ProcessInfo.hProcess, Cardinal(Args.Values[3]));
+    WaitforSingleObject(ProcessInfo.hProcess, Cardinal(Int64(Args.Values[3])));
     GetExitCodeProcess(ProcessInfo.hProcess, ExitCode);
     CloseHandle(ProcessInfo.hThread);
     CloseHandle(ProcessInfo.hProcess);
@@ -734,7 +739,7 @@ end;
 
 procedure JvInterpreter_Sleep(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Sleep(Cardinal(Args.Values[0]));
+  Sleep(Cardinal(Int64(Args.Values[0])));
 end;
 
 procedure JvInterpreter_GetKeyState(var Value: Variant; Args: TJvInterpreterArgs);

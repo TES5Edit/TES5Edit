@@ -124,8 +124,10 @@ begin
       TBinaryWriter(Args.Obj).Write(Byte(Args.Values[0]));
     System.varArray:
       TBinaryWriter(Args.Obj).Write(TBytes(Args.Values[0]));
-    varInteger, varLongWord:
+    varInteger:
       TBinaryWriter(Args.Obj).Write(Integer(Args.Values[0]));
+    varLongWord:
+      TBinaryWriter(Args.Obj).Write(Cardinal(Int64(Args.Values[0])));
     varWord, varShortInt, varSmallInt:
       TBinaryWriter(Args.Obj).Write(ShortInt(Args.Values[0]));
     varSingle:
@@ -246,7 +248,8 @@ end;
 procedure TControl_ScaleValue(var Value: Variant; Args: TJvInterpreterArgs);
 begin
   case VarType(Args.Values[0]) of
-    varInteger: Value := Args.Values[0] * (Screen.PixelsPerInch / Screen.DefaultPixelsPerInch);
+    varShortInt, varByte, varSmallint, varWord, varInteger, varLongWord, varInt64, varUInt64:
+      Value := Args.Values[0] * (Screen.PixelsPerInch / Screen.DefaultPixelsPerInch);
   else
     JvInterpreterError(ieTypeMistmatch, -1);
   end;
