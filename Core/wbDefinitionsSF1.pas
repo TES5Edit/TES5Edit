@@ -13427,18 +13427,26 @@ begin
     wbArrayS(ACPR, 'Added Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(LCPR, 'Master Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign),
@@ -13483,9 +13491,13 @@ begin
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
@@ -13493,9 +13505,13 @@ begin
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign),

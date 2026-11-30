@@ -341,12 +341,13 @@ function wbPlacedAddInfo(const aMainRecord: IwbMainRecord): string;
 function wbROADAddInfo  (const aMainRecord: IwbMainRecord): string;
 function wbSCENAddInfo  (const aMainRecord: IwbMainRecord): string;
 
-{>>> After Load Callbacks <<<} //16
+{>>> After Load Callbacks <<<} //18
 procedure wbACBSLevelMultAfterLoad     (const aElement: IwbElement);
 procedure wbAVIFSkillAfterLoad         (const aElement: IwbElement);
 procedure wbDOBJObjectsAfterLoad       (const aElement: IwbElement);
 procedure wbLargeRefsAfterLoad         (const aElement: IwbElement);
 procedure wbLargeRefsRNAMAfterLoad     (const aElement: IwbElement);
+procedure wbLCTNCellAfterLoad          (const aElement: IwbElement);
 procedure wbMESGAfterLoad              (const aElement: IwbElement);
 procedure wbNAVINavmeshInfosAfterLoad  (const aElement: IwbElement);
 procedure wbPACKDateAfterLoad          (const aElement: IwbElement);
@@ -360,13 +361,14 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //17
+{>>> After Set Callbacks <<<} //19
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionRunOnAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbIdleMarkerPNAMAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbIdleMarkerQNAMAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbLCTNCellAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbMESGDNAMAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDataInputTypeAfterSet             (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDateAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -900,7 +902,7 @@ begin
   end;
 end;
 
-{>>> After Load Callbacks <<<} //16
+{>>> After Load Callbacks <<<} //18
 
 procedure wbACBSLevelMultAfterLoad(const aElement: IwbElement);
 begin
@@ -1056,6 +1058,25 @@ begin
 
     wbEndInternalEdit;
   end;
+end;
+
+procedure wbLCTNCellAfterLoad(const aElement: IwbElement);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  var lContainer := aElement.Container as IwbContainerElementRef;
+  if not Assigned(lContainer) then
+    Exit;
+
+  var lGrid := lContainer.ElementByName['World/Cell'];
+  if not Assigned(lGrid) then
+    Exit;
+
+  var lLinksTo := lGrid.LinksTo as IwbMainRecord;
+  if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
+    if aElement.NativeValue <> 32767 then
+      aElement.NativeValue := 32767;
 end;
 
 procedure wbMESGAfterLoad(const aElement: IwbElement);
@@ -1361,7 +1382,7 @@ begin
   end;
 end;
 
-{>>> After Set Callbacks <<<} //17
+{>>> After Set Callbacks <<<} //19
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -1482,6 +1503,30 @@ begin
       aElement.ContainingMainRecord.ElementBySignature[PNAM].Remove;
   finally
     wbEndInternalEdit;
+  end;
+end;
+
+procedure wbLCTNCellAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  var lLinksTo := aElement.LinksTo as IwbMainRecord;
+  if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
+  begin
+    var lContainer := aElement.Container as IwbContainerElementRef;
+    if not Assigned(lContainer) then
+      Exit;
+
+    if aElement.ContextObj.BeginInternalEdit then try
+      lContainer.ElementNativeValues['Grid X'] := 32767;
+      lContainer.ElementNativeValues['Grid Y'] := 32767;
+    finally
+      wbEndInternalEdit;
+    end;
   end;
 end;
 
