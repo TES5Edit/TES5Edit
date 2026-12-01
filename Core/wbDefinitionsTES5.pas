@@ -8452,7 +8452,9 @@ begin
     wbFormIDCk(DOFT, 'Default outfit', [OTFT], False, cpNormal, False),
     wbFormIDCk(SOFT, 'Sleeping outfit', [OTFT], False, cpNormal, False),
     wbFormIDCk(DPLT, 'Default Package List', [FLST], False, cpNormal, False),
-    wbFormIDCk(CRIF, 'Crime faction', [FACT], False, cpNormal, False),
+    wbFormIDCk(CRIF, 'Crime faction', [FACT])
+      .SetFormIDFilter(wbNPCCrimeFactionFilter)
+      .SetToStr(wbNPCCrimeFactionToStr),
     wbFormIDCk(FTST, 'Head texture', [TXST], False, cpNormal, False),
     wbFloatColors(QNAM, 'Texture lighting'),
     wbStruct(NAM9, 'Face morph', [
