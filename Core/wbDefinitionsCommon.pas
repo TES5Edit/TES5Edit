@@ -432,8 +432,9 @@ function wbWorldXWEMDontShow        (const aElement: IwbElement): Boolean;
 {>>> Float Normalizers <<<} //1
 function wbNormalizeToRange(aMin, aMax: Extended): TwbFloatNormalizer;
 
-{>>> FormID Filter Callbacks <<<} //5
+{>>> FormID Filter Callbacks <<<} //6
 function wbCELLRegionFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+function wbNPCCrimeFactionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbPACKTemplateFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbQUSTUniqueActorFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbREFRTeleportFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
@@ -562,6 +563,7 @@ procedure wbFactionRelationToStr             (var aValue: string; aBasePtr, aEnd
 procedure wbItemToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbINFOResponseFileNameToStr        (var aValue: string; aBasePtr, aEndptr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbLCTNUniqueNPCToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbNPCCrimeFactionToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNPCPackageToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNPCTemplateToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPACKDataInputIndexToStr          (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -2573,7 +2575,7 @@ begin
     aConflictPriority := cpIgnore;
 end;
 
-{>>> FormID Filter Callbacks <<<} //5
+{>>> FormID Filter Callbacks <<<} //6
 
 function wbCELLRegionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 begin
@@ -2596,6 +2598,45 @@ begin
 
   if lWorld.MasterOrSelf = lWNAM.MasterOrSelf then
     Result := True;
+end;
+
+function wbNPCCrimeFactionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := False;
+
+  if not (Assigned(aElement) and Assigned(aMainRecord)) then
+    Exit;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  var lFactions := lMainRecord.ElementByName['Factions'] as IwbContainerElementRef;
+  if not Assigned(lFactions) then
+    Exit;
+
+  for var lIndex := 0 to Pred(lFactions.ElementCount) do
+  begin
+    var lFactionEntry := lFactions[lIndex] as IwbContainerElementRef;
+    if not Assigned(lFactionEntry) then
+      Continue;
+
+    var lFaction := lFactionEntry.ElementByName['Faction'];
+    if not Assigned(lFaction) then
+      Continue;
+
+    var lLinksTo := lFaction.LinksTo as IwbMainRecord;
+    if not Assigned(lLinksTo) then
+      Continue;
+
+    lLinksTo := lLinksTo.MasterOrSelf;
+
+    if lLinksTo = aMainRecord.MasterOrSelf then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
 end;
 
 function wbPACKTemplateFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
@@ -5259,6 +5300,51 @@ begin
       ctCheck: aValue := ' <Warning: NPC [' + lLinksTo.EditorID + '] is not flagged as Unique>';
       ctToStr: aValue := aValue + ' <Warning: NPC is not flagged as Unique>';
     end;
+end;
+
+procedure wbNPCCrimeFactionToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType in [ctCheck])) then
+    Exit;
+
+  var lLinksTo := aElement.LinksTo as IwbMainRecord;
+  if not Assigned(lLinksTo) then
+    Exit;
+
+  lLinksTo := lLinksTo.MasterOrSelf;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  var lFactions := lMainRecord.ElementByName['Factions'] as IwbContainerElementRef;
+  if not Assigned(lFactions) then
+  begin
+    aValue := ' <Warning: Actor has a crime faction, but is not a member of it>';
+    Exit;
+  end;
+
+  for var lIndex := 0 to Pred(lFactions.ElementCount) do
+  begin
+    var lFactionEntry := lFactions[lIndex] as IwbContainerElementRef;
+    if not Assigned(lFactionEntry) then
+      Continue;
+
+    var lFaction := lFactionEntry.ElementByName['Faction'];
+    if not Assigned(lFaction) then
+      Continue;
+
+    var lFactionLinksTo := lFaction.LinksTo as IwbMainRecord;
+    if not Assigned(lFactionLinksTo) then
+      Continue;
+
+    lFactionLinksTo := lFactionLinksTo.MasterOrSelf;
+
+    if lLinksTo = lFactionLinksTo then
+      Exit;
+  end;
+
+  aValue := ' <Warning: Actor has a crime faction, but is not a member of it>';
 end;
 
 procedure wbNPCPackageToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
