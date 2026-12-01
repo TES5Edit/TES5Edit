@@ -1930,6 +1930,8 @@ begin
     raise Exception.Create('Delta patch: not available in translation mode');
   if fsHasDeletionList in aNew.FileStates then
     raise Exception.Create('Delta patch: ' + aNew.FileName + ' is a delta patch itself');
+  if fsHasDeletionList in aOld.FileStates then
+    raise Exception.Create('Delta patch: ' + aOld.FileName + ' is a delta patch itself');
 
   lFiles := lContext.Files;
   lParented := wbParentedGroupTypes(lContext);

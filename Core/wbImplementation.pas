@@ -1126,7 +1126,9 @@ type
     procedure SortRecords;
     function FormIDOverflowsSlot(const aFormID: TwbFormID; aMastersUpdated: Boolean; out aSlot: TwbFileID): Boolean;
     procedure CheckNarrowedRecords;
-    procedure ReadDeletionList(const aRecord: TBytes);
+    procedure ReadDeletionList;
+    function IsDeletionBook(aPtr: PByte; out aSize: NativeUInt; out aText: string): Boolean;
+    procedure ReadDeletionBook(aBooks: Integer; const aText: string);
     function DeletionKey(const aRecord: IwbMainRecord; aNumber: Cardinal): string;
     procedure WriteDeletionList(const aHeader: IwbMainRecord);
 
@@ -5310,7 +5312,8 @@ begin
   var lRevised := fsHasDeletionList in flStates;
   if flContextObj.GameDefObj.IsMorrowind then begin
     if fsDeletionListDamaged in flStates then
-      raise Exception.CreateFmt('Merge into master: the list of kept deletions of "%s" can not be read', [GetFileName]);
+      raise Exception.CreateFmt('Merge into master: the list of deletions "%s" holds does not name exactly its deletions; edited and saved, the file no ' +
+        'longer holds it, and loaded again is an ordinary plugin', [GetFileName]);
     if not lRevised then
       for i := 0 to Pred(GetRecordCount) do
         if GetRecord(i).IsDeleted then
@@ -11622,7 +11625,7 @@ begin
     if not Assigned(HEDR) then
       raise Exception.Create('File ' + GetFileName + ' has a file header with missing HEDR subrecord');
 
-    if fsDeletionListDamaged in flStates then
+    if (fsDeletionListDamaged in flStates) and (gcFormIDInRecordHeader in lGameDef.Capabilities) then
       raise Exception.Create('File ' + GetFileName + ' can not be saved: the list of kept deletions can not be read');
 
     if not (gcFormIDInRecordHeader in lGameDef.Capabilities) then
@@ -11944,16 +11947,36 @@ begin
   for var lRemoval in aRemovals do
     (lRemoval as IwbMainRecord).IsDeletionKept := False;
   Include(flStates, fsHasDeletionList);
+  Exclude(flStates, fsDeletionListDamaged);
 end;
 
 const
-  cDeletionListFlags = $00001000;
+  cDeletionBookSignature : TwbSignature = 'BOOK';
+  cDeletionBookFlags                    = $00001000;
+  cDeletionBookID                       = 'xEditDeltaPatchDeletions';
+  cDeletionBookName                     = 'xEdit delta patch deletions';
+  cDeletionBookModel                    = 'm\Text_Octavo_03.nif';
+  cDeletionBookHead                     = 'xEdit delta patch deletions, version 1';
+  cDeletionBookKept                     = 'deletion ';
+  cDeletionBookRemoval                  = 'removal ';
 
 function TwbFile.DeletionKey(const aRecord: IwbMainRecord; aNumber: Cardinal): string;
+
+  function Escaped(const aText: string): string;
+  begin
+    Result := '';
+    for var lChar in aText do
+      if CharInSet(lChar, [' ', '!', '#', '$', '&'..'~']) then
+        Result := Result + lChar
+      else
+        Result := Result + '%' + IntToHex(Ord(lChar), 4);
+  end;
+
 var
   lGroup    : IwbGroupRecord;
   lIdentity : string;
   lHasGrid  : Boolean;
+  lGrid     : TwbGridCell;
 begin
   Result := '';
   var lReference := (aRecord as TObject as TwbMainRecord).IsEmbeddedReference;
@@ -11963,83 +11986,118 @@ begin
       Exit;
     lKeyed := lGroup.ChildrenOf;
   end;
-  if not (lKeyed as TObject as TwbMainRecord).GetCurrentIdentity(lIdentity, lHasGrid) then
+  if not (lKeyed as TObject as TwbMainRecord).GetCurrentIdentity(lIdentity, lHasGrid, lGrid) then
     Exit;
-  Result := string(aRecord.Signature) + IntToStr(Ord(lHasGrid)) + lIdentity.ToLowerInvariant;
+  Result := string(aRecord.Signature) + ' ';
   if lReference then
-    Result := Result + #0 + IntToHex(aNumber, 8);
+    Result := Result + IntToHex(aNumber, 8) + ' ';
+  if lHasGrid and ((lKeyed as TObject as TwbMainRecord).mrDef.GetGridFormIDBase > 0) then
+    Result := Result + IntToStr(lGrid.x) + ' ' + IntToStr(lGrid.y)
+  else
+    Result := Result + '"' + Escaped(lIdentity.ToLowerInvariant) + '"';
 end;
 
-procedure TwbFile.ReadDeletionList(const aRecord: TBytes);
+function TwbFile.IsDeletionBook(aPtr: PByte; out aSize: NativeUInt; out aText: string): Boolean;
+
+  function TextOf(aFrom: PByte; aLength: Cardinal): string;
+  begin
+    SetLength(Result, aLength);
+    for var i := 1 to aLength do
+      if (aFrom[Pred(i)] = 0) then begin
+        SetLength(Result, Pred(i));
+        Break;
+      end else
+        Result[i] := Char(aFrom[Pred(i)]);
+  end;
+
 const
-  cHead = 7 * SizeOf(Cardinal);
+  cSubHead = SizeOf(TwbSignature) + SizeOf(Cardinal);
+begin
+  Result := False;
+  aSize := 0;
+  aText := '';
+  var lHead: NativeUInt := flContextObj.GameDefObj.SizeOfMainRecordStruct;
+  var lLeft := NativeUInt(flEndPtr) - NativeUInt(aPtr);
+  if (lLeft < lHead) or (PCardinal(aPtr + SizeOf(TwbSignature))^ > lLeft - lHead) then
+    Exit;
+  aSize := lHead + PCardinal(aPtr + SizeOf(TwbSignature))^;
+  lLeft := aSize - lHead;
+  Inc(aPtr, lHead);
+  while lLeft >= cSubHead do begin
+    var lSize := PCardinal(aPtr + SizeOf(TwbSignature))^;
+    if lSize > lLeft - cSubHead then
+      Exit(False);
+    if PwbSignature(aPtr)^ = 'NAME' then begin
+      if not SameText(TextOf(aPtr + cSubHead, lSize), cDeletionBookID) then
+        Exit(False);
+      Result := True;
+    end else if PwbSignature(aPtr)^ = 'TEXT' then
+      aText := TextOf(aPtr + cSubHead, lSize);
+    Dec(lLeft, cSubHead + lSize);
+    Inc(aPtr, cSubHead + lSize);
+  end;
+  Result := Result and (lLeft = 0);
+end;
+
+procedure TwbFile.ReadDeletionBook(aBooks: Integer; const aText: string);
+var
+  lRecord : IwbMainRecord;
+begin
+  if aBooks = 0 then
+    Exit;
+
+  var lMeanings := TDictionary<string, Boolean>.Create;
+  var lMet := THashSet<string>.Create;
+  var lKept := TList<IwbMainRecord>.Create;
+  try
+    var lLines := aText.Replace(#13, '').Split([#10]);
+    var lOwn := (aBooks = 1) and (Length(lLines) > 0) and (lLines[0] = cDeletionBookHead);
+    for var i := 1 to High(lLines) do
+      if lLines[i].StartsWith(cDeletionBookKept) then
+        lOwn := lMeanings.TryAdd(lLines[i].Substring(Length(cDeletionBookKept)), True) and lOwn
+      else if lLines[i].StartsWith(cDeletionBookRemoval) then
+        lOwn := lMeanings.TryAdd(lLines[i].Substring(Length(cDeletionBookRemoval)), False) and lOwn
+      else
+        lOwn := lOwn and (i = High(lLines)) and (lLines[i] = '');
+
+    if lOwn then
+      for lRecord in flRecords do
+        if lRecord.IsDeleted then begin
+          var lNumber: Cardinal := 0;
+          var lFRMR := lRecord.RecordBySignature['FRMR'];
+          if Assigned(lFRMR) then
+            lNumber := lFRMR.NativeValue;
+          var lKey := DeletionKey(lRecord, lNumber);
+          if lKey = '' then
+            Continue;
+          var lIsKept := False;
+          lOwn := lOwn and lMeanings.TryGetValue(lKey, lIsKept);
+          lMet.Add(lKey);
+          if lIsKept then
+            lKept.Add(lRecord);
+        end;
+
+    if lOwn and (lMet.Count = lMeanings.Count) then begin
+      Include(flStates, fsHasDeletionList);
+      for lRecord in lKept do
+        lRecord.IsDeletionKept := True;
+    end else begin
+      Include(flStates, fsDeletionListDamaged);
+      flProgress('Warning: the list of deletions this file holds does not name exactly its deletions: it is not used, and a save leaves it out');
+    end;
+  finally
+    lKept.Free;
+    lMet.Free;
+    lMeanings.Free;
+  end;
+end;
+
+procedure TwbFile.ReadDeletionList;
 var
   lHeader : IwbMainRecord;
   lList   : IwbDataContainer;
   lRecord : IwbMainRecord;
-
-  function ReadKeys(aKeys: THashSet<string>): Boolean;
-  begin
-    Result := (Length(aRecord) >= cHead) and (PCardinal(@aRecord[4])^ = Cardinal(Length(aRecord) - flContextObj.GameDefObj.SizeOfMainRecordStruct)) and
-      (PCardinal(@aRecord[8])^ = 0) and
-      (PCardinal(@aRecord[12])^ = cDeletionListFlags) and (PwbSignature(@aRecord[16])^ = 'DATA') and
-      (PCardinal(@aRecord[20])^ = Cardinal(Length(aRecord) - cHead + SizeOf(Cardinal))) and
-      (PCardinal(@aRecord[24])^ = cDeletionListVersion);
-    var lAt := cHead;
-    while Result and (lAt < Length(aRecord)) do begin
-      Result := Length(aRecord) - lAt > SizeOf(Cardinal);
-      if Result then begin
-        var lLength := PCardinal(@aRecord[lAt])^;
-        Inc(lAt, SizeOf(Cardinal));
-        Result := (lLength > 0) and (lLength <= Cardinal(Length(aRecord) - lAt));
-        if Result then begin
-          try
-            Result := aKeys.Add(TEncoding.UTF8.GetString(aRecord, lAt, lLength));
-          except
-            on EEncodingError do
-              Result := False;
-          end;
-          Inc(lAt, lLength);
-        end;
-      end;
-    end;
-  end;
-
 begin
-  if Length(aRecord) > 0 then begin
-    Include(flStates, fsHasDeletionList);
-    var lKeys := THashSet<string>.Create;
-    try
-      if ReadKeys(lKeys) then begin
-        var lLeft := THashSet<string>.Create(lKeys);
-        try
-          for lRecord in flRecords do
-            if lRecord.IsDeleted then begin
-              var lNumber: Cardinal := 0;
-              var lFRMR := lRecord.RecordBySignature['FRMR'];
-              if Assigned(lFRMR) then
-                lNumber := lFRMR.NativeValue;
-              var lKey := DeletionKey(lRecord, lNumber);
-              if lKeys.Contains(lKey) then begin
-                lRecord.IsDeletionKept := True;
-                lLeft.Remove(lKey);
-              end;
-            end;
-          if lLeft.Count > 0 then
-            Include(flStates, fsDeletionListDamaged);
-        finally
-          lLeft.Free;
-        end;
-      end else
-        Include(flStates, fsDeletionListDamaged);
-    finally
-      lKeys.Free;
-    end;
-    if fsDeletionListDamaged in flStates then
-      flProgress('Error: the list of kept deletions can not be read');
-    Exit;
-  end;
-
   if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or (Length(cntElements) < 1) or
      not Supports(cntElements[0], IwbMainRecord, lHeader) or
      not Supports(lHeader.RecordBySignature[cDeletionListSignature], IwbDataContainer, lList) then
@@ -12589,8 +12647,12 @@ var
   EndPtr      : Pointer;
   ItemPtr     : Pointer;
   RecordStream: TList<TwbRecordStreamEntry>;
-  DeletionList: TBytes;
+  BookSize    : NativeUInt;
+  BookText    : string;
+  BookCount   : Integer;
+  DeletionText: string;
 begin
+  BookCount := 0;
   var lGameDef := flContextObj.GameDefObj;
   SelfRef := Self as IwbContainerElementRef;
   flProgress('Start processing');
@@ -12757,16 +12819,14 @@ begin
       GroupType := 0;
       while NativeUInt(CurrentPtr) < NativeUInt(flEndPtr) do begin
         if gcUngroupedRecordStream in lGameDef.Capabilities then begin
+          if NativeUInt(flEndPtr) - NativeUInt(CurrentPtr) < SizeOf(TwbSignature) then
+            raise Exception.CreateFmt('[%s] The record at offset %d runs past the end of the file', [flFileName, NativeUInt(CurrentPtr) - NativeUInt(flView)]);
           Signature := PwbSignature(CurrentPtr)^;
 
-          if (Signature = cDeletionListSignature) and (EndPtr = flEndPtr) then begin
-            var lSize: Int64 := NativeUInt(flEndPtr) - NativeUInt(CurrentPtr);
-            if lSize > lGameDef.SizeOfMainRecordStruct then
-              lSize := Min(lSize, Int64(lGameDef.SizeOfMainRecordStruct) + PCardinal(PByte(CurrentPtr) + SizeOf(TwbSignature))^);
-            var lAt := Length(DeletionList);
-            SetLength(DeletionList, lAt + lSize);
-            Move(CurrentPtr^, DeletionList[lAt], lSize);
-            Inc(PByte(CurrentPtr), lSize);
+          if (Signature = cDeletionBookSignature) and (EndPtr = flEndPtr) and IsDeletionBook(CurrentPtr, BookSize, BookText) then begin
+            Inc(BookCount);
+            DeletionText := BookText;
+            Inc(PByte(CurrentPtr), BookSize);
             Continue;
           end;
 
@@ -12905,7 +12965,8 @@ begin
   flProgress('FormID index built');
 
   CheckNarrowedRecords;
-  ReadDeletionList(DeletionList);
+  ReadDeletionList;
+  ReadDeletionBook(BookCount, DeletionText);
 
   flActivateIndices;
 
@@ -13732,43 +13793,67 @@ var
   end;
 
   procedure WriteDeletions;
+
+    function Part(const aSignature: TwbSignature; const aWords: array of Cardinal; const aData: TBytes): TBytes;
+    begin
+      SetLength(Result, SizeOf(TwbSignature) + Length(aWords) * SizeOf(Cardinal));
+      PwbSignature(@Result[0])^ := aSignature;
+      for var k := 0 to High(aWords) do
+        PCardinal(@Result[SizeOf(TwbSignature) + k * SizeOf(Cardinal)])^ := aWords[k];
+      Result := Result + aData;
+    end;
+
+    function SubRecord(const aSignature: TwbSignature; const aData: TBytes): TBytes;
+    begin
+      Result := Part(aSignature, [Length(aData)], aData);
+    end;
+
+    function Zero(const aText: string): TBytes;
+    begin
+      Result := TEncoding.ANSI.GetBytes(aText + #0);
+    end;
+
   var
-    lHead : array[0..6] of Cardinal;
+    lIsKept : Boolean;
   begin
     if not (fsHasDeletionList in flStates) then
       Exit;
-    var lData := TMemoryStream.Create;
-    var lKeys := THashSet<string>.Create;
+    var lMeanings := TDictionary<string, Boolean>.Create;
+    var lLines := TStringList.Create;
     try
-      for var lKept in flRecords do
-        if lKept.IsDeletionKept then begin
+      for var lDeleted in flRecords do
+        if lDeleted.IsDeleted then begin
           var lNumber: Cardinal := 0;
-          var lFRMR := lKept.RecordBySignature['FRMR'];
+          var lFRMR := lDeleted.RecordBySignature['FRMR'];
           if Assigned(lFRMR) then
             lNumber := OwnNumber(lFRMR.NativeValue);
-          var lText := DeletionKey(lKept, lNumber);
-          if lText = '' then
-            raise Exception.CreateFmt('File %s can not be saved: the kept deletion %s has no current identity', [GetFileName, lKept.Name]);
-          if lKeys.Add(lText) then begin
-            var lKey := TEncoding.UTF8.GetBytes(lText);
-            var lLength: Cardinal := Length(lKey);
-            lData.WriteBuffer(lLength, SizeOf(lLength));
-            lData.WriteBuffer(lKey[0], lLength);
+          var lKey := DeletionKey(lDeleted, lNumber);
+          if lKey = '' then
+            if lDeleted.IsDeletionKept then
+              raise Exception.CreateFmt('File %s can not be saved: the kept deletion %s has no current identity', [GetFileName, lDeleted.Name])
+            else
+              Continue;
+          if not lMeanings.TryGetValue(lKey, lIsKept) then begin
+            lIsKept := False;
+            lLines.Add(lKey);
           end;
+          lMeanings.AddOrSetValue(lKey, lIsKept or lDeleted.IsDeletionKept);
         end;
-      PwbSignature(@lHead[0])^ := cDeletionListSignature;
-      lHead[1] := SizeOf(lHead) - flContextObj.GameDefObj.SizeOfMainRecordStruct + lData.Size;
-      lHead[2] := 0;
-      lHead[3] := cDeletionListFlags;
-      PwbSignature(@lHead[4])^ := 'DATA';
-      lHead[5] := SizeOf(Cardinal) + lData.Size;
-      lHead[6] := cDeletionListVersion;
-      aStream.WriteBuffer(lHead, SizeOf(lHead));
-      if lData.Size > 0 then
-        aStream.WriteBuffer(lData.Memory^, lData.Size);
+      for var k := 0 to Pred(lLines.Count) do
+        if lMeanings[lLines[k]] then
+          lLines[k] := cDeletionBookKept + lLines[k]
+        else
+          lLines[k] := cDeletionBookRemoval + lLines[k];
+      lLines.Insert(0, cDeletionBookHead);
+      lLines.LineBreak := #13#10;
+      lLines.TrailingLineBreak := False;
+      var lBook := SubRecord('NAME', Zero(cDeletionBookID)) + SubRecord('MODL', Zero(cDeletionBookModel)) + SubRecord('FNAM', Zero(cDeletionBookName)) +
+        Part('BKDT', [20, 0, 0, 0, High(Cardinal), 0], nil) + SubRecord('TEXT', TEncoding.ANSI.GetBytes(lLines.Text));
+      lBook := Part(cDeletionBookSignature, [Length(lBook), 0, cDeletionBookFlags], lBook);
+      aStream.WriteBuffer(lBook[0], Length(lBook));
     finally
-      lKeys.Free;
-      lData.Free;
+      lLines.Free;
+      lMeanings.Free;
     end;
   end;
 
@@ -18554,13 +18639,14 @@ begin
 
   CurrentPtr := GetDataBasePtr;
   while NativeUInt(CurrentPtr) < NativeUInt(dcDataEndPtr) do begin
-    if (IsTES3Cell or (FRMRCount > 0)) and ((PwbSignature(CurrentPtr)^ = 'FRMR') or (PwbSignature(CurrentPtr)^ = 'NAM0') or (PwbSignature(CurrentPtr)^ = 'MVRF')) then begin
+    var lHasSignature := NativeUInt(dcDataEndPtr) - NativeUInt(CurrentPtr) >= SizeOf(TwbSignature);
+    if lHasSignature and (IsTES3Cell or (FRMRCount > 0)) and ((PwbSignature(CurrentPtr)^ = 'FRMR') or (PwbSignature(CurrentPtr)^ = 'NAM0') or (PwbSignature(CurrentPtr)^ = 'MVRF')) then begin
       if dcEndPtr = dcDataEndPtr then
         dcEndPtr := CurrentPtr;
       dcDataEndPtr := CurrentPtr;
       Break;
     end else begin
-      if IsTES3REFR and (PwbSignature(CurrentPtr)^ = 'FRMR') then
+      if lHasSignature and IsTES3REFR and (PwbSignature(CurrentPtr)^ = 'FRMR') then
         Inc(FRMRCount);
       Element := TwbRecord.CreateForPtr(CurrentPtr, dcDataEndPtr, Self, nil);
       if Supports(Element, IwbSubRecord, CurrentRec) then begin
