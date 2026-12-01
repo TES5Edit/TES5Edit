@@ -879,9 +879,9 @@ type
     function NameProviderAtKey(const aKey: TwbFormID): IwbFile;
     function OwnMasterAtKey(const aKey: TwbFormID): IwbFile;
     function OwnProvider: IwbFile;
-    function CopyRefusal(const aItem: IwbElement; aAsNew, aDeep: Boolean; const aRules: TwbCopyRules): string;
+    function CopyRefusal(const aItem: IwbElement; aAsNew, aDeep: Boolean; const aRules: TwbCopyRules; aOwnersWritten: Boolean = False): string;
     class function CopyRefusalOf(aContext: TwbGameContext; aDest: TwbFile; const aItem: IwbElement; aAsNew, aDeep: Boolean;
-      const aRules: TwbCopyRules): string; static;
+      const aRules: TwbCopyRules; aOwnersWritten: Boolean = False): string; static;
     function CopyAsNewIdentity(const aSource: IwbMainRecord; const aRules: TwbCopyRules; out aIdentity: string): string;
     function ReferenceMasterRefusal(const aItem: IwbElement): string;
     function RefusesRecordCopy(const aRecord: IwbMainRecord; out aReason: string): Boolean;
@@ -1067,6 +1067,7 @@ type
     function GetCompareToFile: IwbFile;
     procedure RemoveIdenticalDeltaFast;
     procedure ClassifyDeletions(const aRemovals: TDynElements);
+    function PlacedInStream(const aRecords: TArray<IwbMainRecord>): Integer;
 
     function AddCopy(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     procedure AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);
@@ -1125,7 +1126,8 @@ type
     procedure SortRecords;
     function FormIDOverflowsSlot(const aFormID: TwbFormID; aMastersUpdated: Boolean; out aSlot: TwbFileID): Boolean;
     procedure CheckNarrowedRecords;
-    procedure ReadDeletionList;
+    procedure ReadDeletionList(const aRecord: TBytes);
+    function DeletionKey(const aRecord: IwbMainRecord; aNumber: Cardinal): string;
     procedure WriteDeletionList(const aHeader: IwbMainRecord);
 
     procedure AddMaster(const aFileName: string; isTemporary: Boolean = False; aAutoLoadOrder: Boolean = False; aSilent: Boolean = False); overload;
@@ -1669,7 +1671,7 @@ type
     function GetIsDeletionKept: Boolean;
     procedure SetIsDeletionKept(aValue: Boolean);
     function GetIsRemoval: Boolean;
-    procedure TakeKeptDeletion(const aSource: IwbElement);
+    procedure TakeKeptDeletion(const aSource: IwbElement; const aKey: TwbFormID);
     function HoldsDeletion: Boolean;
     function IsDeletionElement(const aElement: IwbElement): Boolean;
     function DeletionRefusal(aChildren: Boolean): string;
@@ -4668,7 +4670,7 @@ function TwbFile.RefusesRecordCopy(const aRecord: IwbMainRecord; out aReason: st
 begin
   aReason := '';
   if Assigned(aRecord._File) and (fsDeletionListDamaged in aRecord._File.FileStates) and aRecord.IsDeleted then begin
-    aReason := 'The list of kept deletions in the file header of "' + aRecord._File.FileName + '" can not be read';
+    aReason := 'The list of kept deletions of "' + aRecord._File.FileName + '" can not be read';
     Exit(True);
   end;
   if flContextObj.GameDefObj.IsStarfield then begin
@@ -4688,13 +4690,13 @@ begin
   Result := False;
 end;
 
-function TwbFile.CopyRefusal(const aItem: IwbElement; aAsNew, aDeep: Boolean; const aRules: TwbCopyRules): string;
+function TwbFile.CopyRefusal(const aItem: IwbElement; aAsNew, aDeep: Boolean; const aRules: TwbCopyRules; aOwnersWritten: Boolean): string;
 begin
-  Result := CopyRefusalOf(flContextObj, Self, aItem, aAsNew, aDeep, aRules);
+  Result := CopyRefusalOf(flContextObj, Self, aItem, aAsNew, aDeep, aRules, aOwnersWritten);
 end;
 
 class function TwbFile.CopyRefusalOf(aContext: TwbGameContext; aDest: TwbFile; const aItem: IwbElement; aAsNew, aDeep: Boolean;
-  const aRules: TwbCopyRules): string;
+  const aRules: TwbCopyRules; aOwnersWritten: Boolean): string;
 const
   cCellChildGroups = [6, 8, 9, 10];
 var
@@ -4748,7 +4750,8 @@ var
       Exit(RecordRefused(aRecord, 'it is in no cell'));
     if fsIsCompareLoad in lSource.flStates then
       Exit(RecordRefused(aRecord, Format('"%s" is loaded for comparison, and its references are not read as a file''s own', [lSource.GetFileName])));
-    if Assigned(aDest) and (fsIsCompareLoad in aDest.flStates) then
+    if Assigned(aDest) and (fsIsCompareLoad in aDest.flStates) and
+       not (not aDeep and (fsIsDeltaPatch in aDest.flStates) and lSource.Equals(aDest.flCompareToFile)) then
       Exit(RecordRefused(aRecord, Format('"%s" is loaded for comparison, and its references are not written as a file''s own', [DestName])));
     var lFRMR := lRecord.GetRecordBySignature('FRMR');
     if not Assigned(lFRMR) then
@@ -4830,7 +4833,7 @@ var
       var lHolder := aDest.flRecords[lFirst];
       if (lHolder.Signature <> lRecord.GetSignature) or not CurrentIdentityIs(lHolder, lIdentity.ToLowerInvariant) then
         Result := Refused(Format('"%s" holds %s at its key, which is no version of it', [DestName, lHolder.Name]))
-      else if aRecord.IsDeleted then
+      else if aRecord.IsDeleted and not (fsHasDeletionList in lSource.flStates) then
         Result := (lHolder as TObject as TwbMainRecord).DeletionRefusal(True);
     end;
   end;
@@ -4838,7 +4841,7 @@ var
   function OfParent(const aParent: IwbMainRecord; aNew: Boolean): string;
   begin
     Result := OfRecord(aParent, aNew, True);
-    if (Result = '') and Assigned(aParent._File) and Assigned(aDest) then begin
+    if (Result = '') and Assigned(aParent._File) and Assigned(aDest) and not aOwnersWritten then begin
       var lWritten := aDest.GetContainedRecordByLoadOrderFormID(aParent.LoadOrderFormID, True);
       if not Assigned(lWritten) then
         lWritten := aParent.HighestOverrideVisibleForFile[aDest];
@@ -5252,6 +5255,21 @@ var
       Result := '?';
   end;
 
+  function HoldsRemoval(const aTopic: IwbMainRecord): Boolean;
+  var
+    lInfo : IwbMainRecord;
+  begin
+    if aTopic.IsRemoval then
+      Exit(True);
+    Result := False;
+    if not Assigned(aTopic.ChildGroup) then
+      Exit;
+    var lGroup := aTopic.ChildGroup;
+    for var k := 0 to Pred(lGroup.ElementCount) do
+      if Supports(lGroup.Elements[k], IwbMainRecord, lInfo) and lInfo.IsRemoval then
+        Exit(True);
+  end;
+
   procedure CollectUnits(const aContainer: IwbContainer; var aUnits: TDynElements; var aCount: Integer);
   var
     lRecord : IwbMainRecord;
@@ -5289,11 +5307,16 @@ begin
     end;
   if not lIsMaster then
     raise Exception.CreateFmt('Merge into master: "%s" is not a master of "%s"', [aTarget.FileName, GetFileName]);
-  if flContextObj.GameDefObj.IsMorrowind then
-    for i := 0 to Pred(GetRecordCount) do
-      if GetRecord(i).IsDeleted then
-        raise Exception.CreateFmt('Merge into master: "%s" holds a deletion, %s, which a merge into a Morrowind master does not carry',
-          [GetFileName, GetRecord(i).Name]);
+  var lRevised := fsHasDeletionList in flStates;
+  if flContextObj.GameDefObj.IsMorrowind then begin
+    if fsDeletionListDamaged in flStates then
+      raise Exception.CreateFmt('Merge into master: the list of kept deletions of "%s" can not be read', [GetFileName]);
+    if not lRevised then
+      for i := 0 to Pred(GetRecordCount) do
+        if GetRecord(i).IsDeleted then
+          raise Exception.CreateFmt('Merge into master: "%s" holds a deletion, %s, which a merge into a Morrowind master does not carry',
+            [GetFileName, GetRecord(i).Name]);
+  end;
 
   if flContextObj.GameDefObj.IsMorrowind then begin
     Result.Plan.Kind := fckInject;
@@ -5308,6 +5331,13 @@ begin
     SetLength(lUnits, lUnitCount);
     if Length(lUnits) = 0 then
       Exit;
+    var lOrder: TArray<IwbMainRecord>;
+    SetLength(lOrder, lUnitCount);
+    for i := 0 to Pred(lUnitCount) do
+      lOrder[i] := lUnits[i] as IwbMainRecord;
+    lOrder := RecordsInStreamOrder(lOrder);
+    for i := 0 to Pred(lUnitCount) do
+      lUnits[i] := lOrder[i];
     if not aTarget.AcceptsCopiesOf(lUnits, False, False, 0) then
       raise Exception.CreateFmt('Merge into master: "%s" can not take copies of the records of "%s"', [aTarget.FileName, GetFileName]);
     var lDest := aTarget as TObject as TwbFile;
@@ -5319,23 +5349,26 @@ begin
       try
         lSet := TwbFilesSet.Create;
         lTopics := THashSet<IwbMainRecord>.Create;
+        lUnitCount := 0;
         for var lUnit in lUnits do begin
           var lRecord := lUnit as IwbMainRecord;
           var lReference := (lRecord as TObject as TwbMainRecord).IsEmbeddedReference;
-          var lWhy := lDest.CopyRefusal(lRecord, False, True, wbNoCopyRules);
+          var lHeld := lDest.GetContainedRecordByLoadOrderFormID(lRecord.LoadOrderFormID, False);
+          if lRecord.IsRemoval and not Assigned(lHeld) then
+            Continue;
+          var lWhy := lDest.CopyRefusal(lRecord, False, True, wbNoCopyRules, lRevised);
           if lWhy <> '' then
             raise Exception.Create('Merge into master: ' + lWhy);
           if lRecord.Flags.IsIgnored then
             raise Exception.CreateFmt('Merge into master: "%s" holds an ignored record, %s, which a merge into a Morrowind master ' +
               'does not carry', [GetFileName, lRecord.Name]);
-          var lHeld := lDest.GetContainedRecordByLoadOrderFormID(lRecord.LoadOrderFormID, False);
           if Assigned(lHeld) and lHeld.Flags.IsIgnored then
             raise Exception.CreateFmt('Merge into master: "%s" holds %s as an ignored record, which a merge into a Morrowind ' +
               'master does not carry', [aTarget.FileName, lHeld.Name]);
-          if Assigned(lHeld) and lHeld.IsDeleted then
+          if Assigned(lHeld) and lHeld.IsDeleted and not lRevised then
             raise Exception.CreateFmt('Merge into master: "%s" holds %s as a deletion, which a merge into a Morrowind master does ' +
               'not carry', [aTarget.FileName, lHeld.Name]);
-          if Assigned(lHeld) and (lRecord.Signature = 'CELL') then begin
+          if Assigned(lHeld) and (lRecord.Signature = 'CELL') and not lRevised then begin
             var lKeptAll: TArray<string> := ['WHGT', 'AMBI', 'RGNN', 'NAM5'];
             for var lKept in lKeptAll do begin
               var lInHeld := Assigned(lHeld.ElementBySignature[StrToSignature(lKept)]);
@@ -5349,7 +5382,7 @@ begin
                   'a merge would remove it', [lRecord.Name, GetFileName, lKept, aTarget.FileName]);
             end;
           end;
-          if Assigned(lHeld) and (lRecord.Signature = 'SSCR') and
+          if Assigned(lHeld) and (lRecord.Signature = 'SSCR') and not lRevised and
              not SameText(lRecord.ElementEditValues['NAME'], lHeld.ElementEditValues['NAME']) then
             raise Exception.CreateFmt('Merge into master: %s of "%s" starts script %s and "%s" starts %s under the same ' +
               'numerical ID; a merge would replace that start entry', [lRecord.Name, GetFileName,
@@ -5385,14 +5418,17 @@ begin
             if Supports(lRecord.Container, IwbGroupRecord, lGroup) then
               lTopic := lGroup.ChildrenOf;
           end;
-          if Assigned(lTopic) and not lTopics.Contains(lTopic) then begin
+          if Assigned(lTopic) and not lTopics.Contains(lTopic) and not HoldsRemoval(lTopic) then begin
             lTopics.Add(lTopic);
             var lChange := flContextObj.TopicChangedByMerge(Self, aTarget, lTopic);
             if lChange <> '' then
               raise Exception.Create('Merge into master: ' + lChange);
           end;
           lRecord.ReportRequiredMastersForCopy(lSet, False, False);
+          lUnits[lUnitCount] := lUnit;
+          Inc(lUnitCount);
         end;
+        SetLength(lUnits, lUnitCount);
         var lNeeded := TwbFilesSet.Create;
         try
           for var lFile in lSet do
@@ -5420,9 +5456,12 @@ begin
       end;
       Result.Groups := lUnits;
       SetLength(Result.Copied, Length(lUnits));
+      var lAdded := TList<TwbRecordStreamEntry>.Create;
       try
         for i := 0 to High(lUnits) do begin
           var lCopy: IwbElement := nil;
+          var lEntry := Default(TwbRecordStreamEntry);
+          var lWasHeld := Assigned(lDest.GetContainedRecordByLoadOrderFormID((lUnits[i] as IwbMainRecord).LoadOrderFormID, False));
           try
             lCopy := lDest.AddCopy(lUnits[i], [cfDeepCopy, cfAllowOverwrite], wbNoCopyRules);
           except
@@ -5435,13 +5474,17 @@ begin
                 'which remain changed in memory and are not saved: %s: %s', [lUnits[i].Name, aTarget.FileName, i, Length(lUnits),
                 Length(Result.Masters), E.ClassName, E.Message]);
           end;
-          if not Assigned(lCopy) then
+          if not Assigned(lCopy) and not (lUnits[i] as IwbMainRecord).IsRemoval then
             raise Exception.CreateFmt('Merge into master: copying %s into "%s" returned no record after %d of %d records and %d ' +
               'added masters, which remain changed in memory and are not saved', [lUnits[i].Name, aTarget.FileName, i, Length(lUnits),
               Length(Result.Masters)]);
           Result.Copied[i] := lCopy;
+          if not lWasHeld and Supports(lCopy, IwbMainRecord, lEntry.rseRecord) then
+            lAdded.Add(lEntry);
         end;
       finally
+        lDest.flRecordStream := lDest.flRecordStream + lAdded.ToArray;
+        lAdded.Free;
         ResetGroups;
       end;
     finally
@@ -9541,6 +9584,22 @@ begin
   end;
 end;
 
+function TwbFile.PlacedInStream(const aRecords: TArray<IwbMainRecord>): Integer;
+begin
+  Result := 0;
+  var lPlaced := THashSet<Pointer>.Create;
+  try
+    for var lEntry in flRecordStream do
+      if Assigned(lEntry.rseRecord) then
+        lPlaced.Add(Pointer(lEntry.rseRecord));
+    for var lRecord in aRecords do
+      if lPlaced.Contains(Pointer(lRecord)) then
+        Inc(Result);
+  finally
+    lPlaced.Free;
+  end;
+end;
+
 function TwbFile.RecordsInStreamOrder(const aRecords: TArray<IwbMainRecord>): TArray<IwbMainRecord>;
 var
   lAt : TDictionary<Pointer, Integer>;
@@ -11564,7 +11623,7 @@ begin
       raise Exception.Create('File ' + GetFileName + ' has a file header with missing HEDR subrecord');
 
     if fsDeletionListDamaged in flStates then
-      raise Exception.Create('File ' + GetFileName + ' can not be saved: the list of kept deletions in its file header can not be read');
+      raise Exception.Create('File ' + GetFileName + ' can not be saved: the list of kept deletions can not be read');
 
     if not (gcFormIDInRecordHeader in lGameDef.Capabilities) then
       for var lRecord in flRecords do
@@ -11651,6 +11710,8 @@ begin
     if RecordCount < 1 then
       raise Exception.Create('File ' + GetFileName + ' has an invalid record count');
 
+    if not (gcFormIDInRecordHeader in lGameDef.Capabilities) and (fsHasDeletionList in flStates) then
+      Inc(RecordCount);
     HEDR.ElementEditValues['Number of Records'] := IntToStr(Pred(RecordCount));
     j := 0;
     ONAMs := nil;
@@ -11885,12 +11946,100 @@ begin
   Include(flStates, fsHasDeletionList);
 end;
 
-procedure TwbFile.ReadDeletionList;
+const
+  cDeletionListFlags = $00001000;
+
+function TwbFile.DeletionKey(const aRecord: IwbMainRecord; aNumber: Cardinal): string;
+var
+  lGroup    : IwbGroupRecord;
+  lIdentity : string;
+  lHasGrid  : Boolean;
+begin
+  Result := '';
+  var lReference := (aRecord as TObject as TwbMainRecord).IsEmbeddedReference;
+  var lKeyed := aRecord;
+  if lReference then begin
+    if not Supports(aRecord.Container, IwbGroupRecord, lGroup) or not Assigned(lGroup.ChildrenOf) then
+      Exit;
+    lKeyed := lGroup.ChildrenOf;
+  end;
+  if not (lKeyed as TObject as TwbMainRecord).GetCurrentIdentity(lIdentity, lHasGrid) then
+    Exit;
+  Result := string(aRecord.Signature) + IntToStr(Ord(lHasGrid)) + lIdentity.ToLowerInvariant;
+  if lReference then
+    Result := Result + #0 + IntToHex(aNumber, 8);
+end;
+
+procedure TwbFile.ReadDeletionList(const aRecord: TBytes);
+const
+  cHead = 7 * SizeOf(Cardinal);
 var
   lHeader : IwbMainRecord;
   lList   : IwbDataContainer;
   lRecord : IwbMainRecord;
+
+  function ReadKeys(aKeys: THashSet<string>): Boolean;
+  begin
+    Result := (Length(aRecord) >= cHead) and (PCardinal(@aRecord[4])^ = Cardinal(Length(aRecord) - flContextObj.GameDefObj.SizeOfMainRecordStruct)) and
+      (PCardinal(@aRecord[8])^ = 0) and
+      (PCardinal(@aRecord[12])^ = cDeletionListFlags) and (PwbSignature(@aRecord[16])^ = 'DATA') and
+      (PCardinal(@aRecord[20])^ = Cardinal(Length(aRecord) - cHead + SizeOf(Cardinal))) and
+      (PCardinal(@aRecord[24])^ = cDeletionListVersion);
+    var lAt := cHead;
+    while Result and (lAt < Length(aRecord)) do begin
+      Result := Length(aRecord) - lAt > SizeOf(Cardinal);
+      if Result then begin
+        var lLength := PCardinal(@aRecord[lAt])^;
+        Inc(lAt, SizeOf(Cardinal));
+        Result := (lLength > 0) and (lLength <= Cardinal(Length(aRecord) - lAt));
+        if Result then begin
+          try
+            Result := aKeys.Add(TEncoding.UTF8.GetString(aRecord, lAt, lLength));
+          except
+            on EEncodingError do
+              Result := False;
+          end;
+          Inc(lAt, lLength);
+        end;
+      end;
+    end;
+  end;
+
 begin
+  if Length(aRecord) > 0 then begin
+    Include(flStates, fsHasDeletionList);
+    var lKeys := THashSet<string>.Create;
+    try
+      if ReadKeys(lKeys) then begin
+        var lLeft := THashSet<string>.Create(lKeys);
+        try
+          for lRecord in flRecords do
+            if lRecord.IsDeleted then begin
+              var lNumber: Cardinal := 0;
+              var lFRMR := lRecord.RecordBySignature['FRMR'];
+              if Assigned(lFRMR) then
+                lNumber := lFRMR.NativeValue;
+              var lKey := DeletionKey(lRecord, lNumber);
+              if lKeys.Contains(lKey) then begin
+                lRecord.IsDeletionKept := True;
+                lLeft.Remove(lKey);
+              end;
+            end;
+          if lLeft.Count > 0 then
+            Include(flStates, fsDeletionListDamaged);
+        finally
+          lLeft.Free;
+        end;
+      end else
+        Include(flStates, fsDeletionListDamaged);
+    finally
+      lKeys.Free;
+    end;
+    if fsDeletionListDamaged in flStates then
+      flProgress('Error: the list of kept deletions can not be read');
+    Exit;
+  end;
+
   if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or (Length(cntElements) < 1) or
      not Supports(cntElements[0], IwbMainRecord, lHeader) or
      not Supports(lHeader.RecordBySignature[cDeletionListSignature], IwbDataContainer, lList) then
@@ -11902,7 +12051,7 @@ begin
   var lEntry: PCardinal := lList.DataBasePtr;
   if (lSize < SizeOf(Cardinal)) or (lSize mod SizeOf(Cardinal) <> 0) or (lEntry^ <> cDeletionListVersion) then begin
     Include(flStates, fsDeletionListDamaged);
-    flProgress('Error: the list of kept deletions in the file header can not be read');
+    flProgress('Error: the list of kept deletions can not be read');
     Exit;
   end;
 
@@ -11927,7 +12076,7 @@ procedure TwbFile.WriteDeletionList(const aHeader: IwbMainRecord);
 var
   lList : IwbDataContainer;
 begin
-  if not (fsHasDeletionList in flStates) then
+  if not (fsHasDeletionList in flStates) or not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) then
     Exit;
 
   var lCount := 1;
@@ -12440,6 +12589,7 @@ var
   EndPtr      : Pointer;
   ItemPtr     : Pointer;
   RecordStream: TList<TwbRecordStreamEntry>;
+  DeletionList: TBytes;
 begin
   var lGameDef := flContextObj.GameDefObj;
   SelfRef := Self as IwbContainerElementRef;
@@ -12609,6 +12759,17 @@ begin
         if gcUngroupedRecordStream in lGameDef.Capabilities then begin
           Signature := PwbSignature(CurrentPtr)^;
 
+          if (Signature = cDeletionListSignature) and (EndPtr = flEndPtr) then begin
+            var lSize: Int64 := NativeUInt(flEndPtr) - NativeUInt(CurrentPtr);
+            if lSize > lGameDef.SizeOfMainRecordStruct then
+              lSize := Min(lSize, Int64(lGameDef.SizeOfMainRecordStruct) + PCardinal(PByte(CurrentPtr) + SizeOf(TwbSignature))^);
+            var lAt := Length(DeletionList);
+            SetLength(DeletionList, lAt + lSize);
+            Move(CurrentPtr^, DeletionList[lAt], lSize);
+            Inc(PByte(CurrentPtr), lSize);
+            Continue;
+          end;
+
           Container := nil;
 
           if Signature = 'INFO' then begin
@@ -12744,7 +12905,7 @@ begin
   flProgress('FormID index built');
 
   CheckNarrowedRecords;
-  ReadDeletionList;
+  ReadDeletionList(DeletionList);
 
   flActivateIndices;
 
@@ -13570,6 +13731,47 @@ var
     aStream.Position := lEnd;
   end;
 
+  procedure WriteDeletions;
+  var
+    lHead : array[0..6] of Cardinal;
+  begin
+    if not (fsHasDeletionList in flStates) then
+      Exit;
+    var lData := TMemoryStream.Create;
+    var lKeys := THashSet<string>.Create;
+    try
+      for var lKept in flRecords do
+        if lKept.IsDeletionKept then begin
+          var lNumber: Cardinal := 0;
+          var lFRMR := lKept.RecordBySignature['FRMR'];
+          if Assigned(lFRMR) then
+            lNumber := OwnNumber(lFRMR.NativeValue);
+          var lText := DeletionKey(lKept, lNumber);
+          if lText = '' then
+            raise Exception.CreateFmt('File %s can not be saved: the kept deletion %s has no current identity', [GetFileName, lKept.Name]);
+          if lKeys.Add(lText) then begin
+            var lKey := TEncoding.UTF8.GetBytes(lText);
+            var lLength: Cardinal := Length(lKey);
+            lData.WriteBuffer(lLength, SizeOf(lLength));
+            lData.WriteBuffer(lKey[0], lLength);
+          end;
+        end;
+      PwbSignature(@lHead[0])^ := cDeletionListSignature;
+      lHead[1] := SizeOf(lHead) - flContextObj.GameDefObj.SizeOfMainRecordStruct + lData.Size;
+      lHead[2] := 0;
+      lHead[3] := cDeletionListFlags;
+      PwbSignature(@lHead[4])^ := 'DATA';
+      lHead[5] := SizeOf(Cardinal) + lData.Size;
+      lHead[6] := cDeletionListVersion;
+      aStream.WriteBuffer(lHead, SizeOf(lHead));
+      if lData.Size > 0 then
+        aStream.WriteBuffer(lData.Memory^, lData.Size);
+    finally
+      lKeys.Free;
+      lData.Free;
+    end;
+  end;
+
   procedure CheckOwners(const aContainer: IwbContainer);
   var
     lRecord : IwbMainRecord;
@@ -13654,6 +13856,7 @@ begin
     if lOwner <> 0 then
       CheckOwners(Self);
     cntElements[0].WriteToStream(aStream, aResetModified);
+    WriteDeletions;
     lCount := 0;
     lPlaced := 0;
 
@@ -16551,7 +16754,8 @@ begin
     if not lContext.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be assigned.');
 
-  if not wbIsInternalEdit and Assigned(mrDef) and (aIndex >= 0) and (aIndex = mrDef.KnownSubRecordMemberIndex[ksrDeleted]) then
+  if not wbIsInternalEdit and Assigned(mrDef) and (aIndex >= 0) and (aIndex = mrDef.KnownSubRecordMemberIndex[ksrDeleted]) and
+     not (mrsTakingDeletion in mrStates) then
     raise Exception.Create(GetName + ': a record is deleted and undeleted through IsDeleted, never by adding its Deleted member');
 
   if DeletedSourceRefused(aIndex, aElement) then
@@ -18104,7 +18308,7 @@ function TwbMainRecord.DeletedSourceRefused(aIndex: Integer; const aElement: Iwb
 var
   lSource : IwbMainRecord;
 begin
-  Result := (aIndex = wbAssignThis) and (gcDeletedBySubrecord in GameDefObj.Capabilities) and
+  Result := (aIndex = wbAssignThis) and (gcDeletedBySubrecord in GameDefObj.Capabilities) and not (mrsTakingDeletion in mrStates) and
     Supports(aElement, IwbMainRecord, lSource) and lSource.IsDeleted;
 end;
 
@@ -20545,11 +20749,14 @@ begin
   Result := Assigned(lFile) and (lFile.FileStates * [fsHasDeletionList, fsDeletionListDamaged] = [fsHasDeletionList]) and GetIsDeleted;
 end;
 
-procedure TwbMainRecord.TakeKeptDeletion(const aSource: IwbElement);
+procedure TwbMainRecord.TakeKeptDeletion(const aSource: IwbElement; const aKey: TwbFormID);
 begin
   Include(mrStates, mrsTakingDeletion);
   try
-    Assign(wbAssignThis, aSource, False);
+    if IsEmbeddedReference then
+      AssignReference(aSource, aKey)
+    else
+      Assign(wbAssignThis, aSource, False);
   finally
     Exclude(mrStates, mrsTakingDeletion);
   end;
@@ -21077,7 +21284,8 @@ function TwbMainRecord.ReferenceNumberFor(const aKey: TwbFormID): Cardinal;
 begin
   var lLayout := ContextObj.SlotLayout;
   var lSlot := aKey.FileID[lLayout].FullSlot;
-  if lSlot >= GetFile.MasterCount[True] then
+  var lFile := GetFile as TObject as TwbFile;
+  if (lSlot >= lFile.GetMasterCount(True)) or ((fsIsDeltaPatch in lFile.flStates) and (lSlot = lFile.GetCompareMasterIndex(True))) then
     lSlot := 0;
   Result := aKey.ObjectID[lLayout] or (Cardinal(lSlot) shl 24);
 end;
@@ -27377,6 +27585,8 @@ var
     end;
 
     var lByIdentity := not (gcFormIDInRecordHeader in GameDefObj.Capabilities);
+    var lKept := aSource.IsDeletionKept and (cfDeepCopy in aFlags) and not (cfAsNew in aFlags);
+    var lWasLive := Assigned(Result) and not (Result as IwbMainRecord).IsDeleted;
     var lIsNew := False;
     var lCreated := False;
     var lReplaced: IwbMainRecord := nil;
@@ -27418,8 +27628,8 @@ var
         case lAction of
           coCopy: begin
             if not Equals(Result.Container) or
-               (lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted) then begin
-              if lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags) then begin
+               (lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not lKept) then begin
+              if lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags) and not lKept then begin
                 var lHeldWhy := (Result as TObject as TwbMainRecord).DeletionRefusal(True);
                 if lHeldWhy <> '' then
                   raise Exception.Create(lHeldWhy);
@@ -27445,12 +27655,15 @@ var
 
     end;
 
-    var lDeletion := lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags);
+    var lDeletion := lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags)
+      and not lKept;
     try
       if lDeletion then
         (Result as TObject as TwbMainRecord).TakeDeletionIdentity(aSource, lFormID)
-      else if aSource.IsDeletionKept and (cfDeepCopy in aFlags) and not (cfAsNew in aFlags) then begin
-        (Result as TObject as TwbMainRecord).TakeKeptDeletion(aElement);
+      else if lKept then begin
+        (Result as TObject as TwbMainRecord).TakeKeptDeletion(aElement, lFormID);
+        if lByIdentity and lWasLive and Assigned((Result as IwbMainRecord).ChildGroup) then
+          (Result as IwbMainRecord).ChildGroup.Remove;
         if fsHasDeletionList in _File.FileStates then
           (Result as IwbMainRecord).IsDeletionKept := True;
       end else if (cfDeepCopy in aFlags) or (lIsNew and lByIdentity and not (cfAsNew in aFlags)) then begin
@@ -35167,9 +35380,11 @@ var
       lTopic := lTargetTopic;
     if not lMerged.BeginTopic(lTopic) then
       Exit;
-    var lRecords: TArray<IwbMainRecord> := nil;
-    var lCount := 0;
+    var lOrdered: TArray<IwbMainRecord> := nil;
+    var lUnplaced: TArray<IwbMainRecord> := nil;
     for var lSide := 0 to 1 do begin
+      var lRecords: TArray<IwbMainRecord> := nil;
+      var lCount := 0;
       var lSideTopic := lTargetTopic;
       if lSide = 1 then
         lSideTopic := lSourceTopic;
@@ -35185,9 +35400,19 @@ var
           Inc(lCount);
         end;
       end;
+      SetLength(lRecords, lCount);
+      var lSideFile := aTarget;
+      if lSide = 1 then
+        lSideFile := aSource;
+      lRecords := InFileStreamOrder(lSideFile, lRecords);
+      if lSide = 0 then begin
+        var lPlaced := (aTarget as TObject as TwbFile).PlacedInStream(lRecords);
+        lUnplaced := Copy(lRecords, lPlaced, MaxInt);
+        SetLength(lRecords, lPlaced);
+      end;
+      lOrdered := lOrdered + lRecords;
     end;
-    SetLength(lRecords, lCount);
-    for var lInfo in InFileStreamOrder(aTarget, lRecords) do begin
+    for var lInfo in lOrdered + lUnplaced do begin
       var lValues := lInfo;
       if lInfo._File.Equals(aTarget) then begin
         var lUnit := aSource.ContainedRecordByLoadOrderFormID[lInfo.LoadOrderFormID, False];

@@ -1576,7 +1576,7 @@ type
     cnOwn       : TConflictThis;
     cnThis      : TConflictThis;
     function LiveChildCount: Integer;
-    procedure Judge(aView: TwbConflictView; const aFiles: TwbFiles; aOnlyOne: Boolean; const aOnMessage: TwbConflictMessageProc);
+    procedure Judge(aView: TwbConflictView; const aFiles: TwbFiles; const aOnMessage: TwbConflictMessageProc);
     function NodeCount: Cardinal;
     function LiveCount(var aMainRecords: Cardinal): Cardinal;
   public
@@ -1638,36 +1638,17 @@ begin
       Inc(Result);
 end;
 
-procedure TwbCleanNode.Judge(aView: TwbConflictView; const aFiles: TwbFiles; aOnlyOne: Boolean; const aOnMessage: TwbConflictMessageProc);
+procedure TwbCleanNode.Judge(aView: TwbConflictView; const aFiles: TwbFiles; const aOnMessage: TwbConflictMessageProc);
 var
   lRecord : IwbMainRecord;
-  lMaster : IwbMainRecord;
   lAll    : TConflictAll;
 begin
   for var i := High(cnChildren) downto Low(cnChildren) do
-    cnChildren[i].Judge(aView, aFiles, aOnlyOne, aOnMessage);
+    cnChildren[i].Judge(aView, aFiles, aOnMessage);
   wbTick;
   cnOwn := ctUnknown;
   cnThis := ctUnknown;
   if Supports(cnElement, IwbMainRecord, lRecord) then begin
-    if aOnlyOne and (LiveChildCount = 0) then begin
-      lMaster := lRecord.MasterOrSelf;
-      if lMaster.OverrideCount > 0 then begin
-        var lVisible := 0;
-        if not aView.Hidden.IsHidden(lMaster) then
-          Inc(lVisible);
-        for var i := 0 to Pred(lMaster.OverrideCount) do
-          if not aView.Hidden.IsHidden(lMaster.Overrides[i]) then begin
-            Inc(lVisible);
-            if lVisible > 1 then
-              Break;
-          end;
-        if lVisible > 1 then begin
-          cnGone := True;
-          Exit;
-        end;
-      end;
-    end;
     aView.LevelForMainRecord(lRecord, aFiles, aOnMessage, lAll, cnOwn);
     cnThis := cnOwn;
   end;
@@ -1705,7 +1686,7 @@ var
   lRecord : IwbMainRecord;
 begin
   Result := qcKeep;
-  if not Assigned(aElement) then
+  if not Assigned(aElement) or Supports(aElement, IwbMainRecord, lRecord) and lRecord.IsRemoval then
     Exit;
 
   if not (
@@ -1776,6 +1757,7 @@ var
   lCounts       : TwbDeltaPatchCounts;
   lByFormID     : Boolean;
   lHeld         : THashSet<Cardinal>;
+  lGone         : THashSet<Cardinal>;
   lOwners       : THashSet<Cardinal>;
   lMarked       : THashSet<Cardinal>;
   lToRemove     : TList<IwbMainRecord>;
@@ -1789,13 +1771,49 @@ var
     for var i := 0 to Pred(aContainer.ElementCount) do begin
       wbTick;
       if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
-        if lRecord.Signature <> lContext.GameDefObj.HeaderSignature then
+        if lRecord.Signature <> lContext.GameDefObj.HeaderSignature then begin
           lHeld.Add(lRecord.LoadOrderFormID.ToCardinal);
+          if not lByFormID and lRecord.IsDeleted then
+            lGone.Add(lRecord.LoadOrderFormID.ToCardinal);
+        end;
       end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) then begin
-        if (lGroup.GroupType in [1, 6..10]) and (lGroup.ElementCount > 0) then
+        if lByFormID and (lGroup.GroupType in [1, 6..10]) and (lGroup.ElementCount > 0) then
           lOwners.Add(aNew.FileFormIDtoLoadOrderFormID(TwbFormID.FromCardinal(lGroup.GroupLabel), True).ToCardinal);
         Capture(lGroup as IwbContainer);
       end;
+    end;
+  end;
+
+  function OwnsHeld(const aGroup: IwbGroupRecord): Boolean;
+  var
+    lRecord : IwbMainRecord;
+    lGroup  : IwbGroupRecord;
+  begin
+    Result := False;
+    if not Assigned(aGroup) then
+      Exit;
+    for var i := 0 to Pred(aGroup.ElementCount) do
+      if Supports(aGroup.Elements[i], IwbMainRecord, lRecord) then begin
+        if lHeld.Contains(lRecord.LoadOrderFormID.ToCardinal) then
+          Exit(True);
+      end else if Supports(aGroup.Elements[i], IwbGroupRecord, lGroup) and OwnsHeld(lGroup) then
+        Exit(True);
+  end;
+
+  function GoesWithOwner(const aGroup: IwbGroupRecord): Boolean;
+  begin
+    Result := False;
+    if lByFormID then
+      Exit;
+    var lOwner := aGroup.ChildrenOf;
+    if not Assigned(lOwner) then
+      Exit;
+    var lIdentity := lOwner.LoadOrderFormID.ToCardinal;
+    Result := lMarked.Contains(lIdentity);
+    if not Result and lGone.Contains(lIdentity) and not lOwner.IsDeleted then begin
+      if OwnsHeld(aGroup) then
+        raise Exception.CreateFmt('Delta patch: %s is deleted in %s, which still holds records of its child group', [lOwner.Name, aNew.FileName]);
+      Result := True;
     end;
   end;
 
@@ -1809,9 +1827,11 @@ var
       if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
         var lIdentity := lRecord.LoadOrderFormID.ToCardinal;
         if (lRecord.Signature <> lContext.GameDefObj.HeaderSignature) and not lHeld.Contains(lIdentity) and
-           not lOwners.Contains(lIdentity) then
+           not lOwners.Contains(lIdentity) and (lByFormID or not OwnsHeld(lRecord.ChildGroup)) then begin
           lToRemove.Add(lRecord);
-      end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) then
+          lMarked.Add(lIdentity);
+        end;
+      end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) and not GoesWithOwner(lGroup) then
         FindRemovals(lGroup as IwbContainer);
     end;
   end;
@@ -1862,30 +1882,9 @@ var
       if Assigned(aNew.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False]) or not Supports(aNew.AddCopy(lRecord, [], wbNoCopyRules), IwbMainRecord, lCopy) then
         raise Exception.CreateFmt('Delta patch: the removal of %s can not be added to %s', [lRecord.Name, aNew.FileName]);
       lCopy.IsDeleted := True;
-      lMarked.Add(lRecord.LoadOrderFormID.ToCardinal);
       lRemovals[i] := lCopy;
       Inc(lCounts.Copied);
     end;
-  end;
-
-  procedure CopyDeleted(aNode: TwbCleanNode);
-  var
-    lRecord : IwbMainRecord;
-    lCopy   : IwbMainRecord;
-  begin
-    wbTick;
-    if Supports(aNode.cnElement, IwbMainRecord, lRecord) and
-       (lRecord.Signature <> lRecord.GameDefObj.HeaderSignature) and
-       not lRecord.IsDeleted and
-       (aNode.cnThis = ctOnlyOne) and
-       Supports(aNew.AddCopy(lRecord, [], wbNoCopyRules), IwbMainRecord, lCopy)
-    then begin
-      lCopy.IsDeleted := True;
-      Inc(lCounts.Copied);
-    end;
-    for var lChild in aNode.cnChildren do
-      if not lChild.cnGone then
-        CopyDeleted(lChild);
   end;
 
   procedure RemoveIdentical(aNode: TwbCleanNode);
@@ -1898,7 +1897,7 @@ var
     wbTick;
     Inc(lCounts.Processed);
     var lIsRec := Supports(aNode.cnElement, IwbMainRecord, lRecord);
-    if lByFormID and lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
+    if lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
       Exit;
     var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
     if lAction <> qcKeep then begin
@@ -1938,12 +1937,14 @@ begin
   lByFormID := gcFormIDInRecordHeader in lContext.GameDefObj.Capabilities;
   lRemovals := nil;
   lHeld := nil;
+  lGone := nil;
   lOwners := nil;
   lMarked := nil;
   lToRemove := nil;
   lView := nil;
   try
     lHeld := THashSet<Cardinal>.Create;
+    lGone := THashSet<Cardinal>.Create;
     lOwners := THashSet<Cardinal>.Create;
     lMarked := THashSet<Cardinal>.Create;
     lToRemove := TList<IwbMainRecord>.Create;
@@ -1956,25 +1957,15 @@ begin
       if not lFile.Equals(aOld) and not lFile.Equals(aNew) then
         lView.Hidden.Hide(lFile);
 
-    if lByFormID then begin
-      Capture(aNew);
-      FindRemovals(aOld);
-      AddRemovals;
-    end else begin
-      lTree := TwbCleanNode.Create(aOld, aOld, lParented);
-      try
-        lTree.Judge(lView, lFiles, True, aOnMessage);
-        CopyDeleted(lTree);
-      finally
-        lTree.Free;
-      end;
-    end;
+    Capture(aNew);
+    FindRemovals(aOld);
+    AddRemovals;
 
     aNew.RemoveIdenticalDeltaFast;
 
     lTree := TwbCleanNode.Create(aNew, aNew, lParented);
     try
-      lTree.Judge(lView, lFiles, False, aOnMessage);
+      lTree.Judge(lView, lFiles, aOnMessage);
       for var i := High(lTree.cnChildren) downto Low(lTree.cnChildren) do
         if not lTree.cnChildren[i].cnGone then
           RemoveIdentical(lTree.cnChildren[i]);
@@ -1982,13 +1973,13 @@ begin
       lTree.Free;
     end;
 
-    if lByFormID then
-      aNew.ClassifyDeletions(lRemovals);
+    aNew.ClassifyDeletions(lRemovals);
   finally
     lView.Free;
     lToRemove.Free;
     lMarked.Free;
     lOwners.Free;
+    lGone.Free;
     lHeld.Free;
   end;
   Result := lCounts;
@@ -2109,7 +2100,7 @@ begin
   try
     lTree := TwbCleanNode.Create(qcFile, qcFile, wbParentedGroupTypes(qcContext));
     qcTree := lTree;
-    lTree.Judge(qcView, qcContext.Files, False, qcOnMessage);
+    lTree.Judge(qcView, qcContext.Files, qcOnMessage);
     qcCounts.FilterVisited := lTree.NodeCount;
     lRecords := 0;
     qcCounts.FilterRemaining := lTree.LiveCount(lRecords);
