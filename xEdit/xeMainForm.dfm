@@ -2051,6 +2051,10 @@ object frmMain: TfrmMain
       Caption = 'Inject Forms into master...'
       OnClick = mniNavRenumberFormIDsFromClick
     end
+    object mniNavMergeIntoMaster: TMenuItem
+      Caption = 'Merge into master...'
+      OnClick = mniNavMergeIntoMasterClick
+    end
     object N19: TMenuItem
       Caption = '-'
     end

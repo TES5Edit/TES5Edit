@@ -323,6 +323,7 @@ type
     mniNavCompactFormIDs: TMenuItem;
     mniNavCompactFormIDsMedium: TMenuItem;
     mniNavRenumberFormIDsInject: TMenuItem;
+    mniNavMergeIntoMaster: TMenuItem;
     tmrGenerator: TTimer;
     mniNavLocalizationSwitch: TMenuItem;
     mniNavLocalization: TMenuItem;
@@ -653,6 +654,7 @@ type
     procedure mniNavTestClick(Sender: TObject);
     procedure mniNavCopyIdleClick(Sender: TObject);
     procedure mniNavRenumberFormIDsFromClick(Sender: TObject);
+    procedure mniNavMergeIntoMasterClick(Sender: TObject);
     procedure tmrGeneratorTimer(Sender: TObject);
     procedure mmoMessagesDblClick(Sender: TObject);
     procedure mniMainLocalizationEditorClick(Sender: TObject);
@@ -783,6 +785,7 @@ type
     PendingMainRecords: TDynMainRecords;
   protected
     OverrideViewFocusedNode: PVirtualNode;
+    function MergeIntoMasterSource(out aMasters: TArray<IwbFile>): IwbFile;
     function GetViewFocusedNode: PVirtualNode;
     procedure SetViewFocusedNode(aNode: PVirtualNode);
     property vstViewFocusedNode: PVirtualNode
@@ -3508,6 +3511,98 @@ begin
   PostResetActiveTree;
   if (Length(Elements) > 1) or (Elements[0].ElementType <> etMainRecord) then
     vstNav.Invalidate;
+end;
+
+function TfrmMain.MergeIntoMasterSource(out aMasters: TArray<IwbFile>): IwbFile;
+var
+  lNodes : TNodeArray;
+  lData  : PNavNodeData;
+  lFile  : IwbFile;
+begin
+  Result := nil;
+  aMasters := nil;
+  if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode or not xeContext.GameDefObj.IsMorrowind then
+    Exit;
+  if vstNav.SelectedCount <> 1 then
+    Exit;
+  lNodes := vstNav.GetSortedSelection(True);
+  if Length(lNodes) <> 1 then
+    Exit;
+  lData := vstNav.GetNodeData(lNodes[0]);
+  if not Assigned(lData) or not Supports(lData.Element, IwbFile, lFile) or not lFile.IsEditable then
+    Exit;
+  for var i := 0 to Pred(lFile.MasterCount[True]) do begin
+    var lMaster := lFile.Masters[i, True];
+    if lMaster.IsEditable then
+      aMasters := aMasters + [lMaster];
+  end;
+  if Length(aMasters) > 0 then
+    Result := lFile;
+end;
+
+procedure TfrmMain.mniNavMergeIntoMasterClick(Sender: TObject);
+var
+  lSource  : IwbFile;
+  lTarget  : IwbFile;
+  lMasters : TArray<IwbFile>;
+  lModules : TwbModuleInfos;
+begin
+  lSource := MergeIntoMasterSource(lMasters);
+  if not Assigned(lSource) then
+    Exit;
+
+  if lblFilterHint.Visible then begin
+    ShowMessage('Please ensure the treeview is not fossilized (remove the filter) before using this function.');
+    Exit;
+  end;
+
+  lModules := nil;
+  for var lInfo in xeContext.ModuleList.ModulesByLoadOrder(False).FilteredByFlag(mfValid).FilteredByFlag(mfHasFile) do
+    for var lMaster in lMasters do
+      if lInfo = PwbModuleInfo(lMaster.ModuleInfo) then
+        lModules := lModules + [lInfo];
+  lModules.ExcludeAll(mfTagged);
+  if Length(lModules) = 0 then begin
+    ShowMessage('None of the masters of "' + lSource.FileName + '" can be edited, so it can not be merged into one.');
+    Exit;
+  end;
+
+  if not EditWarn then
+    Exit;
+
+  with TfrmModuleSelect.Create(Self) do try
+    AllModules := lModules;
+    SelectFlag := mfTagged;
+    FilterFlag := mfHasFile;
+    MinSelect := 1;
+    MaxSelect := 1;
+    AllowCancel;
+    Caption := 'Please select the master you want to merge "' + lSource.FileName + '" into...';
+    if ShowModal <> mrOk then
+      Exit;
+    lTarget := SelectedModules[0]._File;
+  finally
+    Free;
+  end;
+
+  try
+    try
+      var lResult := lSource.MergeIntoMaster(lTarget);
+      AddMessage(Format('Merged %d records of "%s" into "%s"', [Length(lResult.Copied), lSource.FileName, lTarget.FileName]));
+    except
+      on E: EAbort do
+        raise Exception.Create(E.Message);
+    end;
+  finally
+    var lSourceNode := FindNodeForElement(lSource);
+    if Assigned(lSourceNode) then
+      vstNav.IterateSubtree(lSourceNode, ClearConflict, nil);
+    var lTargetNode := FindNodeForElement(lTarget);
+    if Assigned(lTargetNode) then
+      vstNav.IterateSubtree(lTargetNode, ClearConflict, nil);
+    PostResetActiveTree;
+    vstNav.Invalidate;
+  end;
 end;
 
 procedure TfrmMain.mniNavCreateMergedPatchClick(Sender: TObject);
@@ -14078,6 +14173,9 @@ begin
     mniNavRenumberFormIDsFrom.Visible and
     Supports(Element, IwbFile, _File) and
     (_File.MasterCount[True] > 0);
+
+  var lMergeMasters: TArray<IwbFile>;
+  mniNavMergeIntoMaster.Visible := Assigned(MergeIntoMasterSource(lMergeMasters));
 
   mniNavChangeReferencingRecords.Visible :=
     not xeContext.Settings.TranslationMode and

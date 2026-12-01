@@ -8378,24 +8378,49 @@ begin
     TestHost.TestMergeLines.Add('inject' + #9 + 'own records before ' + IntToStr(lBefore) + ', after ' + IntToStr(OwnRecords(lSource)));
     vstNav.ClearSelection;
     lGroups := 0;
-    for var i := 0 to Pred(lSource.ElementCount) do
-      if Supports(lSource.Elements[i], IwbGroupRecord) then begin
-        lNode := FindNodeForElement(lSource.Elements[i]);
-        if not Assigned(lNode) then
-          raise Exception.Create('no nav node for ' + lSource.Elements[i].Name);
-        vstNav.Selected[lNode] := True;
-        if lGroups = 0 then
-          vstNav.FocusedNode := lNode;
-        Inc(lGroups);
-        TestHost.TestMergeLines.Add('selected' + #9 + lSource.Elements[i].Name);
-      end;
-    if lGroups > 0 then
-      mniNavCopyIntoClick(mniNavDeepCopyAsOverrideWithOverwriting)
-    else
-      TestHost.TestMergeLines.Add('copy' + #9 + 'no top level group in ' + lSource.FileName + ', nothing to copy');
-    TestHost.TestMergeAnswer.Enabled := False;
-    if TestHost.TestMergeNotOffered then
-      raise Exception.Create(lTarget.FileName + ' was not offered by the copy''s module picker');
+    if xeContext.GameDefObj.IsMorrowind then begin
+      for var i := 0 to Pred(lSource.ElementCount) do
+        if Supports(lSource.Elements[i], IwbGroupRecord) then begin
+          Inc(lGroups);
+          TestHost.TestMergeLines.Add('selected' + #9 + lSource.Elements[i].Name);
+        end;
+      if lGroups = 0 then
+        TestHost.TestMergeLines.Add('copy' + #9 + 'no top level group in ' + lSource.FileName + ', nothing to copy');
+      lNode := FindNodeForElement(lSource);
+      if not Assigned(lNode) then
+        raise Exception.Create('no nav node for ' + lSource.FileName);
+      vstNav.Selected[lNode] := True;
+      vstNav.FocusedNode := lNode;
+      pmuNavPopup(nil);
+      if not mniNavMergeIntoMaster.Visible then
+        raise Exception.Create('Merge into master is not offered on ' + lSource.FileName);
+      for var lInfo in xeContext.ModuleList.ModulesByLoadOrder(False) do
+        Include(lInfo.miFlags, mfTagged);
+      TestHost.TestMergeLines.Add('stale' + #9 + 'every module tagged before the command');
+      mniNavMergeIntoMaster.Click;
+      TestHost.TestMergeAnswer.Enabled := False;
+      if TestHost.TestMergeNotOffered then
+        raise Exception.Create(lTarget.FileName + ' was not offered by the merge''s module picker');
+    end else begin
+      for var i := 0 to Pred(lSource.ElementCount) do
+        if Supports(lSource.Elements[i], IwbGroupRecord) then begin
+          lNode := FindNodeForElement(lSource.Elements[i]);
+          if not Assigned(lNode) then
+            raise Exception.Create('no nav node for ' + lSource.Elements[i].Name);
+          vstNav.Selected[lNode] := True;
+          if lGroups = 0 then
+            vstNav.FocusedNode := lNode;
+          Inc(lGroups);
+          TestHost.TestMergeLines.Add('selected' + #9 + lSource.Elements[i].Name);
+        end;
+      if lGroups > 0 then
+        mniNavCopyIntoClick(mniNavDeepCopyAsOverrideWithOverwriting)
+      else
+        TestHost.TestMergeLines.Add('copy' + #9 + 'no top level group in ' + lSource.FileName + ', nothing to copy');
+      TestHost.TestMergeAnswer.Enabled := False;
+      if TestHost.TestMergeNotOffered then
+        raise Exception.Create(lTarget.FileName + ' was not offered by the copy''s module picker');
+    end;
 
     TestHost.TestMergeLines.Add('target' + #9 + lTarget.FileName + #9 + 'records ' + IntToStr(lTarget.RecordCount) + #9 +
       'masters ' + IntToStr(lTarget.MasterCount[True]));
@@ -8465,9 +8490,20 @@ begin
   lResult := mrNone;
   if lForm is TfrmModuleSelect then begin
     var lOffered := False;
-    for var lInfo in TfrmModuleSelect(lForm).AllModules do
+    var lNames := '';
+    for var lInfo in TfrmModuleSelect(lForm).AllModules do begin
       if lInfo = PwbModuleInfo(TestHost.TestMergeTarget.ModuleInfo) then
         lOffered := True;
+      lNames := lNames + IfThen(lNames = '', '', ',') + lInfo.miName;
+    end;
+    if xeContext.GameDefObj.IsMorrowind then begin
+      TestHost.TestMergeLines.Add('offered' + #9 + lNames);
+      var lChecked := '';
+      for var lInfo in TfrmModuleSelect(lForm).AllModules do
+        if TfrmModuleSelect(lForm).SelectFlag in lInfo.miFlags then
+          lChecked := lChecked + IfThen(lChecked = '', '', ',') + lInfo.miName;
+      TestHost.TestMergeLines.Add('prechecked' + #9 + lChecked);
+    end;
     if lOffered then begin
       Include(PwbModuleInfo(TestHost.TestMergeTarget.ModuleInfo).miFlags, mfTagged);
       lResult := mrOk;
@@ -9344,7 +9380,8 @@ begin
     vstNav.Expanded[lNode] := True;
     pmuNavPopup(nil);
     lLines.Add('menu' + #9 + 'renumber ' + BoolToStr(mniNavRenumberFormIDsFrom.Visible, True) + #9 +
-      'compact ' + BoolToStr(mniNavCompactFormIDs.Visible, True) + #9 + 'inject ' + BoolToStr(mniNavRenumberFormIDsInject.Visible, True));
+      'compact ' + BoolToStr(mniNavCompactFormIDs.Visible, True) + #9 + 'inject ' + BoolToStr(mniNavRenumberFormIDsInject.Visible, True) +
+      IfThen(mniNavMergeIntoMaster.Visible, #9 + 'merge True', ''));
     if xeContext.GameDefObj.IsLightSupported then
       lLines.Add('compactitems' + #9 + StripHotkey(mniNavCompactFormIDs.Caption) + ' ' + BoolToStr(mniNavCompactFormIDs.Visible, True) + #9 +
         StripHotkey(mniNavCompactFormIDsMedium.Caption) + ' ' + BoolToStr(mniNavCompactFormIDsMedium.Visible, True));
