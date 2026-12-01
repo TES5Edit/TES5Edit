@@ -13253,6 +13253,8 @@ var
   lWritten   : TList<TwbRecordStreamEntry>;
   lCount     : Cardinal;
   lPlaced    : Cardinal;
+  lOwner     : Cardinal;
+  lMasters   : Cardinal;
 
   procedure Add(const aRecord: IwbMainRecord; var aList: TArray<TwbStreamOrder>);
   var
@@ -13291,11 +13293,75 @@ var
       end));
   end;
 
+  function DeltaOwner: Cardinal;
+  var
+    lMasterFiles : IwbContainerElementRef;
+    lMaster      : IwbContainer;
+  begin
+    Result := 0;
+    if not (fsIsDeltaPatch in flStates) or not Assigned(flCompareToFile) then
+      Exit;
+    if Supports(GetHeader.ElementByName['Master Files'], IwbContainerElementRef, lMasterFiles) then begin
+      lMasters := lMasterFiles.ElementCount;
+      for var j := 0 to Pred(lMasterFiles.ElementCount) do
+        if Supports(lMasterFiles[j], IwbContainer, lMaster) and Assigned(lMaster.RecordBySignature['MAST']) and
+           SameText(lMaster.RecordBySignature['MAST'].EditValue, flCompareToFile.FileName) then begin
+          if j >= 255 then
+            raise Exception.CreateFmt('"%s" can not write its references: "%s" is its master %d, past the 255 a reference can name', [GetFileName, flCompareToFile.FileName, Succ(j)]);
+          Exit(Succ(j));
+        end;
+    end;
+    raise Exception.CreateFmt('"%s" can not write its references: "%s" is not one of its masters', [GetFileName, flCompareToFile.FileName]);
+  end;
+
+  function OwnNumber(aNumber: Cardinal): Cardinal;
+  begin
+    Result := aNumber;
+    if lOwner = 0 then
+      Exit;
+    if (aNumber shr 24 = lOwner) or (aNumber shr 24 > lMasters) then
+      raise Exception.CreateFmt('"%s" can not write reference %s: its owner byte %d is past the masters it was stored with', [GetFileName, IntToHex(aNumber, 8), aNumber shr 24]);
+    if aNumber shr 24 = 0 then
+      Result := aNumber or (lOwner shl 24);
+  end;
+
+  function OwnMarker(const aMarker: TBytes): TBytes;
+  begin
+    Result := aMarker;
+    if (lOwner = 0) or (Length(aMarker) < 12) or (PwbSignature(@aMarker[0])^ <> 'MVRF') or (PCardinal(@aMarker[4])^ <> SizeOf(Cardinal)) then
+      Exit;
+    Result := Copy(aMarker);
+    PCardinal(@Result[8])^ := OwnNumber(PCardinal(@aMarker[8])^);
+  end;
+
+  procedure OwnFRMR(aAt: Int64);
+  var
+    lHead  : array[0..7] of Byte;
+    lValue : Cardinal;
+  begin
+    var lEnd := aStream.Position;
+    var lPos := aAt;
+    while lPos + 8 <= lEnd do begin
+      aStream.Position := lPos;
+      aStream.ReadBuffer(lHead, SizeOf(lHead));
+      if (PwbSignature(@lHead[0])^ = 'FRMR') and (PCardinal(@lHead[4])^ = SizeOf(Cardinal)) and (lPos + 12 <= lEnd) then begin
+        aStream.ReadBuffer(lValue, SizeOf(lValue));
+        lValue := OwnNumber(lValue);
+        aStream.Position := lPos + 8;
+        aStream.WriteBuffer(lValue, SizeOf(lValue));
+        Break;
+      end;
+      lPos := lPos + 8 + PCardinal(@lHead[4])^;
+    end;
+    aStream.Position := lEnd;
+  end;
+
   procedure WriteMarker(const aMarker: TBytes);
   var
     lEntry : TwbRecordStreamEntry;
   begin
-    aStream.WriteBuffer(aMarker[0], Length(aMarker));
+    var lBytes := OwnMarker(aMarker);
+    aStream.WriteBuffer(lBytes[0], Length(lBytes));
     lEntry.rseRecord := nil;
     lEntry.rseMarker := aMarker;
     lWritten.Add(lEntry);
@@ -13305,7 +13371,10 @@ var
   var
     lEntry : TwbRecordStreamEntry;
   begin
+    var lAt := aStream.Position;
     aRecord.WriteToStream(aStream, aResetModified);
+    if (lOwner <> 0) and (aRecord.Signature = 'REFR') then
+      OwnFRMR(lAt);
     lEntry.rseRecord := aRecord;
     lEntry.rseMarker := nil;
     lWritten.Add(lEntry);
@@ -13378,6 +13447,30 @@ var
     aStream.Position := lEnd;
   end;
 
+  procedure CheckOwners(const aContainer: IwbContainer);
+  var
+    lRecord : IwbMainRecord;
+    lGroup  : IwbGroupRecord;
+    lMarker : TBytes;
+  begin
+    for var i := 0 to Pred(aContainer.ElementCount) do
+      if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
+        if lRecord.Signature <> 'REFR' then
+          Continue;
+        var lFRMR := lRecord.RecordBySignature['FRMR'];
+        if Assigned(lFRMR) then begin
+          var lNumber: Cardinal := lFRMR.NativeValue;
+          OwnNumber(lNumber);
+        end;
+        if Assigned(lRecord.RecordBySignature['CNDT']) then begin
+          if not lMovedRef.TryGetValue(Pointer(lRecord), lMarker) then
+            lMarker := MovedMarker(lRecord);
+          OwnMarker(lMarker);
+        end;
+      end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) then
+        CheckOwners(lGroup);
+  end;
+
   function ReferencesIn(const aContainer: IwbContainer): Cardinal;
   var
     lRecord : IwbMainRecord;
@@ -13401,6 +13494,8 @@ var
   lPending  : TBytes;
 begin
   DoInit(True);
+  lOwner := 0;
+  lMasters := 0;
   lPositions := nil;
   lCellNAM0 := nil;
   lMovedRef := nil;
@@ -13432,6 +13527,9 @@ begin
 
     if Length(cntElements) < 1 then
       Exit;
+    lOwner := DeltaOwner;
+    if lOwner <> 0 then
+      CheckOwners(Self);
     cntElements[0].WriteToStream(aStream, aResetModified);
     lCount := 0;
     lPlaced := 0;
