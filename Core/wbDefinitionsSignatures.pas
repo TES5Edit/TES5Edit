@@ -1692,6 +1692,7 @@ const
   XDTF : TwbSignature = 'XDTF'; { New To Starfield }
   XDTS : TwbSignature = 'XDTS'; { New To Starfield }
   XEED : TwbSignature = 'XEED'; { New To Starfield }
+  XEKD : TwbSignature = 'XEKD';
   XEMI : TwbSignature = 'XEMI';
   XEMP : TwbSignature = 'XEMP'; { New To Starfield }
   XESP : TwbSignature = 'XESP';

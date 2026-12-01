@@ -1567,7 +1567,8 @@ begin
       wbRStruct('Master File', [
         wbStringForward(MAST, 'Filename').SetRequired,
         wbUnused(DATA, 8).SetRequired
-      ])).IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowMasterFilesEdit)
+      ])).IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowMasterFilesEdit),
+    wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly)
   ], cpNormal, True);
 
   RegisterRefRecordDef(ACHR, 'Placed NPC',

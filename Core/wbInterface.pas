@@ -1683,7 +1683,9 @@ type
     fsIsOfficial,
     fsCompareToHasSameMasters,
     fsAddToMap,
-    fsMastersUpdating
+    fsMastersUpdating,
+    fsHasDeletionList,
+    fsDeletionListDamaged
   );
 
   TwbFileStates = set of TwbFileState;
@@ -2086,6 +2088,7 @@ type
     procedure SetSaveTables(const aValue: IwbSaveTables);
 
     procedure RemoveIdenticalDeltaFast;
+    procedure ClassifyDeletions(const aRemovals: TDynElements);
 
     function AddCopy(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     procedure AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);
@@ -2474,6 +2477,9 @@ type
     function GetIsDeleted: Boolean;
     procedure SetIsDeleted(aValue: Boolean);
     function GetIsMarkedDeleted: Boolean;
+    function GetIsDeletionKept: Boolean;
+    procedure SetIsDeletionKept(aValue: Boolean);
+    function GetIsRemoval: Boolean;
     function GetIsPartialForm: Boolean;
     procedure SetIsPartialForm(aValue: Boolean);
     function GetCanBePartial: Boolean;
@@ -2636,6 +2642,11 @@ type
       write SetIsDeleted;
     property IsMarkedDeleted: Boolean
       read GetIsMarkedDeleted;
+    property IsDeletionKept: Boolean
+      read GetIsDeletionKept
+      write SetIsDeletionKept;
+    property IsRemoval: Boolean
+      read GetIsRemoval;
     property IsPartialForm: Boolean
       read GetIsPartialForm
       write SetIsPartialForm;
@@ -28135,7 +28146,7 @@ begin
   end else
     Result := coCopy;
 
-  if (Result = coCopy) and Supports(aSource, IwbMainRecord, lMainRecord) and lMainRecord.IsDeleted then
+  if (Result = coCopy) and Supports(aSource, IwbMainRecord, lMainRecord) and lMainRecord.IsDeleted and not lMainRecord.IsDeletionKept then
     if aConfirmRemove(aTarget, aSource) then
       Result := coDelete;
 

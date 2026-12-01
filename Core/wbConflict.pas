@@ -1774,6 +1774,99 @@ var
   lFiles        : TwbFiles;
   lParented     : TwbByteSet;
   lCounts       : TwbDeltaPatchCounts;
+  lByFormID     : Boolean;
+  lHeld         : THashSet<Cardinal>;
+  lOwners       : THashSet<Cardinal>;
+  lMarked       : THashSet<Cardinal>;
+  lToRemove     : TList<IwbMainRecord>;
+  lRemovals     : TDynElements;
+
+  procedure Capture(const aContainer: IwbContainer);
+  var
+    lRecord : IwbMainRecord;
+    lGroup  : IwbGroupRecord;
+  begin
+    for var i := 0 to Pred(aContainer.ElementCount) do begin
+      wbTick;
+      if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
+        if lRecord.Signature <> lContext.GameDefObj.HeaderSignature then
+          lHeld.Add(lRecord.LoadOrderFormID.ToCardinal);
+      end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) then begin
+        if (lGroup.GroupType in [1, 6..10]) and (lGroup.ElementCount > 0) then
+          lOwners.Add(aNew.FileFormIDtoLoadOrderFormID(TwbFormID.FromCardinal(lGroup.GroupLabel), True).ToCardinal);
+        Capture(lGroup as IwbContainer);
+      end;
+    end;
+  end;
+
+  procedure FindRemovals(const aContainer: IwbContainer);
+  var
+    lRecord : IwbMainRecord;
+    lGroup  : IwbGroupRecord;
+  begin
+    for var i := 0 to Pred(aContainer.ElementCount) do begin
+      wbTick;
+      if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
+        var lIdentity := lRecord.LoadOrderFormID.ToCardinal;
+        if (lRecord.Signature <> lContext.GameDefObj.HeaderSignature) and not lHeld.Contains(lIdentity) and
+           not lOwners.Contains(lIdentity) then
+          lToRemove.Add(lRecord);
+      end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) then
+        FindRemovals(lGroup as IwbContainer);
+    end;
+  end;
+
+  procedure AddRemovalMasters;
+  var
+    lOwner : IwbMainRecord;
+    lGroup : IwbGroupRecord;
+  begin
+    var lMasters := TwbFilesSet.Create;
+    var lNames := TStringList.Create;
+    try
+      for var lRemoval in lToRemove do begin
+        var lElement: IwbElement := lRemoval;
+        while Assigned(lElement) do begin
+          lOwner := nil;
+          if not Supports(lElement, IwbMainRecord, lOwner) and Supports(lElement, IwbGroupRecord, lGroup) then
+            lOwner := lGroup.ChildrenOf;
+          if Assigned(lOwner) then begin
+            var lMaster := lOwner.ReferenceFile;
+            if Assigned(lMaster) and not lMaster.Equals(aOld) and not (fsIsHardcoded in lMaster.FileStates) then
+              lMasters.Add(lMaster);
+          end;
+          lElement := lElement.Container;
+        end;
+      end;
+      var lFiles: TwbFiles := lMasters.ToArray;
+      lFiles.SortByLoadOrder;
+      for var lFile in lFiles do
+        lNames.Add(lFile.FileName);
+      if lNames.Count > 0 then
+        aNew.AddMastersIfMissing(lNames);
+    finally
+      lNames.Free;
+      lMasters.Free;
+    end;
+  end;
+
+  procedure AddRemovals;
+  var
+    lCopy : IwbMainRecord;
+  begin
+    AddRemovalMasters;
+    SetLength(lRemovals, lToRemove.Count);
+    for var i := 0 to Pred(lToRemove.Count) do begin
+      var lRecord := lToRemove[i];
+      lCopy := nil;
+      if Assigned(aNew.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False]) or not Supports(aNew.AddCopy(lRecord, [], wbNoCopyRules), IwbMainRecord, lCopy) then
+        raise Exception.CreateFmt('Delta patch: the removal of %s can not be added to %s', [lRecord.Name, aNew.FileName]);
+      lCopy.IsDeleted := True;
+      lMarked.Add(lRecord.LoadOrderFormID.ToCardinal);
+      lRemovals[i] := lCopy;
+      Inc(lCounts.Copied);
+    end;
+  end;
 
   procedure CopyDeleted(aNode: TwbCleanNode);
   var
@@ -1796,13 +1889,17 @@ var
   end;
 
   procedure RemoveIdentical(aNode: TwbCleanNode);
+  var
+    lRecord : IwbMainRecord;
   begin
     for var i := High(aNode.cnChildren) downto Low(aNode.cnChildren) do
       if not aNode.cnChildren[i].cnGone then
         RemoveIdentical(aNode.cnChildren[i]);
     wbTick;
     Inc(lCounts.Processed);
-    var lIsRec := Supports(aNode.cnElement, IwbMainRecord);
+    var lIsRec := Supports(aNode.cnElement, IwbMainRecord, lRecord);
+    if lByFormID and lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
+      Exit;
     var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
     if lAction <> qcKeep then begin
       Inc(lCounts.Candidates);
@@ -1832,12 +1929,25 @@ begin
     raise Exception.Create('Delta patch: ' + aNew.FileName + ' is not editable');
   if lContext.Settings.TranslationMode then
     raise Exception.Create('Delta patch: not available in translation mode');
+  if fsHasDeletionList in aNew.FileStates then
+    raise Exception.Create('Delta patch: ' + aNew.FileName + ' is a delta patch itself');
 
   lFiles := lContext.Files;
   lParented := wbParentedGroupTypes(lContext);
 
-  lView := TwbConflictView.Create(lContext);
+  lByFormID := gcFormIDInRecordHeader in lContext.GameDefObj.Capabilities;
+  lRemovals := nil;
+  lHeld := nil;
+  lOwners := nil;
+  lMarked := nil;
+  lToRemove := nil;
+  lView := nil;
   try
+    lHeld := THashSet<Cardinal>.Create;
+    lOwners := THashSet<Cardinal>.Create;
+    lMarked := THashSet<Cardinal>.Create;
+    lToRemove := TList<IwbMainRecord>.Create;
+    lView := TwbConflictView.Create(lContext);
     if Assigned(aTemplate) then begin
       lView.AlignArrayElements := aTemplate.AlignArrayElements;
       lView.AlignArrayLimit := aTemplate.AlignArrayLimit;
@@ -1846,12 +1956,18 @@ begin
       if not lFile.Equals(aOld) and not lFile.Equals(aNew) then
         lView.Hidden.Hide(lFile);
 
-    lTree := TwbCleanNode.Create(aOld, aOld, lParented);
-    try
-      lTree.Judge(lView, lFiles, True, aOnMessage);
-      CopyDeleted(lTree);
-    finally
-      lTree.Free;
+    if lByFormID then begin
+      Capture(aNew);
+      FindRemovals(aOld);
+      AddRemovals;
+    end else begin
+      lTree := TwbCleanNode.Create(aOld, aOld, lParented);
+      try
+        lTree.Judge(lView, lFiles, True, aOnMessage);
+        CopyDeleted(lTree);
+      finally
+        lTree.Free;
+      end;
     end;
 
     aNew.RemoveIdenticalDeltaFast;
@@ -1865,8 +1981,15 @@ begin
     finally
       lTree.Free;
     end;
+
+    if lByFormID then
+      aNew.ClassifyDeletions(lRemovals);
   finally
     lView.Free;
+    lToRemove.Free;
+    lMarked.Free;
+    lOwners.Free;
+    lHeld.Free;
   end;
   Result := lCounts;
 end;

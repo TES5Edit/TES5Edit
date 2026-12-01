@@ -8063,7 +8063,8 @@ begin
     ).SetDontShow(wbTES4ONAMDontShow)
      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
      .IncludeFlag(dfExcludeFromBuildRef),
-    wbByteArray(SCRN, 'Screenshot')
+    wbByteArray(SCRN, 'Screenshot'),
+    wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly)
   ], cpNormal, True).SetUnordered;
 
   RegisterRecordDef(PLYR, 'Player Reference', [
