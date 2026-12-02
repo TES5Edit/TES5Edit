@@ -1692,6 +1692,7 @@ begin
       {3} 'User Created/Edited'
       ])).SetDefaultNativeValue(8)
          .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+    wbDeleted,
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(VNML, 'Vertex Normals'),
       wbArray(VNML, 'Vertex Normals',
@@ -1765,8 +1766,7 @@ begin
       16).SetSummaryName('Rows')
          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
          .IncludeFlag(dfNoMove)
-         .IncludeFlag(dfLandTextureIndices)),
-    wbDeleted
+         .IncludeFlag(dfLandTextureIndices))
   ]).SetFormIDBase($D0)
     .SetFormIDNameBase($B0)
     .SetGridFormIDBase(wbLandGridFormIDBase)

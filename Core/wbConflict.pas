@@ -1760,6 +1760,8 @@ var
   lGone         : THashSet<Cardinal>;
   lOwners       : THashSet<Cardinal>;
   lMarked       : THashSet<Cardinal>;
+  lTextures     : THashSet<Cardinal>;
+  lPostponed    : TList<TwbCleanNode>;
   lToRemove     : TList<IwbMainRecord>;
   lRemovals     : TDynElements;
 
@@ -1895,8 +1897,12 @@ var
       if not aNode.cnChildren[i].cnGone then
         RemoveIdentical(aNode.cnChildren[i]);
     wbTick;
-    Inc(lCounts.Processed);
     var lIsRec := Supports(aNode.cnElement, IwbMainRecord, lRecord);
+    if lIsRec and Assigned(lPostponed) and lTextures.Contains(lRecord.LoadOrderFormID.ToCardinal) then begin
+      lPostponed.Add(aNode);
+      Exit;
+    end;
+    Inc(lCounts.Processed);
     if lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
       Exit;
     var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
@@ -1942,6 +1948,8 @@ begin
   lGone := nil;
   lOwners := nil;
   lMarked := nil;
+  lTextures := nil;
+  lPostponed := nil;
   lToRemove := nil;
   lView := nil;
   try
@@ -1949,6 +1957,8 @@ begin
     lGone := THashSet<Cardinal>.Create;
     lOwners := THashSet<Cardinal>.Create;
     lMarked := THashSet<Cardinal>.Create;
+    lTextures := THashSet<Cardinal>.Create;
+    lPostponed := TList<TwbCleanNode>.Create;
     lToRemove := TList<IwbMainRecord>.Create;
     lView := TwbConflictView.Create(lContext);
     if Assigned(aTemplate) then begin
@@ -1968,9 +1978,27 @@ begin
     lTree := TwbCleanNode.Create(aNew, aNew, lParented);
     try
       lTree.Judge(lView, lFiles, aOnMessage);
+      if not lByFormID then begin
+        for var lTexture in aNew.LandTextures(False) do
+          lTextures.Add((lTexture as IwbMainRecord).LoadOrderFormID.ToCardinal);
+        for var lLand in aNew.LandsReadingDifferently do
+          lMarked.Add((lLand as IwbMainRecord).LoadOrderFormID.ToCardinal);
+      end;
       for var i := High(lTree.cnChildren) downto Low(lTree.cnChildren) do
         if not lTree.cnChildren[i].cnGone then
           RemoveIdentical(lTree.cnChildren[i]);
+      if lPostponed.Count > 0 then begin
+        lTextures.Clear;
+        for var lTexture in aNew.LandTextures(True) do
+          lTextures.Add((lTexture as IwbMainRecord).LoadOrderFormID.ToCardinal);
+        var lNodes := lPostponed.ToArray;
+        FreeAndNil(lPostponed);
+        for var lNode in lNodes do
+          if not lTextures.Contains((lNode.cnElement as IwbMainRecord).LoadOrderFormID.ToCardinal) then
+            RemoveIdentical(lNode)
+          else
+            Inc(lCounts.Processed);
+      end;
     finally
       lTree.Free;
     end;
@@ -1979,6 +2007,8 @@ begin
   finally
     lView.Free;
     lToRemove.Free;
+    lPostponed.Free;
+    lTextures.Free;
     lMarked.Free;
     lOwners.Free;
     lGone.Free;

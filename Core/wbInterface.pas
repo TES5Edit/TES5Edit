@@ -2089,6 +2089,8 @@ type
 
     procedure RemoveIdenticalDeltaFast;
     procedure ClassifyDeletions(const aRemovals: TDynElements);
+    function LandTextures(aInUseOnly: Boolean): TDynElements;
+    function LandsReadingDifferently: TDynElements;
 
     function AddCopy(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     procedure AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);

@@ -973,6 +973,7 @@ type
     function GetGroupBySignature(const aSignature: TwbSignature): IwbGroupRecord;
     function PaletteNameAt(aIndex: Int64; out aName: string): Boolean;
     function LandTexturesRefusal(const aSource: IwbElement): string;
+    function LandCopyRefusal(const aItem: IwbElement; aFlags: TwbCopyFlags): string;
     function HasGroup(const aSignature: TwbSignature): Boolean;
     function GetFileStates: TwbFileStates; inline;
     function GetCRC32: TwbCRC32;
@@ -1067,6 +1068,10 @@ type
     function GetCompareToFile: IwbFile;
     procedure RemoveIdenticalDeltaFast;
     procedure ClassifyDeletions(const aRemovals: TDynElements);
+    function LandTextures(aInUseOnly: Boolean): TDynElements;
+    function LandsReadingDifferently: TDynElements;
+    function LandTexturesOf(const aRecord: IwbMainRecord): TArray<Word>;
+    function MergedPaletteRefusal(aSource: TwbFile; const aUnits: TDynElements; aRevised: Boolean): string;
     function PlacedInStream(const aRecords: TArray<IwbMainRecord>): Integer;
 
     function AddCopy(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
@@ -1473,6 +1478,7 @@ type
     function GetIsNotReachable: Boolean; override; final;
     function GetIsReachable: Boolean; override; final;
     function GetCountedRecordCount: Cardinal; override; final;
+    function IsCopiedIntoCell(aAsNew: Boolean): Boolean;
     function IsEmbeddedReference: Boolean;
     function DefiningFile: IwbFile;
     procedure AssignReference(const aSource: IwbElement; const aKey: TwbFormID);
@@ -1606,6 +1612,8 @@ type
     function IsIdentityBlocked: Boolean;
     procedure TakeCopyIdentity(const aSource: IwbMainRecord; const aRules: TwbCopyRules);
     function IndexInFile: Int64;
+    function HoldsLandTextures: Boolean;
+    function IsIndexedInFile: Boolean;
     procedure TakeIndexInFile(aHeld: Int64);
     function IsExteriorAtKey(const aKey: TwbFormID): Boolean;
     function CheckContents: string;
@@ -4635,10 +4643,38 @@ begin
     var lRefusal := CopyRefusal(aSource, cfAsNew in aFlags, cfDeepCopy in aFlags, aRules);
     if (lRefusal = '') and not ((cfAsNew in aFlags) and Supports(aSource, IwbMainRecord)) then
       lRefusal := ReferenceMasterRefusal(aSource);
+    if lRefusal = '' then
+      lRefusal := LandCopyRefusal(aSource, aFlags);
     if lRefusal <> '' then
       raise Exception.Create(lRefusal);
   end;
   Result := AddCopyAlongPath(aSource, aFlags, aRules);
+end;
+
+function TwbFile.LandCopyRefusal(const aItem: IwbElement; aFlags: TwbCopyFlags): string;
+begin
+  Result := '';
+  var lRecord := aItem.ContainingMainRecord;
+  if not Assigned(lRecord) or not (lRecord as TObject as TwbMainRecord).HoldsLandTextures then
+    Exit;
+  var lWhole := aItem.Equals(lRecord);
+  if not lWhole then begin
+    if Assigned(GetContainedRecordByLoadOrderFormID(lRecord.LoadOrderFormID, False)) then
+      Exit;
+    lRecord := lRecord.HighestOverrideVisibleForFile[Self];
+  end;
+  if lRecord.IsDeleted and not lRecord.IsDeletionKept then
+    Exit;
+  if lWhole and not (cfDeepCopy in aFlags) and (fsIsDeltaPatch in flStates) and Assigned(flCompareToFile) and lRecord._File.Equals(flCompareToFile) then
+    Exit;
+  var lDef := (lRecord as TObject as TwbMainRecord).mrDef;
+  for var i := 0 to Pred(lDef.MemberCount) do
+    if (Result = '') and (dfLandTextureIndices in lDef.Members[i].DefFlags) then
+      Result := LandTexturesRefusal(lRecord.RecordBySignature[lDef.Members[i].GetDefaultSignature]);
+  if (Result = '') and not lWhole and Assigned(aItem.Def) and (dfLandTextureIndices in aItem.Def.DefFlags) then
+    Result := LandTexturesRefusal(aItem);
+  if Result <> '' then
+    Result := Format('%s can not be copied into "%s": %s', [lRecord.Name, GetFileName, Result]);
 end;
 
 function TwbFile.ReferenceMasterRefusal(const aItem: IwbElement): string;
@@ -4812,6 +4848,9 @@ var
     end;
     if not lRecord.GetCurrentIdentity(lIdentity, lHasGrid) then
       Exit(Refused('it has no current identity'));
+    if aDeep and lRecord.HoldsLandTextures and Assigned(aDest) and (fsIsDeltaPatch in aDest.flStates) and Assigned(aDest.flCompareToFile) and
+       lSource.Equals(aDest.flCompareToFile) then
+      Exit(Refused(Format('"%s" is loaded for comparison, and a land of the module it is compared with is not copied into it', [DestName])));
     if aNew and lHasGrid and (lRecord.mrDef.GetGridFormIDBase > 0) and not (dfChildRecordOnly in lRecord.mrDef.DefFlags) then
       Exit(Refused('it is the cell at its grid, so a copy as new would be that same cell: copy it as an override'));
     var lKey := lRecord.GetFixedFormID;
@@ -4919,16 +4958,16 @@ begin
   if Result <> '' then
     Exit;
 
-  var lReference := Supports(aItem, IwbMainRecord, lRecord) and (lRecord as TObject as TwbMainRecord).IsEmbeddedReference;
+  var lCellChild := Supports(aItem, IwbMainRecord, lRecord) and (lRecord as TObject as TwbMainRecord).IsCopiedIntoCell(aAsNew);
   var lContainer := aItem.Container;
   while Assigned(lContainer) do begin
     if Supports(lContainer, IwbMainRecord, lRecord) then begin
       Result := OfParent(lRecord, False);
-      lReference := (lRecord as TObject as TwbMainRecord).IsEmbeddedReference;
+      lCellChild := (lRecord as TObject as TwbMainRecord).IsCopiedIntoCell(False);
       lContainer := lRecord.Container;
     end else begin
       if Supports(lContainer, IwbGroupRecord, lGroup) then
-        if (lGroup.GroupType in cCellChildGroups) and not lReference then
+        if (lGroup.GroupType in cCellChildGroups) and not lCellChild then
           Exit(InCellChildGroup(aItem))
         else if Assigned(lGroup.ChildrenOf) then
           Result := OfParent(lGroup.ChildrenOf, False);
@@ -5432,6 +5471,9 @@ begin
           Inc(lUnitCount);
         end;
         SetLength(lUnits, lUnitCount);
+        var lPalette := lDest.MergedPaletteRefusal(Self, lUnits, lRevised);
+        if lPalette <> '' then
+          raise Exception.Create('Merge into master: ' + lPalette);
         var lNeeded := TwbFilesSet.Create;
         try
           for var lFile in lSet do
@@ -5460,32 +5502,51 @@ begin
       Result.Groups := lUnits;
       SetLength(Result.Copied, Length(lUnits));
       var lAdded := TList<TwbRecordStreamEntry>.Create;
+      var lNewRecords: TDynMainRecords := nil;
+      SetLength(lNewRecords, Length(lUnits));
+      var lCopyOrder: TArray<Integer> := nil;
+      SetLength(lCopyOrder, Length(lUnits));
+      var lOrdered := 0;
+      for var lIndexed := True downto False do
+        for i := 0 to High(lUnits) do
+          if (lUnits[i] as TObject as TwbMainRecord).IsIndexedInFile = lIndexed then begin
+            lCopyOrder[lOrdered] := i;
+            Inc(lOrdered);
+          end;
       try
-        for i := 0 to High(lUnits) do begin
+        for var lAt := 0 to High(lCopyOrder) do begin
+          i := lCopyOrder[lAt];
           var lCopy: IwbElement := nil;
-          var lEntry := Default(TwbRecordStreamEntry);
           var lWasHeld := Assigned(lDest.GetContainedRecordByLoadOrderFormID((lUnits[i] as IwbMainRecord).LoadOrderFormID, False));
           try
             lCopy := lDest.AddCopy(lUnits[i], [cfDeepCopy, cfAllowOverwrite], wbNoCopyRules);
           except
             on E: EAbort do
               raise EAbort.CreateFmt('Merge into master: copying %s into "%s" stopped after %d of %d records and %d added masters, ' +
-                'which remain changed in memory and are not saved: %s', [lUnits[i].Name, aTarget.FileName, i, Length(lUnits),
+                'which remain changed in memory and are not saved: %s', [lUnits[i].Name, aTarget.FileName, lAt, Length(lUnits),
                 Length(Result.Masters), E.Message]);
             on E: Exception do
               raise Exception.CreateFmt('Merge into master: copying %s into "%s" failed after %d of %d records and %d added masters, ' +
-                'which remain changed in memory and are not saved: %s: %s', [lUnits[i].Name, aTarget.FileName, i, Length(lUnits),
+                'which remain changed in memory and are not saved: %s: %s', [lUnits[i].Name, aTarget.FileName, lAt, Length(lUnits),
                 Length(Result.Masters), E.ClassName, E.Message]);
           end;
           if not Assigned(lCopy) and not (lUnits[i] as IwbMainRecord).IsRemoval then
             raise Exception.CreateFmt('Merge into master: copying %s into "%s" returned no record after %d of %d records and %d ' +
-              'added masters, which remain changed in memory and are not saved', [lUnits[i].Name, aTarget.FileName, i, Length(lUnits),
+              'added masters, which remain changed in memory and are not saved', [lUnits[i].Name, aTarget.FileName, lAt, Length(lUnits),
               Length(Result.Masters)]);
           Result.Copied[i] := lCopy;
-          if not lWasHeld and Supports(lCopy, IwbMainRecord, lEntry.rseRecord) then
-            lAdded.Add(lEntry);
+          if lRevised and Assigned(lCopy) and not (lUnits[i] as IwbMainRecord).IsRemoval and ((lUnits[i] as TObject as TwbMainRecord).IndexInFile >= 0) then
+            (lCopy as TObject as TwbMainRecord).TakeIndexInFile((lUnits[i] as TObject as TwbMainRecord).IndexInFile);
+          if not lWasHeld then
+            Supports(lCopy, IwbMainRecord, lNewRecords[i]);
         end;
       finally
+        for var lNewRecord in lNewRecords do
+          if Assigned(lNewRecord) then begin
+            var lEntry := Default(TwbRecordStreamEntry);
+            lEntry.rseRecord := lNewRecord;
+            lAdded.Add(lEntry);
+          end;
         lDest.flRecordStream := lDest.flRecordStream + lAdded.ToArray;
         lAdded.Free;
         ResetGroups;
@@ -10472,40 +10533,215 @@ begin
       Dec(Result);
 end;
 
-function TwbFile.PaletteNameAt(aIndex: Int64; out aName: string): Boolean;
+function TwbFile.LandTextures(aInUseOnly: Boolean): TDynElements;
 var
   SelfRef : IwbContainerElementRef;
   lGroup  : IwbGroupRecord;
   lRecord : IwbMainRecord;
 
-  function Indexed(const aDef: IwbMainRecordDef): Boolean;
+begin
+  Result := nil;
+  SelfRef := Self;
+  DoInit(False);
+  var lUsed := THashSet<Word>.Create;
+  try
+    if aInUseOnly then
+      for lRecord in flRecords do
+        for var lValue in LandTexturesOf(lRecord) do
+          lUsed.Add(lValue);
+    for var i := 0 to Pred(GetElementCount) do
+      if Supports(GetElement(i), IwbGroupRecord, lGroup) and (lGroup.GroupType = 0) and (lGroup.ElementCount > 0) and
+         Supports(lGroup.Elements[0], IwbMainRecord, lRecord) and (lRecord as TObject as TwbMainRecord).IsIndexedInFile then
+        for var j := 0 to Pred(lGroup.ElementCount) do
+          if Supports(lGroup.Elements[j], IwbMainRecord, lRecord) then begin
+            var lIndex := (lRecord as TObject as TwbMainRecord).IndexInFile;
+            if not aInUseOnly or ((lIndex >= 0) and (lIndex < High(Word)) and lUsed.Contains(Succ(lIndex)) and
+               not lRecord.IsMarkedDeleted and not (lRecord as TObject as TwbMainRecord).GetFlags.IsIgnored) then
+              Result.Add(lRecord);
+          end;
+  finally
+    lUsed.Free;
+  end;
+end;
+
+function TwbFile.LandTexturesOf(const aRecord: IwbMainRecord): TArray<Word>;
+var
+  lData : IwbDataContainer;
+begin
+  Result := nil;
+  var lDef := (aRecord as TObject as TwbMainRecord).mrDef;
+  if not Assigned(lDef) then
+    Exit;
+  var lSeen := THashSet<Word>.Create;
+  try
+    for var k := 0 to Pred(lDef.MemberCount) do
+      if (dfLandTextureIndices in lDef.Members[k].DefFlags) and
+         Supports(aRecord.RecordBySignature[lDef.Members[k].GetDefaultSignature], IwbDataContainer, lData) then
+        for var i := 0 to Pred(lData.DataSize div SizeOf(Word)) do begin
+          var lValue := PWord(PByte(lData.DataBasePtr) + i * SizeOf(Word))^;
+          if (lValue <> 0) and lSeen.Add(lValue) then
+            Result := Result + [lValue];
+        end;
+  finally
+    lSeen.Free;
+  end;
+end;
+
+function TwbFile.LandsReadingDifferently: TDynElements;
+
+  function PaletteOf(aFile: TwbFile): TDictionary<Int64, string>;
   begin
-    Result := False;
-    if Assigned(aDef) then
-      for var k := 0 to Pred(aDef.MemberCount) do
-        if dfUniqueInFile in aDef.Members[k].DefFlags then
-          Exit(True);
+    Result := TDictionary<Int64, string>.Create;
+    for var lTexture in aFile.LandTextures(False) do begin
+      var lRecord := lTexture as IwbMainRecord;
+      if not lRecord.IsMarkedDeleted and not (lRecord as TObject as TwbMainRecord).GetFlags.IsIgnored then
+        Result.TryAdd((lRecord as TObject as TwbMainRecord).IndexInFile, lRecord.EditorID);
+    end;
   end;
 
+  function NameAt(aPalette: TDictionary<Int64, string>; aValue: Word): string;
+  begin
+    if not aPalette.TryGetValue(aValue - 1, Result) then
+      Result := '';
+  end;
+
+begin
+  Result := nil;
+  if not Assigned(flCompareToFile) then
+    Exit;
+  var lOwn := PaletteOf(Self);
+  var lOther := PaletteOf(flCompareToFile as TObject as TwbFile);
+  try
+    for var lRecord in flRecords do
+      for var lValue in LandTexturesOf(lRecord) do
+        if not SameText(NameAt(lOwn, lValue), NameAt(lOther, lValue)) then begin
+          Result.Add(lRecord);
+          Break;
+        end;
+  finally
+    lOther.Free;
+    lOwn.Free;
+  end;
+end;
+
+function TwbFile.PaletteNameAt(aIndex: Int64; out aName: string): Boolean;
 begin
   aName := '';
   if aIndex < 0 then
     Exit(False);
-  SelfRef := Self;
-  DoInit(False);
-  for var i := 0 to Pred(GetElementCount) do
-    if Supports(GetElement(i), IwbGroupRecord, lGroup) and (lGroup.GroupType = 0) and (lGroup.ElementCount > 0) and
-       Supports(lGroup.Elements[0], IwbMainRecord, lRecord) and Indexed(lRecord.GetMainRecordDef) then
-      for var j := 0 to Pred(lGroup.ElementCount) do
-        if Supports(lGroup.Elements[j], IwbMainRecord, lRecord) and not lRecord.IsMarkedDeleted and
-           not (lRecord as TObject as TwbMainRecord).GetFlags.IsIgnored then begin
-          var lIndex := (lRecord as TObject as TwbMainRecord).IndexInFile;
-          if lIndex = aIndex then begin
-            aName := lRecord.EditorID;
-            Exit(True);
-          end;
-        end;
+  for var lTexture in LandTextures(False) do begin
+    var lRecord := lTexture as IwbMainRecord;
+    if not lRecord.IsMarkedDeleted and not (lRecord as TObject as TwbMainRecord).GetFlags.IsIgnored and
+       ((lRecord as TObject as TwbMainRecord).IndexInFile = aIndex) then begin
+      aName := lRecord.EditorID;
+      Exit(True);
+    end;
+  end;
   Result := False;
+end;
+
+function TwbFile.MergedPaletteRefusal(aSource: TwbFile; const aUnits: TDynElements; aRevised: Boolean): string;
+type
+  TTexture = record
+    ttKey     : Cardinal;
+    ttIndex   : Int64;
+    ttName    : string;
+    ttLive    : Boolean;
+    ttTouched : Boolean;
+  end;
+var
+  lTextures : TArray<TTexture>;
+
+  function Holds(aIndex: Int64): Boolean;
+  begin
+    Result := False;
+    for var lTexture in lTextures do
+      if lTexture.ttIndex = aIndex then
+        Exit(True);
+  end;
+
+  function Taken(const aRecord: IwbMainRecord): TTexture;
+  begin
+    Result.ttKey := aRecord.LoadOrderFormID.ToCardinal;
+    Result.ttIndex := (aRecord as TObject as TwbMainRecord).IndexInFile;
+    Result.ttName := aRecord.EditorID;
+    Result.ttLive := not aRecord.IsMarkedDeleted and not (aRecord as TObject as TwbMainRecord).GetFlags.IsIgnored;
+    Result.ttTouched := False;
+  end;
+
+begin
+  Result := '';
+  var lLands: TArray<IwbMainRecord> := nil;
+  for var lUnit in aUnits do
+    if (lUnit as TObject as TwbMainRecord).HoldsLandTextures and not (lUnit as IwbMainRecord).IsRemoval then
+      lLands := lLands + [lUnit as IwbMainRecord];
+  var lChanged := False;
+  lTextures := nil;
+  for var lHeld in LandTextures(False) do
+    lTextures := lTextures + [Taken(lHeld as IwbMainRecord)];
+  for var lUnit in aUnits do begin
+    var lRecord := lUnit as IwbMainRecord;
+    if not (lRecord as TObject as TwbMainRecord).IsIndexedInFile then
+      Continue;
+    lChanged := True;
+    var lNew := Taken(lRecord);
+    lNew.ttTouched := True;
+    var lAt := High(lTextures);
+    while (lAt >= 0) and (lTextures[lAt].ttKey <> lNew.ttKey) do
+      Dec(lAt);
+    if lRecord.IsRemoval then begin
+      if lAt >= 0 then
+        Delete(lTextures, lAt, 1);
+      Continue;
+    end;
+    if not aRevised and (lNew.ttIndex >= 0) then
+      if (lAt >= 0) and (lTextures[lAt].ttIndex >= 0) then
+        lNew.ttIndex := lTextures[lAt].ttIndex
+      else if Holds(lNew.ttIndex) then begin
+        lNew.ttIndex := 0;
+        while Holds(lNew.ttIndex) do
+          Inc(lNew.ttIndex);
+      end;
+    if lAt >= 0 then
+      lTextures[lAt] := lNew
+    else
+      lTextures := lTextures + [lNew];
+  end;
+  if not lChanged and (Length(lLands) = 0) then
+    Exit;
+  if aRevised then
+    for var i := 0 to High(lTextures) do
+      for var j := 0 to High(lTextures) do
+        if (i <> j) and lTextures[i].ttTouched and lTextures[i].ttLive and lTextures[j].ttLive and
+           (lTextures[i].ttIndex >= 0) and (lTextures[i].ttIndex = lTextures[j].ttIndex) then
+          Exit(Format('land texture [%s] of "%s" has index %d, which [%s] has in "%s" after the merge', [lTextures[i].ttName, aSource.GetFileName,
+            lTextures[i].ttIndex, lTextures[j].ttName, GetFileName]));
+  var lSourceNames := TDictionary<Int64, string>.Create;
+  var lOwnNames := TDictionary<Int64, string>.Create;
+  try
+    for var lSourceTexture in aSource.LandTextures(False) do begin
+      var lTexture := Taken(lSourceTexture as IwbMainRecord);
+      if lTexture.ttLive then
+        lSourceNames.TryAdd(lTexture.ttIndex, lTexture.ttName);
+    end;
+    for var lTexture in lTextures do
+      if lTexture.ttLive then
+        lOwnNames.TryAdd(lTexture.ttIndex, lTexture.ttName);
+    for var lLand in lLands do
+      for var lValue in LandTexturesOf(lLand) do begin
+        var lSourceName, lOwnName: string;
+        if not lSourceNames.TryGetValue(lValue - 1, lSourceName) then
+          lSourceName := '';
+        if not lOwnNames.TryGetValue(lValue - 1, lOwnName) then
+          lOwnName := '';
+        if not SameText(lSourceName, lOwnName) then
+          Exit(Format('%s of "%s" uses land texture %d, which names [%s] there and [%s] in "%s" after the merge', [lLand.Name, aSource.GetFileName,
+            lValue, lSourceName, lOwnName, GetFileName]));
+      end;
+  finally
+    lOwnNames.Free;
+    lSourceNames.Free;
+  end;
 end;
 
 function TwbFile.LandTexturesRefusal(const aSource: IwbElement): string;
@@ -12180,6 +12416,12 @@ begin
   if not (fsCompareToHasSameMasters in flStates) then
     Exit;
 
+  var lByFormID := gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities;
+  var lLands: TArray<Cardinal> := nil;
+  if not lByFormID then
+    for var lLand in LandsReadingDifferently do
+      lLands := lLands + [(lLand as IwbMainRecord).LoadOrderFormID.ToCardinal];
+
   repeat
 
     RemovedAny := False;
@@ -12194,6 +12436,9 @@ begin
           Continue;
 
         if esModified in flRecordProcessing.ElementStates then
+          Continue;
+
+        if not lByFormID and ((flRecordProcessing as TObject as TwbMainRecord).IsIndexedInFile or (TArray.IndexOf<Cardinal>(lLands, flRecordProcessing.LoadOrderFormID.ToCardinal) >= 0)) then
           Continue;
 
         ChildGroup := flRecordProcessing.ChildGroup;
@@ -20327,6 +20572,8 @@ end;
 function TwbMainRecord.IndexInFile: Int64;
 begin
   Result := -1;
+  if not Assigned(mrDef) then
+    Exit;
   for var i := 0 to Pred(mrDef.MemberCount) do
     if dfUniqueInFile in mrDef.Members[i].DefFlags then begin
       var lElement := GetRecordBySignature(mrDef.Members[i].GetDefaultSignature);
@@ -20334,6 +20581,24 @@ begin
         Result := lElement.NativeValue;
       Exit;
     end;
+end;
+
+function TwbMainRecord.HoldsLandTextures: Boolean;
+begin
+  Result := False;
+  if Assigned(mrDef) then
+    for var i := 0 to Pred(mrDef.MemberCount) do
+      if dfLandTextureIndices in mrDef.Members[i].DefFlags then
+        Exit(True);
+end;
+
+function TwbMainRecord.IsIndexedInFile: Boolean;
+begin
+  Result := False;
+  if Assigned(mrDef) then
+    for var i := 0 to Pred(mrDef.MemberCount) do
+      if dfUniqueInFile in mrDef.Members[i].DefFlags then
+        Exit(True);
 end;
 
 procedure TwbMainRecord.TakeIndexInFile(aHeld: Int64);
@@ -21354,6 +21619,12 @@ begin
     Result := 0
   else
     Result := 1;
+end;
+
+function TwbMainRecord.IsCopiedIntoCell(aAsNew: Boolean): Boolean;
+begin
+  Result := IsEmbeddedReference or
+    (not aAsNew and Assigned(mrDef) and (dfChildRecordOnly in mrDef.DefFlags) and mrDef.IsKeyedByIdentity);
 end;
 
 function TwbMainRecord.IsEmbeddedReference: Boolean;
