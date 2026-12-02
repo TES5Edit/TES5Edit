@@ -107,6 +107,7 @@ type
     procedure TestLoaderHoldAfterDone;
     procedure TestLoaderHoldRelease;
     procedure TestDeltaPatchStates(const aWhen: string);
+    procedure TestDeltaPatchMenus;
     procedure TestDeltaPatchWrite(aShutdown: Boolean = True);
     procedure TestDeltaPatchClose;
     procedure TestDeltaPatchLoad(const aMaster: IwbFile);
@@ -7142,6 +7143,70 @@ begin
       'member=' + BoolToStr(ConflictView.Hidden.Contains(lRecord), True) + #9 + 'hidden=' + BoolToStr(ConflictView.Hidden.IsHidden(lRecord), True));
 end;
 
+procedure TxeTestFormHelper.TestDeltaPatchMenus;
+
+  procedure Walk(aItem: TMenuItem; const aRole, aPath: string);
+  begin
+    for var i := 0 to Pred(aItem.Count) do begin
+      var lItem := aItem.Items[i];
+      if lItem.IsLine or not lItem.Visible then
+        Continue;
+      var lName := lItem.Name;
+      if lName = '' then
+        lName := '"' + StripHotkey(lItem.Caption) + '"';
+      TestHost.TestDeltaPatchLines.Add('menu' + #9 + aRole + #9 + aPath + lName + #9 + 'enabled=' + BoolToStr(lItem.Enabled, True));
+      if lItem.Count > 0 then
+        Walk(lItem, aRole, aPath + lName + '\');
+    end;
+  end;
+
+  procedure Menus(const aRole: string; const aFile: IwbFile);
+  begin
+    if not Assigned(aFile) then begin
+      TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + '(none)');
+      Exit;
+    end;
+    var lNode := FindNodeForElement(aFile);
+    if not Assigned(lNode) then begin
+      TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + aFile.FileName + #9 + '(no nav node)');
+      Exit;
+    end;
+    vstNav.ClearSelection;
+    vstNav.FullyVisible[lNode] := True;
+    vstNav.FocusedNode := lNode;
+    vstNav.Selected[lNode] := True;
+    pmuNavPopup(nil);
+    TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + aFile.FileName);
+    Walk(pmuNav.Items, aRole, '');
+  end;
+
+begin
+  var lModule: IwbFile := nil;
+  var lCopy: IwbFile := nil;
+  var lPatch: IwbFile := nil;
+  for var i := Low(Files) to High(Files) do
+    if fsIsDeltaPatch in Files[i].FileStates then
+      lPatch := Files[i]
+    else if fsIsCompareLoad in Files[i].FileStates then
+      lCopy := Files[i]
+    else if SameText(Files[i].FileName, xeTestSwitches.DeltaPatchMaster) then
+      lModule := Files[i];
+  Menus('patch', lPatch);
+  TestHost.TestDeltaPatchLines.Add('menufilter' + #9 + 'applied=' + BoolToStr(FilterApplied, True) + #9 + 'removing');
+  mniNavFilterRemoveClick(Self);
+  Menus('module', lModule);
+  if xeTestSwitches.DeltaPatchCompareTo <> '' then
+    Menus('copy', lCopy);
+  Menus('patchunfiltered', lPatch);
+  for var lInfo in xeContext.ModuleList.ModulesByLoadOrder(False) do begin
+    var lLine := 'buildmodule' + #9 + lInfo.miName + #9 + 'valid=' + BoolToStr(mfValid in lInfo.miFlags, True) + #9 +
+      'hasfile=' + BoolToStr(mfHasFile in lInfo.miFlags, True);
+    if Assigned(lInfo.miFile) then
+      lLine := lLine + #9 + 'file=' + lInfo._File.FileName + #9 + 'buildoffered=' + BoolToStr(lInfo._File.ReferenceBuildOffered, True);
+    TestHost.TestDeltaPatchLines.Add(lLine);
+  end;
+end;
+
 procedure TxeTestFormHelper.TestDeltaPatchWrite(aShutdown: Boolean);
 var
   lTmp : string;
@@ -8284,6 +8349,8 @@ begin
       if not lPaired then
         raise Exception.Create('no delta patch is loaded against the compare copy');
     end;
+    if xeTestSwitches.DeltaPatchMenus then
+      TestDeltaPatchMenus;
     CheckResult := 0;
   except
     on E: Exception do begin

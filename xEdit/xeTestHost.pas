@@ -321,6 +321,7 @@ type
     DeltaPatchCompareTo   : string;
     DeltaPatchSecond      : string;
     DeltaPatchClose       : Boolean;
+    DeltaPatchMenus       : Boolean;
     EndSession            : Boolean;
     EndSessionFile        : string;
     EndSessionSave        : string;
@@ -784,7 +785,7 @@ begin
       ShowMessage('testdeltapatch requires -testdeltapatch:<filename> -testdeltapatchmaster:<module> ' +
         '-testdeltapatchnewer:<file> -testdeltapatchname:<name> [-testdeltapatchhide:<module>] [-testdeltapatchhiderec:<formid>] ' +
         '[-testdeltapatchcancel] [-testdeltapatchsave:<file>] [-testdeltapatchcompareto:<file>] [-testdeltapatchsecond:<file>] ' +
-        '[-testdeltapatchclose]');
+        '[-testdeltapatchclose] [-testdeltapatchmenus]');
       Exit(False);
     end;
     wbFindCmdLineParam('testdeltapatchhide', DeltaPatchHide);
@@ -794,6 +795,7 @@ begin
     wbFindCmdLineParam('testdeltapatchsecond', DeltaPatchSecond);
     DeltaPatchCancel := FindCmdLineSwitch('testdeltapatchcancel');
     DeltaPatchClose := FindCmdLineSwitch('testdeltapatchclose');
+    DeltaPatchMenus := FindCmdLineSwitch('testdeltapatchmenus');
     DeltaPatch := True;
     xeAutoLoad       := True;
   end;
