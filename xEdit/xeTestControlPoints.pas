@@ -7306,6 +7306,16 @@ begin
     TestHost.TestDeltaPatchClickReply := Copy(lItemName, Succ(p), MaxInt);
     lItemName := Copy(lItemName, 1, Pred(p));
   end;
+  if SameText(lItemName, 'savelist') then begin
+    TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + 'the save dialog');
+    xeContext.Settings.DontSave := False;
+    try
+      TestHost.TestDeltaPatchLines.Add('saveresult' + #9 + lIndex + #9 + IntToStr(Ord(SaveChanged(False))));
+    finally
+      xeContext.Settings.DontSave := True;
+    end;
+    Exit;
+  end;
   var lParts := lTarget.Split(['/']);
   var lFile := TestDeltaPatchRoleFile(lParts[0]);
   if not Assigned(lFile) then begin
@@ -7473,7 +7483,12 @@ procedure TxeTestFormHelper.TestDeltaPatchClickAnswerTimer(Sender: TObject);
       if aOwner.Components[i] is TLabel then
         Result := Result + ' ' + TLabel(aOwner.Components[i]).Caption
       else if aOwner.Components[i] is TEdit then
-        Result := Result + ' [' + TEdit(aOwner.Components[i]).Text + ']';
+        Result := Result + ' [' + TEdit(aOwner.Components[i]).Text + ']'
+      else if aOwner.Components[i] is TCheckListBox then begin
+        var lList := TCheckListBox(aOwner.Components[i]);
+        for var j := 0 to Pred(lList.Count) do
+          Result := Result + ' {' + lList.Items[j] + '=' + BoolToStr(lList.Checked[j], True) + '}';
+      end;
       Result := Result + FormText(aOwner.Components[i]);
     end;
   end;
