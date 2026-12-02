@@ -113,6 +113,13 @@ type
     procedure TestDeltaPatchLoad(const aMaster: IwbFile);
     procedure TestDeltaPatchCancelTimer(Sender: TObject);
     procedure TestDeltaPatchSecondTimer(Sender: TObject);
+    function TestDeltaPatchRoleFile(const aRole: string): IwbFile;
+    procedure TestDeltaPatchClickStart;
+    procedure TestDeltaPatchClickRun(Sender: TObject);
+    procedure TestDeltaPatchClickOne(const aSpec: string);
+    procedure TestDeltaPatchClickOutcome;
+    procedure TestDeltaPatchClickAnswerTimer(Sender: TObject);
+    procedure TestDeltaPatchClickException(Sender: TObject; E: Exception);
     procedure TestHideRunTimer(Sender: TObject);
     procedure TestOptionsRunTimer(Sender: TObject);
     procedure TestOptionsAnswerTimer(Sender: TObject);
@@ -7207,6 +7214,382 @@ begin
   end;
 end;
 
+function TxeTestFormHelper.TestDeltaPatchRoleFile(const aRole: string): IwbFile;
+begin
+  Result := nil;
+  for var i := Low(Files) to High(Files) do
+    if SameText(aRole, 'patch') then begin
+      if fsIsDeltaPatch in Files[i].FileStates then
+        Exit(Files[i]);
+    end else if SameText(aRole, 'copy') then begin
+      if (fsIsCompareLoad in Files[i].FileStates) and (Files[i].FileStates * [fsIsDeltaPatch, fsIsHardcoded] = []) then
+        Exit(Files[i]);
+    end else if SameText(aRole, 'module') then begin
+      if SameText(Files[i].FileName, xeTestSwitches.DeltaPatchMaster) then
+        Exit(Files[i]);
+    end else if SameText(Files[i].FileName, aRole) then
+      Exit(Files[i]);
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickStart;
+begin
+  TestHost.TestDeltaPatchClicks := xeTestSwitches.DeltaPatchClicks.Split([';'], TStringSplitOptions.ExcludeEmpty);
+  TestHost.TestDeltaPatchClickIndex := -1;
+  TestHost.TestDeltaPatchClickIdle := 0;
+  TestHost.TestDeltaPatchClicking := True;
+  TestHost.TestDeltaPatchLines.Add('# clicks = ' + xeTestSwitches.DeltaPatchClicks);
+  Application.OnException := TestDeltaPatchClickException;
+  TestHost.TestDeltaPatchClickTimer := TTimer.Create(Self);
+  TestHost.TestDeltaPatchClickTimer.Interval := 250;
+  TestHost.TestDeltaPatchClickTimer.OnTimer := TestDeltaPatchClickRun;
+  TestHost.TestDeltaPatchClickTimer.Enabled := True;
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickRun(Sender: TObject);
+begin
+  if TestHost.TestDeltaPatchClickBusy or not Assigned(TestHost.TestDeltaPatchLines) then
+    Exit;
+  if not xeContext.LoaderDone or (LoadersRunning > 0) or (LongActionDepth > 0) then begin
+    TestHost.TestDeltaPatchClickIdle := 0;
+    Exit;
+  end;
+  for var i := 0 to Pred(Screen.CustomFormCount) do
+    if (Screen.CustomForms[i] <> Self) and Screen.CustomForms[i].Visible and (fsModal in Screen.CustomForms[i].FormState) then begin
+      TestHost.TestDeltaPatchClickIdle := 0;
+      Exit;
+    end;
+  Inc(TestHost.TestDeltaPatchClickIdle);
+  if TestHost.TestDeltaPatchClickIdle < 2 then
+    Exit;
+  TestHost.TestDeltaPatchClickIdle := 0;
+  TestHost.TestDeltaPatchClickBusy := True;
+  try
+    try
+      if TestHost.TestDeltaPatchClickIndex >= 0 then
+        TestDeltaPatchClickOutcome;
+      Inc(TestHost.TestDeltaPatchClickIndex);
+      if TestHost.TestDeltaPatchClickIndex <= High(TestHost.TestDeltaPatchClicks) then begin
+        TestDeltaPatchClickOne(TestHost.TestDeltaPatchClicks[TestHost.TestDeltaPatchClickIndex]);
+        Exit;
+      end;
+      CheckResult := 0;
+    except
+      on E: Exception do
+        TestHost.TestDeltaPatchLines.Add('# FAILED: ' + E.ClassName + ': ' + E.Message);
+    end;
+    TestHost.TestDeltaPatchClickTimer.Enabled := False;
+    TestHost.TestDeltaPatchClickAnswer.Enabled := False;
+    TestHost.TestDeltaPatchClicking := False;
+    TestHost.TestDeltaPatchClickRecord := nil;
+    TestDeltaPatchWrite;
+  finally
+    TestHost.TestDeltaPatchClickBusy := False;
+  end;
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickOne(const aSpec: string);
+begin
+  var lIndex := IntToStr(TestHost.TestDeltaPatchClickIndex);
+  TestHost.TestDeltaPatchClickFrom := mmoMessages.Lines.Count;
+  TestHost.TestDeltaPatchClickRecord := nil;
+  TestHost.TestDeltaPatchClickReply := '';
+  TestHost.TestDeltaPatchClickWnd := 0;
+  var lTarget := aSpec;
+  var lItemName := '';
+  var p := Pos(':', aSpec);
+  if p > 0 then begin
+    lTarget := Copy(aSpec, 1, Pred(p));
+    lItemName := Copy(aSpec, Succ(p), MaxInt);
+  end;
+  p := Pos('=', lItemName);
+  if p > 0 then begin
+    TestHost.TestDeltaPatchClickReply := Copy(lItemName, Succ(p), MaxInt);
+    lItemName := Copy(lItemName, 1, Pred(p));
+  end;
+  var lParts := lTarget.Split(['/']);
+  var lFile := TestDeltaPatchRoleFile(lParts[0]);
+  if not Assigned(lFile) then begin
+    TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + '(no file for ' + lParts[0] + ')');
+    Exit;
+  end;
+  var lElement: IwbElement := lFile;
+  if Length(lParts) = 3 then begin
+    lElement := nil;
+    for var i := 0 to Pred(lFile.RecordCount) do
+      if SameText(string(lFile.Records[i].Signature), lParts[1]) and SameText(lFile.Records[i].EditorID, lParts[2]) then begin
+        TestHost.TestDeltaPatchClickRecord := lFile.Records[i];
+        lElement := lFile.Records[i];
+        Break;
+      end;
+    if not Assigned(lElement) then begin
+      TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + '(no record ' + lParts[1] + ' ' + lParts[2] + ' in ' + lFile.FileName + ')');
+      Exit;
+    end;
+  end;
+  if FilterApplied then
+    mniNavFilterRemoveClick(Self);
+  var lNode := FindNodeForElement(lElement);
+  if not Assigned(lNode) then begin
+    TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + '(no nav node for ' + lElement.Name + ')');
+    Exit;
+  end;
+  vstNav.ClearSelection;
+  vstNav.FullyVisible[lNode] := True;
+  vstNav.FocusedNode := lNode;
+  vstNav.Selected[lNode] := True;
+  pmuNavPopup(nil);
+  var lComponent := FindComponent(lItemName);
+  if not (lComponent is TMenuItem) then begin
+    TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + '(no menu item ' + lItemName + ')');
+    Exit;
+  end;
+  var lItem := TMenuItem(lComponent);
+  var lOffered := True;
+  var lParent := lItem;
+  while Assigned(lParent) and (lParent <> pmuNav.Items) do begin
+    if not lParent.Visible or not lParent.Enabled then
+      lOffered := False;
+    lParent := lParent.Parent;
+  end;
+  TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + 'file=' + lFile.FileName + #9 + 'element=' + lElement.Name + #9 +
+    'offered=' + BoolToStr(lOffered, True));
+  if not lOffered then
+    Exit;
+  try
+    lItem.Click;
+  except
+    on E: Exception do
+      TestHost.TestDeltaPatchLines.Add('raised' + #9 + lIndex + #9 + E.ClassName + #9 + E.Message);
+  end;
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickOutcome;
+
+  function ValueText(const aElement: IwbElement): string;
+  var
+    lContainer : IwbContainer;
+  begin
+    Result := aElement.Name + '=' + aElement.EditValue;
+    if Supports(aElement, IwbContainer, lContainer) then
+      for var i := 0 to Pred(lContainer.ElementCount) do
+        Result := Result + '|' + ValueText(lContainer.Elements[i]);
+  end;
+
+  function Digest(const aText: string): string;
+  begin
+    var lBytes := TEncoding.UTF8.GetBytes(aText);
+    if Length(lBytes) = 0 then
+      Exit('0');
+    Result := IntToHex(TwbHash.XXH64(@lBytes[0], Length(lBytes)), 16);
+  end;
+
+begin
+  var lIndex := IntToStr(TestHost.TestDeltaPatchClickIndex);
+  var lCount := 0;
+  for var i := TestHost.TestDeltaPatchClickFrom to Pred(mmoMessages.Lines.Count) do begin
+    var lLine := mmoMessages.Lines[i].Trim;
+    if lLine = '' then
+      Continue;
+    Inc(lCount);
+    if lCount <= 60 then
+      TestHost.TestDeltaPatchLines.Add('message' + #9 + lIndex + #9 + lLine);
+  end;
+  if lCount > 60 then
+    TestHost.TestDeltaPatchLines.Add('message' + #9 + lIndex + #9 + '(' + IntToStr(lCount - 60) + ' more)');
+  for var lFile in Files do begin
+    var lStates := '';
+    for var lState in [fsIsCompareLoad, fsIsDeltaPatch, fsIsTemporary, fsIsHardcoded, fsIsGameMaster, fsRefsBuild] do
+      if lState in lFile.FileStates then
+        lStates := lStates + IfThen(lStates = '', '', ',') + GetEnumName(TypeInfo(TwbFileState), Ord(lState));
+    var lMasters := '';
+    for var m := 0 to Pred(lFile.MasterCount[False]) do
+      lMasters := lMasters + IfThen(lMasters = '', '', ',') + lFile.Masters[m, False].FileName;
+    TestHost.TestDeltaPatchLines.Add('file' + #9 + lIndex + #9 + lFile.FileName + #9 + 'editable=' + BoolToStr(lFile.IsEditable, True) + #9 +
+      'modified=' + BoolToStr(lFile.Modified, True) + #9 + 'states=' + lStates + #9 + 'records=' + IntToStr(lFile.RecordCount) + #9 +
+      'masters=' + lMasters + #9 + 'exists=' + BoolToStr(FileExists(lFile.FileName) or FileExists(xeContext.Settings.DataPath + lFile.FileName), True));
+    var lBig := (lFile.RecordCount > 500) or (fsIsHardcoded in lFile.FileStates);
+    var lListed := 0;
+    for var i := 0 to Pred(lFile.RecordCount) do begin
+      var lRecord := lFile.Records[i];
+      if lBig and (lRecord.ReferencedByCount = 0) then
+        Continue;
+      Inc(lListed);
+      if lListed > 60 then
+        Break;
+      var lRefs := '';
+      for var j := 0 to Pred(Min(lRecord.ReferencedByCount, 8)) do begin
+        var lBy := lRecord.ReferencedBy[j];
+        lRefs := lRefs + IfThen(lRefs = '', '', ',') + lBy._File.FileName + ':' + string(lBy.Signature) + ':' + lBy.EditorID;
+      end;
+      var lLine := 'rec' + #9 + lIndex + #9 + lFile.FileName + #9 + string(lRecord.Signature) + #9 + lRecord.EditorID + #9 +
+        'deleted=' + BoolToStr(lRecord.IsDeleted, True) + #9 + 'modified=' + BoolToStr(lRecord.Modified, True) + #9 +
+        'refby=' + IntToStr(lRecord.ReferencedByCount) + ':' + lRefs;
+      if not lBig then
+        lLine := lLine + #9 + 'values=' + Digest(ValueText(lRecord));
+      TestHost.TestDeltaPatchLines.Add(lLine);
+    end;
+  end;
+  var lTarget := TestHost.TestDeltaPatchClickRecord;
+  if Assigned(lTarget) then
+    for var lFile in Files do
+      for var i := 0 to Pred(lFile.RecordCount) do
+        if (string(lFile.Records[i].Signature) = string(lTarget.Signature)) and SameText(lFile.Records[i].EditorID, lTarget.EditorID) then
+          TestHost.TestDeltaPatchLines.Add('target' + #9 + lIndex + #9 + lFile.FileName + #9 + Copy(ValueText(lFile.Records[i]), 1, 400));
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickAnswerTimer(Sender: TObject);
+
+  function Reply(const aToken: string): Boolean;
+  begin
+    Result := False;
+    for var lPart in TestHost.TestDeltaPatchClickReply.Split(['+']) do
+      if SameText(lPart, aToken) then
+        Exit(True);
+  end;
+
+  function ReplyValue(const aPrefix: string): string;
+  begin
+    Result := '';
+    for var lPart in TestHost.TestDeltaPatchClickReply.Split(['+']) do
+      if lPart.StartsWith(aPrefix + ':', True) then
+        Exit(Copy(lPart, Length(aPrefix) + 2, MaxInt));
+  end;
+
+  function HasButton(aOwner: TComponent; aResult: TModalResult): Boolean;
+  begin
+    Result := False;
+    for var i := 0 to Pred(aOwner.ComponentCount) do begin
+      if (aOwner.Components[i] is TButton) and (TButton(aOwner.Components[i]).ModalResult = aResult) then
+        Exit(True);
+      if HasButton(aOwner.Components[i], aResult) then
+        Exit(True);
+    end;
+  end;
+
+  function FormText(aOwner: TComponent): string;
+  begin
+    Result := '';
+    for var i := 0 to Pred(aOwner.ComponentCount) do begin
+      if aOwner.Components[i] is TLabel then
+        Result := Result + ' ' + TLabel(aOwner.Components[i]).Caption
+      else if aOwner.Components[i] is TEdit then
+        Result := Result + ' [' + TEdit(aOwner.Components[i]).Text + ']';
+      Result := Result + FormText(aOwner.Components[i]);
+    end;
+  end;
+
+  function Clean(const aText: string): string;
+  begin
+    Result := aText.Replace(#13, ' ').Replace(#10, ' ').Replace(#9, ' ').Trim;
+    if Length(Result) > 400 then
+      Result := Copy(Result, 1, 400) + '...';
+  end;
+
+var
+  lCaption : array[0..255] of Char;
+  lText    : array[0..1023] of Char;
+begin
+  if not Assigned(TestHost.TestDeltaPatchLines) then
+    Exit;
+  var lIndex := IntToStr(TestHost.TestDeltaPatchClickIndex);
+  for var i := 0 to Pred(Screen.CustomFormCount) do begin
+    var lForm := Screen.CustomForms[i];
+    if (lForm = Self) or not lForm.Visible or not (fsModal in lForm.FormState) or (lForm.ModalResult <> mrNone) then
+      Continue;
+    var lResult: TModalResult := mrCancel;
+    if lForm is TfrmModuleSelect then begin
+      var lNames := '';
+      var lChecked := '';
+      for var lInfo in TfrmModuleSelect(lForm).AllModules do begin
+        lNames := lNames + IfThen(lNames = '', '', ',') + lInfo.miName;
+        if TfrmModuleSelect(lForm).SelectFlag in lInfo.miFlags then
+          lChecked := lChecked + IfThen(lChecked = '', '', ',') + lInfo.miName;
+      end;
+      TestHost.TestDeltaPatchLines.Add('offered' + #9 + lIndex + #9 + lNames + #9 + 'checked=' + lChecked);
+      var lPick := ReplyValue('pick');
+      if lPick <> '' then begin
+        var lFile := TestDeltaPatchRoleFile(lPick);
+        if Assigned(lFile) then
+          for var lInfo in TfrmModuleSelect(lForm).AllModules do
+            if lInfo = PwbModuleInfo(lFile.ModuleInfo) then begin
+              Include(lInfo.miFlags, TfrmModuleSelect(lForm).SelectFlag);
+              lResult := mrOk;
+            end;
+      end;
+    end else if Reply('cancel') then
+      lResult := mrCancel
+    else if lForm.ClassName = 'TMessageForm' then begin
+      if Reply('no') and HasButton(lForm, mrNo) then
+        lResult := mrNo
+      else if HasButton(lForm, mrYesToAll) then
+        lResult := mrYesToAll
+      else if HasButton(lForm, mrYes) then
+        lResult := mrYes
+      else if HasButton(lForm, mrOk) then
+        lResult := mrOk;
+    end else if Reply('ok') and HasButton(lForm, mrOk) then
+      lResult := mrOk
+    else if ReplyValue('input') <> '' then begin
+      for var j := 0 to Pred(lForm.ComponentCount) do
+        if lForm.Components[j] is TEdit then
+          TEdit(lForm.Components[j]).Text := ReplyValue('input');
+      lResult := mrOk;
+    end;
+    TestHost.TestDeltaPatchLines.Add('dialog' + #9 + lIndex + #9 + lForm.ClassName + #9 + Clean(lForm.Caption) + #9 + IntToStr(Ord(lResult)) + #9 +
+      Clean(FormText(lForm)));
+    lForm.ModalResult := lResult;
+    Exit;
+  end;
+  var lWnd: HWND := 0;
+  repeat
+    lWnd := FindWindowEx(0, lWnd, '#32770', nil);
+    if lWnd = 0 then
+      Break;
+    if not IsWindowVisible(lWnd) or not IsWindowEnabled(lWnd) or (GetWindowThreadProcessId(lWnd, nil) <> MainThreadID) or
+       (lWnd = TestHost.TestDeltaPatchClickWnd) then
+      Continue;
+    lCaption[0] := #0;
+    GetWindowText(lWnd, lCaption, Length(lCaption));
+    var lAnswer := IDCANCEL;
+    var lWhat := '';
+    if (GetDlgItem(lWnd, cmb13) <> 0) or (GetDlgItem(lWnd, edt1) <> 0) then begin
+      var lItem := cmb13;
+      if GetDlgItem(lWnd, cmb13) = 0 then
+        lItem := edt1;
+      var lPath := ReplyValue('file');
+      lWhat := 'open dialog';
+      if (lPath <> '') and not Reply('cancel') then begin
+        SendMessage(lWnd, CDM_SETCONTROLTEXT, lItem, LPARAM(PChar(lPath)));
+        lAnswer := IDOK;
+        lWhat := lWhat + ' ' + lPath;
+      end;
+    end else begin
+      lText[0] := #0;
+      GetDlgItemText(lWnd, $FFFF, lText, Length(lText));
+      lWhat := 'box ' + Clean(string(lText));
+      if Reply('no') and (GetDlgItem(lWnd, IDNO) <> 0) then
+        lAnswer := IDNO
+      else if GetDlgItem(lWnd, IDYES) <> 0 then
+        lAnswer := IDYES
+      else if GetDlgItem(lWnd, IDOK) <> 0 then
+        lAnswer := IDOK;
+    end;
+    TestHost.TestDeltaPatchClickWnd := lWnd;
+    TestHost.TestDeltaPatchLines.Add('sysdialog' + #9 + lIndex + #9 + Clean(string(lCaption)) + #9 + IntToStr(lAnswer) + #9 + lWhat);
+    PostMessage(lWnd, WM_COMMAND, lAnswer, 0);
+    Exit;
+  until False;
+end;
+
+procedure TxeTestFormHelper.TestDeltaPatchClickException(Sender: TObject; E: Exception);
+begin
+  if not Assigned(TestHost.TestDeltaPatchLines) then
+    Exit;
+  TestHost.TestDeltaPatchLines.Add('exception' + #9 + IntToStr(TestHost.TestDeltaPatchClickIndex) + #9 + E.ClassName + #9 + E.Message);
+  if not TestHost.TestDeltaPatchClicking and xeContext.LoaderDone and (LoadersRunning = 0) then
+    TThread.ForceQueue(nil, DoTestDeltaPatchReport);
+end;
+
 procedure TxeTestFormHelper.TestDeltaPatchWrite(aShutdown: Boolean);
 var
   lTmp : string;
@@ -8170,6 +8553,15 @@ begin
   if xeTestSwitches.DeltaPatchCompareTo <> '' then
     TestHost.TestDeltaPatchLines.Add('# compare to = ' + xeTestSwitches.DeltaPatchCompareTo);
   TestHost.TestDeltaPatchLines.Add('# Columns, tab separated: what / when / name / states');
+  if xeTestSwitches.DeltaPatchClicks <> '' then begin
+    UseLatestCommonDialogs := False;
+    Application.OnException := TestDeltaPatchClickException;
+    TestHost.TestDeltaPatchClickIndex := -1;
+    TestHost.TestDeltaPatchClickAnswer := TTimer.Create(Self);
+    TestHost.TestDeltaPatchClickAnswer.Interval := 200;
+    TestHost.TestDeltaPatchClickAnswer.OnTimer := TestDeltaPatchClickAnswerTimer;
+    TestHost.TestDeltaPatchClickAnswer.Enabled := True;
+  end;
   try
     lMaster := nil;
     for var i := Low(Files) to High(Files) do
@@ -8271,6 +8663,8 @@ var
 begin
   if not Assigned(TestHost.TestDeltaPatchLines) then
     Exit;
+  if TestHost.TestDeltaPatchClicking then
+    Exit;
   if TestHost.TestDeltaPatchComparing then begin
     TestHost.TestDeltaPatchComparing := False;
     try
@@ -8351,6 +8745,10 @@ begin
     end;
     if xeTestSwitches.DeltaPatchMenus then
       TestDeltaPatchMenus;
+    if xeTestSwitches.DeltaPatchClicks <> '' then begin
+      TestDeltaPatchClickStart;
+      Exit;
+    end;
     CheckResult := 0;
   except
     on E: Exception do begin

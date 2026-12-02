@@ -111,6 +111,17 @@ type
     TestDeltaPatchComparing  : Boolean;
     TestDeltaPatchSecondDone : Boolean;
     TestDeltaPatchMasterFile : IwbFile;
+    TestDeltaPatchClicking   : Boolean;
+    TestDeltaPatchClicks     : TArray<string>;
+    TestDeltaPatchClickIndex : Integer;
+    TestDeltaPatchClickIdle  : Integer;
+    TestDeltaPatchClickFrom  : Integer;
+    TestDeltaPatchClickBusy  : Boolean;
+    TestDeltaPatchClickTimer : TTimer;
+    TestDeltaPatchClickAnswer : TTimer;
+    TestDeltaPatchClickReply : string;
+    TestDeltaPatchClickRecord : IwbMainRecord;
+    TestDeltaPatchClickWnd   : HWND;
     TestEndSessionLines      : TStringList;
     TestEndSessionWritten    : Boolean;
     TestEndSessionTimer      : TTimer;
@@ -322,6 +333,7 @@ type
     DeltaPatchSecond      : string;
     DeltaPatchClose       : Boolean;
     DeltaPatchMenus       : Boolean;
+    DeltaPatchClicks      : string;
     EndSession            : Boolean;
     EndSessionFile        : string;
     EndSessionSave        : string;
@@ -785,7 +797,7 @@ begin
       ShowMessage('testdeltapatch requires -testdeltapatch:<filename> -testdeltapatchmaster:<module> ' +
         '-testdeltapatchnewer:<file> -testdeltapatchname:<name> [-testdeltapatchhide:<module>] [-testdeltapatchhiderec:<formid>] ' +
         '[-testdeltapatchcancel] [-testdeltapatchsave:<file>] [-testdeltapatchcompareto:<file>] [-testdeltapatchsecond:<file>] ' +
-        '[-testdeltapatchclose] [-testdeltapatchmenus]');
+        '[-testdeltapatchclose] [-testdeltapatchmenus] [-testdeltapatchclicks:<role>[/<sig>/<id>]:<item>[=<answers>];...]');
       Exit(False);
     end;
     wbFindCmdLineParam('testdeltapatchhide', DeltaPatchHide);
@@ -796,6 +808,7 @@ begin
     DeltaPatchCancel := FindCmdLineSwitch('testdeltapatchcancel');
     DeltaPatchClose := FindCmdLineSwitch('testdeltapatchclose');
     DeltaPatchMenus := FindCmdLineSwitch('testdeltapatchmenus');
+    wbFindCmdLineParam('testdeltapatchclicks', DeltaPatchClicks);
     DeltaPatch := True;
     xeAutoLoad       := True;
   end;
