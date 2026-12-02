@@ -3380,6 +3380,14 @@ begin
     ShowMessage('Delta patch can only be created for modules');
     Exit;
   end;
+  if fsHasDeletionList in _File.FileStates then begin
+    ShowMessage('"' + _File.FileName + '" is a delta patch itself. A delta patch can not be created for a delta patch.');
+    Exit;
+  end;
+  if xeContext.GameDefObj.IsMorrowind and (fsIsCompareLoad in _File.FileStates) then begin
+    ShowMessage('"' + _File.FileName + '" is loaded for comparison. On Morrowind a delta patch can not be created for a file loaded for comparison.');
+    Exit;
+  end;
 
   with odModule do begin
     Title := 'Please select a newer version of "'+_File.FileName+'" to create a delta patch...';
