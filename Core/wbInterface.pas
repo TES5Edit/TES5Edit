@@ -1685,7 +1685,8 @@ type
     fsAddToMap,
     fsMastersUpdating,
     fsHasDeletionList,
-    fsDeletionListDamaged
+    fsDeletionListDamaged,
+    fsDeltaPatchMade
   );
 
   TwbFileStates = set of TwbFileState;
@@ -2088,7 +2089,8 @@ type
     procedure SetSaveTables(const aValue: IwbSaveTables);
 
     procedure RemoveIdenticalDeltaFast;
-    procedure ClassifyDeletions(const aRemovals: TDynElements);
+    procedure FinishDeltaPatch(const aRemovals: TDynElements);
+    function CanBeSaved(out aWhat: string): Boolean;
     function LandTextures(aInUseOnly: Boolean): TDynElements;
     function LandsReadingDifferently: TDynElements;
 

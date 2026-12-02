@@ -2003,7 +2003,7 @@ begin
       lTree.Free;
     end;
 
-    aNew.ClassifyDeletions(lRemovals);
+    aNew.FinishDeltaPatch(lRemovals);
   finally
     lView.Free;
     lToRemove.Free;

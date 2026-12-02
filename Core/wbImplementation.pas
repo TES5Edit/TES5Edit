@@ -1067,7 +1067,8 @@ type
 
     function GetCompareToFile: IwbFile;
     procedure RemoveIdenticalDeltaFast;
-    procedure ClassifyDeletions(const aRemovals: TDynElements);
+    procedure FinishDeltaPatch(const aRemovals: TDynElements);
+    function CanBeSaved(out aWhat: string): Boolean;
     function LandTextures(aInUseOnly: Boolean): TDynElements;
     function LandsReadingDifferently: TDynElements;
     function LandTexturesOf(const aRecord: IwbMainRecord): TArray<Word>;
@@ -12176,7 +12177,7 @@ const
   cDeletionListSignature : TwbSignature = 'XEKD';
   cDeletionListVersion   = 1;
 
-procedure TwbFile.ClassifyDeletions(const aRemovals: TDynElements);
+procedure TwbFile.FinishDeltaPatch(const aRemovals: TDynElements);
 begin
   for var lRecord in flRecords do
     lRecord.IsDeletionKept := lRecord.IsDeleted;
@@ -12184,6 +12185,18 @@ begin
     (lRemoval as IwbMainRecord).IsDeletionKept := False;
   Include(flStates, fsHasDeletionList);
   Exclude(flStates, fsDeletionListDamaged);
+  Include(flStates, fsDeltaPatchMade);
+end;
+
+function TwbFile.CanBeSaved(out aWhat: string): Boolean;
+begin
+  if (fsIsCompareLoad in flStates) and not (fsIsDeltaPatch in flStates) then
+    aWhat := 'a file loaded through Compare To'
+  else if (fsIsDeltaPatch in flStates) and not (fsDeltaPatchMade in flStates) then
+    aWhat := 'a delta patch whose creation did not finish'
+  else
+    aWhat := '';
+  Result := aWhat = '';
 end;
 
 const
@@ -35113,9 +35126,10 @@ begin
   Result := Default(TwbSaveWrite);
   Result.TargetName := aFile.FileNameOnDisk;
   Result.SaveName := Result.TargetName;
-  if (fsIsCompareLoad in aFile.FileStates) and not (fsIsDeltaPatch in aFile.FileStates) then begin
+  var lWhat: string;
+  if not aFile.CanBeSaved(lWhat) then begin
     Result.Failed := True;
-    aReport('Error saving ' + Result.SaveName + ': a file loaded through Compare To can not be saved');
+    aReport('Error saving ' + Result.SaveName + ': ' + lWhat + ' can not be saved');
     Exit;
   end;
   Result.NeedsRename := FileExists(Settings.DataPath + Result.TargetName);

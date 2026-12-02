@@ -51,6 +51,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Create Delta Patch and Merge into Master keep deletions. A record that the newer version holds deleted is now merged into the older version as that deletion, with its data: the merge used to remove the older version's record instead, or wrote the deletion without its data. A record that the older version held deleted and the newer one no longer has is now removed; the delta patch could not express that before. A delta patch made from now on lists the deletions it keeps in a subrecord of its file header that xEdit does not show; older delta patches and other plugins merge as before.
 * Create Delta Patch no longer stops with "Load order FileID [..] can not be mapped" when the older version holds a record of a master that the newer version no longer lists; the delta patch lists that master.
 * Create Delta Patch on a delta patch is refused at once, with a message. It used to copy the chosen file into the Data folder and load it as a new delta patch before refusing, and that file then stayed loaded, waiting to be saved.
+* A delta patch whose creation did not finish (because it stopped with an error, for example when the newer version chosen is itself a delta patch) can no longer be saved: the save refuses it, the list of files to save leaves it out, and a script can not write it. It used to stay loaded and modified, offered for saving like a finished delta patch.
 
 # What's New in xEdit 4.1.5s?
 
