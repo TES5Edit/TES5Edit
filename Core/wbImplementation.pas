@@ -34971,9 +34971,24 @@ begin
   if Assigned(bsaNames) then
     // TIniFile uses GetPrivateProfileString() to read data, it is virtualized by MO
     // TMemIniFile reads from string list directly, not supported by MO
-    with TIniFile.Create(iniName) do try
+    with TIniFile.Create(System.SysUtils.ExpandFileName(iniName)) do try
       with TStringList.Create do try
-        if lGameDef.IsOblivion or lGameDef.IsFallout3 then begin
+        if lGameDef.IsMorrowind then begin
+          if ReadInteger('General', 'TryArchiveFirst', 0) = -1 then
+            s := ''
+          else begin
+            s := 'Morrowind.bsa';
+            i := 0;
+            repeat
+              t := ReadString('Archives', 'Archive ' + IntToStr(i), '');
+              if t = '' then
+                Break;
+              s := s + #10 + t;
+              Inc(i);
+            until False;
+          end;
+          Text := s;
+        end else if lGameDef.IsOblivion or lGameDef.IsFallout3 then begin
           s := StringReplace(ReadString('Archive', 'sArchiveList', ''), ',' ,#10, [rfReplaceAll]);
           // Update.bsa is hardcoded to load in FNV
           if gcUpdateArchiveAlwaysLoaded in lGameDef.Capabilities then begin
@@ -35035,12 +35050,12 @@ begin
   if Assigned(bsaNames) then
     // TIniFile uses GetPrivateProfileString() to read data, it is virtualized by MO
     // TMemIniFile reads from string list directly, not supported by MO
-    cIni := TIniFile.Create(CustomIniName);
+    cIni := TIniFile.Create(System.SysUtils.ExpandFileName(CustomIniName));
     try
-      if not cIni.SectionExists('Archive') then
+      if lGameDef.IsMorrowind or not cIni.SectionExists('Archive') then
         Result := FindBSAs(IniName, DataPath, bsaNames, bsaMissing)
       else begin
-        mIni := TIniFile.Create(IniName);
+        mIni := TIniFile.Create(System.SysUtils.ExpandFileName(IniName));
         try
           with TStringList.Create do try
             if lGameDef.IsOblivion or lGameDef.IsFallout3 then begin
@@ -35500,6 +35515,8 @@ var
   F: TSearchRec;
 begin
   Result := 0;
+  if gcNoPluginNamedArchives in GameDefObj.Capabilities then
+    Exit;
 
   if modIni then
     Result := Result + FindBSAs(DataPath+ChangeFileExt(ModName, '.ini'), DataPath, bsaNames, bsaMissing);

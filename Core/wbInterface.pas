@@ -605,7 +605,7 @@ type
     gcWeatherExtendedColors, gcWeatherFogPower, gcWeatherFogMax, gcModelTextureFileHashList, gcCommunityShaders, gcHNVSE,
     gcVWDInTemporary, gcVWDAsQuestChildren, gcComplexFileFileID, gcCanSortINFO, gcOffsetDataPerFile,
     gcMasterFlagInHeaderData, gcCompressedRecords, gcMasterSizeInHeader, gcDeletedBySubrecord,
-    gcGameIniPluginList
+    gcGameIniPluginList, gcNoPluginNamedArchives
   );
   TwbGameCapabilities = set of TwbGameCapability;
 
@@ -6899,6 +6899,8 @@ begin
     Include(Result, gcDeletedBySubrecord);
   if aGameMode in [gmTES3] then
     Include(Result, gcGameIniPluginList);
+  if aGameMode in [gmTES3] then
+    Include(Result, gcNoPluginNamedArchives);
   if not (aGameMode in [gmTES3]) then
     Include(Result, gcCompressedRecords);
   if not (aGameMode in [gmTES3]) then
@@ -8346,38 +8348,35 @@ end;
 const
   cGameFilesSection = 'Game Files';
 
-function IsGameFileKey(const aKey: string): Boolean;
-begin
-  var lKey := Trim(aKey);
-  Result := lKey.StartsWith('GameFile', True) and (Length(lKey) > Length('GameFile'));
-  if Result then
-    for var i := Succ(Length('GameFile')) to Length(lKey) do
-      if not CharInSet(lKey[i], ['0'..'9']) then
-        Exit(False);
-end;
-
 function TwbGameContext.GameIniPluginNames: TArray<string>;
-var
-  lKeys: TStringList;
+
+  function IsGameFile(const aName: string): Boolean;
+  var
+    lData: TWin32FileAttributeData;
+  begin
+    var lExt := ExtractFileExt(aName);
+    Result := (LastDelimiter('\/:', aName) = 0) and
+      (SameText(lExt, csDotEsm) or SameText(lExt, csDotEsp)) and
+      GetFileAttributesEx(PChar(Settings.DataPath + aName), GetFileExInfoStandard, @lData) and
+      (lData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY = 0) and
+      ((lData.nFileSizeHigh <> 0) or (lData.nFileSizeLow <> 0));
+  end;
+
 begin
   Result := nil;
   if not FileExists(Settings.TheGameIniFileName) then
     Exit;
-  lKeys := TStringList.Create;
-  try
-    with TIniFile.Create(System.SysUtils.ExpandFileName(Settings.TheGameIniFileName)) do try
-      ReadSection(cGameFilesSection, lKeys);
-      for var lKey in lKeys do
-        if IsGameFileKey(lKey) then begin
-          var lName := Trim(ReadString(cGameFilesSection, lKey, ''));
-          if lName <> '' then
-            Result := Result + [lName];
-        end;
-    finally
-      Free;
-    end;
+  with TIniFile.Create(System.SysUtils.ExpandFileName(Settings.TheGameIniFileName)) do try
+    var i := 0;
+    repeat
+      var lName := ReadString(cGameFilesSection, 'GameFile' + IntToStr(i), '');
+      if not IsGameFile(lName) then
+        Break;
+      Result := Result + [lName];
+      Inc(i);
+    until False;
   finally
-    lKeys.Free;
+    Free;
   end;
 end;
 

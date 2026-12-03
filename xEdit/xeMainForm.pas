@@ -21026,14 +21026,19 @@ begin
                 for var lFoundIdx := 0 to Pred(lFoundArchives.Count) do
                   if xeContext.Settings.LoadBSAs then begin
                     LoaderProgress('[' + lFoundArchives[lFoundIdx] + '] Loading Resources.');
-                    if lGameDef.ArchiveExtension = '.bsa' then
-                      xeContext.ContainerHandler.AddBSA(MakeDataFileName(lFoundArchives[lFoundIdx], ltDataPath))
-                    else if lGameDef.ArchiveExtension = '.ba2' then begin
-                      var lContainer := xeContext.ContainerHandler.AddBA2(MakeDataFileName(lFoundArchives[lFoundIdx], ltDataPath));
-                      var lBA2File: IwbBA2File;
-                      if Supports(lContainer, IwbBA2File, lBA2File) then
-                        LoaderProgress('[' + lFoundArchives[lFoundIdx] + '] Version: ' + lBA2File.Version.ToString);
-                    end
+                    try
+                      if lGameDef.ArchiveExtension = '.bsa' then
+                        xeContext.ContainerHandler.AddBSA(MakeDataFileName(lFoundArchives[lFoundIdx], ltDataPath))
+                      else if lGameDef.ArchiveExtension = '.ba2' then begin
+                        var lContainer := xeContext.ContainerHandler.AddBA2(MakeDataFileName(lFoundArchives[lFoundIdx], ltDataPath));
+                        var lBA2File: IwbBA2File;
+                        if Supports(lContainer, IwbBA2File, lBA2File) then
+                          LoaderProgress('[' + lFoundArchives[lFoundIdx] + '] Version: ' + lBA2File.Version.ToString);
+                      end;
+                    except
+                      on E: Exception do
+                        LoaderProgress(Format('[%s] Could not be loaded. <Error: [%s] %s>', [lFoundArchives[lFoundIdx], E.ClassName, E.Message]));
+                    end;
                   end else
                     LoaderProgress('[' + lFoundArchives[lFoundIdx] + '] Skipped.');
                 for var lNotFoundIdx := 0 to Pred(lNotFoundArchives.Count) do
