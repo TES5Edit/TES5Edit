@@ -3559,6 +3559,12 @@ begin
   if not Assigned(lSource) then
     Exit;
 
+  var lWhat: string;
+  if not lSource.CanBeSaved(lWhat) then begin
+    ShowMessage('"' + lSource.FileName + '" is ' + lWhat + ', so it can not be merged into a master.');
+    Exit;
+  end;
+
   if lblFilterHint.Visible then begin
     ShowMessage('Please ensure the treeview is not fossilized (remove the filter) before using this function.');
     Exit;
@@ -3618,6 +3624,10 @@ var
   TargetFile : IwbFile;
 begin
   var lGameDef := xeContext.GameDefObj;
+  if lGameDef.IsMorrowind then begin
+    PostAddMessage('Create Merged Patch does not work for Morrowind.');
+    Exit;
+  end;
   if not lGameDef.MergedPatchSupported then begin
     if MessageDlg('Merged patch is unsupported for ' + lGameDef.Identity.GameName2 +
       '. Create it only if you know what you are doing and can troubleshoot possible issues yourself. ' +

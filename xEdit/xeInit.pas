@@ -704,9 +704,7 @@ begin
 
   else if isMode('TES3') then begin
     xeGameMode         := gmTES3;
-    (**)
-    ToolModes          := (**)[tmView];(** )xeTES3EditModes;(**)
-    (**)
+    ToolModes          := xeTES3EditModes;
   end
 
   else if isMode('TES4') then begin
@@ -778,10 +776,6 @@ begin
   end;
 
   var lIdentity := wbGameIdentities[xeGameMode];
-
-{$IFDEF XE_TEST_CONTROL_POINTS}
-  ToolModes := xeTestSwitches.OpenToolModes(ToolModes);
-{$ENDIF}
 
   if not (xeToolMode in ToolModes) then begin
     xeInitRefusal('Application ' + lIdentity.GameName + ' does not currently support ' + xeToolName);
