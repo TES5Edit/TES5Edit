@@ -9033,6 +9033,8 @@ end;
 
 procedure TwbGameContext.MarkMasterOnamsForRebuild;
 begin
+  if gcGameDefObj.IsMorrowind then
+    Exit;
   for var lFile in gcFiles do
     if (lFile.IsESM or (fsIsHardcoded in lFile.FileStates)) and (lFile.MasterCount[True] > 0) then
       lFile.Elements[0].MarkModifiedRecursive(AllElementTypes);

@@ -54,6 +54,7 @@ var
 
 const
   xeDefaultScriptHost = 'JvI';
+  xeTES3EditModes = [tmView, tmEdit, tmESMify, tmESPify, tmScript, tmCheckForErrors, tmCheckForITM];
 
 function xeFindNextValidCmdLineModule(var aStartIndex  : Integer;
                                       out aValue       : string;
@@ -704,7 +705,7 @@ begin
   else if isMode('TES3') then begin
     xeGameMode         := gmTES3;
     (**)
-    ToolModes          := (**)[tmView];(** )wbAlwaysMode - [tmLODgen];(**)
+    ToolModes          := (**)[tmView];(** )xeTES3EditModes;(**)
     (**)
   end
 

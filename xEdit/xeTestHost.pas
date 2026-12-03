@@ -533,7 +533,7 @@ function TxeTestSwitches.OpenToolModes(const aModes: TwbSetOfMode): TwbSetOfMode
 begin
   Result := aModes;
   if (xeGameMode = gmTES3) and FindCmdLineSwitch('testtes3edit') then
-    Result := wbAlwaysMode - [tmLODgen];
+    Result := xeTES3EditModes;
 end;
 
 function TxeTestSwitches.ParseToolMode: Boolean;

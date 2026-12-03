@@ -4768,7 +4768,7 @@ begin
           end;
         end;
 
-        if ((xeToolMode in wbPluginModes) or xeQuickClean or xeQuickEdit or xeQuickSEQ) and not lGameDef.IsMorrowind then begin
+        if (xeToolMode in wbPluginModes) or xeQuickClean or xeQuickEdit or xeQuickSEQ then begin
           Modules.DeactivateAll;
 
           if SameText(ExtractFilePath(ExpandFileName(xePluginToUse)), ExpandFileName(xeContext.Settings.DataPath)) then
@@ -8882,6 +8882,10 @@ end;
 
 procedure TfrmMain.mniNavBuildReachableClick(Sender: TObject);
 begin
+  if xeContext.GameDefObj.IsMorrowind then begin
+    PostAddMessage('Build Reachable Info does not work for Morrowind.');
+    Exit;
+  end;
   PerformLongAction('Building reachable information', '', procedure
   var
     i       : Integer;
@@ -14411,6 +14415,7 @@ begin
 
   mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed and
     not lGameDef.IsMorrowind;
+  mniNavBuildReachable.Visible := not lGameDef.IsMorrowind;
 end;
 
 procedure TfrmMain.pmuRefByPopup(Sender: TObject);
