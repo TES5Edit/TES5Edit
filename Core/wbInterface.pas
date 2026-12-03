@@ -4350,6 +4350,7 @@ type
 
     function FindRecordDef(const aSignature: TwbSignature; out aRecordDef: PwbMainRecordDef): Boolean; overload;
     function FindRecordDef(const aSignature: AnsiString; out aRecordDef: PwbMainRecordDef): Boolean; overload;
+    function FileHeaderHasONAM: Boolean;
     function RecordDefMap: TStringList;
     procedure InitRecords;
     procedure ReportDefs;
@@ -11776,6 +11777,13 @@ begin
   end;
   aRecordDef := nil;
   Result := False;
+end;
+
+function TwbGameDef.FileHeaderHasONAM: Boolean;
+var
+  lHeaderDef: PwbMainRecordDef;
+begin
+  Result := FindRecordDef(gdHeaderSignature, lHeaderDef) and lHeaderDef^.ContainsMemberFor(nil, 'ONAM', nil);
 end;
 
 function TwbGameDef.RecordDefMap: TStringList;

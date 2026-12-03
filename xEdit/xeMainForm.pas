@@ -14426,6 +14426,7 @@ begin
   mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed and
     not lGameDef.IsMorrowind;
   mniNavBuildReachable.Visible := not lGameDef.IsMorrowind;
+  mniMarkallfileswithoutONAMasmodified.Visible := lGameDef.FileHeaderHasONAM;
 end;
 
 procedure TfrmMain.pmuRefByPopup(Sender: TObject);
@@ -15202,6 +15203,11 @@ procedure TfrmMain.mniMarkallfileswithoutONAMasmodifiedClick(Sender: TObject);
 var
   i: Integer;
 begin
+  var lGameDef := xeContext.GameDefObj;
+  if not lGameDef.FileHeaderHasONAM then begin
+    PostAddMessage(lGameDef.GameName + ' files have no ONAM; nothing was marked.');
+    Exit;
+  end;
   if not EditWarn then
     Exit;
   for i := Low(Files) to High(Files) do

@@ -4305,7 +4305,8 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     for var lItem in TArray<TMenuItem>.Create(mniNavCheckForErrors, mniNavCheckForCircularLeveledLists, mniNavSetVWDAuto, mniNavSetVWDAutoInto,
       mniNavLOManagersDirtyInfo, mniNavRemoveIdenticalToMaster, mniNavUndeleteAndDisableReferences, mniNavRemoveIdenticalToMasterObsolete,
       mniNavUndeleteAndDisableReferencesObsolete, mniNavAddMasters, mniNavSortMasters, mniNavCleanMasters, mniNavBatchChangeReferencingRecords,
-      mniNavApplyScript, mniNavCopyAsOverride, mniNavCopyIdle, mniNavCellChildNotVWD, mniNavBuildReachable) do
+      mniNavApplyScript, mniNavCopyAsOverride, mniNavCopyIdle, mniNavCellChildNotVWD, mniNavBuildReachable,
+      mniMarkallfileswithoutONAMasmodified) do
       TestHost.TestCheckMenusLines.Add('menu' + #9 + aStage + #9 + lItem.Name + #9 + BoolToStr(lItem.Visible, True));
   end;
 
