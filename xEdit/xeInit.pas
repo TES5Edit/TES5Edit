@@ -774,7 +774,7 @@ begin
   end
 
   else begin
-    ShowMessage('Application name or game mode argument must contain FNV, FO3, FO4, FO4VR, FO76, SSE, TES4, TES4R, TES5, TES5VR, Enderal, EnderalSE, or SF1 to select game.');
+    ShowMessage('Application name or game mode argument must contain FNV, FO3, FO4, FO4VR, FO76, SSE, TES3, TES4, TES4R, TES5, TES5VR, Enderal, EnderalSE, or SF1 to select game.');
     Exit(False);
   end;
 
