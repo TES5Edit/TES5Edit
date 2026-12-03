@@ -429,10 +429,12 @@ begin
 
   xeParamIndex := ParamIndex;
   var lPluginsFileName: string;
+  var lPluginsFileNamed := True;
   if not wbFindCmdLineParam('P', lPluginsFileName) then
     if not (xeFindNextValidCmdLineFileName(xeParamIndex, lPluginsFileName) and SameText(ExtractFileExt(lPluginsFileName), '.txt'))
        or xeCheckForValidExtension(lPluginsFileName)
     then begin
+      lPluginsFileNamed := False;
       xeParamIndex := ParamIndex;
       lPluginsFileName := GetCSIDLShellFolder(CSIDL_LOCAL_APPDATA);
       if lPluginsFileName = '' then begin
@@ -450,6 +452,7 @@ begin
   if ExtractFilePath(lPluginsFileName) = '' then
     lPluginsFileName := ExpandFileName(lPluginsFileName);
   aSettings.PluginsFileName := lPluginsFileName;
+  aSettings.AllowGameIniPluginList := not lPluginsFileNamed;
 
   // settings in the ini file next to app, or in the same folder with plugins.txt
   xeSettingsFileName := wbProgramPath + lIdentity.AppName + xeToolName + '.ini';

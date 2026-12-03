@@ -4639,8 +4639,8 @@ begin
     end;
   end;
 
-  AddMessage('Using plugin list: ' + xeContext.Settings.PluginsFileName);
-  if not FileExists(xeContext.Settings.PluginsFileName) then begin
+  AddMessage('Using plugin list: ' + xeContext.PluginListName);
+  if not xeContext.UsesGameIniPluginList and not FileExists(xeContext.Settings.PluginsFileName) then begin
     // plugins file could be missing in Fallout 4 and SSE since DLCs are loaded automatically
 {    if (wbToolSource in [tsPlugins]) and not (wbGameMode in [gmFO4, gmFO4VR, gmTES5VR, gmSSE]) then begin
       AddMessage('Fatal: Could not find plugin list');
@@ -4684,7 +4684,7 @@ begin
   if xeSavesMode then
     AddMessage('Loading saves list from : ' + xeContext.Settings.SavePath)
   else
-    AddMessage('Loading active plugin list: ' + xeContext.Settings.PluginsFileName);
+    AddMessage('Loading active plugin list: ' + xeContext.PluginListName);
 
   if xeToolMode in [tmEdit, tmView, tmTranslate] then begin
     i := Settings.ReadInteger('WhatsNew', 'Version', 0);

@@ -604,7 +604,8 @@ type
     gcMasterFlagFromExtension, gcResourceKeyCRC32NoExtension, gcTextureDDXAlias, gcUpdateArchiveAlwaysLoaded,
     gcWeatherExtendedColors, gcWeatherFogPower, gcWeatherFogMax, gcModelTextureFileHashList, gcCommunityShaders, gcHNVSE,
     gcVWDInTemporary, gcVWDAsQuestChildren, gcComplexFileFileID, gcCanSortINFO, gcOffsetDataPerFile,
-    gcMasterFlagInHeaderData, gcCompressedRecords, gcMasterSizeInHeader, gcDeletedBySubrecord
+    gcMasterFlagInHeaderData, gcCompressedRecords, gcMasterSizeInHeader, gcDeletedBySubrecord,
+    gcGameIniPluginList
   );
   TwbGameCapabilities = set of TwbGameCapability;
 
@@ -4365,6 +4366,7 @@ type
     PseudoUpdate          : Boolean;
     RequireLoadOrder      : Boolean;
     PluginsFileName       : string;
+    AllowGameIniPluginList: Boolean;
     ModGroupFileName      : string;
     EnforceAllMasters     : Boolean;
     AllowESPMasters       : Boolean;
@@ -4757,6 +4759,9 @@ type
     class function IdentityText(const aIdentity: string): string; static;
     class function NoIdentityKeyText(aFormIDBase: Byte; const aIdentity: string): string; static;
     function ExpandFileName(const aFileName: string): string;
+    function GameIniPluginNames: TArray<string>;
+    function UsesGameIniPluginList: Boolean;
+    function PluginListName: string;
     function FlagPluginsESM(const aReport: TProc<string>): Boolean;
     procedure CheckLeveledCycles(const aReport: TProc<string>);
     procedure MarkMasterOnamsForRebuild;
@@ -6377,6 +6382,7 @@ function wbCreateSaveContext(const aGameContext: IwbGameContext): IwbSaveContext
 implementation
 
 uses
+  System.IniFiles,
   System.Math,
   System.RegularExpressions,
   System.TypInfo,
@@ -6891,6 +6897,8 @@ begin
     Include(Result, gcMasterSizeInHeader);
   if aGameMode in [gmTES3] then
     Include(Result, gcDeletedBySubrecord);
+  if aGameMode in [gmTES3] then
+    Include(Result, gcGameIniPluginList);
   if not (aGameMode in [gmTES3]) then
     Include(Result, gcCompressedRecords);
   if not (aGameMode in [gmTES3]) then
@@ -8333,6 +8341,60 @@ begin
     Result := Settings.DataPath + ExtractFileName(aFileName)
   else
     Result := aFileName;
+end;
+
+const
+  cGameFilesSection = 'Game Files';
+
+function IsGameFileKey(const aKey: string): Boolean;
+begin
+  var lKey := Trim(aKey);
+  Result := lKey.StartsWith('GameFile', True) and (Length(lKey) > Length('GameFile'));
+  if Result then
+    for var i := Succ(Length('GameFile')) to Length(lKey) do
+      if not CharInSet(lKey[i], ['0'..'9']) then
+        Exit(False);
+end;
+
+function TwbGameContext.GameIniPluginNames: TArray<string>;
+var
+  lKeys: TStringList;
+begin
+  Result := nil;
+  if not FileExists(Settings.TheGameIniFileName) then
+    Exit;
+  lKeys := TStringList.Create;
+  try
+    with TIniFile.Create(System.SysUtils.ExpandFileName(Settings.TheGameIniFileName)) do try
+      ReadSection(cGameFilesSection, lKeys);
+      for var lKey in lKeys do
+        if IsGameFileKey(lKey) then begin
+          var lName := Trim(ReadString(cGameFilesSection, lKey, ''));
+          if lName <> '' then
+            Result := Result + [lName];
+        end;
+    finally
+      Free;
+    end;
+  finally
+    lKeys.Free;
+  end;
+end;
+
+function TwbGameContext.UsesGameIniPluginList: Boolean;
+begin
+  Result := (gcGameIniPluginList in gcGameDefObj.Capabilities) and
+    Settings.AllowGameIniPluginList and
+    not FileExists(Settings.PluginsFileName) and
+    (Length(GameIniPluginNames) > 0);
+end;
+
+function TwbGameContext.PluginListName: string;
+begin
+  if UsesGameIniPluginList then
+    Result := Settings.TheGameIniFileName + ' [' + cGameFilesSection + ']'
+  else
+    Result := Settings.PluginsFileName;
 end;
 
 function TwbGameContext.FormIDFromIdentity(aFormIDBase, aFormIDNameBase: Byte; aIdentity: string): TwbFormID;

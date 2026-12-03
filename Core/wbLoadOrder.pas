@@ -280,33 +280,37 @@ begin
 
   sl := TStringList.Create;
   try
-    if FileExists(mlContext.Settings.PluginsFileName) then begin
+    var lFromGameIni := mlContext.UsesGameIniPluginList;
+    if lFromGameIni then
+      sl.AddStrings(mlContext.GameIniPluginNames)
+    else if FileExists(mlContext.Settings.PluginsFileName) then
       sl.LoadFromFile(mlContext.Settings.PluginsFileName);
-      for i := 0 to Pred(sl.Count) do begin
-        s := sl[i];
+    for i := 0 to Pred(sl.Count) do begin
+      s := sl[i];
+      if not lFromGameIni then begin
         j := Pos('#', s);
         if j > 0 then
           Delete(s, j, High(Integer));
-        s := Trim(s);
-        lIsActive := gcPluginsTxtAllActive in lGameDef.Capabilities;
-        if not lIsActive then begin
-          lIsActive := s.StartsWith('*');
-          if lIsActive then
-            Delete(s, 1, 1);
-          s := Trim(s);
-        end;
-        with ModuleByName(s)^ do
-          if IsValid then begin
-            if gcOrderFromPluginsTxt in lGameDef.Capabilities then begin
-              miPluginsTxtIndex := i;
-              Include(miFlags, mfHasIndex);
-            end;
-            if lIsActive then begin
-              Include(miFlags, mfActiveInPluginsTxt);
-              Include(miFlags, mfActive);
-            end;
-          end;
       end;
+      s := Trim(s);
+      lIsActive := gcPluginsTxtAllActive in lGameDef.Capabilities;
+      if not lIsActive then begin
+        lIsActive := s.StartsWith('*');
+        if lIsActive then
+          Delete(s, 1, 1);
+        s := Trim(s);
+      end;
+      with ModuleByName(s)^ do
+        if IsValid then begin
+          if gcOrderFromPluginsTxt in lGameDef.Capabilities then begin
+            miPluginsTxtIndex := i;
+            Include(miFlags, mfHasIndex);
+          end;
+          if lIsActive then begin
+            Include(miFlags, mfActiveInPluginsTxt);
+            Include(miFlags, mfActive);
+          end;
+        end;
     end;
 
   finally
