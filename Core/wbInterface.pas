@@ -9095,7 +9095,7 @@ end;
 
 procedure TwbGameContext.MarkMasterOnamsForRebuild;
 begin
-  if gcGameDefObj.IsMorrowind then
+  if not gcGameDefObj.FileHeaderHasONAM then
     Exit;
   for var lFile in gcFiles do
     if (lFile.IsESM or (fsIsHardcoded in lFile.FileStates)) and (lFile.MasterCount[True] > 0) then
