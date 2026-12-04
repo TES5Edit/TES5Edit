@@ -11133,7 +11133,11 @@ begin
     if DeletedNAVM > 0 then
       PostAddMessage('<Warning: Plugin contains ' + IntToStr(DeletedNAVM) + ' deleted NavMeshes which can not be undeleted>');
     if NotDeletedCount > 0 then
-      PostAddMessage('<Warning: Plugin contains ' + IntToStr(NotDeletedCount) + ' deleted references which can not be undeleted>');
+      if gcReferencesEmbeddedInCell in xeContext.GameDefObj.Capabilities then
+        PostAddMessage('<Note: Plugin contains ' + IntToStr(NotDeletedCount) + ' deleted references; cleaning does not undelete and disable ' +
+          xeContext.GameDefObj.GameName + ' references>')
+      else
+        PostAddMessage('<Warning: Plugin contains ' + IntToStr(NotDeletedCount) + ' deleted references which can not be undeleted>');
 
     // store dirty information
     if Plugin <> '' then begin
@@ -14227,7 +14231,7 @@ begin
     mniNavFilterForCleaning.Visible := True;
     mniNavFilterForCleaningSelected.Visible := True;
     mniNavRemoveIdenticalToMaster.Visible := lEditCommands;
-    mniNavUndeleteAndDisableReferences.Visible := lEditCommands;
+    mniNavUndeleteAndDisableReferences.Visible := lEditCommands and not (gcReferencesEmbeddedInCell in lGameDef.Capabilities);
 
     mniNavFilterForCleaningObsolete.Visible := False;
     mniNavFilterForCleaningSelectedObsolete.Visible := False;
@@ -14242,7 +14246,8 @@ begin
     mniNavFilterForCleaningObsolete.Visible := not wbManualCleaningHide;
     mniNavFilterForCleaningSelectedObsolete.Visible := not wbManualCleaningHide;
     mniNavRemoveIdenticalToMasterObsolete.Visible := (not wbManualCleaningHide) and lEditCommands;
-    mniNavUndeleteAndDisableReferencesObsolete.Visible := (not wbManualCleaningHide) and lEditCommands;
+    mniNavUndeleteAndDisableReferencesObsolete.Visible := (not wbManualCleaningHide) and lEditCommands and
+      not (gcReferencesEmbeddedInCell in lGameDef.Capabilities);
   end;
 
   mniNavRemove.Visible :=
