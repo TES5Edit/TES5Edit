@@ -4769,7 +4769,7 @@ begin
   var wbConditions :=
     wbRArray('Conditions',
       wbRStructSK([0,1,2], 'Condition', [
-      {0} wbStructSK(CTDA, [3,5,6,7], '', [
+      {0} wbStructExSK(CTDA, [3,5,6,7], [2], '', [
           {0} wbInteger('Type', itU8, wbConditionTypeToStr, wbConditionTypeToInt).SetAfterSet(wbConditionTypeAfterSet),
           {1} wbUnused(3),
           {2} wbUnion('Comparison Value', wbConditionCompValueDecider, [
@@ -13427,18 +13427,26 @@ begin
     wbArrayS(ACPR, 'Added Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(LCPR, 'Master Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign),
@@ -13483,9 +13491,13 @@ begin
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
@@ -13493,9 +13505,13 @@ begin
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
         wbUnknown(4, cpBenign)
       ], cpBenign),
     0, cpBenign),
@@ -15633,9 +15649,9 @@ begin
     wbFormIDCk(FLAV, 'Anim Flavor', [KYWD]),
     wbStruct(PKCU, 'Counter', [
       wbInteger('Data Input Count', itU32),
-      wbFormIDCk('Package Template', [PACK, NULL]),
+      wbFormIDCk('Package Template', [PACK, NULL]).SetFormIDFilter(wbPACKTemplateFilter),
       wbInteger('Version Counter (autoincremented)', itU32)
-    ], cpNormal, True),
+    ]).SetRequired,
 
     wbRStruct('Package Data', [
       wbRArray('Data Input Values', wbRStruct('Value', [
@@ -15742,10 +15758,12 @@ begin
         wbConditions,
         wbStruct(PRCB, 'Root', [
           wbInteger('Branch Count', itU32),
-          wbInteger('Flags', itU32, wbFlags([
-            'Repeat when Complete',
-            'Unknown 1'
-          ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
+          wbInteger('Flags', itU32,
+            wbFlags([
+            {0} 'Repeat when Complete',
+            {1} 'Run Until All Children Complete'
+            ])
+          ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
         ]),
         wbString(PNAM, 'Procedure Type'),
         wbInteger(FNAM, 'Flags', itU32, wbFlags(['Success Completes Package'])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),

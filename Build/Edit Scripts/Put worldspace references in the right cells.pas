@@ -57,6 +57,12 @@ begin
 
   // check that reference is in the right cell
   cell := LinksTo(ElementByName(e, 'Cell'));
+  if not Assigned(Cell) then
+    Exit;
+    
+  if (GetElementNativeValues(Cell, 'DATA\Is Interior Cell') <> 0) then
+    Exit;
+  
   if wbIsInGridCell(GetPosition(e), GetGridCell(cell)) then
     Exit;
   

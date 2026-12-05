@@ -341,12 +341,13 @@ function wbPlacedAddInfo(const aMainRecord: IwbMainRecord): string;
 function wbROADAddInfo  (const aMainRecord: IwbMainRecord): string;
 function wbSCENAddInfo  (const aMainRecord: IwbMainRecord): string;
 
-{>>> After Load Callbacks <<<} //16
+{>>> After Load Callbacks <<<} //18
 procedure wbACBSLevelMultAfterLoad     (const aElement: IwbElement);
 procedure wbAVIFSkillAfterLoad         (const aElement: IwbElement);
 procedure wbDOBJObjectsAfterLoad       (const aElement: IwbElement);
 procedure wbLargeRefsAfterLoad         (const aElement: IwbElement);
 procedure wbLargeRefsRNAMAfterLoad     (const aElement: IwbElement);
+procedure wbLCTNCellAfterLoad          (const aElement: IwbElement);
 procedure wbMESGAfterLoad              (const aElement: IwbElement);
 procedure wbNAVINavmeshInfosAfterLoad  (const aElement: IwbElement);
 procedure wbPACKDateAfterLoad          (const aElement: IwbElement);
@@ -360,13 +361,14 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //17
+{>>> After Set Callbacks <<<} //19
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionRunOnAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbIdleMarkerPNAMAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbIdleMarkerQNAMAfterSet                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbLCTNCellAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbMESGDNAMAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDataInputTypeAfterSet             (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDateAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -400,37 +402,40 @@ function wbFlagNavmeshGroundDontSHow       (const aElement: IwbElement): Boolean
 function wbFlagPartialFormDontShow         (const aElement: IwbElement): Boolean;
 function wbFlagREFRSkyMarkerDontShow       (const aElement: IwbElement): Boolean;
 
-{>>> Don't Show Callbacks <<<} //24
-function wbAlwaysDontShow        (const aElement: IwbElement): Boolean;
-function wbBookTeachesDontSHow   (const aElement: IwbElement): Boolean;
-function wbCellInteriorDontShow  (const aElement: IwbElement): Boolean;
-function wbCellExteriorDontShow  (const aElement: IwbElement): Boolean;
-function wbIdleMarkerPNAMDontShow(const aElement: IwbElement): Boolean;
-function wbIdleMarkerQNAMDontShow(const aElement: IwbElement): Boolean;
-function wbLIGHCarryDontShow     (const aElement: IwbElement): Boolean;
-function wbLIGHFalloffDontShow   (const aElement: IwbElement): Boolean;
-function wbLIGHFlickerDontShow   (const aElement: IwbElement): Boolean;
-function wbLIGHShadowSpotDontShow(const aElement: IwbElement): Boolean;
-function wbMESGTNAMDontShow      (const aElement: IwbElement): Boolean;
-function wbModelInfoDontShow     (const aElement: IwbElement): Boolean;
-function wbLCTNCellDontShow      (const aElement: IwbElement): Boolean;
-function wbPACKTemplateDontShow  (const aElement: IwbElement): Boolean;
-function wbREGNGrassDontShow     (const aElement: IwbElement): Boolean;
-function wbREGNImposterDontShow  (const aElement: IwbElement): Boolean;
-function wbREGNLandDontShow      (const aElement: IwbElement): Boolean;
-function wbREGNMapDontShow       (const aElement: IwbElement): Boolean;
-function wbREGNObjectsDontShow   (const aElement: IwbElement): Boolean;
-function wbREGNSoundDontShow     (const aElement: IwbElement): Boolean;
-function wbREGNWeatherDontShow   (const aElement: IwbElement): Boolean;
-function wbTemplateActorDontShow (const aElement: IwbElement): Boolean;
-function wbTemplateActorsDontShow(const aElement: IwbElement): Boolean;
-function wbWorldXWEMDontShow     (const aElement: IwbElement): Boolean;
+{>>> Don't Show Callbacks <<<} //25
+function wbAlwaysDontShow           (const aElement: IwbElement): Boolean;
+function wbBookTeachesDontSHow      (const aElement: IwbElement): Boolean;
+function wbCellInteriorDontShow     (const aElement: IwbElement): Boolean;
+function wbCellExteriorDontShow     (const aElement: IwbElement): Boolean;
+function wbIdleMarkerPNAMDontShow   (const aElement: IwbElement): Boolean;
+function wbIdleMarkerQNAMDontShow   (const aElement: IwbElement): Boolean;
+function wbLIGHCarryDontShow        (const aElement: IwbElement): Boolean;
+function wbLIGHFalloffDontShow      (const aElement: IwbElement): Boolean;
+function wbLIGHFlickerDontShow      (const aElement: IwbElement): Boolean;
+function wbLIGHShadowSpotDontShow   (const aElement: IwbElement): Boolean;
+function wbMESGTNAMDontShow         (const aElement: IwbElement): Boolean;
+function wbModelInfoDontShow        (const aElement: IwbElement): Boolean;
+function wbLCTNCellDontShow         (const aElement: IwbElement): Boolean;
+function wbPACKFlagOverridesDontShow(const aElement: IwbElement): Boolean;
+function wbPACKTemplateDontShow     (const aElement: IwbElement): Boolean;
+function wbREGNGrassDontShow        (const aElement: IwbElement): Boolean;
+function wbREGNImposterDontShow     (const aElement: IwbElement): Boolean;
+function wbREGNLandDontShow         (const aElement: IwbElement): Boolean;
+function wbREGNMapDontShow          (const aElement: IwbElement): Boolean;
+function wbREGNObjectsDontShow      (const aElement: IwbElement): Boolean;
+function wbREGNSoundDontShow        (const aElement: IwbElement): Boolean;
+function wbREGNWeatherDontShow      (const aElement: IwbElement): Boolean;
+function wbTemplateActorDontShow    (const aElement: IwbElement): Boolean;
+function wbTemplateActorsDontShow   (const aElement: IwbElement): Boolean;
+function wbWorldXWEMDontShow        (const aElement: IwbElement): Boolean;
 
 {>>> Float Normalizers <<<} //1
 function wbNormalizeToRange(aMin, aMax: Extended): TwbFloatNormalizer;
 
-{>>> FormID Filter Callbacks <<<} //4
+{>>> FormID Filter Callbacks <<<} //6
 function wbCELLRegionFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+function wbNPCCrimeFactionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+function wbPACKTemplateFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbQUSTUniqueActorFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbREFRTeleportFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbVMADObjectFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
@@ -449,16 +454,17 @@ procedure wbNAVMEdgeLinksGetCP(const aElement: IwbElement; var aConflictPriority
 {>>> Integer Formaters <<<} //1
 function wbBoolEnumSummary(const aTrueSummary: string; const aFalseSummary: string = ''): IwbEnumDef;
 
-{>>> Is Removable Callbacks <<<} //9
-function wbCellGridIsRemovable       (const aElement: IwbElement): Boolean;
-function wbCellLightingIsRemovable   (const aElement: IwbElement): Boolean;
-function wbMessageTNAMIsRemovable    (const aElement: IwbElement): Boolean;
-function wbWorldLandDataIsRemovable  (const aElement: IwbElement): Boolean;
-function wbWorldLODDataIsRemovable   (const aElement: IwbElement): Boolean;
-function wbWorldMapDataIsRemovable   (const aElement: IwbElement): Boolean;
-function wbWorldWaterIsRemovable     (const aElement: IwbElement): Boolean;
-function wbWorldClimateIsRemovable   (const aElement: IwbElement): Boolean;
-function wbWorldImageSpaceIsRemovable(const aElement: IwbElement): Boolean;
+{>>> Is Removable Callbacks <<<} //10
+function wbCellGridIsRemovable            (const aElement: IwbElement): Boolean;
+function wbCellLightingIsRemovable        (const aElement: IwbElement): Boolean;
+function wbMessageTNAMIsRemovable         (const aElement: IwbElement): Boolean;
+function wbPACKProcedureTreePFOIsRemovable(const aElement: IwbElement): Boolean;
+function wbWorldLandDataIsRemovable       (const aElement: IwbElement): Boolean;
+function wbWorldLODDataIsRemovable        (const aElement: IwbElement): Boolean;
+function wbWorldMapDataIsRemovable        (const aElement: IwbElement): Boolean;
+function wbWorldWaterIsRemovable          (const aElement: IwbElement): Boolean;
+function wbWorldClimateIsRemovable        (const aElement: IwbElement): Boolean;
+function wbWorldImageSpaceIsRemovable     (const aElement: IwbElement): Boolean;
 
 {>>> Links To Callbacks <<<} //13
 function wbAliasLinksTo(const aInt: Int64; const aQuestRef: IwbElement): IwbElement;
@@ -557,8 +563,10 @@ procedure wbFactionRelationToStr             (var aValue: string; aBasePtr, aEnd
 procedure wbItemToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbINFOResponseFileNameToStr        (var aValue: string; aBasePtr, aEndptr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbLCTNUniqueNPCToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbNPCCrimeFactionToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNPCPackageToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNPCTemplateToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbPACKDataInputIndexToStr          (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPERKRankToStr                    (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbObjectPropertyToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTAliasToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -575,9 +583,12 @@ procedure wbToStringFromLinksToMainRecordName(var aValue: string; aBasePtr, aEnd
 procedure wbVec3ToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbWwiseGuidToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 
-{>>> RUnion Deciders <<<} //2
-function wbSceneActionTypeDecider  (const aContainer: IwbContainerElementRef): Integer;
-function wbSceneTimelineTypeDecider(const aContainer: IwbContainerElementRef): Integer;
+{>>> RUnion Deciders <<<} //5
+function wbPACKDataInputValueDecider     (const aContainer: IwbContainerElementRef): Integer;
+function wbPACKProcedureTreeBranchDecider(const aContainer: IwbContainerElementRef): Integer;
+function wbPACKProcedureTreePFODecider   (const aContainer: IwbContainerElementRef): Integer;
+function wbSceneActionTypeDecider        (const aContainer: IwbContainerElementRef): Integer;
+function wbSceneTimelineTypeDecider      (const aContainer: IwbContainerElementRef): Integer;
 
 {>>> Union Deciders <<<} //24
 function wbFlagDecider(aFlag: Byte): TwbUnionDecider;
@@ -643,7 +654,8 @@ function wbIdxAddonNode      : TwbNamedIndex;
 function wbIdxCollisionLayer : TwbNamedIndex;
 
 {>>> String Enum Defs <<<} //1
-function wbPACKDataInputTypeEnum: IwbStringDefFormater;
+function wbPACKDataInputTypeEnum     : IwbStringDefFormater;
+function wbPACKProcedureTreeTypeEnum : IwbStringDefFormater;
 
 {>>> Enum Defs <<<} //27
 function wbActorImpactMaterialEnum       : IwbEnumDef;
@@ -892,7 +904,7 @@ begin
   end;
 end;
 
-{>>> After Load Callbacks <<<} //16
+{>>> After Load Callbacks <<<} //18
 
 procedure wbACBSLevelMultAfterLoad(const aElement: IwbElement);
 begin
@@ -1048,6 +1060,25 @@ begin
 
     wbEndInternalEdit;
   end;
+end;
+
+procedure wbLCTNCellAfterLoad(const aElement: IwbElement);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  var lContainer := aElement.Container as IwbContainerElementRef;
+  if not Assigned(lContainer) then
+    Exit;
+
+  var lGrid := lContainer.ElementByName['World/Cell'];
+  if not Assigned(lGrid) then
+    Exit;
+
+  var lLinksTo := lGrid.LinksTo as IwbMainRecord;
+  if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
+    if aElement.NativeValue <> 32767 then
+      aElement.NativeValue := 32767;
 end;
 
 procedure wbMESGAfterLoad(const aElement: IwbElement);
@@ -1353,7 +1384,7 @@ begin
   end;
 end;
 
-{>>> After Set Callbacks <<<} //17
+{>>> After Set Callbacks <<<} //19
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -1474,6 +1505,30 @@ begin
       aElement.ContainingMainRecord.ElementBySignature[PNAM].Remove;
   finally
     wbEndInternalEdit;
+  end;
+end;
+
+procedure wbLCTNCellAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  var lLinksTo := aElement.LinksTo as IwbMainRecord;
+  if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
+  begin
+    var lContainer := aElement.Container as IwbContainerElementRef;
+    if not Assigned(lContainer) then
+      Exit;
+
+    if aElement.ContextObj.BeginInternalEdit then try
+      lContainer.ElementNativeValues['Grid X'] := 32767;
+      lContainer.ElementNativeValues['Grid Y'] := 32767;
+    finally
+      wbEndInternalEdit;
+    end;
   end;
 end;
 
@@ -2113,7 +2168,7 @@ begin
     Exit(True);
 end;
 
-{>>> Don't Show Callbacks <<<} //24
+{>>> Don't Show Callbacks <<<} //25
 
 function wbAlwaysDontShow(const aElement: IwbElement): Boolean;
 begin
@@ -2299,6 +2354,63 @@ begin
   Result := lMainRecord.Signature = CELL;
 end;
 
+function wbPACKFlagOverridesDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+  if not Assigned(aElement) then
+    Exit;
+
+  var lContainer: IwbContainerElementRef;
+  if not wbTryGetContainerByName(aElement, lContainer, 'Branch Data') then
+    Exit;
+
+  var lBranches := lContainer.ElementByName['Branches'] as IwbContainerElementRef;
+  if not Assigned(lBranches) then
+    Exit;
+
+  var lBranch := lBranches[Pred(lBranches.ElementCount)] as IwbContainerElementRef;;
+  if not Assigned(lBranch) then
+    Exit;
+
+  var lANAM := lBranch.ElementBySignature[ANAM];
+  if not Assigned(lANAM) then
+    Exit;
+
+  var lType := lANAM.EditValue;
+
+  while not MatchText(lType, ['Procedure', 'Simultaneous']) do
+  begin
+    lBranches := lBranch.ElementByName['Branches'] as IwbContainerElementRef;
+    if not Assigned(lBranches) then
+      Exit;
+
+    lBranch := lBranches[Pred(lBranches.ElementCount)] as IwbContainerElementRef;
+    if not Assigned(lBranch) then
+      Exit;
+
+    lANAM := lBranch.ElementBySignature[ANAM];
+    if not Assigned(lANAM) then
+      Exit;
+
+    lType := lANAM.EditValue;
+  end;
+
+  var lPFOIndex :=
+  if lType = 'Procedure' then
+    3
+  else
+    2;
+
+  var lBranchData := lBranch.ElementByName['Branch Data'] as IwbContainerElementRef;
+  if not Assigned(lBranchData) then
+    Exit;
+
+  var lPFO := lBranchData.ElementByMemoryOrder[lPFOIndex];
+
+  if not Assigned(lPFO) then
+    Result := True;
+end;
+
 function wbPACKTemplateDontShow(const aElement: IwbElement): Boolean;
 begin
   Result := False;
@@ -2463,7 +2575,7 @@ begin
     aConflictPriority := cpIgnore;
 end;
 
-{>>> FormID Filter Callbacks <<<} //4
+{>>> FormID Filter Callbacks <<<} //6
 
 function wbCELLRegionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 begin
@@ -2485,6 +2597,64 @@ begin
     Exit;
 
   if lWorld.MasterOrSelf = lWNAM.MasterOrSelf then
+    Result := True;
+end;
+
+function wbNPCCrimeFactionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := False;
+
+  if not (Assigned(aElement) and Assigned(aMainRecord)) then
+    Exit;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  var lFactions := lMainRecord.ElementByName['Factions'] as IwbContainerElementRef;
+  if not Assigned(lFactions) then
+    Exit;
+
+  for var lIndex := 0 to Pred(lFactions.ElementCount) do
+  begin
+    var lFactionEntry := lFactions[lIndex] as IwbContainerElementRef;
+    if not Assigned(lFactionEntry) then
+      Continue;
+
+    var lFaction := lFactionEntry.ElementByName['Faction'];
+    if not Assigned(lFaction) then
+      Continue;
+
+    var lLinksTo := lFaction.LinksTo as IwbMainRecord;
+    if not Assigned(lLinksTo) then
+      Continue;
+
+    lLinksTo := lLinksTo.MasterOrSelf;
+
+    if lLinksTo = aMainRecord.MasterOrSelf then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function wbPACKTemplateFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := False;
+
+  if not (Assigned(aElement) and Assigned(aMainRecord)) then
+    Exit;
+
+  var lPKDT := aMainRecord.ElementBySignature[PKDT] as IwbContainerElementRef;
+  if not Assigned(lPKDT) then
+    Exit;
+
+  var lType := lPKDT.ElementByName['Type'];
+  if not Assigned(lType) then
+    Exit;
+
+  if lType.NativeValue = 19 then
     Result := True;
 end;
 
@@ -2639,7 +2809,7 @@ begin
     ]);
 end;
 
-{>>> Is Removable Callbacks <<<} //9
+{>>> Is Removable Callbacks <<<} //10
 
 function wbCellGridIsRemovable(const aElement: IwbElement): Boolean;
 begin
@@ -2654,6 +2824,54 @@ end;
 function wbMessageTNAMIsRemovable(const aElement: IwbElement): Boolean;
 begin
   Result := (aElement.ContainingMainRecord.ElementNativeValues['DNAM'] and 1 = 1);
+end;
+
+function wbPACKProcedureTreePFOIsRemovable(const aElement: IwbElement): Boolean;
+begin
+  Result := True;
+  if not Assigned(aElement) then
+    Exit;
+
+  var lBranches: IwbContainerElementRef;
+  if not wbTryGetContainerByName(aElement, lBranches, 'Branches') then
+    Exit;
+
+  var lBranchData := lBranches.Container as IwbContainerElementRef;
+  if not Assigned(lBranchData) then
+    Exit;
+
+  var lBranch := lBranchData.Container as IwbContainerElementRef;
+  if not Assigned(lBranch) then
+    Exit;
+
+  var lANAM := lBranch.ElementBySignature[ANAM];
+  if not Assigned(lANAM) then
+    Exit;
+
+  var lType := lANAM.EditValue;
+
+  while not SameText(lType, 'Simultaneous') do
+  begin
+    if not wbTryGetContainerByName(lBranch, lBranches, 'Branches') then
+      Exit;
+
+    lBranchData := lBranches.Container as IwbContainerElementRef;
+    if not Assigned(lBranchData) then
+      Exit;
+
+    lBranch := lBranchData.Container as IwbContainerElementRef;
+    if not Assigned(lBranch) then
+      Exit;
+
+    lANAM := lBranch.ElementBySignature[ANAM];
+    if not Assigned(lANAM) then
+      Exit;
+
+    lType := lANAM.EditValue;
+  end;
+
+  if Assigned(lBranchData.ElementByMemoryOrder[2]) then
+    Result := False;
 end;
 
 function wbWorldLandDataIsRemovable(const aElement: IwbElement): Boolean;
@@ -5084,6 +5302,51 @@ begin
     end;
 end;
 
+procedure wbNPCCrimeFactionToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType in [ctCheck])) then
+    Exit;
+
+  var lLinksTo := aElement.LinksTo as IwbMainRecord;
+  if not Assigned(lLinksTo) then
+    Exit;
+
+  lLinksTo := lLinksTo.MasterOrSelf;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  var lFactions := lMainRecord.ElementByName['Factions'] as IwbContainerElementRef;
+  if not Assigned(lFactions) then
+  begin
+    aValue := ' <Warning: Actor has a crime faction, but is not a member of it>';
+    Exit;
+  end;
+
+  for var lIndex := 0 to Pred(lFactions.ElementCount) do
+  begin
+    var lFactionEntry := lFactions[lIndex] as IwbContainerElementRef;
+    if not Assigned(lFactionEntry) then
+      Continue;
+
+    var lFaction := lFactionEntry.ElementByName['Faction'];
+    if not Assigned(lFaction) then
+      Continue;
+
+    var lFactionLinksTo := lFaction.LinksTo as IwbMainRecord;
+    if not Assigned(lFactionLinksTo) then
+      Continue;
+
+    lFactionLinksTo := lFactionLinksTo.MasterOrSelf;
+
+    if lLinksTo = lFactionLinksTo then
+      Exit;
+  end;
+
+  aValue := ' <Warning: Actor has a crime faction, but is not a member of it>';
+end;
+
 procedure wbNPCPackageToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
   if not Assigned(aElement) then
@@ -5144,6 +5407,88 @@ begin
       Exit;
 
     lLinksTo := lTemplate.LinksTo as IwbMainRecord;
+  end;
+end;
+
+procedure wbPACKDataInputIndexToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType in [ctCheck, ctToStr])) then
+    Exit;
+
+  var lIndexText :=
+  if aType = ctToStr then
+    aValue
+  else
+    VarToStr(aElement.NativeValue);
+
+  if lIndexText = '255' then begin
+    if aType = ctToStr then
+      aValue := '[255] None';
+
+    Exit;
+  end;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  var lDepth := 0;
+  while Assigned(lMainRecord) do begin
+    var lPKCU := lMainRecord.ElementBySignature[PKCU] as IwbContainerElementRef;
+    if not Assigned(lPKCU) then
+      Exit;
+
+    var lTemplate := lPKCU.ElementByName['Package Template'];
+    if not Assigned(lTemplate) then
+      Exit;
+
+    if lTemplate.NativeValue = 0 then
+      Break;
+
+    Inc(lDepth);
+    if lDepth > 32 then
+      Exit;
+
+    lMainRecord := lTemplate.LinksTo as IwbMainRecord;
+  end;
+
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  var lDataInputs := lMainRecord.ElementByName['Data Inputs'] as IwbContainerElementRef;
+  if not Assigned(lDataInputs) then
+    Exit;
+
+  var lFound := False;
+  var lName := '';
+  for var lIndex := 0 to Pred(lDataInputs.ElementCount) do begin
+    var lDataInput := lDataInputs[lIndex] as IwbContainerElementRef;
+    if not Assigned(lDataInput) then
+      Continue;
+
+    var lUNAM := lDataInput.ElementBySignature[UNAM];
+    if not Assigned(lUNAM) or not SameText(lUNAM.EditValue, lIndexText) then
+      Continue;
+
+    lFound := True;
+    var lBNAM := lDataInput.ElementBySignature[BNAM];
+    if Assigned(lBNAM) then
+      lName := lBNAM.EditValue;
+    Break;
+  end;
+
+  case aType of
+    ctCheck: begin
+      if not lFound then
+        aValue := ' <Warning: Data Input [' + lIndexText + '] not found>';
+    end;
+    ctToStr: begin
+      if lFound and (lName <> '') then
+      begin
+        while Length(aValue) < 3 do
+          aValue := '0' + aValue;
+
+        aValue := '[' + aValue + '] ' + lName;
+      end else if not lFound then
+        aValue := aValue + ' <Warning: Data Input not found>';
+    end;
   end;
 end;
 
@@ -5986,7 +6331,75 @@ begin
   end;
 end;
 
-{>>> RUnion Deciders <<<} //2
+{>>> RUnion Deciders <<<} //5
+
+function wbPACKDataInputValueDecider(const aContainer: IwbContainerElementRef): Integer;
+begin
+  Result := -1;
+  if not Assigned(aContainer) then
+    Exit;
+
+  var lANAM := aContainer.ElementBySignature[ANAM];
+  if not Assigned(lANAM) then
+    Exit;
+
+  var lType := lANAM.EditValue;
+
+  if MatchText(lType, ['Bool', 'Float', 'Int', 'ObjectList']) then
+    Result := 0
+  else
+  if SameText(lType, 'Location') then
+    Result := 2
+  else
+  if MatchText(lType, ['SingleRef', 'TargetSelector']) then
+    Result := 3
+  else
+  if SameText(lType, 'Topic') then
+  begin
+    if aContainer.ContainingMainRecord.Version <= 19 then
+      Result := 4
+    else
+      Result := 1;
+  end;
+end;
+
+function wbPACKProcedureTreeBranchDecider(const aContainer: IwbContainerElementRef): Integer;
+begin
+  Result := -1;
+  if not Assigned(aContainer) then
+    Exit;
+
+  var lANAM := aContainer.ElementBySignature[ANAM];
+  if not Assigned(lANAM) then
+    Exit;
+
+  var lType := lANAM.EditValue;
+
+  if MatchText(lType, ['Random', 'Sequence', 'Stacked']) then
+    Result := 0
+  else
+  if SameText(lType, 'Simultaneous') then
+    Result := 1
+  else
+  if SameText(lType, 'Procedure') then
+    Result := 2;
+end;
+
+function wbPACKProcedureTreePFODecider(const aContainer: IwbContainerElementRef): Integer;
+begin
+  Result := -1;
+  if not Assigned(aContainer) then
+    Exit;
+
+  var lMainRecord := aContainer.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  if lMainRecord.Version <= 30 then
+    Result := 0
+  else
+    Result := 1;
+end;
 
 function wbSceneActionTypeDecider(const aContainer: IwbContainerElementRef): Integer;
 begin
@@ -7259,6 +7672,18 @@ begin
       'SingleRef',
       'TargetSelector',
       'Topic'
+    ]);
+end;
+
+function wbPACKProcedureTreeTypeEnum: IwbStringDefFormater;
+begin
+  Result :=
+    wbStringEnum([
+      'Procedure',
+      'Random',
+      'Sequence',
+      'Simultaneous',
+      'Stacked'
     ]);
 end;
 
