@@ -704,7 +704,7 @@ begin
       wbInteger('Alarm', itU8),
       wbUnused(3),
       wbInteger('Service Flags', itU32, wbServiceFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-    ]).SetRequired;
+    ]).IncludeFlag(dfInNewRecord);
 end;
 
 function TwbGameDefTES3.wbBipedObjects: IwbRecordMemberDef;
@@ -975,8 +975,8 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
-    wbFullName.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbScript //[SCPT]
   ]).SetFormIDBase($40);
 
@@ -1006,8 +1006,8 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
-    wbFullName.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbScript, //[SCPT]
     wbStruct(AADT, 'Data', [
       wbInteger('Type', itU32,
@@ -1031,8 +1031,8 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
-    wbFullName.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbScript, //[SCPT]
     wbStruct(AODT, 'Data', [
       wbInteger('Type', itU32,
@@ -1066,10 +1066,10 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbNameReference(FNAM, 'Skin Race', [RACE])
       .SetDefaultNativeValue('Argonian')
-      .SetRequired,
+      .IncludeFlag(dfInNewRecord),
     wbStruct(BYDT, 'Data', [
       wbInteger('Body Part', itU8,
         wbEnum([
@@ -1116,7 +1116,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(BKDT, 'Book Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -1201,7 +1201,7 @@ begin
   RegisterRecordDef(CLAS, 'Class', [
     wbEditorID,
     wbDeleted,
-    wbFullName.SetRequired,
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbStruct(CLDT, 'Data', [
       wbArray('Primary Attributes',
         wbInteger('Attribute', itS32, wbAttributeEnum),
@@ -1226,7 +1226,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(CTDT, 'Data', [
       wbInteger('Type', itU32, wbEnum([
@@ -1258,7 +1258,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbFloat(CNDT, 'Weight', cpNormal, False, 1, 2).SetRequired,
     wbInteger(FLAG, 'Flags', itU32,
@@ -1281,7 +1281,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbNameReference(CNAM, 'Sound Generator Creature', [CREA]),
     wbFullName,
     wbScript, //[SCPT]
@@ -1398,7 +1398,7 @@ begin
   RegisterRecordDef(FACT, 'Faction', [
     wbEditorID,
     wbDeleted,
-    wbFullName.SetRequired,
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbRArray('Ranks', wbStringForward(RNAM, 'Rank', 32)).SetMaxCount(10),
     wbStruct(FADT, 'Data', [
       wbArray('Favored Attributes', wbInteger('Attribute', itS32, wbAttributeEnum), 2),
@@ -1654,7 +1654,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(IRDT, 'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -1790,9 +1790,9 @@ begin
     wbEditorID,
     wbDeleted,
     wbInteger(DATA, 'Leveled Flags', itU32, wbLeveledFlags)
-      .SetRequired
+      .IncludeFlag(dfInNewRecord)
       .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-    wbInteger(NNAM, 'Chance None', itU8).SetRequired,
+    wbInteger(NNAM, 'Chance None', itU8).IncludeFlag(dfInNewRecord),
     wbInteger(INDX, 'Entry Count', itU32).IncludeFlag(dfSkipImplicitEdit).SetIsRemovable(wbNotRemovable),
     wbRArrayS('Leveled Creature Entries',
       wbRStructSK([1], 'Leveled Creature Entry', [
@@ -1815,9 +1815,9 @@ begin
     wbEditorID,
     wbDeleted,
     wbInteger(DATA, 'Leveled Flags', itU32, wbLeveledFlags)
-      .SetRequired
+      .IncludeFlag(dfInNewRecord)
       .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-    wbInteger(NNAM, 'Chance None', itU8).SetRequired,
+    wbInteger(NNAM, 'Chance None', itU8).IncludeFlag(dfInNewRecord),
     wbInteger(INDX, 'Entry Count', itU32).IncludeFlag(dfSkipImplicitEdit).SetIsRemovable(wbNotRemovable),
     wbRArrayS('Leveled Item Entries',
       wbRStructSK([1], 'Leveled Item Entry', [
@@ -1840,7 +1840,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbIcon,
     wbStruct(LHDT, 'Data', [
@@ -1873,7 +1873,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(LKDT, 'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -1889,7 +1889,7 @@ begin
     wbDeleted,
     wbEditorID,
     wbInteger(INTV, 'Texture ID', itU32).SetRequired.IncludeFlag(dfUniqueInFile),
-    wbStringForward(DATA, 'Texture Filename').SetRequired
+    wbStringForward(DATA, 'Texture Filename').IncludeFlag(dfInNewRecord)
   ]).SetFormIDBase($60)
     .SetSummaryKey([3]);
 
@@ -1942,7 +1942,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(MCDT,'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -1965,17 +1965,17 @@ begin
     wbFullName,
     wbNameReference(RNAM, 'Race', [RACE], [], 0, True)
       .SetDefaultEditValue('Argonian')
-      .SetRequired,
+      .IncludeFlag(dfInNewRecord),
     wbNameReference(CNAM, 'Class', [CLAS], [], 0, True)
       .SetDefaultEditValue('Acrobat')
-      .SetRequired,
-    wbNameReference(ANAM, 'Faction', [FACT]).SetRequired,
+      .IncludeFlag(dfInNewRecord),
+    wbNameReference(ANAM, 'Faction', [FACT]).IncludeFlag(dfInNewRecord),
     wbNameReference(BNAM, 'Head Body Part', [BODY])
       .SetDefaultEditValue('b_n_argonian_m_head_02')
-      .SetRequired,
+      .IncludeFlag(dfInNewRecord),
     wbNameReference(KNAM, 'Hair Body Part', [BODY])
       .SetDefaultEditValue('b_n_argonian_m_hair01')
-      .SetRequired,
+      .IncludeFlag(dfInNewRecord),
     wbScript, //[SCPT]
     wbUnion(NPDT, 'Data', wbNPCDataDecider, [
         wbStruct('Non-Auto', [
@@ -2054,9 +2054,9 @@ begin
      .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbInventory,
     wbSpells,
-    wbAIData.SetRequired,
+    wbAIData,
     wbTravelServices,
-    wbPackages.SetRequired,
+    wbPackages.IncludeFlag(dfInNewRecord),
     wbFloat(XSCL, 'Scale', cpNormal, False, 1, 2).SetDefaultNativeValue(1)
   ]).SetFormIDBase($40);
 
@@ -2136,7 +2136,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(PBDT, 'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -2151,7 +2151,7 @@ begin
   RegisterRecordDef(RACE, 'Race', [
     wbEditorID,
     wbDeleted,
-    wbFullName.SetRequired,
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbStruct(RADT, 'Data', [
       wbArrayS('Skill Bonuses',
         wbStructSK([0], 'Skill Bonus', [
@@ -2269,7 +2269,7 @@ begin
   RegisterRecordDef(REGN, 'Region', [
     wbDeleted,
     wbEditorID,
-    wbFullName.SetRequired,
+    wbFullName.IncludeFlag(dfInNewRecord),
     wbStruct(WEAT, 'Weather Chances', [
       wbInteger('Clear', itU8).SetDefaultNativeValue(5),
       wbInteger('Cloudy', itU8).SetDefaultNativeValue(25),
@@ -2282,9 +2282,9 @@ begin
       wbInteger('Snow', itU8),
       wbInteger('Blizzard', itU8)
     ]).SetOptionalFrom(8)
-      .SetRequired,
+      .IncludeFlag(dfInNewRecord),
     wbNameReference(BNAM, 'Sleep Creature', [LEVC]),
-    wbByteColors(CNAM, 'Region Map Color').SetRequired,
+    wbByteColors(CNAM, 'Region Map Color').IncludeFlag(dfInNewRecord),
     wbRArray('Region Sounds',
       wbStruct(SNAM, 'Region Sound', [
         wbNameReference('Sound', [SOUN], 32),
@@ -2302,7 +2302,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(RIDT, 'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
@@ -2335,7 +2335,7 @@ begin
     wbDeleted,
     wbArray(SCVR, 'Script Variables', wbString('Script Variable', 0, cpCritical).IncludeFlag(dfInternalEditOnly)).IncludeFlagOnValue(dfElementsFixed).IncludeFlagOnValue(dfNoStringListTerminator).IncludeFlagOnValue(dfNotAlignable).IncludeFlag(dfFastAssign),
     wbByteArray(SCDT, 'Compiled Script'),
-    wbStringScript(SCTX, 'Script Source').SetRequired
+    wbStringScript(SCTX, 'Script Source').IncludeFlag(dfInNewRecord)
   ]).SetFormIDBase($30)
     .SetGetEditorIDCallback(function (const aSubRecord: IwbSubRecord; out aEditorID: string): Boolean begin
       var lName := aSubRecord.ElementByName['Name'];
@@ -2438,7 +2438,7 @@ begin
     wbNameReference(CNAM, 'Creature', [CREA]),
     wbNameReference(SNAM, 'Sound', [SOUN])
       .SetDefaultNativeValue('Body Fall Medium')
-      .SetRequired, //[SOUN]
+      .IncludeFlag(dfInNewRecord), //[SOUN]
     wbDeleted
   ]).SetFormIDBase($28)
     .SetSummaryKey([3]);
@@ -2446,7 +2446,7 @@ begin
   RegisterRecordDef(SOUN, 'Sound', @wbKnownSubRecordSignaturesNoFNAM, [
     wbEditorID,
     wbDeleted,
-    wbStringForward(FNAM, 'Sound Filename').SetRequired,
+    wbStringForward(FNAM, 'Sound Filename').IncludeFlag(dfInNewRecord),
     wbStruct(DATA, 'Data', [
       wbInteger('Volume', itU8, wbDiv(255, 2)).SetDefaultNativeValue(1),
       wbInteger('Minimum Range', itU8),
@@ -2496,7 +2496,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired
+    wbModel.IncludeFlag(dfInNewRecord)
   ]).SetFormIDBase($40)
     .SetSummaryKey([2]);
 
@@ -2507,7 +2507,7 @@ begin
     ])), [
     wbEditorID,
     wbDeleted,
-    wbModel.SetRequired,
+    wbModel.IncludeFlag(dfInNewRecord),
     wbFullName,
     wbStruct(WPDT, 'Data', [
       wbFloat('Weight', cpNormal, False, 1, 2).SetDefaultNativeValue(1),
