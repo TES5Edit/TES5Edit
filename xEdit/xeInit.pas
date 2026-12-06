@@ -54,7 +54,7 @@ var
 
 const
   xeDefaultScriptHost = 'JvI';
-  xeTES3EditModes = [tmView, tmEdit, tmESMify, tmESPify, tmScript, tmCheckForErrors, tmCheckForITM];
+  xeTES3EditModes = [tmView, tmEdit, tmTranslate, tmESMify, tmESPify, tmScript, tmCheckForErrors, tmCheckForITM];
 
 function xeFindNextValidCmdLineModule(var aStartIndex  : Integer;
                                       out aValue       : string;

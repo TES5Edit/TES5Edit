@@ -415,6 +415,21 @@ begin
   end;
 end;
 
+procedure wbGameSettingStringGetCP(const aElement: IwbElement; var aConflictPriority: TwbConflictPriority);
+begin
+  if not Assigned(aElement) then
+    Exit;
+  var lContext := aElement.ContextObj;
+  if not Assigned(lContext) or not lContext.Settings.TranslationMode then
+    Exit;
+  var lRecord := aElement.ContainingMainRecord;
+  if not Assigned(lRecord) then
+    Exit;
+  var lName := lRecord.EditorID.ToLowerInvariant;
+  if (lName.StartsWith('smagic') and lName.EndsWith('id')) or (lName = 'sdefaultcellname') or (lName = 'sstartcell') then
+    aConflictPriority := cpIgnore;
+end;
+
 function wbNPCDataDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   Result := 0;
@@ -761,7 +776,7 @@ end;
 
 function wbDescription: IwbRecordMemberDef;
 begin
-  Result := wbString(DESC, 'Description');
+  Result := wbString(DESC, 'Description', 0, cpTranslate);
 end;
 
 function wbEditorID: IwbRecordMemberDef;
@@ -820,7 +835,7 @@ end;
 
 function wbFullName: IwbRecordMemberDef;
 begin
-  Result := wbStringForward(FNAM, 'Name');
+  Result := wbStringForward(FNAM, 'Name', 0, cpTranslate);
 end;
 
 function wbIcon: IwbRecordMemberDef;
@@ -1399,7 +1414,7 @@ begin
     wbEditorID,
     wbDeleted,
     wbFullName.IncludeFlag(dfInNewRecord),
-    wbRArray('Ranks', wbStringForward(RNAM, 'Rank', 32)).SetMaxCount(10),
+    wbRArray('Ranks', wbStringForward(RNAM, 'Rank', 32, cpTranslate)).SetMaxCount(10),
     wbStruct(FADT, 'Data', [
       wbArray('Favored Attributes', wbInteger('Attribute', itS32, wbAttributeEnum), 2),
       wbArray('Rank Requirements',
@@ -1447,7 +1462,7 @@ begin
   RegisterRecordDef(GMST, 'Game Setting', [
     wbEditorID,
     wbRUnion('Value', [
-      wbStringForward(STRV, 'String Value'),
+      wbStringForward(STRV, 'String Value', 0, cpTranslate).SetGetCP(wbGameSettingStringGetCP),
       wbInteger(INTV, 'Integer Value', itS32),
       wbFloat(FLTV, 'Float Value', cpNormal, False, 1, 4)
     ])
@@ -1474,7 +1489,7 @@ begin
     wbStringForward(ANAM, 'Speaker Cell'),
     wbNameReference(DNAM, 'Player Faction', [FACT]),
     wbStringForward(SNAM, 'Sound Filename'),
-    wbString(NAME, 'Response'),
+    wbString(NAME, 'Response', 0, cpTranslate),
     wbDeleted,
     wbRArray('Conditions',
       wbRStruct('Condition', [
@@ -2269,7 +2284,7 @@ begin
   RegisterRecordDef(REGN, 'Region', [
     wbDeleted,
     wbEditorID,
-    wbFullName.IncludeFlag(dfInNewRecord),
+    wbStringForward(FNAM, 'Name').IncludeFlag(dfInNewRecord),
     wbStruct(WEAT, 'Weather Chances', [
       wbInteger('Clear', itU8).SetDefaultNativeValue(5),
       wbInteger('Cloudy', itU8).SetDefaultNativeValue(25),
