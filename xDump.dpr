@@ -790,6 +790,17 @@ begin
 end;
 {==============================================================================}
 
+procedure LoadArchive(const aName: string);
+begin
+  ReportProgress('[' + aName + '] Loading Resources.');
+  try
+    HostContext.ContainerHandler.AddBSA(MakeDataFileName(aName, HostContext.Settings.DataPath));
+  except
+    on E: Exception do
+      ReportProgress(Format('[%s] Could not be loaded. <Error: [%s] %s>', [aName, E.ClassName, E.Message]));
+  end;
+end;
+
 function CheckParamPath: string; // for Dump, do we have bsa in the same directory
 var
   s: string;
@@ -1420,10 +1431,8 @@ begin
                   end;
 
                   if (bsaCount > 0) then begin
-                    for i := 0 to Pred(n.Count) do begin
-                      ReportProgress('[' + n[i] + '] Loading Resources.');
-                      HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[i], HostContext.Settings.DataPath));
-                    end;
+                    for i := 0 to Pred(n.Count) do
+                      LoadArchive(n[i]);
                   end;
                 finally
                   FreeAndNil(m);
@@ -1441,10 +1450,8 @@ begin
                   try
                     if HostContext.HasBSAs(ChangeFileExt(Masters[i], ''), HostContext.Settings.DataPath,
                         HostContext.GameDefObj.GameMode in [gmTES5, gmEnderal, gmTES5vr, gmSSE], HostContext.GameDefObj.GameMode in [gmTES5, gmEnderal, gmTES5vr, gmSSE], n, m)>0 then begin
-                      for j := 0 to Pred(n.Count) do begin
-                        ReportProgress('[' + n[j] + '] Loading Resources.');
-                        HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[j], HostContext.Settings.DataPath));
-                      end;
+                      for j := 0 to Pred(n.Count) do
+                        LoadArchive(n[j]);
                     end;
                   finally
                     FreeAndNil(m);
@@ -1458,34 +1465,26 @@ begin
                   m := TStringList.Create;
                   try
                     if HostContext.HasBSAs(ChangeFileExt(Masters[i], ''), HostContext.Settings.DataPath, true, false, n, m)>0 then begin
-                      for j := 0 to Pred(n.Count) do begin
-                        ReportProgress('[' + n[j] + '] Loading Resources.');
-                        HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[j], HostContext.Settings.DataPath));
-                      end;
+                      for j := 0 to Pred(n.Count) do
+                        LoadArchive(n[j]);
                     end;
                     m.Clear;
                     n.Clear;
                     if HostContext.HasBSAs(ChangeFileExt(Masters[i], '')+' - Interface', HostContext.Settings.DataPath, true, false, n, m)>0 then begin
-                      for j := 0 to Pred(n.Count) do begin
-                        ReportProgress('[' + n[j] + '] Loading Resources.');
-                        HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[j], HostContext.Settings.DataPath));
-                      end;
+                      for j := 0 to Pred(n.Count) do
+                        LoadArchive(n[j]);
                     end;
                     m.Clear;
                     n.Clear;
                     if HostContext.HasBSAs(ChangeFileExt(Masters[i], '')+' - Localization', HostContext.Settings.DataPath, true, false, n, m)>0 then begin
-                      for j := 0 to Pred(n.Count) do begin
-                        ReportProgress('[' + n[j] + '] Loading Resources.');
-                        HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[j], HostContext.Settings.DataPath));
-                      end;
+                      for j := 0 to Pred(n.Count) do
+                        LoadArchive(n[j]);
                     end;
                     m.Clear;
                     n.Clear;
                     if HostContext.HasBSAs(ChangeFileExt(Masters[i], '')+' - Wwise', HostContext.Settings.DataPath, false, false, n, m)>0 then begin
-                      for j := 0 to Pred(n.Count) do begin
-                        ReportProgress('[' + n[j] + '] Loading Resources.');
-                        HostContext.ContainerHandler.AddBSA(MakeDataFileName(n[j], HostContext.Settings.DataPath));
-                      end;
+                      for j := 0 to Pred(n.Count) do
+                        LoadArchive(n[j]);
                     end;
                   finally
                     FreeAndNil(m);

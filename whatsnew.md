@@ -14,6 +14,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * The editor reports and skips an archive from the game's ini list that can not be opened, as it did for one found by a plugin's name; it used to stop the loading.
+* xDump reports and skips an archive it can not open, from the game's ini list or found by a plugin's name, as the editor does; it used to stop the dump at that archive with "Unexpected Error".
 * Morrowind: the navigation tree's Other menu no longer offers Build Reachable Info. Its rules for what is reachable are the other games' (quests, playable races and the like), so on Morrowind it marked no cell, reference, NPC or dialogue as reachable.
 * Morrowind, Oblivion and Oblivion Remastered: the navigation tree's Other menu no longer offers "Mark all files without ONAM as modified"; xEdit builds no ONAM for these games' plugins.
 * Oblivion and Oblivion Remastered: -setESM no longer saves ESM-flagged files just because they have masters of their own, such as the plugin's masters. It marked each such file so that its ONAM would be rebuilt, though these games' plugins have no ONAM.
