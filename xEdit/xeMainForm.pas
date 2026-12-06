@@ -4785,7 +4785,7 @@ begin
             xePluginToUse := ExtractFileName(ExpandFileName(xePluginToUse));
           if (xePluginToUse <> '') or not xeQuickClean then
             with lModules.ModuleByName(xePluginToUse)^ do
-              if IsValid then begin
+              if IsValid and not (mfIsHardcoded in miFlags) then begin
                 xePluginToUse := miName;
                 Activate;
                 Include(miFlags, mfTaggedForPluginMode);

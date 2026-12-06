@@ -62,6 +62,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Create Delta Patch no longer stops with "Load order FileID [..] can not be mapped" when the older version holds a record of a master that the newer version no longer lists; the delta patch lists that master.
 * Create Delta Patch on a delta patch is refused at once, with a message. It used to copy the chosen file into the Data folder and load it as a new delta patch before refusing, and that file then stayed loaded, waiting to be saved.
 * A delta patch whose creation did not finish (because it stopped with an error, for example when the newer version chosen is itself a delta patch) can no longer be saved: the save refuses it, the list of files to save leaves it out, and a script can not write it. It used to stay loaded and modified, offered for saving like a finished delta patch.
+* -quickedit and -generateseq refuse the game's executable named as the plugin (-quickedit:Morrowind.exe, for example) with "Selected plugin ... does not exist" before any module is loaded, as they refuse a plugin that is not in the Data folder. Naming the executable used to make the module loading fail with "An error occured while loading modules".
 
 # What's New in xEdit 4.1.5s?
 
