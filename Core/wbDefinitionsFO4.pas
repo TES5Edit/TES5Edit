@@ -11435,11 +11435,11 @@ begin
     wbSizePosRot(XPTL, 'Room Portal'),
 
     // Copied from FO3; assuming that the order is the same
-    wbArray(XORD, 'Linked Occlusion References', wbFormIDCk('Reference', [REFR, NULL]), [
-      'Right',
-      'Left',
-      'Bottom',
-      'Top'
+    wbStruct(XORD, 'Linked Occlusion Planes', [
+      wbFormIDCk('Right Plane', [REFR, NULL]),
+      wbFormIDCk('Left Plane', [REFR, NULL]),
+      wbFormIDCk('Bottom Plane', [REFR, NULL]),
+      wbFormIDCk('Top Plane', [REFR, NULL])
     ]),
 
     wbSizePosRot(XOCP, 'Occlusion Plane Data'),

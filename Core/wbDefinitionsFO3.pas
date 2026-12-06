@@ -7106,11 +7106,11 @@ begin
     ]),
 
     wbSizePosRot(XOCP, 'Occlusion Plane Data'),
-    wbArray(XORD, 'Linked Occlusion Planes', wbFormIDCk('Plane', [REFR, NULL]), [
-      'Right',
-      'Left',
-      'Bottom',
-      'Top'
+    wbStruct(XORD, 'Linked Occlusion Planes', [
+      wbFormIDCk('Right Plane', [REFR, NULL]),
+      wbFormIDCk('Left Plane', [REFR, NULL]),
+      wbFormIDCk('Bottom Plane', [REFR, NULL]),
+      wbFormIDCk('Top Plane', [REFR, NULL])
     ]),
 
     wbXLOD,
