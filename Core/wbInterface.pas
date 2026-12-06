@@ -605,7 +605,7 @@ type
     gcWeatherExtendedColors, gcWeatherFogPower, gcWeatherFogMax, gcModelTextureFileHashList, gcCommunityShaders, gcHNVSE,
     gcVWDInTemporary, gcVWDAsQuestChildren, gcComplexFileFileID, gcCanSortINFO, gcOffsetDataPerFile,
     gcMasterFlagInHeaderData, gcCompressedRecords, gcMasterSizeInHeader, gcDeletedBySubrecord,
-    gcGameIniPluginList, gcNoPluginNamedArchives
+    gcGameIniPluginList, gcNoPluginNamedArchives, gcOneCodePage
   );
   TwbGameCapabilities = set of TwbGameCapability;
 
@@ -6902,6 +6902,8 @@ begin
     Include(Result, gcGameIniPluginList);
   if aGameMode in [gmTES3] then
     Include(Result, gcNoPluginNamedArchives);
+  if aGameMode in [gmTES3] then
+    Include(Result, gcOneCodePage);
   if not (aGameMode in [gmTES3]) then
     Include(Result, gcCompressedRecords);
   if not (aGameMode in [gmTES3]) then
@@ -29088,7 +29090,7 @@ begin
         Exit(_File.Encoding[dfTranslatable in defFlags]);
       var lContext := aElement.ContextObj;
       if Assigned(lContext) then
-        if dfTranslatable in defFlags then
+        if (dfTranslatable in defFlags) or (gcOneCodePage in lContext.GameDefObj.Capabilities) then
           Exit(lContext.Settings.EncodingTrans)
         else
           Exit(lContext.Settings.Encoding);

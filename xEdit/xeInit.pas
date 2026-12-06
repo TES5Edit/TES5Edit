@@ -985,7 +985,9 @@ begin
     xeContext.Settings.Encoding :=  wbMBCSEncoding(s);
 
   if wbFindCmdLineParam('cp', s) or wbFindCmdLineParam('cp-trans', s) then
-    xeContext.Settings.EncodingTrans :=  wbMBCSEncoding(s);
+    xeContext.Settings.EncodingTrans :=  wbMBCSEncoding(s)
+  else if (gcOneCodePage in xeContext.GameDefObj.Capabilities) and wbFindCmdLineParam('cp-general', s) then
+    xeContext.Settings.EncodingTrans := xeContext.Settings.Encoding;
 
   xeContext.GameDefObj.EnsureDefined;
 

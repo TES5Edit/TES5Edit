@@ -4668,8 +4668,12 @@ begin
   end;
 
   AddMessage('Using language: ' + xeContext.Settings.Language);
-  AddMessage('Using general string encoding: ' + xeContext.Settings.Encoding.EncodingName);
-  AddMessage('Using translatable string encoding: ' + xeContext.Settings.EncodingTrans.EncodingName);
+  if gcOneCodePage in lGameDef.Capabilities then
+    AddMessage('Using string encoding: ' + xeContext.Settings.EncodingTrans.EncodingName)
+  else begin
+    AddMessage('Using general string encoding: ' + xeContext.Settings.Encoding.EncodingName);
+    AddMessage('Using translatable string encoding: ' + xeContext.Settings.EncodingTrans.EncodingName);
+  end;
   if lGameDef.GameMode >= gmTES5 then
     AddMessage('Using VMAD string encoding: ' + wbEncodingVMAD.EncodingName);
 

@@ -8861,7 +8861,9 @@ begin
   flOpenFile;
 
   s := ChangeFileExt(flFileName, '.cpoverride');
-  if FileExists(s) then try
+  if FileExists(s) and (gcOneCodePage in flContextObj.GameDefObj.Capabilities) then
+    flProgress(Format('Ignoring %s: %s reads every plugin in one code page', [ExtractFileName(s), flContextObj.GameDefObj.GameName]))
+  else if FileExists(s) then try
     with TStringList.Create do try
       LoadFromFile(s);
       if Count > 0 then begin
@@ -10359,6 +10361,8 @@ end;
 
 function TwbFile.GetEncoding(aTranslatable: Boolean): TEncoding;
 begin
+  if gcOneCodePage in flContextObj.GameDefObj.Capabilities then
+    Exit(flContextObj.Settings.EncodingTrans);
   if aTranslatable then begin
     Result :=flEncodingTrans;
     if not Assigned(Result) then

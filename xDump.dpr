@@ -1240,7 +1240,9 @@ begin
         HostContext.Settings.Encoding :=  wbMBCSEncoding(s);
 
       if wbFindCmdLineParam('cp', s) or wbFindCmdLineParam('cp-trans', s) then
-        HostContext.Settings.EncodingTrans :=  wbMBCSEncoding(s);
+        HostContext.Settings.EncodingTrans :=  wbMBCSEncoding(s)
+      else if (gcOneCodePage in HostContext.GameDefObj.Capabilities) and wbFindCmdLineParam('cp-general', s) then
+        HostContext.Settings.EncodingTrans := HostContext.Settings.Encoding;
 
       if wbFindCmdLineParam('bts', s) then
         wbBytesToSkip := StrToInt64Def(s, wbBytesToSkip);
