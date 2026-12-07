@@ -3036,7 +3036,396 @@ var
       pgMain.ActivePage := tbsMessages;
     end;
 
+    procedure TranslateRoutesProbe;
+
+      function TrDigest(const aRec: IwbMainRecord): string;
+      begin
+        var lHash: Cardinal := 2166136261;
+        for var lChar in Leaves(aRec) + IntToHex(aRec.Flags._Flags, 8) + aRec.EditorID do
+          lHash := Cardinal((UInt64(lHash xor Ord(lChar)) * 16777619) and $FFFFFFFF);
+        Result := Format('%.8x', [lHash]);
+      end;
+
+      procedure TrSay(const aRoute, aText: string);
+      begin
+        lLines.Add(Format('# translate %d'#9'%s'#9'%s', [aEntry, aRoute, aText]));
+      end;
+
+      procedure TrChanged(const aRoute, aResult, aBefore: string);
+      begin
+        var lAfter := TrDigest(aTarget);
+        TrSay(aRoute, Format('%s'#9'target %s -> %s'#9'changed %s', [aResult, aBefore, lAfter, BoolToStr(aBefore <> lAfter, True)]));
+      end;
+
+      function TrRow(const aName: string; aNth: Integer; aCell: Integer = 1): PVirtualNode;
+      begin
+        Result := nil;
+        vstView.FullExpand;
+        var lSeen := 0;
+        for var lNode in vstView.Nodes(False) do begin
+          var lCells := ViewCells(lNode);
+          if not Assigned(lCells) or not Assigned(lCells[aCell].Element) then
+            Continue;
+          var lName := lCells[aCell].Element.Name;
+          if SameText(lName, aName) or lName.StartsWith(aName + ' - ') then begin
+            if lSeen = aNth then
+              Exit(lNode);
+            Inc(lSeen);
+          end;
+        end;
+        TrSay('row', 'no row ' + aName + ' #' + IntToStr(aNth));
+      end;
+
+      function TrLeaf(const aName: string; aCell: Integer = 1): PVirtualNode;
+      begin
+        Result := TrRow(aName, 0, aCell);
+        if not Assigned(Result) then
+          Exit;
+        Result := vstView.GetFirstChild(Result);
+        if not Assigned(Result) or not Assigned(ViewCells(Result)) then begin
+          TrSay('row', 'no leaf row under ' + aName);
+          Result := nil;
+        end;
+      end;
+
+      function TrKey(const aRoute: string; aRow: PVirtualNode; aKey: Word): string;
+      begin
+        var lDelay, lFocused: Integer;
+        BeginGesture('translate ' + aRoute, aRow, 2, False, lDelay, lFocused);
+        Result := 'returned';
+        try
+          var lKey := aKey;
+          vstViewKeyDown(vstView, lKey, [ssCtrl]);
+          Result := 'returned, key ' + IntToStr(lKey);
+        except
+          on E: Exception do
+            Result := E.ClassName + ': ' + E.Message;
+        end;
+        EndGesture('translate ' + aRoute, Result, lDelay, lFocused);
+      end;
+
+      function TrEditGate(const aRoute: string; aRow: PVirtualNode): Boolean;
+      begin
+        Result := False;
+        var lCell := ViewCells(aRow)[1].Element;
+        var lVisible := vstView.IsVisible[aRow];
+        var lDelay, lFocused: Integer;
+        BeginGesture('translate ' + aRoute, aRow, 2, False, lDelay, lFocused);
+        var lResult := 'returned';
+        try
+          vstViewEditing(vstView, aRow, 2, Result);
+        except
+          on E: Exception do
+            lResult := E.ClassName + ': ' + E.Message;
+        end;
+        EndGesture('translate ' + aRoute, lResult, lDelay, lFocused);
+        TrSay(aRoute, Format('%s'#9'visible %s'#9'ignored %s'#9'allowed %s', [lResult, BoolToStr(lVisible, True),
+          BoolToStr(lCell.ConflictPriority = cpIgnore, True), BoolToStr(Result, True)]));
+      end;
+
+      procedure TrHeaderDrop;
+      begin
+        Build([aRecord, aTarget]);
+        var lBefore := TrDigest(aTarget);
+        var lDelay, lFocused: Integer;
+        BeginGesture('translate header drop', vstView.GetFirst, 1, False, lDelay, lFocused);
+        var lResult := 'returned';
+        try
+          var lHandled := False;
+          vstViewHeaderDropped(vstView.Header, 1, 2, lHandled);
+        except
+          on E: Exception do
+            lResult := E.ClassName + ': ' + E.Message;
+        end;
+        EndGesture('translate header drop', lResult, lDelay, lFocused);
+        TrChanged('header drop', lResult, lBefore);
+      end;
+
+      procedure TrMove;
+      begin
+        Build([aRecord, aTarget]);
+        var lRow := TrRow('Log Entry', 0);
+        if not Assigned(lRow) then
+          Exit;
+        vstViewFocusedNode := lRow;
+        vstView.FocusedColumn := 2;
+        pmuViewPopup(nil);
+        TrSay('move offer', 'Move Down enabled ' + BoolToStr(mniViewMoveDown.Enabled, True));
+        var lBefore := TrDigest(aTarget);
+        TrChanged('move down', TrKey('move down', lRow, VK_DOWN), lBefore);
+        Build([aRecord, aTarget]);
+        lRow := TrRow('Log Entry', 1);
+        if not Assigned(lRow) then
+          Exit;
+        lBefore := TrDigest(aTarget);
+        TrChanged('move up', TrKey('move up', lRow, VK_UP), lBefore);
+      end;
+
+      procedure TrDialog(const aRoute, aMemo: string; aEdit: Boolean);
+      begin
+        Build([aRecord, aTarget, aSwitchTo]);
+        var lRow := TrLeaf('DATA');
+        if not Assigned(lRow) then
+          Exit;
+        var lText := ViewCells(lRow)[1].Element;
+        var lInt := ViewCells(lRow)[2].Element;
+        if not (Assigned(lText) and Assigned(lInt)) then begin
+          TrSay('row', 'the dialog row lacks a version');
+          Exit;
+        end;
+        var lTextBefore := lText.EditValue;
+        var lIntBefore := lInt.EditValue;
+        vstViewFocusedNode := lRow;
+        vstView.FocusedColumn := 2;
+        pmuViewPopup(nil);
+        var lOffered := BoolToStr(mniViewEdit.Visible, True);
+        var lDelay, lFocused: Integer;
+        BeginGesture('translate ' + aRoute, lRow, 2, False, lDelay, lFocused);
+        TestHost.TestViewModalPages := True;
+        TestHost.TestViewModalMemo := aMemo;
+        var lResult := 'returned';
+        try
+          if aEdit then
+            mniViewEditClick(nil)
+          else
+            vstViewDblClick(vstView);
+        except
+          on E: Exception do
+            lResult := E.ClassName + ': ' + E.Message;
+        end;
+        TestHost.TestViewModalPages := False;
+        TestHost.TestViewModalMemo := '';
+        var lSeen := TestHost.TestViewModalSeen;
+        EndGesture('translate ' + aRoute, lResult, lDelay, lFocused);
+        TrSay(aRoute, Format('%s'#9'Edit offered %s'#9'text %s -> %s'#9'int %s -> %s'#9'dialogs%s', [lResult, lOffered, lTextBefore,
+          lText.EditValue, lIntBefore, lInt.EditValue, lSeen]));
+      end;
+
+      procedure TrDrop(const aRoute, aName: string; aCell: Integer = 1; aLeaf: Boolean = False; const aSourceSig: string = '');
+      begin
+        Build([aRecord, aTarget]);
+        var lRow: PVirtualNode;
+        if aLeaf then
+          lRow := TrLeaf(aName, aCell)
+        else
+          lRow := TrRow(aName, 0, aCell);
+        if not Assigned(lRow) then
+          Exit;
+        var lSource := ViewCells(lRow)[0].Element;
+        if aSourceSig <> '' then
+          lSource := aRecord.RecordBySignature[StrToSignature(aSourceSig)];
+        if not Assigned(lSource) then begin
+          TrSay('row', 'no source on ' + aName);
+          Exit;
+        end;
+        var lCell := ViewCells(lRow)[1].Element;
+        var lCells := Format(', cell empty %s, source ignored %s, target ignored %s', [BoolToStr(not Assigned(lCell), True),
+          BoolToStr(lSource.ConflictPriority = cpIgnore, True), BoolToStr(Assigned(lCell) and (lCell.ConflictPriority = cpIgnore), True)]);
+        var lBefore := TrDigest(aTarget);
+        var lDelay, lFocused: Integer;
+        BeginGesture('translate ' + aRoute, lRow, 2, False, lDelay, lFocused);
+        var lResult := 'returned';
+        try
+          lResult := 'returned ' + BoolToStr(PerformDrop(vstView, lRow, 2, lSource), True) + lCells;
+        except
+          on E: Exception do
+            lResult := E.ClassName + ': ' + E.Message;
+        end;
+        EndGesture('translate ' + aRoute, lResult, lDelay, lFocused);
+        TrChanged(aRoute, lResult, lBefore);
+      end;
+
+      procedure TrValue;
+      begin
+        Build([aRecord, aTarget]);
+        var lRow := TrLeaf('DATA');
+        if not Assigned(lRow) then
+          Exit;
+        var lCell := ViewCells(lRow)[1].Element;
+        var lAllowed := TrEditGate('edit value', lRow);
+        vstViewFocusedNode := lRow;
+        vstView.FocusedColumn := 2;
+        pmuViewPopup(nil);
+        TrSay('edit offer', 'Edit visible ' + BoolToStr(mniViewEdit.Visible, True));
+        if lAllowed then begin
+          TrSay('cut', 'skipped: the cell is editable, so the key would reach the clipboard');
+          TrSay('paste', 'skipped: the cell is editable, so the key would reach the clipboard');
+          Exit;
+        end;
+        if not OpenClipboard(Handle) then begin
+          TrSay('cut', 'skipped: the clipboard could not be held');
+          TrSay('paste', 'skipped: the clipboard could not be held');
+          Exit;
+        end;
+        try
+          var lValue := lCell.EditValue;
+          var lClip := GetClipboardSequenceNumber;
+          var lResult := TrKey('cut', lRow, Ord('X'));
+          TrSay('cut', Format('%s'#9'value %s -> %s'#9'clipboard %d -> %d', [lResult, lValue, lCell.EditValue, lClip, GetClipboardSequenceNumber]));
+          lValue := lCell.EditValue;
+          lClip := GetClipboardSequenceNumber;
+          lResult := TrKey('paste', lRow, Ord('V'));
+          TrSay('paste', Format('%s'#9'value %s -> %s'#9'clipboard %d -> %d', [lResult, lValue, lCell.EditValue, lClip, GetClipboardSequenceNumber]));
+        finally
+          CloseClipboard;
+        end;
+      end;
+
+      procedure TrSheet;
+      begin
+        DoSetActiveRecord(IwbMainRecord(nil));
+        Application.ProcessMessages;
+        var lOpenDelay, lOpenFocused: Integer;
+        BeginGesture('translate sheet open', nil, 0, False, lOpenDelay, lOpenFocused);
+        try
+          pgMain.ActivePage := tbsWEAPSpreadsheet;
+          pgMainChange(pgMain);
+          Application.ProcessMessages;
+        finally
+          TrSay('sheet open', 'dialogs' + TestHost.TestViewModalSeen);
+          EndGesture('translate sheet open', 'returned', lOpenDelay, lOpenFocused);
+        end;
+        var lTree := vstSpreadSheetWeapon;
+        var lTargetDatas: PSpreadSheetNodeDatas := nil;
+        var lSourceDatas: PSpreadSheetNodeDatas := nil;
+        var lTargetNode: PVirtualNode := nil;
+        for var lNode in lTree.Nodes(False) do begin
+          var lDatas := PSpreadSheetNodeDatas(lTree.GetNodeData(lNode));
+          var lRec: IwbMainRecord;
+          if not Assigned(lDatas) or not Supports(lDatas[0].Element, IwbMainRecord, lRec) then
+            Continue;
+          if lRec.Equals(aTarget) then begin
+            lTargetDatas := lDatas;
+            lTargetNode := lNode;
+          end else if lRec.Equals(aRecord) then
+            lSourceDatas := lDatas;
+        end;
+        if not (Assigned(lTargetDatas) and Assigned(lSourceDatas)) then begin
+          TrSay('sheet', 'no sheet rows for both versions');
+          pgMain.ActivePage := tbsMessages;
+          Exit;
+        end;
+        var lColumns: TArray<Integer> := [-1, -1];
+        for var c := lTree.Tag to Pred(lTree.Header.Columns.Count) do
+          if Assigned(lTargetDatas[c].Element) then begin
+            var lName := lTargetDatas[c].Element.Name;
+            if SameText(lTree.Header.Columns[c].Text, 'Damage') then
+              lColumns[0] := c
+            else if lName.StartsWith('FULL') then
+              lColumns[1] := c;
+          end;
+        for var k := 0 to 1 do begin
+          var lCol := lColumns[k];
+          var lWhat := 'damage';
+          if k = 1 then
+            lWhat := 'name';
+          if lCol < 0 then begin
+            TrSay('sheet edit ' + lWhat, 'no column');
+            Continue;
+          end;
+          var lAllowed := False;
+          var lDelay, lFocused: Integer;
+          BeginGesture('translate sheet edit ' + lWhat, nil, 0, False, lDelay, lFocused);
+          var lResult := 'returned';
+          try
+            vstSpreadSheetEditing(lTree, lTargetNode, lCol, lAllowed);
+          except
+            on E: Exception do
+              lResult := E.ClassName + ': ' + E.Message;
+          end;
+          EndGesture('translate sheet edit ' + lWhat, lResult, lDelay, lFocused);
+          TrSay('sheet edit ' + lWhat, Format('%s'#9'column %d %s'#9'allowed %s', [lResult, lCol, lTargetDatas[lCol].Element.Name,
+            BoolToStr(lAllowed, True)]));
+          var lBefore := TrDigest(aTarget);
+          BeginGesture('translate sheet drop ' + lWhat, nil, 0, False, lDelay, lFocused);
+          lResult := 'returned';
+          try
+            SpreadSheetDrop(lTargetDatas[lCol].Element, lSourceDatas[lCol].Element);
+          except
+            on E: Exception do
+              lResult := E.ClassName + ': ' + E.Message;
+          end;
+          EndGesture('translate sheet drop ' + lWhat, lResult, lDelay, lFocused);
+          TrChanged('sheet drop ' + lWhat, lResult, lBefore);
+        end;
+        pgMain.ActivePage := tbsMessages;
+      end;
+
+      procedure TrNavOffers;
+      begin
+        var lNode := FindNodeForElement(aTarget._File);
+        if not Assigned(lNode) then begin
+          TrSay('nav offers', 'no nav node for ' + aTarget._File.FileName);
+          Exit;
+        end;
+        vstNav.ClearSelection;
+        vstNav.Selected[lNode] := True;
+        vstNav.FocusedNode := lNode;
+        pmuNavPopup(nil);
+        TrSay('nav offers', Format('ONAM item %s'#9'Apply Script %s'#9'header has ONAM %s', [
+          BoolToStr(mniMarkallfileswithoutONAMasmodified.Visible, True), BoolToStr(mniNavApplyScript.Visible, True),
+          BoolToStr(xeContext.GameDefObj.FileHeaderHasONAM, True)]));
+      end;
+
+      procedure TrUndefined;
+      begin
+        Build([aRecord, aTarget]);
+        vstView.FullExpand;
+        var lCount := 0;
+        var lGate: string := '-';
+        for var lNode in vstView.Nodes(False) do begin
+          var lCells := ViewCells(lNode);
+          if not Assigned(lCells) or not Assigned(lCells[1].Element) or Assigned(lCells[1].Element.Def) then
+            Continue;
+          Inc(lCount);
+          if lCount = 1 then begin
+            var lName := lCells[1].Element.Name;
+            try
+              lGate := lName + ' allowed ' + BoolToStr(TrEditGate('edit undefined', lNode), True);
+            except
+              on E: Exception do
+                lGate := lName + ' ' + E.ClassName + ': ' + E.Message;
+            end;
+          end;
+        end;
+        TrSay('undefined', Format('cells without a def %d'#9'%s', [lCount, lGate]));
+      end;
+
+    begin
+      TrSay('mode', Format('translation %s'#9'hide ignored %s'#9'hide never show %s'#9'hide unused %s', [
+        BoolToStr(xeContext.Settings.TranslationMode, True), BoolToStr(xeContext.Settings.HideIgnored, True),
+        BoolToStr(xeContext.Settings.HideNeverShow, True), BoolToStr(wbHideUnused, True)]));
+      case aEntry of
+        1: begin
+          Build([aRecord, aTarget]);
+          var lRow := TrRow('FULL', 0);
+          if Assigned(lRow) then
+            TrEditGate('edit name', lRow);
+          TrHeaderDrop;
+        end;
+        2: TrMove;
+        3: TrDrop('drop stage', 'Stage');
+        4: TrDrop('drop name', 'FULL');
+        5: TrValue;
+        6: TrSheet;
+        7: TrNavOffers;
+        8: TrDrop('drop empty name', 'FULL', 0);
+        9: begin
+          TrDialog('dialog dblclick', 'Hallo Welt', False);
+          TrDialog('dialog edit', 'Guten Tag', True);
+        end;
+        10: TrDrop('drop ignored source', 'DATA', 1, True, 'EDID');
+        11: TrUndefined;
+      else
+        TrSay('entry', 'no route for this entry');
+      end;
+    end;
+
   begin
+    if xeTestSwitches.ViewTreeTranslateRoutes then begin
+      TranslateRoutesProbe;
+      Exit;
+    end;
     if xeTestSwitches.ViewTreeNavVWD then begin
       NavVWDProbe;
       Exit;
@@ -3127,6 +3516,11 @@ begin
         HideNoConflict := True;
       if xeTestSwitches.ViewTreeTranslate then
         xeContext.Settings.TranslationMode := True;
+      if xeTestSwitches.ViewTreeTranslateRoutes then begin
+        xeContext.Settings.HideIgnored := True;
+        xeContext.Settings.HideNeverShow := True;
+        wbHideUnused := True;
+      end;
       if xeTestSwitches.ViewTreeFloor then
         xeContext.Settings.DontSave := True;
       if xeTestSwitches.ViewTreeModal or xeTestSwitches.ViewTreeIdle or xeTestSwitches.ViewTreeRemove then begin
@@ -3544,6 +3938,14 @@ begin
       var lReplaced := PPointer(@ViewTreeFactory)^ <> PPointer(@TestHost.TestViewModalFactory)^;
       TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + ' ' + Screen.CustomForms[i].ClassName + IfThen(lReplaced, ':replaced', ':kept') +
         IfThen(IsWindowEnabled(Handle), ':main-enabled', ':main-disabled');
+      if TestHost.TestViewModalPages and (Screen.CustomForms[i] is TfrmViewElements) then begin
+        var lView := TfrmViewElements(Screen.CustomForms[i]).pcView;
+        for var p := 0 to Pred(lView.PageCount) do
+          for var c := 0 to Pred(lView.Pages[p].ControlCount) do
+            if lView.Pages[p].Controls[c] is TSynMemo then
+              TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + Format('(page %d %s %s)', [p, lView.Pages[p].Caption,
+                IfThen(TSynMemo(lView.Pages[p].Controls[c]).ReadOnly, 'ro', 'rw')]);
+      end;
       if (TestHost.TestViewModalMemo <> '') and (Screen.CustomForms[i] is TfrmViewElements) then begin
         var lPage := TfrmViewElements(Screen.CustomForms[i]).pcView.ActivePage;
         if Assigned(lPage) then

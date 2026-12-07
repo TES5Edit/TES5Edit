@@ -945,6 +945,8 @@ type
     function FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
     function FindNodeForElementIn(aParent: PVirtualNode; const aElement: IwbElement): PVirtualNode;
     function EditWarn: Boolean;
+    function TranslationAllows(const aElement: IwbElement): Boolean;
+    function TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
     function RemovableSelection(ContainsChilds: PBoolean): TNodeArray;
     function EditableSelection(ContainsChilds: PBoolean): TNodeArray;
 
@@ -5406,6 +5408,17 @@ begin
     EditWarnOk := True;
 end;
 
+function TfrmMain.TranslationAllows(const aElement: IwbElement): Boolean;
+begin
+  Result := not xeContext.Settings.TranslationMode or (Assigned(aElement) and (aElement.ConflictPriority <> cpIgnore));
+end;
+
+function TfrmMain.TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
+begin
+  Result := not xeContext.Settings.TranslationMode or
+    ((aTargetIndex = Low(Integer)) and TranslationAllows(aTarget) and TranslationAllows(aSource));
+end;
+
 procedure TfrmMain.edReferencedByFilterNameKeyDown(Sender: TObject;
   var Key: Word; Shift: TShiftState);
 begin
@@ -9741,7 +9754,7 @@ begin
           for var lIndex := Low(lRow) to High(lRow) do begin
             var lNodeElement := lRow[lIndex];
             if Assigned(lNodeElement) then
-              AddElement(lNodeElement, lColumn = lIndex, lNodeElement.IsEditable);
+              AddElement(lNodeElement, lColumn = lIndex, lNodeElement.IsEditable and TranslationAllows(lNodeElement));
           end;
 
           ShowModal;
@@ -13940,6 +13953,9 @@ begin
   if SourceElement.Equals(TargetElement) then
     Exit;
 
+  if not TranslationAllowsDrop(TargetElement, TargetIndex, SourceElement) then
+    Exit;
+
   if not EditWarn then
     Exit;
 
@@ -14435,7 +14451,7 @@ begin
   mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed and
     not lGameDef.IsMorrowind;
   mniNavBuildReachable.Visible := not lGameDef.IsMorrowind;
-  mniMarkallfileswithoutONAMasmodified.Visible := lGameDef.FileHeaderHasONAM;
+  mniMarkallfileswithoutONAMasmodified.Visible := not xeContext.Settings.TranslationMode and lGameDef.FileHeaderHasONAM;
 end;
 
 procedure TfrmMain.pmuRefByPopup(Sender: TObject);
@@ -14665,7 +14681,7 @@ begin
     NodeDatas := ViewCells(vstViewFocusedNode);
     if Assigned(NodeDatas) then begin
       Element := NodeDatas[Pred(vstView.FocusedColumn)].Element;
-      mniViewEdit.Visible := Assigned(Element) and Element.IsEditable;
+      mniViewEdit.Visible := Assigned(Element) and Element.IsEditable and TranslationAllows(Element);
       mniViewSetToDefault.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element._File.IsEditable and
         (Supports(Element.ValueDef, IwbStructDef, StructDef) and (StructDef.OptionalFromElement <> -1));
       mniViewRemove.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.IsRemovable;
@@ -17696,7 +17712,7 @@ begin
       for var I := Low(ActiveRecords) to High(ActiveRecords) do begin
         var lNodeElement := NodeDatas[i].Element;
         if Assigned(lNodeElement) then
-          AddElement(lNodeElement, vstView.FocusedColumn = Succ(i), lNodeElement.IsEditable);
+          AddElement(lNodeElement, vstView.FocusedColumn = Succ(i), lNodeElement.IsEditable and TranslationAllows(lNodeElement));
       end;
 
       ShowModal;
@@ -17757,7 +17773,8 @@ begin
 
   Accept := GetSourceElement(Source, SourceElement) and GetTargetElement(Sender, TargetNode, TargetColumn, TargetIndex, TargetElement, AlignedMemoryIndex) and
     (TargetElement <> SourceElement) and
-    TargetElement.CanAssign(TargetIndex, SourceElement, True);
+    TargetElement.CanAssign(TargetIndex, SourceElement, True) and
+    TranslationAllowsDrop(TargetElement, TargetIndex, SourceElement);
 end;
 
 procedure TfrmMain.vstViewDrawText(Sender: TBaseVirtualTree; TargetCanvas: TCanvas; Node: PVirtualNode; Column: TColumnIndex; const Text: string; var CellRect: TRect; var DefaultDraw: Boolean);
@@ -17853,7 +17870,7 @@ begin
   end;
 
   var lGeneration := ViewTreeGeneration;
-  if Element.IsEditable then begin
+  if Element.IsEditable and TranslationAllows(Element) then begin
     Allowed := EditWarn and (ViewTreeGeneration = lGeneration);
   end else begin
     for var lChildNode in vstView.ChildNodes(Node) do begin
@@ -18170,7 +18187,7 @@ var
 begin
   Handled := True;
 
-  if not xeContext.Settings.EditAllowed then
+  if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode then
     Exit;
 
   UserWasActive := True;
@@ -18357,7 +18374,7 @@ begin
         end;
       end;
       VK_UP: begin
-        if not xeContext.Settings.EditAllowed then
+        if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode then
           Exit;
 
         LockProcessMessages;
@@ -18375,7 +18392,7 @@ begin
         end;
       end;
       VK_DOWN: begin
-        if not xeContext.Settings.EditAllowed then
+        if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode then
           Exit;
 
         LockProcessMessages;
@@ -18402,7 +18419,7 @@ begin
       end;
     end;
 
-    if not Element.IsEditable then
+    if not Element.IsEditable or not TranslationAllows(Element) then
       Exit;
 
     if not xeContext.Settings.EditAllowed then
@@ -19804,6 +19821,9 @@ begin
   if aTarget.Equals(aSource) then
     Exit;
 
+  if not TranslationAllows(aTarget) then
+    Exit;
+
   if not aTarget.CanAssign(Low(Integer), aSource, True) then
     Exit;
 
@@ -19876,7 +19896,7 @@ begin
   if not Assigned(Element) then
     Exit;
 
-  Allowed := Element.IsEditable and EditWarn;
+  Allowed := Element.IsEditable and TranslationAllows(Element) and EditWarn;
 end;
 
 procedure TfrmMain.vstSpreadSheetFreeNode(Sender: TBaseVirtualTree; Node: PVirtualNode);

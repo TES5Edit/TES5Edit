@@ -211,6 +211,7 @@ type
     TestViewModalFactory     : TFunc<TwbConflictTree>;
     TestViewModalSeen        : string;
     TestViewModalMemo        : string;
+    TestViewModalPages       : Boolean;
     TestViewOptionsFlip      : string;
     TestViewOptionsColor     : TColor;
   end;
@@ -270,6 +271,7 @@ type
     ViewTreeHeaderRemove  : Boolean;
     ViewTreeRefByRemove   : Boolean;
     ViewTreeNavVWD        : Boolean;
+    ViewTreeTranslateRoutes: Boolean;
     ViewTreeCompareTo     : string;
     ViewTreeWalk          : Boolean;
     ViewTreeIdle          : Boolean;
@@ -680,6 +682,11 @@ begin
     ViewTreeNavVWD := FindCmdLineSwitch('testviewtreenavvwd');
     if ViewTreeNavVWD then
       ViewTreeModal := True;
+    ViewTreeTranslateRoutes := FindCmdLineSwitch('testviewtreetranslateroutes');
+    if ViewTreeTranslateRoutes then begin
+      ViewTreeModal := True;
+      ViewTreeTranslate := True;
+    end;
     wbFindCmdLineParam('testviewtreecompareto', ViewTreeCompareTo);
     ViewTreeWalk := FindCmdLineSwitch('testviewtreewalk');
     ViewTreeIdle := FindCmdLineSwitch('testviewtreeidle');
