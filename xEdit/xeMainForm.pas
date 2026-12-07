@@ -17302,16 +17302,16 @@ begin
 
     Rec := MainRecord.RecordBySignature['BMDT'];
     if Assigned(Rec) then begin
-      NodeDatas[5].Element := Rec.Elements[0];
-      NodeDatas[6].Element := Rec.Elements[1];
+      NodeDatas[5].Element := Rec.ElementByName['Biped Flags'];
+      NodeDatas[6].Element := Rec.ElementByName['General Flags'];
     end;
 
     Rec := MainRecord.RecordBySignature['DATA'];
     if Assigned(Rec) then begin
-      NodeDatas[7].Element := Rec.Elements[0];
-      NodeDatas[8].Element := Rec.Elements[1];
-      NodeDatas[9].Element := Rec.Elements[2];
-      NodeDatas[10].Element := Rec.Elements[3];
+      NodeDatas[7].Element := Rec.ElementByName['Armor'];
+      NodeDatas[8].Element := Rec.ElementByName['Value'];
+      NodeDatas[9].Element := Rec.ElementByName['Health'];
+      NodeDatas[10].Element := Rec.ElementByName['Weight'];
     end;
   end else begin
     {Enchantment}
@@ -17323,9 +17323,9 @@ begin
 
     if Assigned(Rec) then begin
       {Slots}
-      NodeDatas[5].Element := Rec.Elements[0];
+      NodeDatas[5].Element := Rec.ElementByName['First Person Flags'];
       {Type}
-      NodeDatas[6].Element := Rec.Elements[3];
+      NodeDatas[6].Element := Rec.ElementByName['Armor Type'];
     end;
 
     {Armor}
@@ -17334,9 +17334,9 @@ begin
     Rec := MainRecord.RecordBySignature['DATA'];
     if Assigned(Rec) then begin
       {Value}
-      NodeDatas[8].Element := Rec.Elements[0];
+      NodeDatas[8].Element := Rec.ElementByName['Value'];
       {Weight}
-      NodeDatas[10].Element := Rec.Elements[1];
+      NodeDatas[10].Element := Rec.ElementByName['Weight'];
     end;
 
     NodeDatas[11].Element := MainRecord.RecordBySignature['ETYP'];
@@ -20075,13 +20075,13 @@ begin
 
     Rec := MainRecord.RecordBySignature['DATA'];
     if Assigned(Rec) then begin
-      NodeDatas[5].Element := Rec.Elements[0];
-      NodeDatas[6].Element := Rec.Elements[1];
-      NodeDatas[7].Element := Rec.Elements[2];
-      NodeDatas[8].Element := Rec.Elements[4];
-      NodeDatas[9].Element := Rec.Elements[5];
-      NodeDatas[10].Element := Rec.Elements[6];
-      NodeDatas[11].Element := Rec.Elements[7];
+      NodeDatas[5].Element := Rec.ElementByName['Type'];
+      NodeDatas[6].Element := Rec.ElementByName['Speed'];
+      NodeDatas[7].Element := Rec.ElementByName['Reach'];
+      NodeDatas[8].Element := Rec.ElementByName['Value'];
+      NodeDatas[9].Element := Rec.ElementByName['Health'];
+      NodeDatas[10].Element := Rec.ElementByName['Weight'];
+      NodeDatas[11].Element := Rec.ElementByName['Damage'];
     end;
   end else begin
     {Enchantment}
@@ -20095,22 +20095,22 @@ begin
       Rec := MainRecord.RecordBySignature['DATA'];
       if Assigned(Rec) then begin
         {Value}
-        NodeDatas[8].Element := Rec.Elements[0];
+        NodeDatas[8].Element := Rec.ElementByName['Value'];
 
         {Weight}
-        NodeDatas[10].Element := Rec.Elements[1];
+        NodeDatas[10].Element := Rec.ElementByName['Weight'];
 
         {Damage}
-        NodeDatas[11].Element := Rec.Elements[2];
+        NodeDatas[11].Element := Rec.ElementByName['Damage'];
       end;
 
     Rec := MainRecord.RecordBySignature['DNAM'];
     if Assigned(Rec) then begin
       {Speed}
-      NodeDatas[6].Element := Rec.Elements[2];
+      NodeDatas[6].Element := Rec.ElementByName['Speed'];
 
       {Reach}
-      NodeDatas[7].Element := Rec.Elements[3];
+      NodeDatas[7].Element := Rec.ElementByName['Reach'];
 
       {Skill}
       NodeDatas[13].Element := Rec.ElementByName['Skill'];
