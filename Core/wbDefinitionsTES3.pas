@@ -776,7 +776,7 @@ end;
 
 function wbDescription: IwbRecordMemberDef;
 begin
-  Result := wbString(DESC, 'Description', 0, cpTranslate);
+  Result := wbString(DESC, 'Description', 0, cpTranslate).IncludeFlagOnValue(dfNoZeroTerminator);
 end;
 
 function wbEditorID: IwbRecordMemberDef;
@@ -1142,7 +1142,7 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon,
-    wbLStringKC(TEXT, 'Book Text', 0, cpTranslate),
+    wbLStringKC(TEXT, 'Book Text', 0, cpTranslate).IncludeFlagOnValue(dfNoZeroTerminator),
     wbEnchantment //[ENCH]
   ]).SetFormIDBase($40);
 
@@ -1151,7 +1151,7 @@ begin
     wbEditorID,
     wbFullName,
     wbStringForward(TNAM, 'Constellation Filename'),
-    wbDescription,
+    wbString(DESC, 'Description', 0, cpTranslate),
     wbSpells
   ]).SetFormIDBase($10);
 
@@ -1460,9 +1460,14 @@ begin
     .SetAfterLoad(wbGlobalAfterLoad);
 
   RegisterRecordDef(GMST, 'Game Setting', [
-    wbEditorID,
+    wbStringForward(NAME, 'Editor ID')
+      .IncludeFlagOnValue(dfNoZeroTerminator)
+      .SetRequired
+      .IncludeFlag(dfSummarySelfAsShortName),
     wbRUnion('Value', [
-      wbStringForward(STRV, 'String Value', 0, cpTranslate).SetGetCP(wbGameSettingStringGetCP),
+      wbStringForward(STRV, 'String Value', 0, cpTranslate)
+        .IncludeFlagOnValue(dfNoZeroTerminator)
+        .SetGetCP(wbGameSettingStringGetCP),
       wbInteger(INTV, 'Integer Value', itS32),
       wbFloat(FLTV, 'Float Value', cpNormal, False, 1, 4)
     ])
@@ -1489,7 +1494,7 @@ begin
     wbStringForward(ANAM, 'Speaker Cell'),
     wbNameReference(DNAM, 'Player Faction', [FACT]),
     wbStringForward(SNAM, 'Sound Filename'),
-    wbString(NAME, 'Response', 0, cpTranslate),
+    wbString(NAME, 'Response', 0, cpTranslate).IncludeFlagOnValue(dfNoZeroTerminator),
     wbDeleted,
     wbRArray('Conditions',
       wbRStruct('Condition', [
@@ -1644,7 +1649,7 @@ begin
             52, 'Less Than',
             53, 'Less Than Or Equal To'
             ])),
-          wbStringForward('Variable/Object')
+          wbStringForward('Variable/Object').IncludeFlag(dfNoZeroTerminator)
         ]),
         wbRUnion('Value', [
           wbInteger(INTV, 'Value', itS32),
@@ -1656,7 +1661,7 @@ begin
       wbInteger(QSTF, 'Quest Finished', itU8, wbBoolEnum).SetDefaultNativeValue(1),
       wbInteger(QSTR, 'Quest Restarted', itU8, wbBoolEnum).SetDefaultNativeValue(1)
     ]).SetUnordered,
-    wbString(BNAM, 'Result')
+    wbString(BNAM, 'Result').IncludeFlagOnValue(dfNoZeroTerminator)
   ]).SetFormIDBase($90)
     .SetNewRecordCallback(wbInfoNewRecord)
     .IncludeFlag(dfIdentityQualifiedByTopic)
@@ -2350,7 +2355,7 @@ begin
     wbDeleted,
     wbArray(SCVR, 'Script Variables', wbString('Script Variable', 0, cpCritical).IncludeFlag(dfInternalEditOnly)).IncludeFlagOnValue(dfElementsFixed).IncludeFlagOnValue(dfNoStringListTerminator).IncludeFlagOnValue(dfNotAlignable).IncludeFlag(dfFastAssign),
     wbByteArray(SCDT, 'Compiled Script'),
-    wbStringScript(SCTX, 'Script Source').IncludeFlag(dfInNewRecord)
+    wbStringScript(SCTX, 'Script Source').IncludeFlagOnValue(dfNoZeroTerminator).IncludeFlag(dfInNewRecord)
   ]).SetFormIDBase($30)
     .SetGetEditorIDCallback(function (const aSubRecord: IwbSubRecord; out aEditorID: string): Boolean begin
       var lName := aSubRecord.ElementByName['Name'];
@@ -2499,7 +2504,7 @@ begin
 
   RegisterRecordDef(SSCR, 'Start Script', @wbKnownSubRecordSignaturesSSCR, [
     wbDeleted,
-    wbStringForward(DATA, 'Numerical ID').SetRequired,
+    wbStringForward(DATA, 'Numerical ID').IncludeFlagOnValue(dfNoZeroTerminator).SetRequired,
     wbNameReference(NAME, 'Script', [SCPT], [], 0, True).SetRequired
   ]).SetFormIDBase($3F)
     .IncludeFlag(dfNoCopyAsNew);
