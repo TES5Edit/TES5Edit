@@ -27267,7 +27267,7 @@ begin
 
   Result := False;
   if {(GetSignature = 'PTDT') or} (GetSignature = 'PLDT') then begin
-    Assert(GetElementCount = 3);
+    Assert(GetElementCount >= 3);
     Result := GetElement(1).ReferencesInjected;
     if Result then begin
       GetElement(0).EditValue := '2';
