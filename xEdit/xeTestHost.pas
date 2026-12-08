@@ -78,6 +78,7 @@ type
     TestCheckMenusStage      : Integer;
     TestCheckMenusAnswer     : TTimer;
     TestCheckMenusTyped      : string;
+    TestCheckMenusTicks      : string;
     TestCheckMenusSeen       : string;
     TestCheckMenusKeywords   : string;
     TestCheckMenusMemo       : string;

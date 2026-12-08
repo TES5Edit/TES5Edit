@@ -9711,11 +9711,13 @@ begin
           end;
 
           if ShowModal = mrOK then begin
-            EditValue := StringOfChar('0', CheckListBox1.Items.Count);
-            for i := 0 to Pred(CheckListBox1.Items.Count) do begin
+            if Length(EditValue) < CheckListBox1.Items.Count then
+              EditValue := EditValue + StringOfChar('0', CheckListBox1.Items.Count - Length(EditValue));
+            for i := 0 to Pred(CheckListBox1.Items.Count) do
               if CheckListBox1.Checked[i] then
-                EditValue[i+1] := '1';
-            end;
+                EditValue[i+1] := '1'
+              else
+                EditValue[i+1] := '0';
           end;
         finally
           Free;

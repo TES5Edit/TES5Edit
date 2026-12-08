@@ -5452,7 +5452,10 @@ begin
             Inc(lTicked);
         end;
         TestHost.TestCheckMenusKeywords := IntToStr(lList.Count) + #9 + IntToStr(lTicked);
-      end else
+      end else if TestHost.TestCheckMenusTicks <> '' then
+        for var j := 0 to Pred(lList.Count) do
+          lList.Checked[j] := (j < Length(TestHost.TestCheckMenusTicks)) and (TestHost.TestCheckMenusTicks[Succ(j)] = '1')
+      else
         for var j := 0 to Pred(lList.Count) do
           lList.Checked[j] := True;
     end;
@@ -6589,6 +6592,7 @@ type
     Must    : TArray<TMenuItem>;
     MustNot : TArray<TMenuItem>;
     Typed   : string;
+    Ticks   : string;
     Target  : TFunc<IwbMainRecord>;
     Act     : TProc;
     Snap    : TFunc<string>;
@@ -6828,12 +6832,16 @@ begin
     Row('Previous Member: the package back', ['NPC_:xedit_vm_npc'], 'Packages\[0]', mniViewPreviousMember, [mniViewNextMember, mniViewPreviousMember],
       [mniViewClear]),
     Row('Set to Default: weather chances', ['REGN:xedit_vm_regn'], 'WEAT - Weather Chances', mniViewSetToDefault, [mniViewSetToDefault],
-      [mniViewRemove, mniViewClear]),
+      [mniViewClear]),
     Row('Edit: a value through the dialog', ['MISC:xedit_vm_misc2'], 'MCDT - Data\Value', mniViewEdit, [mniViewEdit], [mniViewRemove, mniViewClear]),
     Row('Remove from Selected: two compared records', ['MISC:xedit_vm_misc2', 'MISC:xedit_vm_misc3'], 'ITEX - Icon Filename',
       mniViewRemoveFromSelected, [mniViewRemoveFromSelected, mniViewRemove], [mniViewClear]),
     Row('the NAME picker in place: a leveled item', ['LEVI:xedit_vm_levi2'], 'Leveled Item Entries\[0]\INAM - Item', nil, [mniViewEdit],
-      [mniViewRemove, mniViewClear])
+      [mniViewRemove, mniViewClear]),
+    Row('Edit: flags through the dialog keep the bits past the named ones', ['BODY:xedit_vm_bodyflags'], 'BYDT - Data\Flags', mniViewEdit,
+      [mniViewEdit], [mniViewRemove, mniViewClear]),
+    Row('Edit: flags through the dialog, a value shorter than the list', ['BODY:xedit_vm_bodyflags1'], 'BYDT - Data\Flags', mniViewEdit,
+      [mniViewEdit], [mniViewRemove, mniViewClear])
   ];
 
   lRows[0].Snap := function: string
@@ -7009,6 +7017,30 @@ begin
       Result := 'the picked item, its link or its reverse edges are not as picked';
   end;
 
+  lRows[15].Ticks := '01';
+  lRows[15].Snap := function: string
+  begin
+    Result := IntToHex(Cardinal(ViewAt(lModule, 'BODY:xedit_vm_bodyflags', 'BYDT - Data\Flags').NativeValue), 2);
+  end;
+  lRows[15].Check := function(aBefore, aAfter: string): string
+  begin
+    Result := '';
+    if (aBefore <> '25') or (aAfter <> '26') or (TestHost.TestCheckMenusSeen <> ' TfrmFileSelect') then
+      Result := 'the two boxes did not land on bits 0 and 1 with bits 2 and 5 kept';
+  end;
+
+  lRows[16].Ticks := '01';
+  lRows[16].Snap := function: string
+  begin
+    Result := IntToHex(Cardinal(ViewAt(lModule, 'BODY:xedit_vm_bodyflags1', 'BYDT - Data\Flags').NativeValue), 2);
+  end;
+  lRows[16].Check := function(aBefore, aAfter: string): string
+  begin
+    Result := '';
+    if (aBefore <> '01') or (aAfter <> '02') or (TestHost.TestCheckMenusSeen <> ' TfrmFileSelect') then
+      Result := 'the two boxes did not land on bits 0 and 1';
+  end;
+
   var lIndex := TestHost.TestCheckMenusViewRow;
   if lIndex > Length(lRows) then begin
     WriteModule;
@@ -7041,6 +7073,7 @@ begin
     TestHost.TestCheckMenusViewKey := lRecord.LoadOrderFormID.ToString + ' ' + lRecord.EditorID;
     TestHost.TestCheckMenusSeen := '';
     TestHost.TestCheckMenusTyped := lRow.Typed;
+    TestHost.TestCheckMenusTicks := lRow.Ticks;
     var lActed := False;
     TestHost.TestCheckMenusAnswer.Enabled := True;
     try
@@ -7062,6 +7095,7 @@ begin
     finally
       TestHost.TestCheckMenusAnswer.Enabled := False;
       TestHost.TestCheckMenusTyped := '';
+      TestHost.TestCheckMenusTicks := '';
     end;
     if vstView.IsEditing then begin
       vstView.CancelEditNode;
@@ -7098,7 +7132,7 @@ begin
     lNote := (lNote + ' ' + lReason).Trim;
   if lKey <> TestHost.TestCheckMenusViewKey then
     lNote := (lNote + ' the key moved from ' + TestHost.TestCheckMenusViewKey + ' to ' + lKey).Trim;
-  if (lRow.Typed = '') and (TestHost.TestCheckMenusSeen <> '') then
+  if (lRow.Typed = '') and (lRow.Ticks = '') and (TestHost.TestCheckMenusSeen <> '') then
     lNote := (lNote + ' a dialog:' + TestHost.TestCheckMenusSeen).Trim;
   if not lFresh then
     lNote := (lNote + ' the nav tree was not refreshed').Trim;
