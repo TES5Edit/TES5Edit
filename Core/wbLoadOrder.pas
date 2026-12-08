@@ -131,6 +131,37 @@ var
   PrevModule  : PwbModuleInfo;
   MadeAChange : Boolean;
   lGameDef    : TwbGameDef;
+
+  function OpenMWContentNames(const aFileName: string): TArray<string>;
+  var
+    lLines : TStringList;
+    lText  : string;
+    lEq    : Integer;
+  begin
+    Result := nil;
+    lLines := TStringList.Create;
+    try
+      try
+        lLines.LoadFromFile(aFileName, TEncoding.UTF8);
+      except
+        on EEncodingError do
+          lLines.LoadFromFile(aFileName, TEncoding.Default);
+      end;
+      for var lLine in lLines do begin
+        lText := Trim(lLine);
+        if lText.StartsWith('#') then
+          Continue;
+        if lText.StartsWith('[') and lText.EndsWith(']') then
+          Break;
+        lEq := Pos('=', lText);
+        if (lEq > 1) and (Trim(Copy(lText, 1, Pred(lEq))) = 'content') then
+          Result := Result + [Trim(Copy(lText, Succ(lEq), High(Integer)))];
+      end;
+    finally
+      lLines.Free;
+    end;
+  end;
+
 begin
   if Assigned(mlModulesByName) then {already loaded}
     Exit;
@@ -281,13 +312,17 @@ begin
   sl := TStringList.Create;
   try
     var lFromGameIni := mlContext.UsesGameIniPluginList;
+    var lFromOpenMW := not lFromGameIni and (gcOpenMWContentList in lGameDef.Capabilities) and
+      SameText(ExtractFileExt(mlContext.Settings.PluginsFileName), '.cfg') and FileExists(mlContext.Settings.PluginsFileName);
     if lFromGameIni then
       sl.AddStrings(mlContext.GameIniPluginNames)
+    else if lFromOpenMW then
+      sl.AddStrings(OpenMWContentNames(mlContext.Settings.PluginsFileName))
     else if FileExists(mlContext.Settings.PluginsFileName) then
       sl.LoadFromFile(mlContext.Settings.PluginsFileName);
     for i := 0 to Pred(sl.Count) do begin
       s := sl[i];
-      if not lFromGameIni then begin
+      if not (lFromGameIni or lFromOpenMW) then begin
         j := Pos('#', s);
         if j > 0 then
           Delete(s, j, High(Integer));
@@ -302,7 +337,7 @@ begin
       end;
       with ModuleByName(s)^ do
         if IsValid then begin
-          if gcOrderFromPluginsTxt in lGameDef.Capabilities then begin
+          if (gcOrderFromPluginsTxt in lGameDef.Capabilities) or (lFromOpenMW and not (mfHasIndex in miFlags)) then begin
             miPluginsTxtIndex := i;
             Include(miFlags, mfHasIndex);
           end;

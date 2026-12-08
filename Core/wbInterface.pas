@@ -605,7 +605,7 @@ type
     gcWeatherExtendedColors, gcWeatherFogPower, gcWeatherFogMax, gcModelTextureFileHashList, gcCommunityShaders, gcHNVSE,
     gcVWDInTemporary, gcVWDAsQuestChildren, gcComplexFileFileID, gcCanSortINFO, gcOffsetDataPerFile,
     gcMasterFlagInHeaderData, gcCompressedRecords, gcMasterSizeInHeader, gcDeletedBySubrecord,
-    gcGameIniPluginList, gcNoPluginNamedArchives, gcOneCodePage
+    gcGameIniPluginList, gcNoPluginNamedArchives, gcOneCodePage, gcOpenMWContentList
   );
   TwbGameCapabilities = set of TwbGameCapability;
 
@@ -6904,6 +6904,8 @@ begin
     Include(Result, gcNoPluginNamedArchives);
   if aGameMode in [gmTES3] then
     Include(Result, gcOneCodePage);
+  if aGameMode in [gmTES3] then
+    Include(Result, gcOpenMWContentList);
   if not (aGameMode in [gmTES3]) then
     Include(Result, gcCompressedRecords);
   if not (aGameMode in [gmTES3]) then
