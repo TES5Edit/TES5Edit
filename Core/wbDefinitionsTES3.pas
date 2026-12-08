@@ -941,11 +941,7 @@ begin
   gdHeaderSignature := 'TES3';
   gdCellSizeFactor := 8192;
 
-  gdRecordFlags :=
-    wbInteger('Record Flags', itU32,
-      wbFlags([
-      {0} 'ESM'
-      ]));
+  gdRecordFlags := wbInteger('Record Flags', itU32, wbFlags(wbFlagsList([])));
 
   gdMainRecordHeader := wbStruct('Record Header', [
     wbString('Signature', 4, cpCritical),
@@ -967,7 +963,10 @@ begin
   RegisterRecordDef(TES3, 'Main File Header', [
     wbStruct(HEDR, 'Header', [
       wbFloat('Version', cpNormal, False, 1, 2).IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowEditHEDRVersion),
-      RecordFlags,
+      wbInteger('Record Flags', itU32,
+        wbFlags([
+        {0} 'ESM'
+        ])),
       wbStringForward('Author', 32),
       wbString('Description', 256),
       wbInteger('Number of Records', itU32)
