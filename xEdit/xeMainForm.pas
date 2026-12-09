@@ -14477,6 +14477,9 @@ begin
 
   mniRefByCopyAsNewInto.Visible := mniRefByCopyOverrideInto.Visible and not ByRefSelectionIncludesNonCopyNewRecords(Selected);
   mniRefByCopyDisabledOverrideInto.Visible := mniRefByCopyOverrideInto.Visible and not xeContext.GameDefObj.IsMorrowind;
+  for var lRecord in Selected do
+    if not (Assigned(lRecord.Def) and lRecord.Def.IsReference) then
+      mniRefByCopyDisabledOverrideInto.Visible := False;
   mniRefByRemove.Visible := mniRefByCopyOverrideInto.Visible;
   mniRefByMarkModified.Visible := mniRefByCopyOverrideInto.Visible;
 
