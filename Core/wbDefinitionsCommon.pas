@@ -3651,7 +3651,8 @@ begin
     ctEditInfo:
       Result :=
         IfThen(lTES4FO3,
-        '"Equal To", "Greater Than", "Less Than", "Or", "Run On Target", "Use Global"',
+        '"Equal To", "Greater Than", "Less Than", "Or", "Run On Target", "Use Global", "' + wbGetUnknownIntString(3) + '", "' +
+          wbGetUnknownIntString(4) + '"',
         '"Equal To", "Greater Than", "Less Than", "Or", "Use Aliases", "Use Global", "Use Packdata", "Swap Subject and Target"');
 
     ctToEditValue: begin
