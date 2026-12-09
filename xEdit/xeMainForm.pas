@@ -14494,14 +14494,6 @@ begin
   mniRefByVWD.Visible := False;
   mniRefByNotVWD.Visible := False;
 
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-  if xeContext.Settings.TranslationMode then
-    Exit;
-
-  if Length(Selected) < 1 then
-    Exit;
-
   mniRefByCompareSelected.Visible := False;
 
   if Length(Selected) > 1 then begin
@@ -14519,6 +14511,14 @@ begin
   end;
 
   mniRefByApplyScript.Visible := Length(Selected) > 0;
+
+  if not xeContext.Settings.EditAllowed then
+    Exit;
+  if xeContext.Settings.TranslationMode then
+    Exit;
+
+  if Length(Selected) < 1 then
+    Exit;
 
   if xeContext.GameDefObj.IsMorrowind then
     Exit;

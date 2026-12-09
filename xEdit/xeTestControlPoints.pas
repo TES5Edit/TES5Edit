@@ -4720,15 +4720,30 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
   end;
 
   procedure RefByMenus(const aStage: string);
+
+    procedure Report(const aSelection: string);
+    begin
+      pmuRefByPopup(nil);
+      for var lItem in TArray<TMenuItem>.Create(mniRefByCopyOverrideInto, mniRefByCopyDisabledOverrideInto, mniRefByVWD, mniRefByNotVWD,
+        mniRefByApplyScript, mniRefByCompareSelected) do
+        TestHost.TestCheckMenusLines.Add('refbymenu' + #9 + aStage + aSelection + #9 + IntToStr(vstReferencedBy.SelectedCount) + #9 +
+          lItem.Name + #9 + BoolToStr(lItem.Visible, True));
+    end;
+
   begin
     pgMain.ActivePage := tbsReferencedBy;
     pgMainChange(pgMain);
     Application.ProcessMessages;
+    TestHost.TestCheckMenusLines.Add('refbymode' + #9 + aStage + #9 + 'edit allowed ' + BoolToStr(xeContext.Settings.EditAllowed, True) + #9 +
+      'translation ' + BoolToStr(xeContext.Settings.TranslationMode, True));
     vstReferencedBy.SelectAll(False);
-    pmuRefByPopup(nil);
-    for var lItem in TArray<TMenuItem>.Create(mniRefByCopyOverrideInto, mniRefByCopyDisabledOverrideInto, mniRefByVWD, mniRefByNotVWD) do
-      TestHost.TestCheckMenusLines.Add('refbymenu' + #9 + aStage + #9 + IntToStr(vstReferencedBy.SelectedCount) + #9 + lItem.Name + #9 +
-        BoolToStr(lItem.Visible, True));
+    Report('');
+    vstReferencedBy.ClearSelection;
+    Report('-none');
+    var lFirst := vstReferencedBy.GetFirst;
+    if Assigned(lFirst) then
+      vstReferencedBy.Selected[lFirst] := True;
+    Report('-one');
   end;
 
   procedure RefByView(const aStage: string; const aRecord: IwbMainRecord);
