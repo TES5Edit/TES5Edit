@@ -1075,10 +1075,14 @@ begin
   if not Assigned(lGrid) then
     Exit;
 
-  var lLinksTo := lGrid.LinksTo as IwbMainRecord;
-  if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
-    if aElement.NativeValue <> 32767 then
-      aElement.NativeValue := 32767;
+  if aElement.ContextObj.BeginInternalEdit then try
+    var lLinksTo := lGrid.LinksTo as IwbMainRecord;
+    if Assigned(lLinksTo) and (lLinksTo.Signature = CELL) then
+      if aElement.NativeValue <> 32767 then
+        aElement.NativeValue := 32767;
+  finally
+    wbEndInternalEdit;
+  end;
 end;
 
 procedure wbMESGAfterLoad(const aElement: IwbElement);
