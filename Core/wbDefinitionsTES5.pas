@@ -8666,8 +8666,8 @@ begin
               wbRRecursive('Branch', 4)
             ).SetCountPath('PRCB\[0]', True),
             wbRUnion('Flags Override', wbPACKProcedureTreePFODecider, [
-            {0} wbPFOR,
-            {1} wbPFO2
+            {0} wbPFOR.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable),
+            {1} wbPFO2.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable)
             ]).SetDontShow(wbPACKFlagOverridesDontShow)
           ]),
       {2} wbRStruct('Branch Data', [
