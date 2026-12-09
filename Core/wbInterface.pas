@@ -10603,7 +10603,7 @@ type
 
     procedure PrepareSave(const aDataContainer : IwbDataContainer); override; final;
 
-    procedure NormalizeData(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override; final;
+    procedure NormalizeData(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override;
     {---IwbStringDef---}
     function GetStringSize: Integer;
     function SetFormater(const aFormater: IwbStringDefFormater): IwbStringDef;
@@ -10741,6 +10741,9 @@ type
     procedure FromStringNative(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string; aTransformType: TwbStringTransformType); override; final;
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+
+    {---IwbValueDef---}
+    procedure NormalizeData(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override;
 
     {---IwbLStringDef---}
     function TryGetStringID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aID: Cardinal): Boolean;
@@ -20666,17 +20669,14 @@ end;
 procedure TwbStringDef.NormalizeData(aBasePtr, aEndPtr: Pointer;
   const aElement: IwbElement);
 begin
-  if not (dfStringTrim in DefFlags) then
+  if not (dfStringTrim in DefFlags) or not Assigned(aElement) then
+    Exit;
+
+  var lRecord := aElement.ContainingMainRecord;
+  if Assigned(lRecord) and lRecord.IsIdentityElement(aElement) then
     Exit;
 
   var lValue: string := ToStringTransform(aBasePtr, aEndPtr, aElement, ttToNativeValue);
-
-  if Assigned(aElement) then begin
-    var lRecord := aElement.ContainingMainRecord;
-    if Assigned(lRecord) and lRecord.IsIdentityElement(aElement) then
-      Exit;
-  end;
-
   FromNativeValue(aBasePtr, aEndPtr, aElement, lValue);
 end;
 
@@ -26065,6 +26065,15 @@ begin
     _File := aElement._File;
     Result := Assigned(_File) and _File.IsLocalized;
   end;
+end;
+
+procedure TwbLStringDef.NormalizeData(aBasePtr, aEndPtr: Pointer;
+  const aElement: IwbElement);
+begin
+  if not Assigned(aElement) or IsStoredLocalized(aElement) then
+    Exit;
+
+  inherited;
 end;
 
 function TwbLStringDef.TryGetStringID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aID: Cardinal): Boolean;
