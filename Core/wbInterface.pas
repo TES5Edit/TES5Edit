@@ -20999,20 +20999,15 @@ var
 begin
   Result := s;
 
-  if (dfStringTrim in DefFlags) then
-    if (aTransformType in [
-      ttFromEditValue,
-      ttFromNativeValue,
-      ttToEditValue,
-      ttToNativeValue,
-      ttToString,
-      ttToSortKey
-    ])
-    then begin
-      Result := Trim(Result);
-
-      if Result = '' then
-        Result := ' ';
+  if dfStringTrim in DefFlags then
+    case aTransformType of
+      ttToString, ttToSortKey, ttToEditValue, ttToNativeValue:
+        Result := Trim(Result);
+      ttFromEditValue, ttFromNativeValue: begin
+        Result := Trim(Result);
+        if Result = '' then
+          Result := ' ';
+      end;
     end;
 
   if wbShowStringBytes then begin
