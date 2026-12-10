@@ -361,7 +361,6 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //19
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -375,6 +374,7 @@ procedure wbPACKDateAfterSet                      (const aElement: IwbElement; c
 procedure wbPERKNumRanksAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRKETypeAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRUCAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbRACEHeadDataAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbSceneActionTypeAfterSet               (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbScriptFragmentsQuestScriptNameAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbScriptPropertyTypeAfterSet            (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -1388,7 +1388,7 @@ begin
   end;
 end;
 
-{>>> After Set Callbacks <<<} //19
+{>>> After Set Callbacks <<<} //20
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -1678,6 +1678,29 @@ begin
   finally
     wbEndInternalEdit;
   end;
+end;
+
+procedure wbRACEHeadDataAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  var lHeadData: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lHeadData) then
+    Exit;
+
+  var lWantMarker := Assigned(lHeadData.ElementByName['Male Head Data']) and
+                     Assigned(lHeadData.ElementByName['Female Head Data']);
+
+  var lMarker := lHeadData.ElementByName['Female Head Data Marker'];
+
+  if lWantMarker = Assigned(lMarker) then
+    Exit;
+
+  if lWantMarker then
+    lHeadData.Assign(2, nil, False)
+  else
+    lMarker.Remove;
 end;
 
 procedure wbSceneActionTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);

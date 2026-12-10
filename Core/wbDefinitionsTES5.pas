@@ -9519,9 +9519,9 @@ begin
     wbFormIDCk(SPMV, 'Base Movement Default - Sprint', [MOVT, NULL]),
     // Start Head Data
     wbRStruct('Head Data', [
-      wbEmpty(NAM0, 'Head Data Marker', cpNormal, True),
+      wbEmpty(NAM0, 'Head Data Marker').SetRequired,
       wbRStruct('Male Head Data', [
-        wbEmpty(MNAM, 'Male Data Marker', cpNormal, True),
+        wbEmpty(MNAM, 'Male Data Marker').SetRequired,
           wbHeadParts,
           wbMorphs,
           wbRArrayS('Race Presets Male', wbFormIDCk(RPRM, 'Preset NPC', [NPC_, NULL])),
@@ -9530,10 +9530,10 @@ begin
           wbFormIDCk(DFTM, 'Default Face Texture Male', [TXST, NULL]),
           wbTints,
           wbGenericModel
-      ], [], cpNormal, True),
+      ]),
+      wbEmpty(NAM0, 'Female Head Data Marker'),
       wbRStruct('Female Head Data', [
-        wbEmpty(NAM0, 'Head Data Marker', cpNormal, True),
-        wbEmpty(FNAM, 'Female Data Marker', cpNormal, True),
+        wbEmpty(FNAM, 'Female Data Marker').SetRequired,
           wbHeadParts,
           wbMorphs,
           wbRArrayS('Race Presets Female', wbFormIDCk(RPRF, 'Preset NPC', [NPC_, NULL])),
@@ -9542,8 +9542,8 @@ begin
           wbFormIDCk(DFTF, 'Default Face Texture Female', [TXST, NULL]),
           wbTints,
           wbGenericModel
-      ], [], cpNormal, True)
-    ], [], cpNormal, False),
+      ])
+    ]).SetAfterSet(wbRACEHeadDataAfterSet),
     // End Head Data
     wbFormIDCk(NAM8, 'Morph race', [RACE, NULL]),
     wbFormIDCk(RNAM, 'Armor race', [RACE, NULL])
