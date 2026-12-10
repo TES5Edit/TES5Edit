@@ -849,7 +849,9 @@ begin
     Result := ' in ' + Result;
 
   if not aMainRecord.IsDeleted then begin
-    Result := 'Places ' + Trim(aMainRecord.RecordBySignature['NAME'].Value) + Result;
+    var lBase := aMainRecord.RecordBySignature['NAME'];
+    if Assigned(lBase) then
+      Result := 'Places ' + Trim(lBase.Value) + Result;
 
     var lCell        : IwbMainRecord;
     var lGroupRecord : IwbGroupRecord;
