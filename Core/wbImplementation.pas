@@ -717,6 +717,8 @@ type
     procedure FreeInstance; override; final;
 
     procedure ResetTags; override; final;
+
+    function IsInLineageOf(const aElement: IwbElement): Boolean;
   end;
 
   IwbFileInternal = interface(IwbFile)
@@ -14386,6 +14388,37 @@ end;
 function TwbContainer.IsElementRemovable(const aElement: IwbElement): Boolean;
 begin
   Result := False;
+end;
+
+function TwbContainer.IsInLineageOf(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+  if not Assigned(aElement) or (aElement.ElementType = etTemplate) then
+    Exit;
+
+  var lElement: IwbElement := Self;
+  while Assigned(lElement) do
+  begin
+    if lElement.Equals(aElement) then
+      Exit(True);
+
+    if lElement.ElementType = etMainRecord then
+      Break;
+
+    lElement := lElement.Container;
+  end;
+
+  lElement := aElement.Container;
+  while Assigned(lElement) do
+  begin
+    if lElement.Equals(Self) then
+      Exit(True);
+
+    if lElement.ElementType = etMainRecord then
+      Break;
+
+    lElement := lElement.Container;
+  end;
 end;
 
 function LockedInc(var Target: Integer): Integer; register;
@@ -32181,6 +32214,9 @@ begin
     Exit;
   end;
 
+  if IsInLineageOf(aElement) then
+    raise Exception.Create(GetName + ' can not be assigned from itself, one of its ancestors or one of its descendants');
+
   if (aIndex = wbAssignThis) and not Assigned(aElement) then
     Exit;
 
@@ -32339,6 +32375,9 @@ begin
     if dfInternalEditOnly in arcDef.DefFlags then
       Exit;
   end;
+
+  if IsInLineageOf(aElement) then
+    Exit;
 
   if Assigned(eContainer) then
     if not IwbContainer(eContainer).IsElementEditable(Self) then
@@ -32987,6 +33026,9 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
+  if IsInLineageOf(aElement) then
+    raise Exception.Create(GetName + ' can not be assigned from itself, one of its ancestors or one of its descendants');
+
   if aIndex = wbAssignThis then begin
 
     if Assigned(aElement) and not srcDef.Equals(aElement.Def) then begin
@@ -33142,6 +33184,9 @@ begin
     if dfInternalEditOnly in srcDef.DefFlags then
       Exit;
   end;
+
+  if IsInLineageOf(aElement) then
+    Exit;
 
   if Assigned(eContainer) then
     if not IwbContainer(eContainer).IsElementEditable(Self) then
