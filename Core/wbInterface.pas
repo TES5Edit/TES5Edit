@@ -18589,10 +18589,37 @@ var
   lContainer: IwbContainer;
 begin
   Result := inherited Check(aBasePtr, aEndPtr, aElement);
-  if (arMaxCount > 0) and Supports(aElement, IwbContainer, lContainer) and (UInt64(lContainer.ElementCount) > arMaxCount) then begin
+  if not Supports(aElement, IwbContainer, lContainer) then
+    Exit;
+
+  if (arMaxCount > 0) and (UInt64(lContainer.ElementCount) > arMaxCount) then begin
     if Result <> '' then
       Result := Result + '; ';
+
     Result := Result + 'Holds ' + IntToStr(lContainer.ElementCount) + ' entries, the maximum is ' + UIntToStr(arMaxCount);
+  end;
+
+  if (lContainer.ElementCount > 0) and
+     (arElement.DefType = dtString) and
+     arElement.IsVariableSize and
+     not (dfNoStringListTerminator in defFlags)
+  then
+  begin
+    var lHasTerminator := False;
+    for var lIndex := Pred(lContainer.ElementCount) downto 0 do
+      if Supports(lContainer.Elements[lIndex], IwbStringListTerminator) then
+      begin
+        lHasTerminator := True;
+        Break;
+      end;
+
+    if not lHasTerminator then
+    begin
+      if Result <> '' then
+        Result := Result + '; ';
+
+      Result := Result + 'String list has no terminator';
+    end;
   end;
 end;
 
