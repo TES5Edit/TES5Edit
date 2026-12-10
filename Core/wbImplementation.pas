@@ -23255,6 +23255,25 @@ begin
       end;
 end;
 
+procedure wbAddRecordToErrorMessage(const E: Exception; const aMainRecord: TwbMainRecord);
+const
+  cInRecord = ' [in record ';
+begin
+  if Pos(cInRecord, E.Message) > 0 then
+    Exit;
+
+  var lName: string;
+  try
+    lName := aMainRecord.GetName;
+  except
+    lName := String(aMainRecord.GetSignature) + ':' + aMainRecord.GetFormID.ToString;
+  end;
+
+  E.Message := E.Message + cInRecord + lName + ']';
+
+
+end;
+
 procedure TwbMainRecord.PrepareSave;
 var
   KAR: IwbKeepAliveRoot;
@@ -23379,7 +23398,16 @@ var
   end;
 
 begin
-  Inner;
+  try
+    Inner;
+  except
+    on E: Exception do
+    begin
+      wbAddRecordToErrorMessage(E, Self);
+      raise;
+    end;
+  end;
+
   if Assigned(KAR) and KAR.IsRoot then begin
     KAR := nil;
     ResetLeafFirst;
@@ -25585,7 +25613,16 @@ begin
   MS := nil;
   try
     WasInternal := (esInternalModified in eStates);
-    Inner;
+    try
+      Inner;
+    except
+      on E: Exception do
+      begin
+        wbAddRecordToErrorMessage(E, Self);
+        raise;
+      end;
+    end;
+
     if Assigned(KAR) and KAR.IsRoot then begin
       KAR := nil;
       if Assigned(MS) and (Length(cntElements) > 0) then begin
