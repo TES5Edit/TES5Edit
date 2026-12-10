@@ -4920,7 +4920,15 @@ begin
       var lFirstChild := (lElement as IwbContainer).Elements[0];
       JsonRoot := SerializeElementToJson(lFirstChild);
       try
-        lATAV.EditValue := JsonRoot.ToJSON(False);
+        var lMarked := not (esInternalLoad in lATAV.ElementStates);
+        if lMarked then
+          lATAV.SetElementState(esInternalLoad);
+        try
+          lATAV.EditValue := JsonRoot.ToJSON(False);
+        finally
+          if lMarked then
+            lATAV.SetElementState(esInternalLoad, True);
+        end;
       finally
         JsonRoot.Free;
       end;
@@ -5062,6 +5070,9 @@ begin
   var wbPerkActivityAfterLoad:TwbAfterLoadCallback := procedure(const aElement: IwbElement)
   begin
     if not Assigned(aElement) then
+      Exit;
+
+    if esInternalLoad in aElement.ElementStates then
       Exit;
 
     wbPerkActivityLoadVirtualJSON(aElement);
