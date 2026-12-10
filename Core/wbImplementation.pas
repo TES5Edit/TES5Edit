@@ -33742,6 +33742,9 @@ begin
 
   //var lArrayElementNoName := ArrayDef.Element.Name = '';
 
+  var lHasData := Assigned(aBasePtr);
+  var lListTerminatorRead := False;
+
   if ArrSize > 0 then
     while not VarSize or
           (not Assigned(aBasePtr)) or
@@ -33764,6 +33767,7 @@ begin
         dtString: begin
           if Assigned(aBasePtr) and (PAnsiChar(aBasePtr)^ = #0) and (ValueDef.IsVariableSize) and not (dfNoStringListTerminator in ArrayDef.DefFlags) then begin
             Inc(PByte(aBasePtr));
+            lListTerminatorRead := True;
             Break;
           end;
           Element := TwbValue.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
@@ -33795,7 +33799,8 @@ begin
     aBasePtr := lFinalBasePtr;
 
   if (ValueDef.DefType = dtString) and (ValueDef.IsVariableSize) and not (dfNoStringListTerminator in ArrayDef.DefFlags) then
-    Element := TwbStringListTerminator.Create(aContainer);
+    if lListTerminatorRead or not lHasData then
+      Element := TwbStringListTerminator.Create(aContainer);
 
   ArrayDef.AfterLoad(aContainer);
 end;
