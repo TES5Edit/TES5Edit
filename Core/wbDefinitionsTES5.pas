@@ -9519,7 +9519,7 @@ begin
     wbFormIDCk(SPMV, 'Base Movement Default - Sprint', [MOVT, NULL]),
     // Start Head Data
     wbRStruct('Head Data', [
-      wbEmpty(NAM0, 'Head Data Marker').SetRequired,
+      wbEmpty(NAM0, 'Male Head Data Marker'),
       wbRStruct('Male Head Data', [
         wbEmpty(MNAM, 'Male Data Marker').SetRequired,
           wbHeadParts,
@@ -9543,7 +9543,9 @@ begin
           wbTints,
           wbGenericModel
       ])
-    ]).SetAfterSet(wbRACEHeadDataAfterSet),
+    ]).SetAfterLoad(wbRACEHeadDataAfterLoad)
+      .SetAfterSet(wbRACEHeadDataAfterSet)
+      .IncludeFlag(dfStructFirstNotRequired),
     // End Head Data
     wbFormIDCk(NAM8, 'Morph race', [RACE, NULL]),
     wbFormIDCk(RNAM, 'Armor race', [RACE, NULL])

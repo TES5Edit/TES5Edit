@@ -329,6 +329,10 @@ var
   _FormVersionDeciders : array of TwbUnionDecider;
   _RecordSizeDeciders : array of TwbUnionDecider;
 
+{>>> Callback Helpers <<<} //1
+
+procedure wbRACEHeadDataNormalizeMarkers(const aHeadData: IwbContainerElementRef);
+
 {>>> Add Info Callbacks <<<} //10
 function wbCellAddInfo(  const aMainRecord: IwbMainRecord): string;
 function wbDIALAddInfo  (const aMainRecord: IwbMainRecord): string;
@@ -341,7 +345,7 @@ function wbPlacedAddInfo(const aMainRecord: IwbMainRecord): string;
 function wbROADAddInfo  (const aMainRecord: IwbMainRecord): string;
 function wbSCENAddInfo  (const aMainRecord: IwbMainRecord): string;
 
-{>>> After Load Callbacks <<<} //18
+{>>> After Load Callbacks <<<} //19
 procedure wbACBSLevelMultAfterLoad     (const aElement: IwbElement);
 procedure wbAVIFSkillAfterLoad         (const aElement: IwbElement);
 procedure wbDOBJObjectsAfterLoad       (const aElement: IwbElement);
@@ -354,6 +358,7 @@ procedure wbPACKDateAfterLoad          (const aElement: IwbElement);
 procedure wbPACKDataBoolAfterLoad      (const aElement: IwbElement);
 procedure wbPERKNumRanksAfterLoad      (const aElement: IwbElement);
 procedure wbPNDTAfterLoad              (const aElement: IwbElement);
+procedure wbRACEHeadDataAfterLoad      (const aElement: IwbElement);
 procedure wbRecipeCategoryDataAfterLoad(const aElement: IwbElement);
 procedure wbRPLDAfterLoad              (const aElement: IwbElement);
 procedure wbScrollCastAfterLoad        (const aElement: IwbElement);
@@ -361,6 +366,7 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
+{>>> After Set Callbacks <<<} //20
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -754,6 +760,30 @@ uses
 
   wbDefinitionsSignatures,
   wbHelpers;
+
+{>>> Callback Helpers <<<} //1
+
+procedure wbRACEHeadDataNormalizeMarkers(const aHeadData: IwbContainerElementRef);
+
+  procedure SyncMarker(const aMarkerName: string; aMarkerIndex: Integer; aWanted: Boolean);
+  begin
+    var lMarker := aHeadData.ElementByName[aMarkerName];
+    if aWanted = Assigned(lMarker) then
+      Exit;
+
+    if aWanted then
+      aHeadData.Assign(aMarkerIndex, nil, False)
+    else
+      lMarker.Remove;
+  end;
+
+begin
+  var lHasMale   := Assigned(aHeadData.ElementByName['Male Head Data']);
+  var lHasFemale := Assigned(aHeadData.ElementByName['Female Head Data']);
+
+  SyncMarker('Female Head Data Marker', 2, lHasFemale);
+  SyncMarker('Male Head Data Marker',   0, lHasMale);
+end;
 
 {>>> Add Info Callbacks <<<} //10
 
@@ -1253,6 +1283,21 @@ begin
   end;
 end;
 
+procedure wbRACEHeadDataAfterLoad(const aElement: IwbElement);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit then
+  try
+    var lHeadData: IwbContainerElementRef;
+    if Supports(aElement, IwbContainerElementRef, lHeadData) then
+      wbRACEHeadDataNormalizeMarkers(lHeadData);
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
 procedure wbRecipeCategoryDataAfterLoad(const aElement: IwbElement);
 begin
   if not Assigned(aElement) then
@@ -1685,22 +1730,14 @@ begin
   if not Assigned(aElement) then
     Exit;
 
-  var lHeadData: IwbContainerElementRef;
-  if not Supports(aElement, IwbContainerElementRef, lHeadData) then
-    Exit;
-
-  var lWantMarker := Assigned(lHeadData.ElementByName['Male Head Data']) and
-                     Assigned(lHeadData.ElementByName['Female Head Data']);
-
-  var lMarker := lHeadData.ElementByName['Female Head Data Marker'];
-
-  if lWantMarker = Assigned(lMarker) then
-    Exit;
-
-  if lWantMarker then
-    lHeadData.Assign(2, nil, False)
-  else
-    lMarker.Remove;
+  if aElement.ContextObj.BeginInternalEdit then
+  try
+    var lHeadData: IwbContainerElementRef;
+    if Supports(aElement, IwbContainerElementRef, lHeadData) then
+      wbRACEHeadDataNormalizeMarkers(lHeadData);
+  finally
+    wbEndInternalEdit;
+  end;
 end;
 
 procedure wbSceneActionTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
