@@ -20703,8 +20703,13 @@ begin
   if Assigned(lRecord) and lRecord.IsIdentityElement(aElement) then
     Exit;
 
-  var lValue: string := ToStringTransform(aBasePtr, aEndPtr, aElement, ttToNativeValue);
-  FromNativeValue(aBasePtr, aEndPtr, aElement, lValue);
+  var lStored: string;
+  if not ElementValue(aElement, lStored, False) then
+    Exit;
+
+  var lValue := TransformString(lStored, ttFromNativeValue, aElement);
+  if lValue <> lStored then
+    FromNativeValue(aBasePtr, aEndPtr, aElement, lValue);
 end;
 
 function TwbStringDef.StoreRefusal(const aElement: IwbElement; const aValue: string): string;
