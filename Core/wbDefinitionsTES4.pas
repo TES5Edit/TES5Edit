@@ -1428,11 +1428,11 @@ begin
   wbConditions :=
     wbRArray('Conditions',
       wbRUnion('Condition', [
-      {0} wbStructSK(CTDA, [3,5,6], 'Condition', wbConditionMembers)
+      {0} wbStructExSK(CTDA, [3,5,6], [2], 'Condition', wbConditionMembers)
             .SetOptionalFrom(7)
             .SetToStr(wbConditionToStr)
             .IncludeFlag(dfCollapsed, clpConditions in DefineOptions.Collapse),
-      {1} wbStructSK(CTDT, [3,5,6], 'Condition', wbConditionMembers)
+      {1} wbStructExSK(CTDT, [3,5,6], [2], 'Condition', wbConditionMembers)
             .SetOptionalFrom(7)
             .SetToStr(wbConditionToStr)
             .IncludeFlag(dfCollapsed, clpConditions in DefineOptions.Collapse)

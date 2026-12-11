@@ -3054,7 +3054,7 @@ begin
 
   wbConditions :=
     wbRArray('Conditions',
-      wbStructSK(CTDA, [3,5,6,7], 'Condition', [
+      wbStructExSK(CTDA, [3,5,6,7], [2], 'Condition', [
       {0} wbInteger('Type', itU8, wbConditionTypeToStr, wbConditionTypeToInt).SetAfterSet(wbConditionTypeAfterSet),
       {1} wbUnused(3),
       {2} wbUnion('Comparison Value', wbConditionCompValueDecider, [
@@ -7106,11 +7106,11 @@ begin
     ]),
 
     wbSizePosRot(XOCP, 'Occlusion Plane Data'),
-    wbArray(XORD, 'Linked Occlusion Planes', wbFormIDCk('Plane', [REFR, NULL]), [
-      'Right',
-      'Left',
-      'Bottom',
-      'Top'
+    wbStruct(XORD, 'Linked Occlusion Planes', [
+      wbFormIDCk('Right Plane', [REFR, NULL]),
+      wbFormIDCk('Left Plane', [REFR, NULL]),
+      wbFormIDCk('Bottom Plane', [REFR, NULL]),
+      wbFormIDCk('Top Plane', [REFR, NULL])
     ]),
 
     wbXLOD,

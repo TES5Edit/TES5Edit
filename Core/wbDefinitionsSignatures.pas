@@ -277,6 +277,7 @@ const
   CLOT : TwbSignature = 'CLOT';
   CLRL : TwbSignature = 'CLRL';
   CLSZ : TwbSignature = 'CLSZ'; { New to Fallout 4 }
+  CMDE : TwbSignature = 'CMDE';
   CMDI : TwbSignature = 'CMDI'; { New To Fallout 76 }
   CMDN : TwbSignature = 'CMDN'; { New To Fallout 76 }
   CMDT : TwbSignature = 'CMDT'; { New To Fallout 76 }
@@ -506,6 +507,7 @@ const
   ESSF : TwbSignature = 'ESSF'; { New To Starfield }
   ESSH : TwbSignature = 'ESSH'; { New To Starfield }
   ETDI : TwbSignature = 'ETDI'; { New To Fallout 76 }
+  ETGR : TwbSignature = 'ETGR'; { New To Fallout 76 }
   ETIP : TwbSignature = 'ETIP'; { New To Fallout 76 }
   ETLG : TwbSignature = 'ETLG'; { New To Fallout 76 }
   ETRG : TwbSignature = 'ETRG'; { New To Fallout 76 }
@@ -1071,6 +1073,11 @@ const
   PGRL : TwbSignature = 'PGRL';
   PGRP : TwbSignature = 'PGRP';
   PGRR : TwbSignature = 'PGRR';
+  PGT1 : TwbSignature = 'PGT1';
+  PGTE : TwbSignature = 'PGTE';
+  PGTF : TwbSignature = 'PGTF';
+  PGTI : TwbSignature = 'PGTI';
+  PGTR : TwbSignature = 'PGTR'; { New To Fallout 76 }
   PHLA : TwbSignature = 'PHLA'; { New To Starfield }
   PHST : TwbSignature = 'PHST'; { New To Fallout 76 }
   PHTN : TwbSignature = 'PHTN'; { New to Skyrim }
@@ -1185,6 +1192,7 @@ const
   QMTY : TwbSignature = 'QMTY'; { New To Starfield }
   QNAM : TwbSignature = 'QNAM';
   QOBJ : TwbSignature = 'QOBJ';
+  QOST : TwbSignature = 'QOST';
   QOTM : TwbSignature = 'QOTM'; { New To Fallout 76 }
   QPMT : TwbSignature = 'QPMT';
   QQSD : TwbSignature = 'QQSD'; { New To Fallout 76 }
@@ -1232,6 +1240,7 @@ const
   RAGA : TwbSignature = 'RAGA';
   RAPS : TwbSignature = 'RAPS';
   RBPC : TwbSignature = 'RBPC'; { New To Fallout 4 }
+  RBPI : TwbSignature = 'RBPI';
   RCBN : TwbSignature = 'RCBN'; { New To Fallout 76 }
   RCCT : TwbSignature = 'RCCT';
   RCEC : TwbSignature = 'RCEC'; { New To Skyrim }
@@ -1259,6 +1268,7 @@ const
   RDSD : TwbSignature = 'RDSD';
   RDSI : TwbSignature = 'RDSI';
   RDSN : TwbSignature = 'RDSN'; { New to Fallout 76 }
+  RDWC : TwbSignature = 'RDWC';
   RDWK : TwbSignature = 'RDWK'; { New to Fallout 76 }
   RDWR : TwbSignature = 'RDWR'; { New To Fallout 76 }
   RDWT : TwbSignature = 'RDWT';
@@ -1554,6 +1564,9 @@ const
   VORN : TwbSignature = 'VORN'; { New To Starfield }
   VORV : TwbSignature = 'VORV'; { New To Starfield }
   VOVS : TwbSignature = 'VOVS'; { New To Starfield }
+  VPRF : TwbSignature = 'VPRF';
+  VPRI : TwbSignature = 'VPRI';
+  VPRR : TwbSignature = 'VPRR';
   VREN : TwbSignature = 'VREN'; { New To Fallout 76 }
   VTCK : TwbSignature = 'VTCK';
   VTEX : TwbSignature = 'VTEX';

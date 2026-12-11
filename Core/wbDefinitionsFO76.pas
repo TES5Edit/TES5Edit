@@ -4595,7 +4595,9 @@ begin
   wbFEVA := wbFloat(FEVA, 'Float Value');
 
   wbOPDSs:= wbRArray('Object Placement Defaults', wbOPDS);
-  wbFTAGs:= wbRArray('Form Tags', wbString(FTAG, 'Form Tag'));
+
+  var wbFTAG := wbString(FTAG, 'Form Tag');
+  wbFTAGs:= wbRArray('Form Tags', wbFTAG);
 
   wbNTWK := wbEmpty(NTWK, 'Network? Marker');
 
@@ -6645,7 +6647,7 @@ begin
   wbConditions :=
     wbRArray('Conditions',
       wbRStructSK([0,1,2], 'Condition', [
-      {0} wbStructSK(CTDA, [3,5,6,7], '', [
+      {0} wbStructExSK(CTDA, [3,5,6,7], [2], '', [
           {0} wbInteger('Type', itU8, wbConditionTypeToStr, wbConditionTypeToInt).SetAfterSet(wbConditionTypeAfterSet),
           {1} wbUnused(3),
           {2} wbUnion('Comparison Value', wbConditionCompValueDecider, [
@@ -7530,6 +7532,7 @@ begin
     wbSNTP,
     wbPHST,
     wbXALG,
+    wbFTAG,
     wbFULL,
     wbKeywords,
     wbGenericModel,
@@ -7766,6 +7769,7 @@ begin
     wbSNTP,
     wbDEFL,
     wbXALG,
+    wbFTAG,
     wbFULL,
     wbGenericModel,
     wbICON,
@@ -8032,6 +8036,7 @@ begin
 
   RegisterRecordDef(CLAS, 'Class', [
     wbEDID,
+    wbFTAG,
     wbFULLReq,
     wbDESCReq,
     wbICON,
@@ -8572,6 +8577,7 @@ begin
   RegisterRecordDef(ENCH, 'Enchantment', [
     wbEDID,
     wbObjectBounds,
+    wbFTAG,
     wbOPDSs,
     wbFULL,
     wbKeywords,
@@ -8633,6 +8639,7 @@ begin
 
   RegisterRecordDef(FACT, 'Faction', [
     wbEDID,
+    wbFTAG,
     wbFULL,
     wbFactionRelations,
     wbStruct(DATA, 'Flags', [
@@ -9643,6 +9650,7 @@ begin
           {0x00000200} 9, 'Unknown 9'    //0066CD08
     ])), [
     wbString(EDID, 'Editor ID', 0, cpBenign, True).SetAfterSet(wbFLSTEDIDAfterSet).IncludeFlag(dfKeepInPartialForm),
+    wbFTAG,
     wbXALG,
     wbFULL,
     wbRArrayS('FormIDs',
@@ -9791,6 +9799,7 @@ begin
     wbEDID,
     wbDURL,
     wbVMADFragmentedPERK,
+    wbFTAG,
     wbFULL,
     wbDESCReq,
     wbString(ICON, 'Image'),
@@ -9818,6 +9827,7 @@ begin
 
   RegisterRecordDef(BPTD, 'Body Part Data', [
     wbEDID,
+    wbFTAG,
     wbGenericModel,
     wbRArrayS('Body Parts',
       wbRStructSK([2], 'Body Part', [
@@ -9984,6 +9994,7 @@ begin
     ])), [
     wbEDID,
     wbDURL,
+    wbFTAG,
     wbFULL,
     wbDESCReq,
     wbLString(ANAM, 'Abbreviation', 0, cpTranslate),
@@ -10233,17 +10244,25 @@ begin
     wbArrayS(ACPR, 'Added Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow)
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(LCPR, 'Master Persist Location References',
       wbStructSK([0], 'Reference', [
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow)
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow)
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCPR, 'Removed Persist Location References',
@@ -10270,18 +10289,26 @@ begin
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow)
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow)
       ], cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(LCSR, 'Master Special References',
       wbStructSK([1], 'Reference', [
         wbFormIDCk('Loc Ref Type', [LCRT], False, cpBenign),
         wbFormIDCk('Ref', sigReferences, False, cpBenign),
-        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign),
-        wbInteger('Grid Y', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow),
-        wbInteger('Grid X', itS16, nil, cpBenign).SetDontShow(wbLCTNCellDontShow)
+        wbFormIDCk('World/Cell', [WRLD, CELL], False, cpBenign).SetAfterSet(wbLCTNCellAfterSet),
+        wbInteger('Grid Y', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow),
+        wbInteger('Grid X', itS16, nil, cpBenign)
+          .SetAfterLoad(wbLCTNCellAfterLoad)
+          .SetDontShow(wbLCTNCellDontShow)
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCSR, 'Removed Special References',
@@ -10381,6 +10408,7 @@ begin
 
   RegisterRecordDef(MESG, 'Message', [
     wbEDID,
+    wbFTAG,
     wbDESCReq,
     wbFULL,
     wbFormIDCk(INAM, 'Icon (unused)', [NULL], False, cpIgnore).SetRequired, // leftover
@@ -12320,6 +12348,7 @@ begin
       wbCOED,
       wbConditions,
       wbLVOV,
+      wbLVOC,
       wbLVIV,
       wbLVLV,
       wbLVOG,
@@ -12472,6 +12501,7 @@ begin
   RegisterRecordDef(MGEF, 'Magic Effect', [
     wbEDID,
     wbVMAD,
+    wbFTAG,
     wbFULL,
     wbMDOB,
     wbKeywords,
@@ -12689,6 +12719,7 @@ begin
     wbPHST,
     wbOPDSs,
     wbXALG,
+    wbFTAGs,
     wbFULL,
     wbCUSD,
     wbGenericModel,
@@ -12774,6 +12805,7 @@ begin
     wbDESC,
     wbConditions,
     wbFormIDCk(CNAM, 'Created Object', sigBaseObjects),
+    wbUnknown(ENAM),
     wbFormIDCkNoReach(BNAM, 'Workbench Keyword', [KYWD]),
     wbUnused(NAM1),
     wbUnused(NAM2),
@@ -13228,37 +13260,8 @@ begin
     wbStruct(PKDT, 'Pack Data', [
       wbInteger('General Flags', itU32, wbPackageFlags),
       wbInteger('Type', itU8, wbEnum ([], [
-         1, 'Follow',
-         6, 'Travel',
-        10, 'Flee Not Combat',
-        14, 'Guard',
-        15, 'Dialogue',
         18, 'Package',
-        19, 'Package Template',
-        20, 'Activate',
-        21, 'Alarm',
-        22, 'Flee',
-        23, 'Trespass',
-        24, 'Spectator',
-        25, 'ReactToDead',
-        26, 'GetUp from Chair/Bed',
-        27, 'Do Nothing',
-        28, 'In Game Dialogue',
-        29, 'Surface',
-        30, 'Search For Attacker',
-        31, 'Avoid Player',
-        32, 'Bump Reaction',
-        33, 'React to Grenade or Mine',
-        34, 'Steal Warning',
-        35, 'Pickpocket Warning',
-        36, 'Movement Blocked',
-        37, 'Feed',
-        38, 'Cannibal',
-        39, 'Land',
-        41, 'Mount Actor',
-        42, 'Dismount Actor',
-        43, 'Clear Mount Position',
-        44, 'Clear Power Armor Exit'
+        19, 'Package Template'
       ])).SetDefaultEditValue('Package'),
       wbInteger('Interrupt Override', itU8, wbEnum([
         {0} 'Spectator: Threat Ref',
@@ -13301,9 +13304,9 @@ begin
     wbFormIDCk(QNAM, 'Owner Quest', [QUST]),
     wbStruct(PKCU, 'Counter', [
       wbInteger('Data Input Count', itU32),
-      wbFormIDCk('Package Template', [PACK, NULL]),
+      wbFormIDCk('Package Template', [PACK, NULL]).SetFormIDFilter(wbPACKTemplateFilter),
       wbInteger('Version Counter (autoincremented)', itU32)
-    ], cpNormal, True),
+    ]).SetRequired,
 
     wbRStruct('Package Data', [
       wbRArray('Data Input Values', wbRStruct('Value', [
@@ -13335,7 +13338,7 @@ begin
           wbInteger('Branch Count', itU32),
           wbInteger('Flags', itU32, wbFlags([
             'Repeat when Complete',
-            'Unknown 1'
+            'Run Until All Children Complete'
           ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
         ]),
         wbString(PNAM, 'Procedure Type'),
@@ -13678,6 +13681,7 @@ begin
         {0x04} 'Unknown 3',
         {0x08} 'Uses Timer'
       ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbUnknown(QOST),
       wbFormIDCk(QOTM, 'Quest Objective Timer', [GLOB]),
       wbInteger(SNAM, 'Stage to set', itU16),
       wbLString(NAM1, 'Quest Notes'),
@@ -14248,6 +14252,7 @@ begin
       wbFormIDCk(MTYP, 'Movement Type', [MOVT]),
       wbSPED
     ])),
+    wbUnknown(RBPI),
     wbInteger(VNAM, 'Equipment Flags', itU32, wbEquipType).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbRArray('Equip Slots', wbEquipSlot),
     wbFormIDCk(UNWP, 'Unarmed Weapon', [WEAP]),
@@ -14352,8 +14357,10 @@ begin
       wbRStruct('Unknown', [
         wbUnknown(CMDT),
         wbUnknown(CMDN),
+        wbUnknown(CMDE),
         wbUnknown(CMDI)
-      ]))
+      ])),
+    wbUnknown(PGTF)
   ]);
 
 
@@ -14498,11 +14505,11 @@ begin
     wbSizePosRot(XPTL, 'Room Portal'),
 
     // Copied from FO3; assuming that the order is the same
-    wbArray(XORD, 'Linked Occlusion References', wbFormIDCk('Reference', [REFR, NULL]), [
-      'Right',
-      'Left',
-      'Bottom',
-      'Top'
+    wbStruct(XORD, 'Linked Occlusion Planes', [
+      wbFormIDCk('Right Plane', [REFR, NULL]),
+      wbFormIDCk('Left Plane', [REFR, NULL]),
+      wbFormIDCk('Bottom Plane', [REFR, NULL]),
+      wbFormIDCk('Top Plane', [REFR, NULL])
     ]),
 
     wbSizePosRot(XOCP, 'Occlusion Plane Data'),
@@ -15166,6 +15173,8 @@ begin
 
       wbUnknown(RDWR),
 
+      wbUnknown(RDWC),
+
       wbFloat(RLDM, 'LOD Display Distance Multiplier'),
       wbFloat(ANAM, 'Occlusion Accuracy Dist'),
 
@@ -15258,6 +15267,7 @@ begin
     ])), [
     wbEDID,
     wbObjectBounds,
+    wbFTAG,
     wbPHST,
     wbOPDSs,
     wbDEFL,
@@ -15587,6 +15597,7 @@ begin
     ]), [9]), [
     wbEDID,
     wbXALG,
+    wbFTAG,
     wbLString(ANAM, 'Title'),
     wbInteger(PTPR, 'Is Prefix', itU8, wbBoolEnum),
     wbInteger(PTSU, 'Is Suffix', itU8, wbBoolEnum),
@@ -15596,6 +15607,7 @@ begin
 
   RegisterRecordDef(DFOB, 'Default Object', [
     wbEDID,
+    wbFTAG,
     wbFormID(DATA, 'Object')
   ])
   .IncludeFlag(dfIndexEditorID);
@@ -15990,11 +16002,13 @@ begin
     wbFormIDCk(CNAM, 'Cell', [CELL]),
     wbInteger(VNAM, 'Version', itU32),
     wbUnknown(FNAM),
-    wbRStruct('Child Pack-In', [
-      wbInteger(GNAM, 'Child Pack-In Count', itU32),
-      wbFormIDCk(HNAM, 'Child Pack-In', [PKIN]),
-      wbArray(INAM, 'References', wbFormIDCk('Reference', [REFR]))
-    ]),
+    wbInteger(GNAM, 'Child Pack-In Count', itU32),
+    wbRArray('Child Pack-Ins',
+      wbRStruct('Child Pack-In', [
+        wbFormIDCk(HNAM, 'Child Pack-In', [PKIN]),
+        wbArray(INAM, 'References', wbFormIDCk('Reference', [REFR]))
+      ])
+    ),
     wbKeywords,
     wbPRPS,
     wbLString(FULL, 'Name')
@@ -16201,6 +16215,7 @@ begin
       {0x00008000} 16, 'Around Origin'
     ])), [
     wbEDID,
+    wbFTAG,
     wbXALG,
     wbStruct(DATA, 'Data', [
       wbVec3PosRot,
@@ -16298,6 +16313,7 @@ begin
 
   RegisterRecordDef(CURV, 'Curve Table', [
     wbEDID,
+    wbFTAG,
     wbString(CRVE, 'JSON File Path'),
     wbString(JASF, 'JSON File Path')
   ]);
@@ -16556,6 +16572,7 @@ begin
   RegisterRecordDef(EMOT, 'Emote', [
     wbEDID,
     wbObjectBounds,
+    wbFTAG,
     wbXALG,
     wbFULL,
     wbFormID(RENT, 'Required Entitlement'),
@@ -16628,6 +16645,7 @@ begin
     wbFormID(CENT, 'Linked Object'),
     wbUnknown(FNAM),
     wbLStringKC(NNAM, 'Display Name', 0, cpTranslate),
+    wbUnknown(ETGR),
     wbStorefrontData
   ]);
 
@@ -16718,6 +16736,7 @@ begin
 
   RegisterRecordDef(AVTR, 'Avatar', [
     wbEDID,
+    wbFTAG,
     wbXALG,
     wbFULL,
     wbString(SWFI, 'SWF Image'),
@@ -16726,6 +16745,7 @@ begin
 
   RegisterRecordDef(CNDF, 'Condition Form', [
     wbEDID,
+    wbFTAG,
     wbConditions
   ]);
 
@@ -16904,6 +16924,7 @@ begin
       9, 'Unknown 9'
     ])), [
     wbEDID,
+    wbFTAG,
     wbXALG,
     wbLString(ANAM, 'Male Title'),
     wbLString(BNAM, 'Female Title'),
@@ -17006,6 +17027,49 @@ begin
     wbNVNM,
     wbUnknown(MNAM),
     wbLODLevelOverride
+  ]);
+
+  RegisterRecordDef(PGTR, 'Progression Track', [
+    wbEDID,
+    wbFTAG,
+    wbFULL,
+    wbFormIDCk(PGT1, 'Image Keyword', [KYWD]),
+    wbInteger(PGTE, 'Tier Count', itU32),
+    wbRArray('Tiers',
+      wbRStruct('Tier', [
+        wbInteger(PGTI, 'Tier ID', itU64),
+        wbInteger(NAM0, 'Required Level', itU32),
+        wbUnknown(NAM1),
+        wbUnknown(NAM2),
+        wbRArray('Entries',
+          wbRStruct('Entry', [
+            wbInteger(NAM1, 'Entry ID', itU32),
+            wbUnknown(NAM2),
+            wbUnknown(NAM3),
+            wbFormIDCk(NAM4, 'Image Keyword', [KYWD]),
+            wbFormIDCk(NAM5, 'Icon Keyword', [KYWD]),
+            wbUnknown(NAM6),
+            wbRArray('Values',
+              wbRStruct('Value', [
+                wbInteger(VPRI, 'Rank', itU32),
+                wbInteger(VPRF, 'Has Next Rank', itU32, wbBoolEnum),
+                wbFormIDCk(VPRR, 'Reward', [GMRW]),
+                wbEmpty(ITME, 'End Marker')
+              ])
+            ),
+            wbUnknown(NAM7),
+            wbEmpty(ITME, 'End Marker'),
+            wbUnknown(NAM3)
+          ])
+        ),
+        wbInteger(NAM4, 'Prerequisite Count', itU32),
+        wbInteger(NAME, 'Prerequisite Tier', itU64),
+        wbEmpty(ITME, 'End Marker')
+      ])
+    ).SetCountPath('PGTE', True),
+    wbUnknown(NAM0),
+    wbUnknown(NAM1),
+    wbString(NNAM, 'Description')
   ]);
 
   RegisterRecordDef(WATR, 'Water', [
@@ -17117,6 +17181,7 @@ begin
     wbSNTP,
     wbPHST,
     wbXALG,
+    wbFTAG,
     wbFULL,
     wbGenericModel,
     wbICON,
@@ -17765,11 +17830,13 @@ begin
   AddGroupOrder(CMPT);
   AddGroupOrder(CMPI);
   AddGroupOrder(TEPF);
+  AddGroupOrder(PGTR);
+
   gdNexusModsUrl := 'https://www.nexusmods.com/fallout76/mods/30';
   {if wbToolMode = tmLODgen then
     wbNexusModsUrl := '';}
-  gdHEDRVersion := 266.0;
-  gdDefaultFormVersion := 209;
+  gdHEDRVersion := 294.0;
+  gdDefaultFormVersion := 211;
   gdQuestFlagsSignature := 'DNAM';
 end;
 

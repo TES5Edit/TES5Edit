@@ -87,6 +87,7 @@ procedure GetNifAssets(aFileName: string; sl: TStringList);
 var
   nif: TwbNifFile;
   i, cnt, atype: integer;
+  s: string;
 begin
   nif := TwbNifFile.Create;
   try
@@ -98,6 +99,13 @@ begin
       sl[i] := wbNormalizeResourceName(sl[i], AssetTypeByExtension(sl[i]));
       if atype = atMaterial then
         GetTexturesFromMaterial(sl[i], sl);
+		
+      if (wbGameMode = gmTES4) and (atype = atTexture) and EndsText('.dds', sl[i]) and not EndsText('_n.dds', sl[i]) then 
+	  begin
+        s := ChangeFileExt(sl[i], '') + '_n.dds';
+        if ResourceExists(s) then
+          sl.Add(s);
+      end;
     end;
   finally
     nif.Free;
