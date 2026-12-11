@@ -408,6 +408,7 @@ type
     function GetModified: Boolean;
     function GetElementGeneration: Integer;
     procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); virtual;
+    function ApplyFixups: Integer; virtual;
     function GetIsInjected: Boolean; virtual;
     function GetReferencesInjected: Boolean; virtual;
     function GetInjectionSourceFiles: TwbFiles; virtual;
@@ -617,6 +618,7 @@ type
     function UpdateMemoryOrder(out aMemoryOrderElements: TArray<Pointer>): Boolean;
     procedure BuildRef; override;
     procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); override;
+    function ApplyFixups: Integer; override;
 
     function CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean; override;
     function AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override;
@@ -1597,6 +1599,7 @@ type
     function RegisterChildOfCell(const aFile: IwbFile): IwbMainRecord;
 
     procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); override; final;
+    function ApplyFixups: Integer; override; final;
 
     procedure UpdateStorageFromElements; override; final;
 
@@ -8174,7 +8177,10 @@ begin
             IntToHex64(wbCRC32App, 8) +
       '_' + ChangeFileExt(CacheFileName, '') +
       '_' + Copy(ExtractFileExt(CacheFileName), 2) +
-      '_' + GetCRC32.ToString +
+      '_' + GetCRC32.ToString;
+    if flContextObj.Settings.AllowInternalEdit then
+      CacheFileName := CacheFileName + '_fixups';
+    CacheFileName := CacheFileName +
       '_g' + GetEncoding(False).CodePage.ToString +
       '_t' + GetEncoding(True).CodePage.ToString +
       '_l' + flContextObj.EncodingForLanguage(flContextObj.Settings.Language, False).CodePage.ToString +
@@ -11972,7 +11978,9 @@ begin
     ONAMs := nil;
     if lGameDef.IsSkyrim or lGameDef.IsFallout3 or lGameDef.IsFallout4 or lGameDef.IsFallout76 or lGameDef.IsStarfield then begin
       if not lGameDef.IsFallout3 then begin
-        var INCC := FileHeader.RecordBySignature['INCC'];
+        var INCC: IwbElement := FileHeader.RecordBySignature['INCC'];
+        if not Assigned(INCC) then
+          INCC := FileHeader.Add('INCC', True);
         var Cells := 0;
         for var R := Low(flRecords) to High(flRecords) do begin
           var C := flRecords[R] as IwbMainRecord;
@@ -11985,7 +11993,8 @@ begin
               Inc(Cells);
           end;
         end;
-        INCC.EditValue := Cells.ToString;
+        if Assigned(INCC) then
+          INCC.EditValue := Cells.ToString;
       end;
 
       Include(TwbMainRecord(FileHeader).mrStates, mrsNoUpdateRefs);
@@ -15671,6 +15680,22 @@ begin
     Result := nil;
 end;
 
+function TwbContainer.ApplyFixups: Integer;
+var
+  SelfRef : IwbContainerElementRef;
+begin
+  Result := 0;
+  if not (GetElementType in [etFile, etGroupRecord]) then
+    Exit;
+  SelfRef := Self as IwbContainerElementRef;
+  DoInit(False);
+  var lElements := Copy(cntElements);
+  for var i := Low(lElements) to High(lElements) do begin
+    wbTick;
+    Inc(Result, lElements[i].ApplyFixups);
+  end;
+end;
+
 procedure TwbContainer.MarkModifiedRecursive(const aElementTypes: TwbElementTypes);
 var
   i: Integer;
@@ -17313,6 +17338,14 @@ begin
 
         RefreshKnownSubRecords;
         CollapseStorage(nil, True);
+        if not Assigned(aElement) then begin
+          var lForcedPrevious := wbBeginForcedInternalEdits(Self);
+          try
+            DoInit(True);
+          finally
+            wbEndForcedInternalEdits(lForcedPrevious);
+          end;
+        end;
 
       end else begin
         if (aIndex >= 0) and (aIndex < mrDef.MemberCount) then begin
@@ -17935,9 +17968,14 @@ end;
 
 procedure TwbMainRecord.AddMembersOfNewRecord;
 begin
-  for var i := 0 to Pred(mrDef.MemberCount) do
-    if mrDef.Members[i].Required or (dfInNewRecord in mrDef.Members[i].DefFlags) then
-      Assign(i, nil, False);
+  var lForcedPrevious := wbBeginForcedInternalEdits(Self);
+  try
+    for var i := 0 to Pred(mrDef.MemberCount) do
+      if mrDef.Members[i].Required or (dfInNewRecord in mrDef.Members[i].DefFlags) then
+        Assign(i, nil, False);
+  finally
+    wbEndForcedInternalEdits(lForcedPrevious);
+  end;
 end;
 
 procedure TwbMainRecord.RefreshKnownSubRecords;
@@ -18341,55 +18379,61 @@ begin
   if not (gcFormIDInRecordHeader in aContainer.GameDefObj.Capabilities) then
     Include(mrStates, mrsRegisterLater);
   var EndPtr: Pointer := nil;
-  Create(lContainer, Pointer(BasePtr), EndPtr, nil);
-  BeginUpdate;
+  var lForcedPrevious := wbBeginForcedInternalEdits(Self);
   try
-    wbCodeBlock(procedure
-    var
-      SelfRef      : IwbContainerElementRef;
-      ContainerRef : IwbContainerElementRef;
-      Group        : IwbGroupRecordInternal;
-      Cell         : IwbMainRecord;
-      GridCell     : TwbGridCell;
-    begin
-      Assert(Assigned(mrDef));
-      SelfRef := Self as IwbContainerElementRef;
-      DoInit(True);
-      SetModified(True);
-      InvalidateStorage;
-      AddMembersOfNewRecord;
+    Create(lContainer, Pointer(BasePtr), EndPtr, nil);
+    BeginUpdate;
+    try
+      wbCodeBlock(procedure
+      var
+        SelfRef      : IwbContainerElementRef;
+        ContainerRef : IwbContainerElementRef;
+        Group        : IwbGroupRecordInternal;
+        Cell         : IwbMainRecord;
+        GridCell     : TwbGridCell;
+      begin
+        Assert(Assigned(mrDef));
+        SelfRef := Self as IwbContainerElementRef;
+        DoInit(True);
+        SetModified(True);
+        InvalidateStorage;
+        AddMembersOfNewRecord;
 
-      if IsInterior then
-        if Supports(GetRecordBySignature('DATA'), IwbContainerElementRef, ContainerRef) then begin
-          var lFlags := ContainerRef.ElementByName['Flags'];
-          if Assigned(lFlags) then
-            lFlags.EditValue := '1'
-          else
-            ContainerRef.EditValue := '1';
-        end;
-
-      if mrDef.IsReference then
-        if Supports(lContainer, IwbGroupRecordInternal, Group) then begin
-          Cell := Group.ChildrenOf;
-          if Assigned(Cell) and ((gcReferencesEmbeddedInCell in GameDefObj.Capabilities) or not Cell.IsPersistent) and Cell.GetGridCell(GridCell) then
-            SetPosition(GameDefObj.GridCellToCenterPosition(GridCell));
-        end;
-
-      if aRegister then begin
-        if mrsRegisterLater in mrStates then
-          try
-            PrepareNewIdentity;
-          except
-            lContainer.RemoveElement(Self);
-            raise;
+        if IsInterior then
+          if Supports(GetRecordBySignature('DATA'), IwbContainerElementRef, ContainerRef) then begin
+            var lFlags := ContainerRef.ElementByName['Flags'];
+            if Assigned(lFlags) then
+              lFlags.EditValue := '1'
+            else
+              ContainerRef.EditValue := '1';
           end;
-        RegisterWithIdentity(True);
-      end;
-    end);
 
-    CollapseStorage(nil, True);
+        if mrDef.IsReference then
+          if Supports(lContainer, IwbGroupRecordInternal, Group) then begin
+            Cell := Group.ChildrenOf;
+            if Assigned(Cell) and ((gcReferencesEmbeddedInCell in GameDefObj.Capabilities) or not Cell.IsPersistent) and Cell.GetGridCell(GridCell) then
+              SetPosition(GameDefObj.GridCellToCenterPosition(GridCell));
+          end;
+
+        if aRegister then begin
+          if mrsRegisterLater in mrStates then
+            try
+              PrepareNewIdentity;
+            except
+              lContainer.RemoveElement(Self);
+              raise;
+            end;
+          RegisterWithIdentity(True);
+        end;
+      end);
+
+      CollapseStorage(nil, True);
+    finally
+      EndUpdate;
+    end;
+    DoInit(True);
   finally
-    EndUpdate;
+    wbEndForcedInternalEdits(lForcedPrevious);
   end;
 
   if Assigned(lContainer) and (lContainer.ElementType = etGroupRecord) then
@@ -19180,15 +19224,20 @@ begin
 
     RequiredRecords := RequiredRecords - PresentRecords;
     if RequiredRecords <> [] then begin
-      if ContextObj.BeginInternalEdit then try
-        for i := 0 to Pred(mrDef.MemberCount) do
-          if i in RequiredRecords then begin
-            if wbMoreInfoForRequired  then
-              wbProgressCallback(' [' + mrFixedFormID.ToDisplayString(ContextObj.SlotLayout) + '] Adding missing record: ' + mrDef.Members[i].GetName);
-            Assign(i, nil, False);
-          end;
+      var lSuspended := wbSuspendForcedInternalEditsForRecord(Self);
+      try
+        if ContextObj.BeginInternalEdit then try
+          for i := 0 to Pred(mrDef.MemberCount) do
+            if i in RequiredRecords then begin
+              if wbMoreInfoForRequired  then
+                wbProgressCallback(' [' + mrFixedFormID.ToDisplayString(ContextObj.SlotLayout) + '] Adding missing record: ' + mrDef.Members[i].GetName);
+              Assign(i, nil, False);
+            end;
+        finally
+          wbEndInternalEdit;
+        end;
       finally
-        wbEndInternalEdit;
+        wbResumeForcedInternalEdits(lSuspended);
       end;
     end;
   end;
@@ -19255,8 +19304,7 @@ var
 begin
   if not NeedsOrderFill then
     Exit;
-  if not ContextObj.BeginInternalEdit(False) then
-    Exit;
+  ContextObj.BeginInternalEdit(True);
   try
     if GetSignature = 'INFO' then begin
       if Supports(IwbContainer(eContainer), IwbGroupRecordInternal, GroupRecordInternal) then
@@ -22659,6 +22707,80 @@ begin
       if Supports(Element.LinksTo, IwbMainRecord, LinksToRecord) then
         if LinksToRecord.Signature = 'MSTT' then
           Element.NativeValue := lContext.Settings.UDRSetMSTTValue;
+  end;
+end;
+
+function TwbMainRecord.ApplyFixups: Integer;
+
+  procedure InitAll(const aContainer: IwbContainerElementRef);
+  begin
+    for var i := 0 to Pred(aContainer.ElementCount) do begin
+      var lChild: IwbContainerElementRef;
+      if Supports(aContainer.Elements[i], IwbContainerElementRef, lChild) then
+        InitAll(lChild);
+    end;
+  end;
+
+  function SavedChange(const aElement: IwbElement): Boolean;
+  begin
+    Result := False;
+    if not (esModified in aElement.ElementStates) then
+      Exit;
+    var lData: IwbDataContainer;
+    if Supports(aElement, IwbDataContainer, lData) and lData.DontSave and not Supports(aElement, IwbRecordHeaderStruct) then
+      Exit;
+    var lContainer: IwbContainer;
+    if not Supports(aElement, IwbContainer, lContainer) then
+      Exit(True);
+    var lChildModified := False;
+    for var i := 0 to Pred(lContainer.ElementCount) do begin
+      var lChild := lContainer.Elements[i];
+      if esModified in lChild.ElementStates then begin
+        lChildModified := True;
+        if SavedChange(lChild) then
+          Exit(True);
+      end;
+    end;
+    Result := not lChildModified;
+  end;
+
+var
+  SelfRef : IwbContainerElementRef;
+begin
+  Result := 0;
+  if not GetIsEditable then
+    Exit;
+  if (esModified in eStates) and not (esInternalModified in eStates) then begin
+    wbProgressCallback('[' + GetName + '] Fixups not applied: the record has unsaved changes');
+    Exit;
+  end;
+  if cntElementRefs > 0 then begin
+    wbProgressCallback('[' + GetName + '] Fixups not applied: the record is in use');
+    Exit;
+  end;
+  SelfRef := Self as IwbContainerElementRef;
+  if SavedChange(SelfRef) then begin
+    if not ContextObj.Settings.AllowInternalEdit then begin
+      wbProgressCallback('[' + GetName + '] Fixups not applied: the record has changed in this session');
+      Exit;
+    end;
+  end else begin
+    if dcfStorageInvalid in dcFlags then
+      UpdateStorageFromElements;
+    Exclude(eStates, esModified);
+    Exclude(eStates, esInternalModified);
+    var lPrevious := wbBeginForcedInternalEdits(Self);
+    try
+      DoReset(True);
+      InitAll(SelfRef);
+    finally
+      wbEndForcedInternalEdits(lPrevious);
+    end;
+  end;
+  if SavedChange(SelfRef) then begin
+    SetModified(True);
+    ResetConflict;
+    Result := 1;
   end;
 end;
 
@@ -27605,6 +27727,12 @@ begin
       Continue;
 
     var lElementCount := GetElementCount;
+    var lCounterElement := lContainer.ElementByPath[lCountPath];
+    if Assigned(lCounterElement) then begin
+      var lCounted := lCounterElement.NativeValue;
+      if VarIsOrdinal(lCounted) and (lCounted = lElementCount) then
+        Continue;
+    end;
 
     if lElementCount > 0 then begin
       //setting it this way will try to create the elements along the path if necessary
@@ -27613,7 +27741,6 @@ begin
     end;
 
     //this way will prevent the creating of the Elements along the path if they don't already exist
-    var lCounterElement := lContainer.ElementByPath[lCountPath];
     if not Assigned(lCounterElement) then
       Continue;
 
@@ -29876,7 +30003,7 @@ var
           else
             if aOnlyMasters then
               if ContextObj.Settings.FillPNAM and (not TargetRecord.IsDeleted) then
-                if ContextObj.BeginInternalEdit then try
+                if ContextObj.BeginInternalEdit(True) then try
                   if not TargetRecord.ElementExists['PNAM'] then begin
                     {>>> No QSTI in Skyrim, using DIAL\QNAM <<<}
                     var lIsSkyrim := GameDefObj.IsSkyrim;
@@ -29929,7 +30056,7 @@ var
           else
             ListSig := 'INOA';
 
-          if ContextObj.BeginInternalEdit then try
+          if ContextObj.BeginInternalEdit(True) then try
             if Supports(ChildrenOf.RecordBySignature[ListSig], IwbContainerElementRef, INOM) then begin
               INOM.Remove;
               INOM := nil;
@@ -31437,6 +31564,11 @@ begin
   Result := False;
 end;
 
+function TwbElement.ApplyFixups: Integer;
+begin
+  Result := 0;
+end;
+
 procedure TwbElement.MarkModifiedRecursive(const aElementTypes: TwbElementTypes);
 begin
   if not (GetElementType in aElementTypes) then
@@ -32826,6 +32958,12 @@ begin
       Continue;
 
     var lElementCount := GetElementCount;
+    var lCounterElement := lContainer.ElementByPath[lCountPath];
+    if Assigned(lCounterElement) then begin
+      var lCounted := lCounterElement.NativeValue;
+      if VarIsOrdinal(lCounted) and (lCounted = lElementCount) then
+        Continue;
+    end;
 
     if lElementCount > 0 then begin
       //setting it this way will try to create the elements along the path if necessary
@@ -32834,7 +32972,6 @@ begin
     end;
 
     //this way will prevent the creating of the Elements along the path if they don't already exist
-    var lCounterElement := lContainer.ElementByPath[lCountPath];
     if not Assigned(lCounterElement) then
       Continue;
 
@@ -34400,6 +34537,12 @@ begin
       Continue;
 
     var lElementCount := GetElementCount;
+    var lCounterElement := lContainer.ElementByPath[lCountPath];
+    if Assigned(lCounterElement) then begin
+      var lCounted := lCounterElement.NativeValue;
+      if VarIsOrdinal(lCounted) and (lCounted = lElementCount) then
+        Continue;
+    end;
 
     if lElementCount > 0 then begin
       //setting it this way will try to create the elements along the path if necessary
@@ -34408,7 +34551,6 @@ begin
     end;
 
     //this way will prevent the creating of the Elements along the path if they don't already exist
-    var lCounterElement := lContainer.ElementByPath[lCountPath];
     if not Assigned(lCounterElement) then
       Continue;
 

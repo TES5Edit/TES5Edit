@@ -803,15 +803,17 @@ begin
        SameText(MainRecord.EditorID, 'RSPA') or
        SameText(MainRecord.EditorID, 'RSSH') then begin
 
-         Container.ElementNativeValues['DATA - Data\Flags'] :=
-           Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) or $8;
+         if Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) and $8 = 0 then
+           Container.ElementNativeValues['DATA - Data\Flags'] :=
+             Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) or $8;
 
        end;
 
     if SameText(MainRecord.EditorID, 'REAN') then begin
 
-         Container.ElementNativeValues['DATA - Data\Flags'] :=
-           Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) and not $20000;
+         if Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) and $20000 <> 0 then
+           Container.ElementNativeValues['DATA - Data\Flags'] :=
+             Cardinal(Container.ElementNativeValues['DATA - Data\Flags']) and not $20000;
 
        end;
 

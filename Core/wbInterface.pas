@@ -1253,6 +1253,7 @@ type
     function GetModified: Boolean;
     function GetElementGeneration: Integer;
     procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes);
+    function ApplyFixups: Integer;
     function GetIsInjected: Boolean;
     function GetReferencesInjected: Boolean;
     function GetInjectionSourceFiles: TwbFiles;
@@ -6311,6 +6312,11 @@ function wbNormalizeToRange(aMin, aMax: Extended): TwbFloatNormalizer;
 
 procedure wbEndInternalEdit;
 function wbIsInternalEdit: Boolean;
+function wbBeginForcedInternalEdits(aRecord: TObject): TObject;
+procedure wbEndForcedInternalEdits(aPrevious: TObject);
+function wbSuspendForcedInternalEditsForRecord(aRecord: TObject): Integer;
+function wbSuspendForcedInternalEditsFor(const aElement: IwbElement): Integer;
+procedure wbResumeForcedInternalEdits(aSuspended: Integer);
 
 function StrToSignature(const s: string): TwbSignature;
 function IntToSignature(aInt: Cardinal): TwbSignature; inline;
@@ -6706,9 +6712,13 @@ begin
     Result := [];
 end;
 
+threadvar
+  _ForcedInternalEditCount: Integer;
+  _ForcedRecord: TObject;
+
 function TwbGameContext.BeginInternalEdit(aForce: Boolean): Boolean;
 begin
-  Result := Settings.EditAllowed or Settings.AllowInternalEdit or aForce;
+  Result := Settings.AllowInternalEdit or aForce or (_ForcedInternalEditCount > 0);
   if Result then
     Inc(_InternalEditCount);
 end;
@@ -6721,6 +6731,48 @@ end;
 function wbIsInternalEdit: Boolean;
 begin
   Result := _InternalEditCount > 0;
+end;
+
+function wbBeginForcedInternalEdits(aRecord: TObject): TObject;
+begin
+  Result := _ForcedRecord;
+  _ForcedRecord := aRecord;
+  Inc(_ForcedInternalEditCount);
+end;
+
+procedure wbEndForcedInternalEdits(aPrevious: TObject);
+begin
+  Dec(_ForcedInternalEditCount);
+  _ForcedRecord := aPrevious;
+end;
+
+function wbSuspendForcedInternalEditsForRecord(aRecord: TObject): Integer;
+begin
+  Result := 0;
+  if (_ForcedInternalEditCount > 0) and (aRecord <> _ForcedRecord) then begin
+    Result := _ForcedInternalEditCount;
+    _ForcedInternalEditCount := 0;
+  end;
+end;
+
+function wbSuspendForcedInternalEditsFor(const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  if _ForcedInternalEditCount > 0 then begin
+    var lRecord: TObject := nil;
+    if Assigned(aElement) then begin
+      var lMainRecord := aElement.ContainingMainRecord;
+      if Assigned(lMainRecord) then
+        lRecord := lMainRecord as TObject;
+    end;
+    Result := wbSuspendForcedInternalEditsForRecord(lRecord);
+  end;
+end;
+
+procedure wbResumeForcedInternalEdits(aSuspended: Integer);
+begin
+  if aSuspended > 0 then
+    _ForcedInternalEditCount := aSuspended;
 end;
 
 var
@@ -7878,7 +7930,7 @@ begin
   Result.AlwaysLoadGameMaster := True;
   Result.CreateContainedIn := True;
   Result.DelayLoadRecords := True;
-  Result.AllowInternalEdit := True;
+  Result.AllowInternalEdit := False;
   Result.HideIgnored := True;
   Result.HideNeverShow := True;
   Result.Encoding := wbMBCSEncoding(1252);
@@ -7917,7 +7969,6 @@ begin
   case aGameMode of
     gmTES3: begin
       LoadBSAs := False;
-      AllowInternalEdit := False;
       DontCache := True;
       DontCacheLoad := True;
       DontCacheSave := True;
@@ -7928,13 +7979,11 @@ begin
     end;
     gmTES4: begin
       LoadBSAs := True;
-      AllowInternalEdit := False;
       AllowESPMasters := True;
       AllowESPMastersOnSave := True;
     end;
     gmTES4R: begin
       LoadBSAs := False;
-      AllowInternalEdit := False;
       AllowESPMasters := True;
       AllowESPMastersOnSave := True;
     end;
@@ -14046,13 +14095,19 @@ var
   lMark: Int64;
 begin
   Used(nil, '');
-  if Assigned(ndAfterLoad) then
-    if Assigned(wbCallbackScopeEnter) and wbCallbackScopeEnter(lMark) then try
-      ndAfterLoad(aElement);
+  if Assigned(ndAfterLoad) then begin
+    var lSuspended := wbSuspendForcedInternalEditsFor(aElement);
+    try
+      if Assigned(wbCallbackScopeEnter) and wbCallbackScopeEnter(lMark) then try
+        ndAfterLoad(aElement);
+      finally
+        wbCallbackScopeLeave(lMark);
+      end else
+        ndAfterLoad(aElement);
     finally
-      wbCallbackScopeLeave(lMark);
-    end else
-      ndAfterLoad(aElement);
+      wbResumeForcedInternalEdits(lSuspended);
+    end;
+  end;
 end;
 
 

@@ -3004,7 +3004,8 @@ begin
     for i := 0 to Pred(Entries.ElementCount) do begin
       if not Supports(Entries.Elements[i], IwbContainerElementRef, Container) then
         Exit;
-      Container.ElementNativeValues['LVLO\Chance None'] := 0;
+      if Container.ElementNativeValues['LVLO\Chance None'] <> 0 then
+        Container.ElementNativeValues['LVLO\Chance None'] := 0;
     end;
   finally
     wbEndInternalEdit;
@@ -3206,7 +3207,7 @@ var
   SelfAsContainer : IwbContainer;
 begin
   // the counter is double of entries (each member of struct is counted)
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if not Supports(aElement.Container, IwbContainer, Container) then
       Exit;
 

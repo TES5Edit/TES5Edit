@@ -1306,10 +1306,9 @@ begin
     Exit;
 
   if aElement.ContextObj.BeginInternalEdit then try
-    if (aElement.NativeValue and $1) = 0 then
-      aElement.NativeValue := 0;
-    if (aElement.NativeValue and $1) = 1 then
-      aElement.NativeValue := 1;
+    var lValue := aElement.NativeValue and $1;
+    if aElement.NativeValue <> lValue then
+      aElement.NativeValue := lValue;
   finally
     wbEndInternalEdit;
   end;
@@ -1413,26 +1412,26 @@ begin
   if not Assigned(aElement) then
     Exit;
 
-  wbWorldAfterSet(aElement, 0, 1);
-
   if aElement.ContextObj.BeginInternalEdit then try
-    var lMainRecord : IwbMainRecord;
-    if not Supports(aElement, IwbMainRecord, lMainRecord) then
-      Exit;
-
-    // large values in worldspace bounds cause stutter and performance issues in game (reported by Arthmoor)
-    // CK can occasionally set them wrong, so make a warning
-    var lContainerElementRef : IwbContainerElementRef;
-    if Supports(lMainRecord.ElementByName['Worldspace Bounds'], IwbContainerElementRef, lContainerElementRef) then
-      if OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM0\X'], 0)) or
-         OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM0\Y'], 0)) or
-         OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM9\X'], 0)) or
-         OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM9\Y'], 0))
-      then
-        wbProgressCallback('<Warning: Worldspace Bounds in ' + lMainRecord.Name + ' are abnormally large and can cause performance issues in game>');
+    wbWorldAfterSet(aElement, 0, 1);
   finally
     wbEndInternalEdit;
   end;
+
+  var lMainRecord : IwbMainRecord;
+  if not Supports(aElement, IwbMainRecord, lMainRecord) then
+    Exit;
+
+  // large values in worldspace bounds cause stutter and performance issues in game (reported by Arthmoor)
+  // CK can occasionally set them wrong, so make a warning
+  var lContainerElementRef : IwbContainerElementRef;
+  if Supports(lMainRecord.ElementByName['Worldspace Bounds'], IwbContainerElementRef, lContainerElementRef) then
+    if OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM0\X'], 0)) or
+       OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM0\Y'], 0)) or
+       OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM9\X'], 0)) or
+       OutOfRange(StrToIntDef(lContainerElementRef.ElementEditValues['NAM9\Y'], 0))
+    then
+      wbProgressCallback('<Warning: Worldspace Bounds in ' + lMainRecord.Name + ' are abnormally large and can cause performance issues in game>');
 end;
 
 {>>> After Set Callbacks <<<} //20
@@ -1445,7 +1444,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if aElement.Name = 'Level Mult' then begin
       if aNewValue > 10000 then
         aElement.NativeValue := 10000;
@@ -1466,7 +1465,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     wbUpdateSameParentUnions(aElement, aOldValue, aNewValue);
 
     var lNativeValue := aElement.NativeValue;
@@ -1490,7 +1489,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lContainerElementRef : IwbContainerElementRef;
     if not Supports(aElement, IwbContainerElementRef, lContainerElementRef) then
       Exit;
@@ -1519,7 +1518,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if aNewValue <> 2 then
       aElement.Container.ElementNativeValues['Reference'] := 0;
   finally
@@ -1535,7 +1534,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if Assigned(aElement.ContainingMainRecord.ElementBySignature[QNAM]) then
       aElement.ContainingMainRecord.ElementBySignature[QNAM].Remove;
   finally
@@ -1551,7 +1550,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if Assigned(aElement.ContainingMainRecord.ElementBySignature[PNAM]) then
       aElement.ContainingMainRecord.ElementBySignature[PNAM].Remove;
   finally
@@ -1574,7 +1573,7 @@ begin
     if not Assigned(lContainer) then
       Exit;
 
-    if aElement.ContextObj.BeginInternalEdit then try
+    if aElement.ContextObj.BeginInternalEdit(True) then try
       lContainer.ElementNativeValues['Grid X'] := 32767;
       lContainer.ElementNativeValues['Grid Y'] := 32767;
     finally
@@ -1591,7 +1590,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lMainRecord := aElement.ContainingMainRecord;
     if not Assigned(lMainRecord) then
       Exit;
@@ -1613,7 +1612,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lContainer := aElement.Container;
     var lValue := lContainer.ElementBySignature[CNAM];
 
@@ -1642,7 +1641,7 @@ begin
   if not Assigned(MainRecord) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lMonth := aElement.Container.ElementByName['Month'];
     var lMonthVal :Integer := lMonth.NativeValue;
     if MainRecord.Version < 122 then
@@ -1673,7 +1672,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then
+  if aElement.ContextObj.BeginInternalEdit(True) then
   try
     if aElement.NativeValue = 0 then
       aElement.NativeValue := 1;
@@ -1690,7 +1689,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lContainerElementRef : IwbContainerElementRef;
     if not Supports(aElement.Container, IwbContainerElementRef, lContainerElementRef) then
       Exit;
@@ -1719,7 +1718,7 @@ begin
   if not Assigned(aElement) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     if aElement.NativeValue > 255 then
       aElement.NativeValue := 255;
   finally
@@ -1732,7 +1731,7 @@ begin
   if not Assigned(aElement) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then
+  if aElement.ContextObj.BeginInternalEdit(True) then
   try
     var lHeadData: IwbContainerElementRef;
     if Supports(aElement, IwbContainerElementRef, lHeadData) then
@@ -1797,7 +1796,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lContainerElementRef : IwbContainerElementRef;
     if not Supports(aElement.Container, IwbContainerElementRef, lContainerElementRef) then
       Exit;
@@ -1818,7 +1817,7 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lContainerElementRef : IwbContainerElementRef;
     if not Supports(aElement, IwbContainerElementRef, lContainerElementRef) then
       Exit;
@@ -1899,7 +1898,7 @@ begin
   if not Assigned(lContainer) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
+  if aElement.ContextObj.BeginInternalEdit(True) then try
     var lSounds := lContainer.ElementByPath['Sound Mappings'];
     if Assigned(lSounds) then
       lSounds.Remove;
@@ -3562,6 +3561,8 @@ begin
     Exit;
 
   var lNumRanksInt := lNumRanks.NativeValue;
+  if lNumRanksInt < 1 then
+    lNumRanksInt := 1;
 
   var lInt := StrToInt(aString);
   if lInt < 1 then
@@ -5576,6 +5577,8 @@ begin
     Exit;
 
   var lNumRanksInt : Integer := lNumRanks.NativeValue;
+  if lNumRanksInt < 1 then
+    lNumRanksInt := 1;
   if StrToInt(aElement.EditValue) <= lNumRanksInt then
     Exit;
 

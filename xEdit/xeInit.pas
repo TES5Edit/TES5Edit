@@ -1123,11 +1123,13 @@ begin
     end;
     tmMasterRestore, tmESPify, tmCheckForDR, tmCheckForITM, tmCheckForErrors: begin
       wbIKnowWhatImDoing       := True;
-      xeContext.Settings.AllowInternalEdit := False;
+      xeContext.Settings.AllowInternalEdit := xeToolMode in [tmCheckForDR, tmCheckForITM];
       wbShowInternalEdit       := False;
       xeContext.Settings.LoadBSAs := False;
       xeContext.Settings.BuildRefs := False;
     end;
+    tmSortAndCleanMasters:
+      xeContext.Settings.AllowInternalEdit := False;
     tmTranslate: begin
       if xeContext.GameDefObj.GameMode in [gmTES5, gmEnderal, gmFO4, gmSSE, gmTES5VR, gmEnderalSE, gmFO4VR, gmFO76, gmSF1] then
         xeContext.Settings.LoadBSAs := True; //needed for localization

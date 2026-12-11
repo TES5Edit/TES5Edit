@@ -3036,6 +3036,131 @@ var
       pgMain.ActivePage := tbsMessages;
     end;
 
+    procedure ApplyFixupsProbe;
+
+      function Marked(aRaw: Boolean; const aElement: IwbElement): string;
+      begin
+        var lWas := wbShowInternalEdit;
+        wbShowInternalEdit := aRaw;
+        try
+          Result := BoolToStr(aElement.Modified, True);
+        finally
+          wbShowInternalEdit := lWas;
+        end;
+      end;
+
+      function State(const aMainRecord: IwbMainRecord): string;
+      begin
+        Result := Format('%s, modified %s, raw %s, file modified %s, shown %s', [Digest(aMainRecord), Marked(False, aMainRecord),
+          Marked(True, aMainRecord), BoolToStr(aMainRecord._File.Modified, True),
+          BoolToStr(Assigned(ActiveRecord) and ActiveRecord.Equals(aMainRecord), True)]);
+      end;
+
+      function Written(const aFile: IwbFile): string;
+      begin
+        Result := 'writes';
+        var lStream := TMemoryStream.Create;
+        try
+          try
+            aFile.WriteToStream(lStream, rmNo);
+          except
+            on E: Exception do
+              Result := 'write refused: ' + E.Message;
+          end;
+        finally
+          lStream.Free;
+        end;
+      end;
+
+      function Captions: string;
+      begin
+        Result := '';
+        for var i := 0 to Pred(vstView.Header.Columns.Count) do
+          Result := Result + '|' + vstView.Header.Columns[i].Text;
+      end;
+
+    begin
+      DoSetActiveRecord(IwbMainRecord(nil));
+      DoSetActiveRecord(aRecord);
+      Application.ProcessMessages;
+      var lNode := FindNodeForElement(aRecord);
+      if not Assigned(lNode) then
+        raise Exception.Create('no nav node for ' + aRecord.Name);
+      vstNav.ClearSelection;
+      vstNav.FocusedNode := lNode;
+      vstNav.Selected[lNode] := True;
+      if tmrPendingSetActive.Enabled then
+        tmrPendingSetActiveTimer(tmrPendingSetActive);
+      var lPartnerSpec := '';
+      for var lParam := 1 to ParamCount do
+        if ParamStr(lParam).StartsWith('-testviewtreeapplyfixupscompare:', True) then
+          lPartnerSpec := ParamStr(lParam).Substring(Length('-testviewtreeapplyfixupscompare:'));
+      if lPartnerSpec <> '' then begin
+        var lPartner := FindRecord(lPartnerSpec);
+        if lPartner.MasterOrSelf.Equals(aRecord.MasterOrSelf) then
+          raise Exception.Create(lPartnerSpec + ' is in the chain of ' + aRecord.Name);
+        DoSetActiveRecord(TDynMainRecords.Create(lPartner, aRecord));
+        Application.ProcessMessages;
+      end;
+      var lViewBefore := Captions;
+      lLines.Add(Format('# fixups %d'#9'before'#9'%s in %s'#9'%s', [aEntry, aRecord.Name, aRecord._File.FileName, State(aRecord)]));
+      pmuNavPopup(nil);
+      var lItem := FindComponent('mniNavApplyFixups') as TMenuItem;
+      if not Assigned(lItem) then begin
+        lLines.Add(Format('# fixups %d'#9'offer'#9'no item', [aEntry]));
+        Exit;
+      end;
+      lLines.Add(Format('# fixups %d'#9'offer'#9'Apply Fixups visible %s, Mark Modified visible %s', [aEntry,
+        BoolToStr(lItem.Visible, True), BoolToStr(mniNavMarkModified.Visible, True)]));
+      if not lItem.Visible then
+        Exit;
+      var lFrom := mmoMessages.Lines.Count;
+      var lDelay, lFocused: Integer;
+      BeginGesture('apply fixups', nil, 0, False, lDelay, lFocused);
+      var lResult := 'returned';
+      try
+        lItem.Click;
+      except
+        on E: Exception do
+          lResult := E.ClassName + ': ' + E.Message;
+      end;
+      EndGesture('apply fixups', lResult, lDelay, lFocused);
+      for var lDrain := 1 to 40 do begin
+        Application.ProcessMessages;
+        TThread.Sleep(50);
+      end;
+      lLines.Add(Format('# fixups %d'#9'view'#9'before %s'#9'after %s', [aEntry, lViewBefore, Captions]));
+      lLines.Add(Format('# fixups %d'#9'after'#9'%s in %s'#9'%s', [aEntry, aRecord.Name, aRecord._File.FileName, State(aRecord)]));
+      for var i := lFrom to Pred(mmoMessages.Lines.Count) do
+        lLines.Add(Format('# fixups %d'#9'message'#9'%s', [aEntry, mmoMessages.Lines[i]]));
+      lLines.Add(Format('# fixups %d'#9'write'#9'%s', [aEntry, Written(aRecord._File)]));
+      if FindCmdLineSwitch('testviewtreeapplyfixupssecond') then begin
+        for var lDrain := 1 to 40 do begin
+          Application.ProcessMessages;
+          TThread.Sleep(50);
+        end;
+        var lSecondFrom := mmoMessages.Lines.Count;
+        pmuNavPopup(nil);
+        BeginGesture('apply fixups again', nil, 0, False, lDelay, lFocused);
+        var lSecond := 'returned';
+        try
+          lItem.Click;
+        except
+          on E: Exception do
+            lSecond := E.ClassName + ': ' + E.Message;
+        end;
+        EndGesture('apply fixups again', lSecond, lDelay, lFocused);
+        for var lDrain := 1 to 40 do begin
+          Application.ProcessMessages;
+          TThread.Sleep(50);
+        end;
+        lLines.Add(Format('# fixups %d'#9'secondclick'#9'%s', [aEntry, lSecond]));
+        for var i := lSecondFrom to Pred(mmoMessages.Lines.Count) do
+          lLines.Add(Format('# fixups %d'#9'second'#9'%s', [aEntry, mmoMessages.Lines[i]]));
+      end;
+      pgMain.ActivePage := tbsMessages;
+    end;
+
     procedure TranslateRoutesProbe;
 
       function TrDigest(const aRec: IwbMainRecord): string;
@@ -3422,6 +3547,10 @@ var
     end;
 
   begin
+    if xeTestSwitches.ViewTreeApplyFixups then begin
+      ApplyFixupsProbe;
+      Exit;
+    end;
     if xeTestSwitches.ViewTreeTranslateRoutes then begin
       TranslateRoutesProbe;
       Exit;

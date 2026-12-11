@@ -1636,12 +1636,12 @@ begin
       Exit;
 
     Flags := Container.ElementNativeValues['DNAM - Data\Flags'];
-    Flags := Flags and ($FFFF xor $0040);
-    Container.ElementNativeValues['DNAM - Data\Flags'] := Flags;
+    if Flags and $0040 <> 0 then
+      Container.ElementNativeValues['DNAM - Data\Flags'] := Flags and ($FFFF xor $0040);
 
     Flags := Container.ElementNativeValues['DNAM - Data\Flags2'];
-    Flags := Flags and ($FFFFFFFF xor $0100);
-    Container.ElementNativeValues['DNAM - Data\Flags2'] := Flags;
+    if Flags and $0100 <> 0 then
+      Container.ElementNativeValues['DNAM - Data\Flags2'] := Flags and ($FFFFFFFF xor $0100);
 
   finally
     wbEndInternalEdit;
@@ -2085,11 +2085,13 @@ begin
   if (aNewValue and $4000) = 0 then begin
     lFalloff.Def.Name := 'Falloff Exponent';
     lFOV.Def.Name := 'FOV';
-    lFNAM.Def.Name := 'Fade Value';
+    if Assigned(lFNAM) then
+      lFNAM.Def.Name := 'Fade Value';
   end else begin
     lFalloff.Def.Name := 'Inverse Square Falloff';
     lFOV.Def.Name := 'Size';
-    lFNAM.Def.Name := 'Intensity';
+    if Assigned(lFNAM) then
+      lFNAM.Def.Name := 'Intensity';
   end;
 end;
 

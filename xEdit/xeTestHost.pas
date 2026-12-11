@@ -271,6 +271,7 @@ type
     ViewTreeHeaderDrop    : Boolean;
     ViewTreeHeaderRemove  : Boolean;
     ViewTreeRefByRemove   : Boolean;
+    ViewTreeApplyFixups   : Boolean;
     ViewTreeNavVWD        : Boolean;
     ViewTreeTranslateRoutes: Boolean;
     ViewTreeCompareTo     : string;
@@ -679,6 +680,9 @@ begin
       ViewTreeModal := True;
     ViewTreeRefByRemove := FindCmdLineSwitch('testviewtreerefbyremove');
     if ViewTreeRefByRemove then
+      ViewTreeModal := True;
+    ViewTreeApplyFixups := FindCmdLineSwitch('testviewtreeapplyfixups');
+    if ViewTreeApplyFixups then
       ViewTreeModal := True;
     ViewTreeNavVWD := FindCmdLineSwitch('testviewtreenavvwd');
     if ViewTreeNavVWD then

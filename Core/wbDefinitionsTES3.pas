@@ -327,9 +327,13 @@ begin
   var lTopic := (aMainRecord.Container as IwbGroupRecord).ChildrenOf;
   var lFile := aMainRecord._File;
   var lNext := aMainRecord.ElementBySignature['NNAM'];
+  if not Assigned(lNext) then
+    lNext := aMainRecord.Add('NNAM', True);
   if Assigned(lNext) and (lNext.EditValue <> '') then
     lNext.EditValue := '';
   var lPrevious := aMainRecord.ElementBySignature['PNAM'];
+  if not Assigned(lPrevious) then
+    lPrevious := aMainRecord.Add('PNAM', True);
   if Assigned(lPrevious) and (lPrevious.EditValue <> '') then
     lPrevious.EditValue := '';
   var lOrder := TwbInfoOrder.Create;
@@ -339,8 +343,8 @@ begin
       lOrder.InsertTopic(lMasters[i], lMasters[i].ContainedRecordByLoadOrderFormID[lTopic.LoadOrderFormID, False], aMainRecord);
     lOrder.InsertTopic(lFile, lTopic, aMainRecord);
     var lLast := lOrder.LastLive;
-    if lLast <> '' then
-      aMainRecord.ElementBySignature['PNAM'].EditValue := lLast;
+    if (lLast <> '') and Assigned(lPrevious) then
+      lPrevious.EditValue := lLast;
   finally
     lOrder.Free;
   end;
@@ -395,6 +399,13 @@ procedure wbIngredientAfterLoad(const aElement: IwbElement);
 var
   Container  : IwbContainerElementRef;
   MainRecord : IwbMainRecord;
+
+  procedure ClearValue(const aPath: string);
+  begin
+    if Container.ElementNativeValues[aPath] <> -1 then
+      Container.ElementNativeValues[aPath] := -1;
+  end;
+
 begin
   if aElement.ContextObj.BeginInternalEdit then try
     if not wbTryGetContainerWithValidMainRecord(aElement, Container, MainRecord) then
@@ -403,11 +414,11 @@ begin
     var i : integer;
     for i := 0 to 3 do begin
       case Container.ElementNativeValues['IRDT\Effects\Magic Effects\Magic Effect #' + IntToStr(i)] of
-        17, 22, 74, 79, 85: Container.ElementNativeValues['IRDT\Effects\Skills\Skill #' + IntToStr(i)] := -1;
-        21, 26, 78, 83, 89: Container.ElementNativeValues['IRDT\Effects\Attributes\Attribute #' + IntToStr(i)] := -1;
+        17, 22, 74, 79, 85: ClearValue('IRDT\Effects\Skills\Skill #' + IntToStr(i));
+        21, 26, 78, 83, 89: ClearValue('IRDT\Effects\Attributes\Attribute #' + IntToStr(i));
       else
-        Container.ElementNativeValues['IRDT\Effects\Skills\Skill #' + IntToStr(i)] := -1;
-        Container.ElementNativeValues['IRDT\Effects\Attributes\Attribute #' + IntToStr(i)] := -1;
+        ClearValue('IRDT\Effects\Skills\Skill #' + IntToStr(i));
+        ClearValue('IRDT\Effects\Attributes\Attribute #' + IntToStr(i));
       end;
     end;
   finally

@@ -317,6 +317,7 @@ type
     mniNavUndeleteAndDisableReferences: TMenuItem;
     mniNavUndeleteAndDisableReferencesObsolete: TMenuItem;
     mniNavMarkModified: TMenuItem;
+    mniNavApplyFixups: TMenuItem;
     mniNavCreateMergedPatch: TMenuItem;
     mniNavCopyIdle: TMenuItem;
     mniNavRenumberFormIDsFrom: TMenuItem;
@@ -650,6 +651,7 @@ type
     procedure vstReferencedByHeaderClick(Sender: TVTHeader; HitInfo: TVTHeaderHitInfo);
     procedure mniNavUndeleteAndDisableReferencesClick(Sender: TObject);
     procedure mniNavMarkModifiedClick(Sender: TObject);
+    procedure mniNavApplyFixupsClick(Sender: TObject);
     procedure mniNavCreateMergedPatchClick(Sender: TObject);
     procedure mniNavTestClick(Sender: TObject);
     procedure mniNavCopyIdleClick(Sender: TObject);
@@ -12029,6 +12031,54 @@ begin
   end;
 end;
 
+procedure TfrmMain.mniNavApplyFixupsClick(Sender: TObject);
+var
+  NodeData                    : PNavNodeData;
+  Selection                   : TNodeArray;
+  Shown                       : IwbMainRecord;
+  Compared                    : TDynMainRecords;
+  Changed                     : Integer;
+begin
+  if not xeContext.Settings.EditAllowed then
+    Exit;
+  if xeContext.Settings.TranslationMode then
+    Exit;
+
+  UserWasActive := True;
+
+  Selection := EditableSelection(nil);
+
+  if Length(Selection) < 1 then
+    Exit;
+
+  if not EditWarn then
+    Exit;
+
+  Shown := ActiveRecord;
+  Compared := CompareRecords;
+  DoSetActiveRecord(nil);
+  Changed := 0;
+  try
+    PerformLongAction('Apply Fixups', '', procedure
+    var
+      i                         : Integer;
+    begin
+      for i := Low(Selection) to High(Selection) do begin
+        NodeData := vstNav.GetNodeData(Selection[i]);
+        if Assigned(NodeData.Element) then
+          Inc(Changed, NodeData.Element.ApplyFixups);
+      end;
+    end);
+  finally
+    if Length(Compared) > 0 then
+      DoSetActiveRecord(Compared)
+    else if Assigned(Shown) and Assigned(Shown._File) then
+      DoSetActiveRecord(Shown);
+  end;
+  AddMessage('[' + wbFormatElapsedTime(Now - wbStartTime) + '] Apply Fixups: ' + Changed.ToString + ' records changed.');
+  InvalidateElementsTreeView(NoNodes);
+end;
+
 procedure TfrmMain.mniNavMarkModifiedClick(Sender: TObject);
 var
   NodeData                    : PNavNodeData;
@@ -14280,6 +14330,7 @@ begin
     not xeContext.Settings.TranslationMode and
     xeContext.Settings.EditAllowed and
     (Length(EditableSelection(nil)) > 0);
+  mniNavApplyFixups.Visible := mniNavMarkModified.Visible and not wbSpeedOverMemory;
 
   mniNavCompareTo.Visible := Supports(Element, IwbFile);
   mniNavCreateDeltaPatch.Visible := not xeContext.Settings.TranslationMode and Supports(Element, IwbFile);

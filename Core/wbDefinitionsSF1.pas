@@ -1728,6 +1728,8 @@ begin
     Exit;
 
   TypeElement := MainRecord.ElementBySignature['UNAM'];
+  if not Assigned(TypeElement) then
+    Exit;
 
   case Integer(TypeElement.NativeValue) of
       0: Result := 0; // None
@@ -4915,7 +4917,7 @@ begin
     lATAV := lContainer.ElementBySignature['ATAV'];
     if not Assigned(lATAV) then Exit;
 
-    if aElement.ContextObj.BeginInternalEdit then
+    if aElement.ContextObj.BeginInternalEdit(True) then
     try
       var lFirstChild := (lElement as IwbContainer).Elements[0];
       JsonRoot := SerializeElementToJson(lFirstChild);
@@ -4962,7 +4964,7 @@ begin
       // get and remove virtual tree in case we're loading updated json data to start fresh
       NewVirtualRoot := aElement.Container.ElementBySignature['NULL'];
 
-      if aElement.ContextObj.BeginInternalEdit then
+      if aElement.ContextObj.BeginInternalEdit(True) then
       try
         // Create the virtual node if it doesn't exist
         if not Assigned(NewVirtualRoot) then

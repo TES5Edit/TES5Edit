@@ -2149,6 +2149,11 @@ object frmMain: TfrmMain
       GroupIndex = 4
       OnClick = mniNavMarkModifiedClick
     end
+    object mniNavApplyFixups: TMenuItem
+      Caption = 'Apply Fixups'
+      GroupIndex = 4
+      OnClick = mniNavApplyFixupsClick
+    end
     object N6: TMenuItem
       Caption = '-'
       GroupIndex = 4

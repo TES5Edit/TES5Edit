@@ -2228,7 +2228,8 @@ begin
     for i := 0 to Pred(Entries.ElementCount) do begin
       if not Supports(Entries.Elements[i], IwbContainerElementRef, Container) then
         Exit;
-      Container.ElementNativeValues['LVLO\Chance None'] := 0;
+      if Container.ElementNativeValues['LVLO\Chance None'] <> 0 then
+        Container.ElementNativeValues['LVLO\Chance None'] := 0;
     end;
   finally
     wbEndInternalEdit;

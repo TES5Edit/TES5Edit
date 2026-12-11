@@ -4,6 +4,14 @@ If you share your mods on Nexus Mods and use xEdit as a major component in devel
 
 xEdit is crucial to our shared modding community and your contribution - no matter the size - is invaluable and deeply appreciated.
 
+# What's New in xEdit 4.1.5u?
+
+## Improvements
+* Fixups are off by default in every game: xEdit no longer adds a record's missing required members or corrects values the Creation Kit writes differently while it reads, so the View, conflict results, scripts and Check for Errors see the records without those changes — Check for Errors on Skyrim.esm, for example, now reports cell flags stored in one byte ("Expected 2 bytes of data, found 1") and lock levels stored as 0 ("<Unknown: 0>"). Records you create from scratch still get them. The new "Apply Fixups" item on the navigation tree's context menu (Edit mode, not with -speed) applies them to the selected records (not their child records) or plugins, and marks each record it changes modified. With fixups off, a record changed in this session, or one in use, is left alone and reported in the Messages tab. -fixup turns fixups on while reading again, except in the modes that set their own: Quick Clean, Quick Auto Clean, Check for ITM and Check for DR read with them on and xLODGen with them off, as before, and the Check for Errors, Master Update, ONAM Update, ESMify, ESPify, Master Restore and Sort and Clean Masters modes now read with them off.
+
+## Bugfixes
+* Starfield: an INNR record without its type (UNAM) no longer stops xEdit with an access violation when it is shown with fixups off.
+
 # What's New in xEdit 4.1.5t?
 
 ## Improvements
