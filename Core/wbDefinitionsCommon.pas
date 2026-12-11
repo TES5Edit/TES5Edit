@@ -781,8 +781,8 @@ begin
   var lHasMale   := Assigned(aHeadData.ElementByName['Male Head Data']);
   var lHasFemale := Assigned(aHeadData.ElementByName['Female Head Data']);
 
-  SyncMarker('Female Head Data Marker', 2, lHasFemale);
-  SyncMarker('Male Head Data Marker',   0, lHasMale);
+  SyncMarker('NAM0 - Female Head Data Marker', 2, lHasFemale);
+  SyncMarker('NAM0 - Male Head Data Marker',   0, lHasMale);
 end;
 
 {>>> Add Info Callbacks <<<} //10
