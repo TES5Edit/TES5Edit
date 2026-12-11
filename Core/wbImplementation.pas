@@ -718,7 +718,9 @@ type
 
     procedure ResetTags; override; final;
 
-    function IsInLineageOf(const aElement: IwbElement): Boolean;
+    function IsInLineageOf(const aElement     : IwbElement;
+                           const aDescendants : Boolean = True)
+                                              : Boolean;
   end;
 
   IwbFileInternal = interface(IwbFile)
@@ -14390,7 +14392,9 @@ begin
   Result := False;
 end;
 
-function TwbContainer.IsInLineageOf(const aElement: IwbElement): Boolean;
+function TwbContainer.IsInLineageOf(const aElement     : IwbElement;
+                                    const aDescendants : Boolean = True)
+                                                       : Boolean;
 begin
   Result := False;
   if not Assigned(aElement) or (aElement.ElementType = etTemplate) then
@@ -14407,6 +14411,9 @@ begin
 
     lElement := lElement.Container;
   end;
+
+  if not aDescendants then
+    Exit;
 
   lElement := aElement.Container;
   while Assigned(lElement) do
@@ -32214,7 +32221,7 @@ begin
     Exit;
   end;
 
-  if IsInLineageOf(aElement) then
+  if IsInLineageOf(aElement, aIndex = wbAssignThis) then
     raise Exception.Create(GetName + ' can not be assigned from itself, one of its ancestors or one of its descendants');
 
   if (aIndex = wbAssignThis) and not Assigned(aElement) then
@@ -32376,7 +32383,7 @@ begin
       Exit;
   end;
 
-  if IsInLineageOf(aElement) then
+  if IsInLineageOf(aElement, aIndex = wbAssignThis) then
     Exit;
 
   if Assigned(eContainer) then
