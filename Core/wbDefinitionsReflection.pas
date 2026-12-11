@@ -274,7 +274,7 @@ begin
         ).SetShouldInclude(function(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean
          begin
            Result := (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) < 4) or (PLongWord(aBasePtr)^ <> $45505954);
-         end)
+         end).IncludeFlag(dfNoStringListTerminator)
       ]).SetSummaryKey([2])
         .IncludeFlag(dfCollapsed)
         .IncludeFlag(dfInternalEditOnly),
