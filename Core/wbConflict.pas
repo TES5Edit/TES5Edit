@@ -178,6 +178,13 @@ type
   PwbDirtyInfo = ^TwbDirtyInfo;
   TwbDirtyInfos = TArray<TwbDirtyInfo>;
 
+  TwbConflictCell = record
+    Key       : string;
+    Priority  : TwbConflictPriority;
+    CanChange : Boolean;
+  end;
+  TwbConflictCells = TArray<TwbConflictCell>;
+
   TwbCleanCounts = record
     FilterVisited     : Cardinal;
     FilterRemaining   : Cardinal;
@@ -221,7 +228,7 @@ type
 
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
 
-function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
+function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells = nil): TConflictAll;
 
 procedure wbConflictInitNodes(const aNodeDatas: PwbConflictNodeDatas;
   const aParentDatas: PwbConflictNodeDatas;
@@ -408,7 +415,7 @@ begin
   Lookup(aRecord, aConflictAll, aConflictThis);
 end;
 
-function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
+function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells): TConflictAll;
 var
   Element                : IwbElement;
   CompareElement         : IwbElement;
@@ -429,6 +436,31 @@ var
   ElementTypes           : TwbElementTypes;
   DefTypes               : TwbDefTypes;
   OptionalAndMissing     : Boolean;
+
+  function SortKey(aIndex: Integer): string;
+  begin
+    if Assigned(aCells) then
+      Result := aCells[aIndex].Key
+    else
+      Result := aNodeDatas[aIndex].Element.DisplaySortKey[True];
+  end;
+
+  function Prio(aIndex: Integer): TwbConflictPriority;
+  begin
+    if Assigned(aCells) then
+      Result := aCells[aIndex].Priority
+    else
+      Result := aNodeDatas[aIndex].Element.ConflictPriority;
+  end;
+
+  function PrioCanChange(aIndex: Integer): Boolean;
+  begin
+    if Assigned(aCells) then
+      Result := aCells[aIndex].CanChange
+    else
+      Result := aNodeDatas[aIndex].Element.ConflictPriorityCanChange;
+  end;
+
 begin
 //  if aSiblingCompare then
 //    Priority := cpBenign
@@ -441,6 +473,7 @@ begin
 
   var lNodeCount := 0;
   var lFirstNode := PwbConflictNodeData(nil);
+  var lFirstIndex := 0;
 
   if aNodeCount = 1 then begin
     lNodeCount := 1;
@@ -453,8 +486,10 @@ begin
           ConflictThis := ctIgnored;
       end else begin
         Inc(lNodeCount);
-        if not Assigned(lFirstNode) then
+        if not Assigned(lFirstNode) then begin
           lFirstNode := @aNodeDatas[i];
+          lFirstIndex := i;
+        end;
       end;
 
   case lNodeCount of
@@ -462,7 +497,7 @@ begin
     1: begin
         Element := lFirstNode^.Element;
         if Assigned(Element) then begin
-          if Element.ConflictPriority = cpIgnore then
+          if Prio(lFirstIndex) = cpIgnore then
             lFirstNode^.ConflictThis := ctIgnored
           else
             lFirstNode^.ConflictThis := ctOnlyOne;
@@ -489,21 +524,23 @@ begin
         Element := aNodeDatas[i].Element;
         if Assigned(Element) then begin
           FoundAny := True;
-          Priority := Element.ConflictPriority;
+          Priority := Prio(i);
           if Priority = cpNormalIgnoreEmpty then begin
             FirstElement := Element;
             MasterPosition := i;
+            lFirstIndex := i;
             for j := Pred(aNodeCount) downto i do begin
               LastElement := aNodeDatas[j].Element;
+              lLastIndex := j;
               if Assigned(LastElement) then
                 Break;
             end;
           end;
-          if Element.ConflictPriorityCanChange then begin
+          if PrioCanChange(i) then begin
             for j := Succ(i) to Pred(aNodeCount) do begin
               Element := aNodeDatas[j].Element;
               if Assigned(Element) then begin
-                ThisPriority := Element.ConflictPriority;
+                ThisPriority := Prio(j);
                 if ThisPriority > Priority then
                   Priority := ThisPriority;
               end;
@@ -519,7 +556,7 @@ begin
       if aInjected and (Priority >= cpNormal) then
         Priority := cpCritical;
 
-      if (Priority > cpIgnore) and (not Assigned(FirstElement) or (FirstElement.ConflictPriority = cpIgnore)) then
+      if (Priority > cpIgnore) and (not Assigned(FirstElement) or (Prio(lFirstIndex) = cpIgnore)) then
         FirstElementNotIgnored := nil
       else
         FirstElementNotIgnored := FirstElement;
@@ -538,9 +575,9 @@ begin
             Include(DefTypes, dtEmpty);
           OptionalAndMissing := OptionalAndMissing or (esOptionalAndMissing in Element.ElementStates);
 
-          ThisPriority := Element.ConflictPriority;
+          ThisPriority := Prio(i);
           if ThisPriority <> cpIgnore then
-            UniqueValues.Add(Element.DisplaySortKey[True]);
+            UniqueValues.Add(SortKey(i));
         end else if (vnfIsPartialForm in aNodeDatas[i].ViewNodeFlags) then begin
           ThisPriority := cpIgnore;
         end else begin
@@ -567,12 +604,12 @@ begin
         end else begin
           SameAsLast := (i = Pred(aNodeCount)) or not (
             (Assigned(Element) <> Assigned(LastElement)) or
-            (Assigned(Element) and not SameStr(Element.DisplaySortKey[True], LastElement.DisplaySortKey[True]))
+            (Assigned(Element) and not SameStr(SortKey(i), SortKey(lLastIndex)))
             );
 
           SameAsFirst := not (
             (Assigned(Element) <> Assigned(FirstElementNotIgnored)) or
-            (Assigned(Element) and not SameStr(Element.DisplaySortKey[True], FirstElementNotIgnored.DisplaySortKey[True]))
+            (Assigned(Element) and not SameStr(SortKey(i), SortKey(lFirstIndex)))
             );
 
           if not SameAsFirst and
@@ -613,9 +650,9 @@ begin
               CompareElement := aNodeDatas[lCompareIndex].Element;
             end;
             if (Assigned(Element) <> Assigned(CompareElement)) or
-              (Assigned(Element) and not SameStr(Element.DisplaySortKey[True], CompareElement.DisplaySortKey[True])) then
+              (Assigned(Element) and not SameStr(SortKey(0), SortKey(lCompareIndex))) then
               Result := caOverride
-            else if (UniqueValues.IndexOf('') >= 0) and Assigned(CompareElement) and (CompareElement.DisplaySortKey[True] <> '') then
+            else if (UniqueValues.IndexOf('') >= 0) and Assigned(CompareElement) and (SortKey(lCompareIndex) <> '') then
               Result := caOverride
             else
               Result := caConflict;
@@ -1137,6 +1174,74 @@ begin
     aContainer.MoveElementTo(Result, aMemoryIndex);
 end;
 
+function wbConflictFlagsResidue(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean): TConflictAll;
+var
+  lDataContainer : IwbDataContainer;
+  lFlagsDef      : IwbFlagsDef;
+  lValue         : Int64;
+begin
+  Result := caUnknown;
+
+  var lIsFlags := False;
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do
+    if Assigned(aNodeDatas[i].Container) and (aNodeDatas[i].Container.ElementCount > 0) then begin
+      lIsFlags := aNodeDatas[i].Container.Elements[0].ElementType = etFlag;
+      Break;
+    end;
+  if not lIsFlags then
+    Exit;
+
+  var lSet: TArray<string>;
+  var lShown: TArray<string>;
+  SetLength(lSet, Length(aNodeDatas));
+  SetLength(lShown, Length(aNodeDatas));
+  var lContainers: TArray<IwbDataContainer>;
+  SetLength(lContainers, Length(aNodeDatas));
+  var lBits: Int64 := 0;
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do
+    if Supports(aNodeDatas[i].Element, IwbDataContainer, lDataContainer) and
+       lDataContainer.GetUnrepresentedFlags(lValue, lFlagsDef) and (lValue <> 0) then begin
+      lSet[i] := lFlagsDef.ToEditValue(lValue, aNodeDatas[i].Element);
+      lShown[i] := lFlagsDef.ToSortKey(lValue, aNodeDatas[i].Element);
+      lContainers[i] := lDataContainer;
+      for var p := 1 to Length(lShown[i]) do
+        if lShown[i][p] = '1' then
+          lBits := lBits or (Int64(1) shl Pred(p));
+    end;
+  if lBits = 0 then
+    Exit;
+
+  var lCells: TwbConflictCells;
+  SetLength(lCells, Length(aNodeDatas));
+  for var b := 0 to 63 do
+    if (lBits and (Int64(1) shl b)) <> 0 then begin
+      var lNodes: TwbDynConflictNodeDatas := nil;
+      SetLength(lNodes, Length(aNodeDatas));
+      for var i := Low(aNodeDatas) to High(aNodeDatas) do begin
+        lCells[i].Key := '';
+        if (Length(lShown[i]) > b) and (lShown[i][Succ(b)] = '1') then begin
+          lNodes[i].Element := aNodeDatas[i].Element;
+          lCells[i].Key := '1';
+          lCells[i].Priority := lContainers[i].GetUnrepresentedFlagPriority(b, lCells[i].CanChange);
+        end else begin
+          if (Length(lSet[i]) > b) and (lSet[i][Succ(b)] = '1') then
+            Include(lNodes[i].ViewNodeFlags, vnfDontShow);
+          if (vnfIgnore in aNodeDatas[i].ViewNodeFlags) or
+             (Assigned(aNodeDatas[i].Element) and (aNodeDatas[i].Element.ConflictPriority in [cpIgnore, cpNormalIgnoreEmpty])) then
+            Include(lNodes[i].ViewNodeFlags, vnfIgnore);
+          if vnfIsPartialForm in aNodeDatas[i].ViewNodeFlags then
+            Include(lNodes[i].ViewNodeFlags, vnfIsPartialForm);
+        end;
+      end;
+      var lAll := wbConflictLevelForNodeDatas(@lNodes[0], Length(lNodes), aSiblingCompare, aInjected, lCells);
+      if lAll > Result then
+        Result := lAll;
+      for var i := Low(aNodeDatas) to High(aNodeDatas) do
+        if lNodes[i].ConflictThis > aNodeDatas[i].ConflictThis then
+          aNodeDatas[i].ConflictThis := lNodes[i].ConflictThis;
+    end;
+end;
+
 function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc): TConflictAll;
 var
   ChildCount       : Cardinal;
@@ -1225,6 +1330,12 @@ begin
             aNodeDatas[j].ConflictThis := ConflictThis;
       end;
     end;
+
+  if ChildCount > 0 then begin
+    ConflictAll := wbConflictFlagsResidue(aNodeDatas, aSiblingCompare, aInjected);
+    if ConflictAll > Result then
+      Result := ConflictAll;
+  end;
 end;
 
 function TwbConflictView.NodeDatasForMainRecord(const aMainRecord: IwbMainRecord; const aFiles: TwbFiles): TwbDynConflictNodeDatas;
@@ -2665,7 +2776,7 @@ begin
   lDatas := aNode.tnDatas;
   if aNode.ChildCount = 0 then
     lDatas[0].ConflictAll := wbConflictLevelForNodeDatas(@lDatas[0], Length(lDatas), ctSiblingCompare, ctInjected)
-  else
+  else begin
     for var c := 0 to Pred(aNode.ChildCount) do begin
       lChild := aNode.Children[c];
       ResolveNode(lChild);
@@ -2676,6 +2787,11 @@ begin
           lDatas[i].ConflictThis := lChild.tnDatas[i].ConflictThis;
       end;
     end;
+    var lResidueAll := wbConflictFlagsResidue(lDatas, ctSiblingCompare, ctInjected);
+    for var i := Low(lDatas) to High(lDatas) do
+      if lResidueAll > lDatas[i].ConflictAll then
+        lDatas[i].ConflictAll := lResidueAll;
+  end;
 
   lConflictAll := caUnknown;
   lConflictThis := ctUnknown;

@@ -949,6 +949,7 @@ type
   IwbMainRecord = interface;
   IwbSubRecord = interface;
   IwbNameReferenceDef = interface;
+  IwbFlagsDef = interface;
 
   TwbElementState = (
     esModified,
@@ -2265,6 +2266,8 @@ type
     function GetDontSave: Boolean;
     function IsValidOffset(aBasePtr, aEndPtr: Pointer; anOffset: Integer): Boolean;
     function IsLocalOffset(anOffset: Integer): Boolean;
+    function GetUnrepresentedFlags(out aFlags: Int64; out aFlagsDef: IwbFlagsDef): Boolean;
+    function GetUnrepresentedFlagPriority(aIndex: Integer; out aCanChange: Boolean): TwbConflictPriority;
 
     procedure CopyFrom(aSource: Pointer; aSize: Integer);
 
@@ -3762,8 +3765,6 @@ type
     property EditInfo[const aElement: IwbElement]: TwbStringArray
       read GetEditInfo;
   end;
-
-  IwbFlagsDef = interface;
 
   IwbFlagDef = interface(IwbValueDef)
     ['{CCD4FBC4-D1CA-4B91-9E2F-6EE6118D5D07}']

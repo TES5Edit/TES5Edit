@@ -12,6 +12,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 ## Bugfixes
 * Starfield: an INNR record without its type (UNAM) no longer stops xEdit with an access violation when it is shown with fixups off.
 * A condition whose comparison operator is none of the six the games use (only another tool writes one) keeps it when another box of its Type is ticked or cleared; it was rewritten as Not Equal To. The Type's list shows such an operator as Greater Than and Less Than, or as all three comparison boxes, ticked. Its value copied onto a condition that does not hold the same operator still becomes one of the six.
+* Conflict detection now counts a flag xEdit has no name for. Where two versions of a record both had a named flag set in the same flags field and differed there only in an unnamed flag, the later one could be shown as Identical to Master, and removing "Identical to Master" records, Quick Auto Clean and Create Delta Patch, which go by that, could drop it.
 
 # What's New in xEdit 4.1.5t?
 

@@ -1255,6 +1255,8 @@ type
     function GetDontSave: Boolean;
     function IsValidOffset(aBasePtr, aEndPtr: Pointer; anOffset: Integer): Boolean;
     function IsLocalOffset(anOffset: Integer): Boolean;
+    function GetUnrepresentedFlags(out aFlags: Int64; out aFlagsDef: IwbFlagsDef): Boolean;
+    function GetUnrepresentedFlagPriority(aIndex: Integer; out aCanChange: Boolean): TwbConflictPriority;
     procedure CopyFrom(aSource: Pointer; aSize: Integer);
 
     {--- IwbDataContainerInternal ---}
@@ -37222,6 +37224,54 @@ end;
 function TwbDataContainer.IsFlags: Boolean;
 begin
   Result := False;
+end;
+
+function TwbDataContainer.GetUnrepresentedFlags(out aFlags: Int64; out aFlagsDef: IwbFlagsDef): Boolean;
+var
+  SelfRef    : IwbContainerElementRef;
+  IntegerDef : IwbIntegerDef;
+  Flag       : IwbFlag;
+begin
+  aFlags := 0;
+  aFlagsDef := nil;
+  SelfRef := Self as IwbContainerElementRef;
+  DoInit(False);
+  var lBasePtr := GetDataBasePtr;
+  Result := Supports(Resolve(GetValueDef, lBasePtr, GetDataEndPtr, Self), IwbIntegerDef, IntegerDef) and
+            Supports(IntegerDef.Formater[Self], IwbFlagsDef, aFlagsDef);
+  if not Result or not Assigned(lBasePtr) then
+    Exit;
+  aFlags := IntegerDef.ToInt(lBasePtr, GetDataEndPtr, Self);
+  for var i := Low(cntElements) to High(cntElements) do
+    if Supports(cntElements[i], IwbFlag, Flag) then
+      aFlags := aFlags and not (Int64(1) shl Flag.FlagIndex);
+end;
+
+function TwbDataContainer.GetUnrepresentedFlagPriority(aIndex: Integer; out aCanChange: Boolean): TwbConflictPriority;
+var
+  SelfRef    : IwbContainerElementRef;
+  IntegerDef : IwbIntegerDef;
+  FlagsDef   : IwbFlagsDef;
+  MainRecord : IwbMainRecord;
+begin
+  aCanChange := False;
+  SelfRef := Self as IwbContainerElementRef;
+  DoInit(False);
+  if not (Supports(Resolve(GetValueDef, GetDataBasePtr, GetDataEndPtr, Self), IwbIntegerDef, IntegerDef) and
+          Supports(IntegerDef.Formater[Self], IwbFlagsDef, FlagsDef)) then
+    Exit(GetConflictPriority);
+  aCanChange := FlagsDef.FlagHasGetCP[aIndex];
+  if ContextObj.Settings.TranslationMode or FlagsDef.FlagIgnoreConflict[aIndex] then
+    Exit(cpIgnore);
+  Result := IntegerDef.ConflictPriority[Self];
+  if not IntegerDef.FormaterCanChange and FlagsDef.ConflictPriorityCanChange then
+    FlagsDef.FlagGetCP(Self, aIndex, Result);
+  if Result = cpFormID then begin
+    Result := cpCritical;
+    MainRecord := GetContainingMainRecord;
+    if Assigned(MainRecord) and ((MainRecord.Signature = 'GMST') or (MainRecord.Signature = 'DFOB')) then
+      Result := cpBenign;
+  end;
 end;
 
 function TwbDataContainer.IsValidOffset(aBasePtr, aEndPtr: Pointer; anOffset: Integer): Boolean;
