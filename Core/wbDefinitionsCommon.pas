@@ -3441,12 +3441,25 @@ end;
 function wbConditionTypeToInt(const aString: string; const aElement: IwbElement): Int64;
 var
   s: string;
+
+  function Holds(aOperator: Int64): Boolean;
+  begin
+    Result := False;
+    if Assigned(aElement) and (aElement.ElementType = etValue) then begin
+      var lStored := aElement.NativeValue;
+      Result := VarIsOrdinal(lStored) and ((Int64(lStored) and 224) = aOperator);
+    end;
+  end;
+
 begin
   s := aString + '00000000';
   if s[1] = '1' then begin
     if s[2] = '1' then begin
       if s[3] = '1' then begin
-        Result := 0;
+        if Holds(224) then
+          Result := 224
+        else
+          Result := 0;
       end else begin
         Result := 96;
       end;
@@ -3460,7 +3473,10 @@ begin
   end else begin
     if s[2] = '1' then begin
       if s[3] = '1' then begin
-        Result := 32;
+        if Holds(192) then
+          Result := 192
+        else
+          Result := 32;
       end else begin
         Result := 64;
       end;
@@ -3952,6 +3968,15 @@ begin
         128 :   Result[3] := '1';
         160 : begin
                 Result[1] := '1';
+                Result[3] := '1';
+              end;
+        192 : begin
+                Result[2] := '1';
+                Result[3] := '1';
+              end;
+        224 : begin
+                Result[1] := '1';
+                Result[2] := '1';
                 Result[3] := '1';
               end;
       end;
