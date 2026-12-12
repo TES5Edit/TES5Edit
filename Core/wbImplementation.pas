@@ -5684,6 +5684,11 @@ var
     Result := [fsIsCompareLoad, fsIsDeltaPatch] * aRecord._File.FileStates = [fsIsCompareLoad];
   end;
 
+  function IsLeftOut(const aRecord: IwbMainRecord): Boolean;
+  begin
+    Result := IsCompareCopy(aRecord) or (flContextObj.GameDefObj.IsMorrowind and (aRecord.IsDeleted or aRecord.Flags.IsIgnored));
+  end;
+
   procedure UpdateOrderedTargetList(aLeftList, aRightList, aTargetList: TStringList);
   var
     lAdded : TDictionary<string, Integer>;
@@ -5910,6 +5915,17 @@ var
           Result := Result + ContentKey(lMember);
       if i < Pred(lSortKey.SortKeyCount[True]) then
         Result := Result + '|';
+    end;
+  end;
+
+  function MemberKey(const aEntry: IwbContainerElementRef; const aMembers: string): string;
+  begin
+    Result := '';
+    for var lPath in aMembers.Split([',']) do begin
+      var lMember := aEntry.ElementByPath[lPath];
+      if Assigned(lMember) then
+        Result := Result + lMember.DisplaySortKey[True];
+      Result := Result + '|';
     end;
   end;
 
@@ -6141,6 +6157,14 @@ var
     lParent        : IwbContainerElementRef;
     j, k, l        : Integer;
 
+    function KeyMembers: string;
+    begin
+      if l <= High(aRow.Keys) then
+        Result := aRow.Keys[l]
+      else
+        Result := '';
+    end;
+
     function BuildList(const aEntries: IwbElement): TStringList;
     var
       lList  : IwbContainerElementRef;
@@ -6165,6 +6189,8 @@ var
                 Result.AddObject(lEntry.DisplaySortKey[True], Pointer(lEntry))
               else if lIsOrderedList then
                 Result.AddObject(lEntry.DisplaySortKey[True] + #0 + lEntry.DisplaySortKey[True], Pointer(lEntry))
+              else if KeyMembers <> '' then
+                Result.AddObject(MemberKey(lEntry, KeyMembers) + #0 + lEntry.DisplaySortKey[True], Pointer(lEntry))
               else
                 Result.AddObject(EntryKey(lEntry) + #0 + lEntry.DisplaySortKey[True], Pointer(lEntry));
             end;
@@ -6222,7 +6248,8 @@ var
     begin
       for var i := Pred(aMaster.OverrideCount) downto 0 do begin
         Result := aMaster.Overrides[i];
-        if not IsCompareCopy(Result) and not Result.IsPartialForm then
+        if not IsCompareCopy(Result) and not Result.IsPartialForm and
+           not (flContextObj.GameDefObj.IsMorrowind and Result.Flags.IsIgnored) then
           Exit;
       end;
       Result := aMaster;
@@ -6238,7 +6265,7 @@ var
 
     function BaseEntries: IwbElement;
     begin
-      if IsCompareCopy(aMaster) then
+      if IsLeftOut(aMaster) then
         Result := nil
       else
         Result := ListOf(aMaster);
@@ -6256,7 +6283,7 @@ var
     function ComparedMaster(const aRecord: IwbMainRecord): IwbMainRecord;
     begin
       Result := OwnMaster(aRecord);
-      while Assigned(Result) and IsCompareCopy(Result) do
+      while Assigned(Result) and IsLeftOut(Result) do
         Result := OwnMaster(Result);
     end;
 
@@ -6343,12 +6370,12 @@ var
       SetLength(lClosures, Succ(aMaster.OverrideCount));
       for var i := 0 to Pred(aMaster.OverrideCount) do begin
         var lVersion := aMaster.Overrides[i];
-        if IsCompareCopy(lVersion) then
+        if IsLeftOut(lVersion) then
           Continue;
         for var lRecord in lVersion.MasterRecordsFromMasterFilesAndSelf do
           if not lVersion.Equals(lRecord) then begin
             var lAncestor := lRecord;
-            if IsCompareCopy(lAncestor) then
+            if IsLeftOut(lAncestor) then
               lAncestor := ComparedMaster(lAncestor);
             var m := VersionOf(lAncestor);
             if (m >= 0) and (m <= i) and not IsMasterOf(m, Succ(i)) then
@@ -6620,6 +6647,74 @@ var
       end;
     end;
 
+    function EntriesToWrite: TArray<IwbElement>;
+    var
+      lList    : IwbContainerElementRef;
+      lEntry   : IwbContainerElementRef;
+      lWritten : TArray<Boolean>;
+      lAt      : Integer;
+      lCount   : Integer;
+    begin
+      SetLength(Result, lTargetLists[l].Count);
+      SetLength(lWritten, lTargetLists[l].Count);
+      lCount := 0;
+      if (KeyMembers <> '') and Supports(ListOf(lWinner), IwbContainerElementRef, lList) then
+        for var i := 0 to Pred(lList.ElementCount) do
+          if Supports(lList.Elements[i], IwbContainerElementRef, lEntry) then begin
+            lAt := lWinningLists[l].IndexOfObject(Pointer(lEntry));
+            if (lAt >= 0) and lTargetLists[l].Find(lWinningLists[l][lAt], lAt) and not lWritten[lAt] then begin
+              Result[lCount] := IwbElement(Pointer(lTargetLists[l].Objects[lAt]));
+              Inc(lCount);
+              lWritten[lAt] := True;
+            end;
+          end;
+      for var i := 0 to Pred(lTargetLists[l].Count) do
+        if not lWritten[i] then begin
+          Result[lCount] := IwbElement(Pointer(lTargetLists[l].Objects[i]));
+          Inc(lCount);
+        end;
+    end;
+
+    function Replaced(aIndex: Integer): Boolean;
+    begin
+      Result := Assigned(lTargetLists[aIndex]) and Assigned(lWinningLists[aIndex]) and
+        not ListsEqual(lTargetLists[aIndex], lWinningLists[aIndex]);
+    end;
+
+    function IsReplacedList(const aName: string): Boolean;
+    begin
+      for var i := Low(aRow.Lists) to High(aRow.Lists) do
+        if Replaced(i) and SameText(aRow.Lists[i], aName) then
+          Exit(True);
+      Result := False;
+    end;
+
+    procedure AddRecordMasters;
+    begin
+      if gcMasterSlotsInFormID in flContextObj.GameDefObj.Capabilities then
+        Exit;
+      var lNeeded := TwbFilesSet.Create;
+      var lNames := TStringList.Create;
+      try
+        lWinner.ReportRequiredMasters(lNeeded, False, False);
+        var lMembers := lWinner as IwbContainerElementRef;
+        for var i := 0 to Pred(lMembers.ElementCount) do
+          if not IsReplacedList(lMembers.Elements[i].Name) then
+            lMembers.Elements[i].ReportRequiredMasters(lNeeded, False);
+        for var i := Low(lTargetLists) to High(lTargetLists) do
+          if Replaced(i) then
+            for var k := 0 to Pred(lTargetLists[i].Count) do
+              IwbElement(Pointer(lTargetLists[i].Objects[k])).ReportRequiredMasters(lNeeded, False);
+        for var lFile in RequiredMastersFor(lNeeded) do
+          lNames.Add(lFile.FileName);
+        if lNames.Count > 0 then
+          AddMastersIfMissing(lNames);
+      finally
+        lNames.Free;
+        lNeeded.Free;
+      end;
+    end;
+
   begin
     var lHasCopy := IsCompareCopy(aMaster);
     for j := 0 to Pred(aMaster.OverrideCount) do
@@ -6632,6 +6727,7 @@ var
     try
       lIsFaulty := False;
       lWinner := nil;
+      var lChangedFromBase := False;
       for l := Low(aRow.Lists) to High(aRow.Lists) do begin
         lIsOrderedList := False;
         var lUnsorted := False;
@@ -6658,7 +6754,7 @@ var
                 not ContextObj.Settings.CompareRawData);
           end;
         end;
-        if lUnsorted then begin
+        if lUnsorted and (KeyMembers = '') then begin
             lEditorID := aMaster.EditorID;
             if Length(lEditorID) > Length(OrderedList) then
               Delete(lEditorID, 1, Length(lEditorID) - Length(OrderedList));
@@ -6670,7 +6766,7 @@ var
         if lHasCopy then
           for j := 0 to Pred(aMaster.OverrideCount) do begin
             lOverride := aMaster.Overrides[j];
-            if IsCompareCopy(lOverride) then
+            if IsLeftOut(lOverride) then
               Continue;
             var lCopy := ChangedCopy(lOverride);
             if Assigned(lCopy) then begin
@@ -6716,7 +6812,7 @@ var
           end;
           for j := 0 to Pred(aMaster.OverrideCount) do begin
             lOverride := aMaster.Overrides[j];
-            if IsCompareCopy(lOverride) then
+            if IsLeftOut(lOverride) then
               Continue;
             lCurrentList := BuildList(ListOf(lOverride));
             try
@@ -6805,6 +6901,19 @@ var
           lWinningLists[l].Free;
           lWinningLists[l] := lAligned;
         end;
+        if flContextObj.GameDefObj.IsMorrowind and not lChangedFromBase and (lWinner.IsDeleted or lWinner.Flags.IsIgnored) then begin
+          var lBaseList := BuildList(BaseEntries);
+          try
+            if not aRow.AsSet and not lIsOrderedList then begin
+              var lAlignedBase := AlignList(lTargetLists[l], lBaseList);
+              lBaseList.Free;
+              lBaseList := lAlignedBase;
+            end;
+            lChangedFromBase := not ListsEqual(lTargetLists[l], lBaseList);
+          finally
+            lBaseList.Free;
+          end;
+        end;
       end;
 
       if lIsFaulty then begin
@@ -6831,16 +6940,20 @@ var
           end;
         end;
 
+      if Assigned(lWinner) and (lWinner.IsDeleted or lWinner.Flags.IsIgnored) and flContextObj.GameDefObj.IsMorrowind then begin
+        if lChangedFromBase then begin
+          Report(lWinner.Name + ' can not be merged: its winning version in "' + lWinner._File.FileName + '" is deleted');
+          lFailed.Add(aMaster);
+        end;
+        Exit;
+      end;
+
       lTargetRecord := nil;
       for l := Low(aRow.Lists) to High(aRow.Lists) do
         if Assigned(lTargetLists[l]) and Assigned(lWinningLists[l]) then
           if not ListsEqual(lTargetLists[l], lWinningLists[l]) then begin
             if not Assigned(lTargetRecord) then begin
-              if lWinner.IsDeleted and flContextObj.GameDefObj.IsMorrowind then begin
-                Report(lWinner.Name + ' can not be merged: its winning version in "' + lWinner._File.FileName + '" is deleted');
-                lFailed.Add(aMaster);
-                Exit;
-              end;
+              AddRecordMasters;
               lTargetRecord := AddCopy(lWinner, [cfDeepCopy], wbNoCopyRules) as IwbMainRecord;
               if not Assigned(lTargetRecord) then begin
                 lFailed.Add(aMaster);
@@ -6850,8 +6963,12 @@ var
 
             if ListName = aRow.Lists[l] then begin
               lTargetRecord.RemoveElement(aRow.Lists[l]);
-              for j := 0 to Pred(lTargetLists[l].Count) do
-                lTargetRecord.AddCopy(IwbElement(Pointer(lTargetLists[l].Objects[j])), [cfAsNew, cfDeepCopy]);
+              if KeyMembers = '' then
+                for j := 0 to Pred(lTargetLists[l].Count) do
+                  lTargetRecord.AddCopy(IwbElement(Pointer(lTargetLists[l].Objects[j])), [cfAsNew, cfDeepCopy])
+              else
+                for var lEntry in EntriesToWrite do
+                  lTargetRecord.AddCopy(lEntry, [cfAsNew, cfDeepCopy]);
             end else begin
               if Supports(ListOf(lTargetRecord), IwbContainerElementRef, lEntries) then
                 if lTargetLists[l].Count = 0 then
@@ -6947,21 +7064,24 @@ begin
     if Equals(aFiles[i]) then
       raise Exception.CreateFmt('Create merged patch: "%s" is among the files to merge', [GetFileName]);
 
-  lNames := TStringList.Create;
-  lHeld := TStringList.Create;
-  try
-    GetMasters(lHeld);
-    lOrder := -1;
-    for i := Low(aFiles) to High(aFiles) do
-      if aFiles[i].LoadOrder > lOrder then begin
-        lOrder := aFiles[i].LoadOrder;
-        if lHeld.IndexOf(aFiles[i].FileName) < 0 then
-          lNames.Add(aFiles[i].FileName);
-      end;
-    AddMasters(lNames, False);
-  finally
-    lHeld.Free;
-    lNames.Free;
+  var lMasterSlots := gcMasterSlotsInFormID in flContextObj.GameDefObj.Capabilities;
+  if lMasterSlots then begin
+    lNames := TStringList.Create;
+    lHeld := TStringList.Create;
+    try
+      GetMasters(lHeld);
+      lOrder := -1;
+      for i := Low(aFiles) to High(aFiles) do
+        if aFiles[i].LoadOrder > lOrder then begin
+          lOrder := aFiles[i].LoadOrder;
+          if lHeld.IndexOf(aFiles[i].FileName) < 0 then
+            lNames.Add(aFiles[i].FileName);
+        end;
+      AddMasters(lNames, False);
+    finally
+      lHeld.Free;
+      lNames.Free;
+    end;
   end;
 
   lRows := flContextObj.GameDefObj.MergedPatchLists;
@@ -6974,7 +7094,20 @@ begin
     lMet.Free;
   end;
 
-  CleanMasters;
+  if lMasterSlots then
+    CleanMasters;
+
+  if flContextObj.GameDefObj.IsMorrowind and Assigned(aReport) then
+    for var lRecord in lMerged do
+      if (lRecord.Signature = 'LEVI') or (lRecord.Signature = 'LEVC') then begin
+        try
+          flContextObj.CheckLeveledCycles(aReport);
+        except
+          on E: Exception do
+            aReport('Circular leveled lists were not checked: ' + E.Message);
+        end;
+        Break;
+      end;
 
   Result.Merged := lMerged;
   Result.Faulty := lFaulty;

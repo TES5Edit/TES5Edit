@@ -1965,6 +1965,7 @@ type
     Signature : TwbSignature;
     Lists     : TArray<string>;
     Counts    : TArray<string>;
+    Keys      : TArray<string>;
     AsSet     : Boolean;
   end;
 
@@ -7083,8 +7084,29 @@ var
     lLists[High(lLists)] := lRow;
   end;
 
+  procedure KeyedBy(const aMembers: string);
+  begin
+    lLists[High(lLists)].Keys := [aMembers];
+  end;
+
 begin
   lLists := nil;
+  if aGameMode = gmTES3 then begin
+    Add('LEVI', ['Leveled Item Entries'], []);
+    KeyedBy('INAM,INTV');
+    Add('LEVC', ['Leveled Creature Entries'], []);
+    KeyedBy('CNAM,INTV');
+    Add('CONT', ['Inventory'], []);
+    KeyedBy('Item');
+    Add('FACT', ['Relations'], []);
+    Add('RACE', ['Spells'], []);
+    Add('BSGN', ['Spells'], []);
+    Add('CREA', ['Inventory', 'Spells'], []);
+    KeyedBy('Item');
+    Add('NPC_', ['Inventory', 'Spells'], []);
+    KeyedBy('Item');
+    Exit(lLists);
+  end;
   var lItems := 'Items';
   var lPerks := 'Perks';
   if aGameMode = gmSF1 then begin

@@ -3628,10 +3628,6 @@ var
   TargetFile : IwbFile;
 begin
   var lGameDef := xeContext.GameDefObj;
-  if lGameDef.IsMorrowind then begin
-    PostAddMessage('Create Merged Patch does not work for Morrowind.');
-    Exit;
-  end;
   if not lGameDef.MergedPatchSupported then begin
     if MessageDlg('Merged patch is unsupported for ' + lGameDef.Identity.GameName2 +
       '. Create it only if you know what you are doing and can troubleshoot possible issues yourself. ' +
@@ -14501,8 +14497,7 @@ begin
     mniNavLogAnalyzer.Add(MenuItem);
   end;
 
-  mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed and
-    not lGameDef.IsMorrowind;
+  mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed;
   mniNavBuildReachable.Visible := not lGameDef.IsMorrowind;
   mniMarkallfileswithoutONAMasmodified.Visible := not xeContext.Settings.TranslationMode and lGameDef.FileHeaderHasONAM;
 end;
