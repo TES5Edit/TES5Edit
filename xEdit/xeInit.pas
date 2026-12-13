@@ -804,7 +804,7 @@ begin
   xeContext := xeContextRef as TwbGameContext;
   xeContext.Settings := lSettings;
 
-  if xeSavesMode and not xeContext.GameDefObj.HasSaveDef then begin
+  if xeSavesMode and (not xeContext.GameDefObj.HasSaveDef or xeContext.GameDefObj.HasRecordStreamSaves) then begin
     xeInitRefusal('Application ' + xeContext.GameDefObj.GameName + ' does not currently support ' + SourceName);
     Exit(False);
   end;

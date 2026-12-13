@@ -29,6 +29,12 @@ type
     procedure Define; override; final;
   end;
 
+  TwbSaveDefTES3 = class(TwbSaveDef)
+  public
+    class function IsRecordStream: Boolean; override;
+    procedure Define; override;
+  end;
+
 implementation
 
 uses
@@ -46,6 +52,15 @@ const
     '____',
     '____',
     'DELE'
+  );
+
+  wbKnownSubRecordSignaturesNone : TwbKnownSubRecordSignatures = (
+    '____',
+    '____',
+    '____',
+    '____',
+    '____',
+    '____'
   );
 
   wbKnownSubRecordSignaturesLAND : TwbKnownSubRecordSignatures = (
@@ -2653,6 +2668,395 @@ begin
   gdHardcodedRangeAdmitted := True;
 end;
 
+{ TwbSaveDefTES3 }
+
+const
+  cSaveFormIDBase = $FF;
+
+function wbSaveFormID(const aMainRecord: IwbMainRecord; const aKey: string): TwbFormID;
+begin
+  Result := aMainRecord.ContextObj.FormIDFromIdentity(cSaveFormIDBase, cSaveFormIDBase, string(aMainRecord.Signature) + ':' + aKey);
+end;
+
+function wbSaveSingletonFormID(const aMainRecord: IwbMainRecord; out aFormID: TwbFormID): Boolean;
+begin
+  aFormID := wbSaveFormID(aMainRecord, '');
+  Result := True;
+end;
+
+function wbSaveNameFormID(const aMainRecord: IwbMainRecord; out aFormID: TwbFormID): Boolean;
+begin
+  Result := True;
+  aFormID := TwbFormID.Null;
+  var lName := aMainRecord.RecordBySignature[NAME];
+  if not Assigned(lName) then
+    Exit;
+  var lNameText := lName.EditValue;
+  if lNameText <> '' then
+    aFormID := wbSaveFormID(aMainRecord, lNameText);
+end;
+
+function wbSaveNameIndexFormID(const aMainRecord: IwbMainRecord; out aFormID: TwbFormID): Boolean;
+begin
+  Result := True;
+  aFormID := TwbFormID.Null;
+  var lName := aMainRecord.RecordBySignature[NAME];
+  var lIndex := aMainRecord.RecordBySignature[INDX];
+  if not (Assigned(lName) and Assigned(lIndex)) then
+    Exit;
+  var lNameText := lName.EditValue;
+  var lIndexText := lIndex.EditValue;
+  if (lNameText <> '') and (lIndexText <> '') then
+    aFormID := wbSaveFormID(aMainRecord, lNameText + ':' + lIndexText);
+end;
+
+function wbSaveNPCFormID(const aMainRecord: IwbMainRecord; out aFormID: TwbFormID): Boolean;
+begin
+  Result := True;
+  aFormID := TwbFormID.Null;
+  var lName := aMainRecord.RecordBySignature[NAME];
+  var lData := aMainRecord.RecordBySignature[NPDT];
+  if not (Assigned(lName) and Assigned(lData)) then
+    Exit;
+  var lIndex := lData.ElementByName['Index'];
+  if not Assigned(lIndex) then
+    Exit;
+  var lNameText := lName.EditValue;
+  var lIndexText := lIndex.EditValue;
+  if (lNameText <> '') and (lIndexText <> '') then
+    aFormID := wbSaveFormID(aMainRecord, lNameText + ':' + lIndexText);
+end;
+
+function wbSaveNoIdentity(aHasGrid: Boolean; const aGrid: TwbGridCell; aHasEditorID: Boolean; const aEditorID: string;
+  out aIdentity: string): Boolean;
+begin
+  aIdentity := '';
+  Result := False;
+end;
+
+class function TwbSaveDefTES3.IsRecordStream: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TwbSaveDefTES3.Define;
+
+  function Inventory: IwbRecordMemberDef;
+  begin
+    Result :=
+      wbRArray('Inventory',
+        wbRStruct('Item', [
+          wbStruct(NPCO, 'Item Entry', [
+            wbInteger('Count', itS32),
+            wbNameReference('Item', [ALCH, APPA, ARMO, BOOK, CLOT, INGR, LEVI, LIGH, LOCK, MISC, PROB, REPA, WEAP], [], 32, True)
+          ]),
+          wbRArray('Stacks',
+            wbRStruct('Stack', [
+              wbInteger(XIDX, 'Stack Index', itU32),
+              wbScript,
+              wbStruct(SLCS, 'Local Variable Counts', [
+                wbInteger('Shorts', itS32),
+                wbInteger('Longs', itS32),
+                wbInteger('Floats', itS32)
+              ]),
+              wbByteArray(SLSD, 'Shorts'),
+              wbByteArray(SLLD, 'Longs'),
+              wbByteArray(SLFD, 'Floats'),
+              wbNameReference(XSOL, 'Soul', [CREA]),
+              wbFloat(XCHG, 'Enchantment Charge'),
+              wbInteger(XHLT, 'Charge', itS32)
+            ]))
+        ]));
+  end;
+
+  function EquippedItems: IwbRecordMemberDef;
+  begin
+    Result :=
+      wbRArray('Equipped Items',
+        wbStruct(WIDX, 'Equipped Item', [
+          wbInteger('Item Index', itS32),
+          wbInteger('Slot', itS32)
+        ]));
+  end;
+
+begin
+  FileExtension := csDotEss;
+  FileMagic := 'TES3';
+
+  var lGameDef := sdGameDef as TwbGameDefTES3;
+
+  RegisterRecordDef(TES3, 'Save File Header', nil, [
+    wbStruct(HEDR, 'Header', [
+      wbFloat('Version', cpNormal, False, 1, 2),
+      wbInteger('Record Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0, 'ESM',
+        5, 'Save'
+        ], False, 6))),
+      wbStringForward('Author', 32),
+      wbString('Description', 256),
+      wbInteger('Number of Records', itU32)
+    ]).SetRequired,
+    wbRArray('Master Files',
+      wbRStruct('Master File', [
+        wbStringForward(MAST, 'Filename').SetRequired,
+        wbInteger(DATA, 'Master Size', itU64, nil, cpIgnore, True)
+    ])),
+    wbStruct(GMDT, 'Game Data', [
+      wbFloat('Current Health'),
+      wbFloat('Maximum Health'),
+      wbFloat('Hour'),
+      wbByteArray('Unknown', 12),
+      wbStringForward('Current Cell', 64),
+      wbByteArray('Unknown', 4),
+      wbStringForward('Player Name', 32)
+    ]),
+    wbByteArray(SCRD, 'Screenshot Data'),
+    wbByteArray(SCRS, 'Screenshot')
+  ], cpNormal, True)
+    .SetGetFormIDCallback(function(const aMainRecord: IwbMainRecord; out aFormID: TwbFormID): Boolean begin
+       Result := True;
+       aFormID := TwbFormID.Null;
+     end);
+
+  RegisterRecordDef(QUES, 'Quest State', @wbKnownSubRecordSignaturesNoFNAM, [
+    wbStringForward(NAME, 'Journal Topic').SetRequired,
+    wbRArray('Journal Entries', wbStringForward(DATA, 'Journal Entry'))
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveNameFormID)
+    .SetIdentityCallback(wbSaveNoIdentity);
+
+  RegisterRecordDef(JOUR, 'Journal', @wbKnownSubRecordSignaturesNone, [
+    wbString(NAME, 'Text')
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(CREC, 'Creature State', @wbKnownSubRecordSignaturesNoFNAM, [
+    wbStringForward(NAME, 'Creature').SetRequired,
+    wbInteger(INDX, 'Index', itS32),
+    wbFloat(XSCL, 'Scale', cpNormal, False, 1, 2),
+    lGameDef.wbPackages,
+    Inventory,
+    EquippedItems
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveNameIndexFormID)
+    .SetIdentityCallback(wbSaveNoIdentity);
+
+  RegisterRecordDef(NPCC, 'NPC State', @wbKnownSubRecordSignaturesNoFNAM, [
+    wbStringForward(NAME, 'NPC').SetRequired,
+    wbStruct(NPDT, 'Data', [
+      wbInteger('Disposition', itU8),
+      wbByteArray('Unknown', 1),
+      wbInteger('Reputation', itU8),
+      wbByteArray('Unknown', 1),
+      wbInteger('Index', itS32)
+    ]),
+    lGameDef.wbPackages,
+    Inventory,
+    EquippedItems
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveNPCFormID)
+    .SetIdentityCallback(wbSaveNoIdentity);
+
+  RegisterRecordDef(CNTC, 'Container State', @wbKnownSubRecordSignaturesNoFNAM, [
+    wbStringForward(NAME, 'Container').SetRequired,
+    wbInteger(INDX, 'Index', itS32),
+    Inventory,
+    EquippedItems
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveNameIndexFormID)
+    .SetIdentityCallback(wbSaveNoIdentity);
+
+  RegisterRecordDef(STLN, 'Stolen Item', @wbKnownSubRecordSignaturesNoFNAM, [
+    wbStringForward(NAME, 'Item').SetRequired,
+    wbRArray('Owners',
+      wbRUnion('Owner', [
+        wbNameReference(FNAM, 'Faction', [FACT]),
+        wbNameReference(ONAM, 'Owner', [NPC_])
+      ]))
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveNameFormID)
+    .SetIdentityCallback(wbSaveNoIdentity);
+
+  RegisterRecordDef(KLST, 'Kill Counts', @wbKnownSubRecordSignaturesNone, [
+    wbRArray('Kills',
+      wbRStruct('Kill', [
+        wbNameReference(KNAM, 'Creature or NPC', [CREA, NPC_]),
+        wbInteger(CNAM, 'Count', itS32)
+      ])),
+    wbInteger(INTV, 'Werewolf Kills', itS32)
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(PROJ, 'Projectiles', @wbKnownSubRecordSignaturesNone, [
+    wbRArray('Projectiles',
+      wbStruct(PNAM, 'Projectile', [
+        wbFloat('Attack Strength'),
+        wbFloat('Speed'),
+        wbByteArray('Unknown', 8),
+        wbFloat('Flight Time'),
+        wbInteger('Spell Index', itS32),
+        wbByteArray('Unknown', 4),
+        lGameDef.wbVec3('Velocity'),
+        lGameDef.wbVec3('Position'),
+        wbByteArray('Unknown', 36),
+        wbStringForward('Actor', 32),
+        wbNameReference('Arrow', [WEAP], 32),
+        wbNameReference('Bow', [WEAP], 32)
+      ]))
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(FMAP, 'World Map', @wbKnownSubRecordSignaturesNone, [
+    wbStruct(MAPH, 'Map Header', [
+      wbInteger('Size', itU32),
+      wbInteger('Value', itU32)
+    ]),
+    wbByteArray(MAPD, 'Map Data')
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(GAME, 'Game State', @wbKnownSubRecordSignaturesNone, [
+    wbStruct(GMDT, 'Game Data', [
+      wbStringForward('Current Cell', 64),
+      lGameDef.wbByteColors('Fog Color'),
+      wbFloat('Fog Density'),
+      wbInteger('Current Weather', itS32),
+      wbInteger('Next Weather', itS32),
+      wbInteger('Weather Transition', itU8),
+      wbByteArray('Unknown', 3),
+      wbFloat('Time of Next Transition'),
+      wbInteger('Masser Phase', itU8),
+      wbByteArray('Unknown', 3),
+      wbInteger('Secunda Phase', itU8),
+      wbByteArray('Unknown', 3)
+    ]).SetOptionalFrom(10)
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(PCDT, 'Player Data', @wbKnownSubRecordSignaturesNone, [
+    wbRArray('Known Topics', wbStringForward(DNAM, 'Topic')),
+    wbStringForward(MNAM, 'Mark Cell'),
+    wbStruct(PNAM, 'Player State', [
+      wbInteger('Player Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0, 'View Switch Disabled',
+        2, 'Controls Disabled',
+        4, 'Sleeping',
+        6, 'Waiting',
+        7, 'Weapon Drawn',
+        8, 'Spell Drawn',
+        9, 'In Jail',
+        12, 'Jumping Disabled',
+        13, 'Looking Disabled',
+        14, 'Vanity Mode Disabled',
+        15, 'Weapon Drawing Disabled',
+        16, 'Spell Drawing Disabled',
+        17, 'Third Person',
+        18, 'Teleporting Disabled',
+        19, 'Levitation Disabled'
+        ], False, 20))),
+      wbInteger('Level Progress', itU32),
+      wbArray('Skill Progress', wbFloat('Skill'), 27),
+      wbArray('Skill Increases', wbInteger('Attribute', itU8), 8),
+      wbInteger('Telekinesis Range Bonus', itS32),
+      wbFloat('Vision Bonus'),
+      wbInteger('Detect Key Magnitude', itS32),
+      wbInteger('Detect Enchantment Magnitude', itS32),
+      wbInteger('Detect Animal Magnitude', itS32),
+      wbStruct('Mark Location', [
+        lGameDef.wbVec3('Position'),
+        wbFloat('Rotation Z'),
+        wbInteger('Cell X', itS32),
+        wbInteger('Cell Y', itS32)
+      ]),
+      wbByteArray('Unknown', 4),
+      wbArray('Vertical Rotation', wbFloat('Value'), 9),
+      wbArray('Specialization Increases', wbInteger('Specialization', itU8), 3),
+      wbByteArray('Unknown', 1)
+    ]),
+    wbByteArray(SNAM, 'Unknown'),
+    wbByteArray(NAM9, 'Unknown'),
+    wbStruct(RNAM, 'Resting', [
+      wbInteger('Hours Left', itS32),
+      lGameDef.wbVec3('Position')
+    ]),
+    wbInteger(CNAM, 'Bounty', itS32),
+    wbNameReference(BNAM, 'Birthsign', [BSGN]),
+    wbByteArray(NAM0, 'Unknown'),
+    wbByteArray(NAM1, 'Unknown'),
+    wbByteArray(NAM2, 'Unknown'),
+    wbByteArray(NAM3, 'Unknown'),
+    wbStruct(ENAM, 'Last Exterior Cell', [
+      wbInteger('X', itS32),
+      wbInteger('Y', itS32)
+    ]),
+    wbByteArray(LNAM, 'Unknown'),
+    wbRArray('Factions',
+      wbStruct(FNAM, 'Faction', [
+        wbInteger('Rank', itU8),
+        wbByteArray('Unknown', 3),
+        wbInteger('Reputation', itS32),
+        wbInteger('Flags', itU8, wbFlags(['Unknown 0', 'Expelled'])),
+        wbByteArray('Unknown', 3),
+        wbNameReference('Faction', [FACT], 32)
+      ])),
+    wbStruct(AADT, 'Attack Animation', [
+      wbInteger('Animation Group', itS32),
+      wbByteArray('Unknown', 40)
+    ]),
+    wbByteArray(KNAM, 'Quick Keys'),
+    wbByteArray(ANIS, 'Animation State'),
+    wbByteArray(WERE, 'Werewolf Data')
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+
+  RegisterRecordDef(SPLM, 'Active Spells', @wbKnownSubRecordSignaturesNone, [
+    wbRArray('Active Spells',
+      wbRStruct('Active Spell', [
+        wbInteger(NAME, 'Index', itS32),
+        wbStruct(SPDT, 'Spell Data', [
+          wbInteger('Type', itS32, wbEnum([], [
+            1, 'Spell',
+            2, 'Enchantment',
+            3, 'Potion'
+          ])),
+          wbNameReference('Spell', [SPEL, ENCH, ALCH], 32),
+          wbByteArray('Unknown', 16),
+          wbStringForward('Caster', 32),
+          wbStringForward('Source', 32),
+          wbByteArray('Unknown', 44)
+        ]),
+        wbStringForward(TNAM, 'Target'),
+        wbRArray('Effects',
+          wbRStruct('Effect', [
+            wbStruct(NPDT, 'Effect Data', [
+              wbStringForward('Affected Actor', 32),
+              wbByteArray('Unknown', 8),
+              wbInteger('Magnitude', itS32),
+              wbFloat('Seconds Active'),
+              wbByteArray('Unknown', 8)
+            ]),
+            wbRArray('Items',
+              wbStruct(INAM, 'Item', [
+                wbInteger('Unknown', itS32),
+                wbByteArray('Unknown', 1),
+                wbStringForward('Item', 35)
+              ])),
+            wbStruct(CNAM, 'Summoned Actor', [
+              wbInteger('Unknown', itS32),
+              wbStringForward('Actor', 32)
+            ]),
+            wbInteger(VNAM, 'Unknown', itS32),
+            wbInteger(NAM0, 'Unknown', itU8)
+          ])),
+        wbInteger(XNAM, 'Unknown', itU8)
+      ]))
+  ]).SetFormIDBase(cSaveFormIDBase)
+    .SetGetFormIDCallback(wbSaveSingletonFormID);
+end;
+
 initialization
   wbRegisterGameDef([gmTES3], TwbGameDefTES3);
+  wbRegisterSaveDefs([gmTES3], TwbSaveDefTES3, nil);
 end.

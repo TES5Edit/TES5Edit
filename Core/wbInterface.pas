@@ -4072,6 +4072,17 @@ type
   TwbSaveDef = class
   protected
     sdGameDef : TwbGameDef;
+    sdRecordDefs : array of IwbMainRecordDef;
+
+    procedure InitRecords;
+    function RegisterRecordDef(const aSignature   : TwbSignature;
+                               const aName        : string;
+                               const aKnownSRs    : PwbKnownSubRecordSignatures;
+                               const aMembers     : array of IwbRecordMemberDef;
+                                     aPriority    : TwbConflictPriority = cpNormal;
+                                     aRequired    : Boolean = False;
+                                     aIsReference : Boolean = False)
+                                                  : IwbMainRecordDef;
   public
     FileExtension   : string;
     FileMagic       : TwbFileMagic;
@@ -4083,6 +4094,8 @@ type
 
     constructor Create(aGameDef: TwbGameDef); virtual;
     procedure Define; virtual;
+    class function IsRecordStream: Boolean; virtual;
+    function FindRecordDef(const aSignature: TwbSignature; out aRecordDef: PwbMainRecordDef): Boolean;
 
     property GameDef: TwbGameDef
       read sdGameDef;
@@ -4331,6 +4344,8 @@ type
     function SaveDefFor(const aFileName: string): TwbSaveDef;
     function SaveContextClass: TwbSaveContextClass;
     function HasSaveDef: Boolean;
+    function HasRecordStreamSaves: Boolean;
+    function RecordStreamSaveDefFor(const aFileName: string): TwbSaveDef;
     property OfficialDLC: TArray<string>
       read gdOfficialDLC;
     property NewFileMasters: TArray<string>
@@ -4799,6 +4814,7 @@ type
     function IdleModelGroups: TwbIdleModelGroups;
 
     function LoadFile(const aFileName: string; aLoadOrder: Integer = -1; const aCompareTo: string = ''; aStates: TwbFileStates = []; const aData: TBytes = nil): IwbFile; virtual; abstract;
+    function LoadRecordStreamSave(const aFileName: string; aLoadOrder: Integer): IwbFile; virtual; abstract;
     function NewFile(const aFileName: string; aLoadOrder: Integer; aIsLight, aIsMedium: Boolean): IwbFile; overload; virtual; abstract;
     function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; virtual; abstract;
     function MastersForFile(const aFileName: string; out aMasters: TDynStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; virtual; abstract;
@@ -7152,6 +7168,22 @@ procedure TwbSaveDef.Define;
 begin
 end;
 
+class function TwbSaveDef.IsRecordStream: Boolean;
+begin
+  Result := False;
+end;
+
+function TwbSaveDef.FindRecordDef(const aSignature: TwbSignature; out aRecordDef: PwbMainRecordDef): Boolean;
+begin
+  for var i := Low(sdRecordDefs) to High(sdRecordDefs) do
+    if Cardinal(sdRecordDefs[i].DefaultSignature) = Cardinal(aSignature) then begin
+      aRecordDef := @sdRecordDefs[i];
+      Exit(True);
+    end;
+  aRecordDef := nil;
+  Result := False;
+end;
+
 class function TwbGameDefInputs.Detect(aGameMode: TwbGameMode; const aDataPath: string): TwbGameDefInputs;
 
   function TomlBool(const aFileName, aSection, aKey: string; aDefault: Boolean): Boolean;
@@ -7661,7 +7693,7 @@ begin
     var lSaveDefClass := _SaveDefClasses[gdGameMode];
     var lCoSaveDefClass := _CoSaveDefClasses[gdGameMode];
     if Assigned(lSaveDefClass) or Assigned(lCoSaveDefClass) then begin
-      if not gdDefined then
+      if not (gdDefined or gdDefining) then
         raise Exception.Create('The save defs of a game def are built from its definitions, which are not defined yet');
       var lSaveDef: TwbSaveDef := nil;
       var lCoSaveDef: TwbSaveDef := nil;
@@ -7669,6 +7701,7 @@ begin
         if Assigned(lSaveDefClass) then begin
           lSaveDef := lSaveDefClass.Create(Self);
           lSaveDef.Define;
+          lSaveDef.InitRecords;
         end;
         if Assigned(lCoSaveDefClass) then begin
           lCoSaveDef := lCoSaveDefClass.Create(Self);
@@ -7722,6 +7755,22 @@ begin
   Result := Assigned(_SaveDefClasses[gdGameMode]);
 end;
 
+function TwbGameDef.HasRecordStreamSaves: Boolean;
+begin
+  var lSaveDefClass := _SaveDefClasses[gdGameMode];
+  Result := Assigned(lSaveDefClass) and lSaveDefClass.IsRecordStream;
+end;
+
+function TwbGameDef.RecordStreamSaveDefFor(const aFileName: string): TwbSaveDef;
+begin
+  Result := nil;
+  if HasRecordStreamSaves then begin
+    var lSaveDef := GetSaveDef;
+    if Assigned(lSaveDef) and SameText(ExtractFileExt(aFileName), lSaveDef.FileExtension) then
+      Result := lSaveDef;
+  end;
+end;
+
 procedure TwbGameDef.EnsureDefined;
 begin
   if gdDefined then
@@ -7732,6 +7781,8 @@ begin
   try
     gdDefinedOptions := DefineOptions;
     Define;
+    if HasRecordStreamSaves then
+      CreateSaveDefs;
     ComputeIdentityKeyCapacity;
     ComputeNameBasesTogether;
     gdDefined := True;
@@ -11940,6 +11991,33 @@ begin
   Result := False;
 end;
 
+function TwbSaveDef.RegisterRecordDef(const aSignature   : TwbSignature;
+                                      const aName        : string;
+                                      const aKnownSRs    : PwbKnownSubRecordSignatures;
+                                      const aMembers     : array of IwbRecordMemberDef;
+                                            aPriority    : TwbConflictPriority;
+                                            aRequired    : Boolean;
+                                            aIsReference : Boolean)
+                                                         : IwbMainRecordDef;
+begin
+  var lExisting: PwbMainRecordDef;
+  if FindRecordDef(aSignature, lExisting) then
+    raise Exception.CreateFmt('Duplicated save record definition for signature %s', [string(aSignature)]);
+  Result := TwbMainRecordDef.Create(sdGameDef, aPriority, aRequired, aSignature, aName, aKnownSRs, nil, aMembers, aIsReference);
+  SetLength(sdRecordDefs, Succ(Length(sdRecordDefs)));
+  sdRecordDefs[High(sdRecordDefs)] := Result;
+end;
+
+procedure TwbSaveDef.InitRecords;
+begin
+  for var lLooped := False to True do
+    for var lRecordDef in sdRecordDefs do begin
+      var lDef: IwbDefInternal;
+      if Supports(lRecordDef, IwbDefInternal, lDef) then
+        lDef.InitFromParent(nil);
+    end;
+end;
+
 function TwbGameDef.FileHeaderHasONAM: Boolean;
 var
   lHeaderDef: PwbMainRecordDef;
@@ -15234,10 +15312,16 @@ end;
 
 procedure TwbGameDef.ComputeIdentityKeyCapacity;
 begin
+  var lDefs: TArray<TwbMainRecordDef>;
+  SetLength(lDefs, Length(gdRecordDefs));
+  for var i := 0 to High(gdRecordDefs) do
+    lDefs[i] := gdRecordDefs[i].rdeDef as TwbMainRecordDef;
+  if Assigned(gdSaveDef) then
+    for var lSaveRecordDef in gdSaveDef.sdRecordDefs do
+      lDefs := lDefs + [lSaveRecordDef as TwbMainRecordDef];
   var lStarts: TArray<Cardinal> := [$01000000];
   var lGrids: TArray<Cardinal> := [];
-  for var lEntry in gdRecordDefs do begin
-    var lDef := lEntry.rdeDef as TwbMainRecordDef;
+  for var lDef in lDefs do begin
     if lDef.recFormIDBase > 0 then
       lStarts := lStarts + [Cardinal(lDef.recFormIDBase) shl 16];
     if lDef.recGridFormIDBase > 0 then begin
@@ -15248,8 +15332,7 @@ begin
   TArray.Sort<Cardinal>(lStarts);
   FillChar(gdIdentityNameBaseOf, SizeOf(gdIdentityNameBaseOf), 0);
   FillChar(gdIdentityKeyCapacity, SizeOf(gdIdentityKeyCapacity), 0);
-  for var lEntry in gdRecordDefs do begin
-    var lDef := lEntry.rdeDef as TwbMainRecordDef;
+  for var lDef in lDefs do begin
     if lDef.recFormIDBase = 0 then
       Continue;
     var lStart := Cardinal(lDef.recFormIDBase) shl 16;

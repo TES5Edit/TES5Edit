@@ -79,6 +79,7 @@ type
     procedure AllocateDenseIDs(const aRecords: TDynMainRecords); override; final;
     procedure DetachFilesFromModules; override; final;
     function LoadFile(const aFileName: string; aLoadOrder: Integer = -1; const aCompareTo: string = ''; aStates: TwbFileStates = []; const aData: TBytes = nil): IwbFile; override; final;
+    function LoadRecordStreamSave(const aFileName: string; aLoadOrder: Integer): IwbFile; override; final;
     function NewFile(const aFileName: string; aLoadOrder: Integer; aIsLight, aIsMedium: Boolean): IwbFile; overload; override; final;
     function NewFile(const aFileName: string; aLoadOrder: Integer; aTemplate: PwbModuleInfo): IwbFile; overload;
     function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; override; final;
@@ -385,6 +386,7 @@ type
     function RefMainObj: TObject; virtual;
     function ContextObj: TwbGameContext; virtual;
     function SaveContextObj: TwbSaveContext; virtual;
+    function RecordSaveDefObj: TwbSaveDef; virtual;
     function GetGameDefObj: TwbGameDef;
     function GetContextObj: TwbGameContext;
     function GetSaveContextObj: TwbSaveContext;
@@ -541,6 +543,7 @@ type
     function GameDefObj: TwbGameDef;
     function ContextObj: TwbGameContext;
     function SaveContextObj: TwbSaveContext;
+    function RecordSaveDefObj: TwbSaveDef;
     function RefMainObj: TObject;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer);
@@ -818,6 +821,7 @@ type
     flModule                 : PwbModuleInfo;
     flContextObj             : TwbGameContext;
     flSaveContextObj         : TwbSaveContext;
+    flRecordSaveDef          : TwbSaveDef;
     flSaveTables             : IwbSaveTables;
 
     flCachedEditInfos        : TwbCachedEditInfos;
@@ -849,6 +853,7 @@ type
     function GameDefObj: TwbGameDef; override; final;
     function ContextObj: TwbGameContext; override; final;
     function SaveContextObj: TwbSaveContext; override; final;
+    function RecordSaveDefObj: TwbSaveDef; override; final;
     procedure SetSaveContextObj(aSaveContext: TwbSaveContext);
     procedure DetachModule;
     function GetSaveTables: IwbSaveTables;
@@ -2713,7 +2718,10 @@ begin
   t := ExtractFileName(aFileName);
   if s = '' then
     if not SameText(ExtractFileExt(t), csDotExe) then
-      s := ExtractFilePath(flFileName);
+      if Assigned(flRecordSaveDef) then
+        s := flContextObj.Settings.DataPath
+      else
+        s := ExtractFilePath(flFileName);
   if s <> '' then
     s := IncludeTrailingPathDelimiter(s);
 
@@ -8988,7 +8996,10 @@ begin
   flFileName := aFileName;
   flFileNameOnDisk := flFileName;
 
-  if flContextObj.Settings.DontSave or (flStates * [fsIsHardcoded, fsOnlyHeader] <> []) then
+  if GetIsNotPlugin then
+    flRecordSaveDef := flContextObj.GameDefObj.RecordStreamSaveDefFor(flFileName);
+
+  if flContextObj.Settings.DontSave or (flStates * [fsIsHardcoded, fsOnlyHeader] <> []) or Assigned(flRecordSaveDef) then
     Include(flStates, fsMemoryMapped)
   else begin
     if (not flContextObj.Settings.AllowDirectSave) or (fsIsGameMaster in flStates) then
@@ -10551,6 +10562,11 @@ begin
   Result := flSaveContextObj;
 end;
 
+function TwbFile.RecordSaveDefObj: TwbSaveDef;
+begin
+  Result := flRecordSaveDef;
+end;
+
 procedure TwbFile.SetSaveContextObj(aSaveContext: TwbSaveContext);
 begin
   flSaveContextObj := aSaveContext;
@@ -11012,6 +11028,7 @@ begin
   Result :=
     wbIsInternalEdit or
     (
+      not Assigned(flRecordSaveDef) and
       flContextObj.Settings.EditAllowed and
       ((not (fsIsGameMaster in flStates)) or flContextObj.Settings.AllowEditGameMaster) and
       not (fsIsHardcoded in flStates) and
@@ -12349,7 +12366,9 @@ end;
 
 function TwbFile.CanBeSaved(out aWhat: string): Boolean;
 begin
-  if (fsIsCompareLoad in flStates) and not (fsIsDeltaPatch in flStates) then
+  if Assigned(flRecordSaveDef) then
+    aWhat := 'a save'
+  else if (fsIsCompareLoad in flStates) and not (fsIsDeltaPatch in flStates) then
     aWhat := 'a file loaded through Compare To'
   else if (fsIsDeltaPatch in flStates) and not (fsDeltaPatchMade in flStates) then
     aWhat := 'a delta patch whose creation did not finish'
@@ -13960,6 +13979,8 @@ procedure TwbFile.WriteToStream(aStream: TStream; aResetModified: TwbResetModifi
 var
   MemoryStream: TMemoryStream;
 begin
+  if Assigned(flRecordSaveDef) then
+    raise Exception.CreateFmt('"%s" is a save and is never written', [GetFileName]);
   if aResetModified = rmYes then
     aResetModified := rmSetInternal;
   MemoryStream := TMemoryStream.Create;
@@ -22307,7 +22328,11 @@ begin
     end;
 
   if not Assigned(mrDef) then begin
-    if mrGameDefObj.FindRecordDef(PwbSignature(dcBasePtr)^, RecordDef) then
+    var lSaveDef: TwbSaveDef := nil;
+    if mrGameDefObj.HasRecordStreamSaves then
+      lSaveDef := RecordSaveDefObj;
+    if (Assigned(lSaveDef) and lSaveDef.FindRecordDef(PwbSignature(dcBasePtr)^, RecordDef)) or
+       mrGameDefObj.FindRecordDef(PwbSignature(dcBasePtr)^, RecordDef) then
       mrDef := RecordDef^
     else begin
       if wbHasProgressCallback then
@@ -31212,6 +31237,14 @@ begin
     Result := nil;
 end;
 
+function TwbElement.RecordSaveDefObj: TwbSaveDef;
+begin
+  if Assigned(eContainer) then
+    Result := IwbContainerInternal(eContainer).RecordSaveDefObj
+  else
+    Result := nil;
+end;
+
 function TwbElement.GetGameDefObj: TwbGameDef;
 begin
   Result := GameDefObj;
@@ -36548,6 +36581,17 @@ begin
   end;
 end;
 
+function TwbLoadingGameContext.LoadRecordStreamSave(const aFileName: string; aLoadOrder: Integer): IwbFile;
+begin
+  GameDefObj.InitRecords;
+  var lFileName := ExpandFileName(aFileName);
+  if not Assigned(GameDefObj.RecordStreamSaveDefFor(lFileName)) then
+    raise Exception.CreateFmt('Expected a %s save that loads as a file with records, found "%s"', [GameDefObj.GameName, lFileName]);
+  if Assigned(FileByName(lFileName)) then
+    raise Exception.CreateFmt('"%s" is loaded already', [lFileName]);
+  Result := TwbFile.Create(Self, lFileName, aLoadOrder, '', [fsAddToMap], nil);
+end;
+
 function TwbLoadingGameContext.MastersForFile(const aFileName    : string;
                                                     aMasters     : TStrings;
                                                     aIsESM       : PBoolean;
@@ -36582,7 +36626,7 @@ begin
       lFile := FileByName(FileName);
       if Assigned(lFile) then
         _File := lFile as IwbFileInternal
-      else if not wbIsModule(FileName, GameDefObj.GameExeName) then
+      else if not wbIsModule(FileName, GameDefObj.GameExeName) and not Assigned(GameDefObj.RecordStreamSaveDefFor(FileName)) then
         _File := TwbFileSource.Create(Self, FileName, -1, '', [fsOnlyHeader], nil)
       else
         _File := TwbFile.Create(Self, FileName, -1, '', [fsOnlyHeader], nil);
@@ -36693,6 +36737,8 @@ begin
     raise Exception.CreateFmt('"%s" can not be compared to "%s": they belong to different game contexts', [ExtractFileName(aFileName), aCompareToFile.FileName]);
 
   lGameContext.GameDefObj.InitRecords;
+  if lGameContext.GameDefObj.HasRecordStreamSaves then
+    raise Exception.CreateFmt('A %s save loads as a file with records, not into a save context: "%s"', [lGameContext.GameDefObj.GameName, ExtractFileName(aFileName)]);
 
   var lFileName := lGameContext.ExpandFileName(aFileName);
   if Assigned(scHeldFileByName(lFileName)) then

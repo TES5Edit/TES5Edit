@@ -120,6 +120,7 @@ const
   AMUS : TwbSignature = 'AMUS'; { New To Starfield }
   ANAM : TwbSignature = 'ANAM';
   ANIO : TwbSignature = 'ANIO';
+  ANIS : TwbSignature = 'ANIS'; { Morrowind saves }
   ANLD : TwbSignature = 'ANLD'; { New To Fallout 76 }
   AOBJ : TwbSignature = 'AOBJ';
   AODT : TwbSignature = 'AODT';
@@ -291,6 +292,7 @@ const
   CNDC : TwbSignature = 'CNDC'; { New To Fallout 76 }
   CNDF : TwbSignature = 'CNDF'; { New To Fallout 76 }
   CNDT : TwbSignature = 'CNDT';
+  CNTC : TwbSignature = 'CNTC'; { Morrowind saves }
   CNTO : TwbSignature = 'CNTO';
   COBJ : TwbSignature = 'COBJ';
   COCT : TwbSignature = 'COCT'; { New to Skyrim 'Count'}
@@ -304,6 +306,7 @@ const
   CPTH : TwbSignature = 'CPTH';
   CRDT : TwbSignature = 'CRDT';
   CREA : TwbSignature = 'CREA';
+  CREC : TwbSignature = 'CREC'; { Morrowind saves }
   CRFT : TwbSignature = 'CRFT';
   CRGP : TwbSignature = 'CRGP'; { New To Starfield }
   CRGR : TwbSignature = 'CRGR'; { New to Skyrim }
@@ -584,6 +587,7 @@ const
   FLXP : TwbSignature = 'FLXP'; { New To Starfield }
   FMAG : TwbSignature = 'FMAG'; { New To Fallout 76 }
   FMAH : TwbSignature = 'FMAH'; { New To Fallout 76 }
+  FMAP : TwbSignature = 'FMAP'; { Morrowind saves }
   FMIG : TwbSignature = 'FMIG'; { New To Fallout 76 }
   FMIH : TwbSignature = 'FMIH'; { New To Fallout 76 }
   FMIN : TwbSignature = 'FMIN'; { New To Fallout 4 }
@@ -617,12 +621,14 @@ const
   FVPA : TwbSignature = 'FVPA'; { New To Fallout 4 }
   FXPD : TwbSignature = 'FXPD'; { New To Starfield }
   G0TX : TwbSignature = 'G0TX';
+  GAME : TwbSignature = 'GAME'; { Morrowind saves }
   GBFM : TwbSignature = 'GBFM'; { New To Starfield }
   GBFT : TwbSignature = 'GBFT'; { New To Starfield }
   GCDA : TwbSignature = 'GCDA'; { New To Fallout 76 }
   GCVR : TwbSignature = 'GCVR'; { New To Fallout 76 }
   GDRY : TwbSignature = 'GDRY'; { New to Fallout 4; Unused in Fallout 76 but exists in SeventySix.esm }
   GLOB : TwbSignature = 'GLOB';
+  GMDT : TwbSignature = 'GMDT'; { Morrowind saves }
   GMRW : TwbSignature = 'GMRW'; { New to Fallout 76 0.2.782.0 }
   GMST : TwbSignature = 'GMST';
   GNAM : TwbSignature = 'GNAM';
@@ -715,11 +721,13 @@ const
   JASF : TwbSignature = 'JASF'; { New To Fallout 76 }
   JCOL : TwbSignature = 'JCOL'; { New To Starfield }
   JNAM : TwbSignature = 'JNAM';
+  JOUR : TwbSignature = 'JOUR'; { Morrowind saves }
   JOUT : TwbSignature = 'JOUT'; { New To Skyrim }
   K0TX : TwbSignature = 'K0TX';
   KEYM : TwbSignature = 'KEYM';
   KFFZ : TwbSignature = 'KFFZ';
   KILL : TwbSignature = 'KILL';
+  KLST : TwbSignature = 'KLST'; { Morrowind saves }
   KNAM : TwbSignature = 'KNAM';
   KSIZ : TwbSignature = 'KSIZ';
   KSSM : TwbSignature = 'KSSM'; { New To Fallout 4 }
@@ -823,6 +831,8 @@ const
   MAGA : TwbSignature = 'MAGA'; { New To Fallout 76 }
   MAGF : TwbSignature = 'MAGF'; { New To Fallout 76 }
   MAGG : TwbSignature = 'MAGG'; { New To Fallout 76 }
+  MAPD : TwbSignature = 'MAPD'; { Morrowind saves }
+  MAPH : TwbSignature = 'MAPH'; { Morrowind saves }
   MASE : TwbSignature = 'MASE'; { New To Fallout 4 }
   MAST : TwbSignature = 'MAST';
   MATO : TwbSignature = 'MATO';
@@ -972,6 +982,7 @@ const
   NOCM : TwbSignature = 'NOCM'; { New to Fallout 4 }
   NONE : TwbSignature = 'NONE'; { New to Fallout 4, used in OMOD Form Type }
   NOTE : TwbSignature = 'NOTE'; { New to Fallout 4 }
+  NPCC : TwbSignature = 'NPCC'; { Morrowind saves }
   NPC_ : TwbSignature = 'NPC_';
   NPCO : TwbSignature = 'NPCO';
   NPCS : TwbSignature = 'NPCS';
@@ -1036,6 +1047,7 @@ const
   PCCC : TwbSignature = 'PCCC'; { New To Starfield }
   PCCN : TwbSignature = 'PCCN'; { New To Starfield }
   PCDP : TwbSignature = 'PCDP'; { New To Fallout 76 }
+  PCDT : TwbSignature = 'PCDT'; { Morrowind saves }
   PCDV : TwbSignature = 'PCDV'; { New To Fallout 76 }
   PCEN : TwbSignature = 'PCEN'; { New To Fallout 76 }
   PCMB : TwbSignature = 'PCMB'; { New to Fallout 4 }
@@ -1227,6 +1239,7 @@ const
   QTYP : TwbSignature = 'QTYP'; { New To Starfield }
   QUAL : TwbSignature = 'QUAL'; { New To Skyrim }
   QUCF : TwbSignature = 'QUCF'; { New To Fallout 76 }
+  QUES : TwbSignature = 'QUES'; { Morrowind saves }
   QUIM : TwbSignature = 'QUIM'; { New To Fallout 76 }
   QUPA : TwbSignature = 'QUPA'; { New To Starfield }
   QUST : TwbSignature = 'QUST';
@@ -1335,10 +1348,12 @@ const
   SCPP : TwbSignature = 'SCPP'; { New To Starfield }
   SCPT : TwbSignature = 'SCPT'; { Unused in Skyrim, but contained in Skyrim.esm }
   SCQS : TwbSignature = 'SCQS'; { New To Fallout 4 }
+  SCRD : TwbSignature = 'SCRD'; { Morrowind saves }
   SCRI : TwbSignature = 'SCRI';
   SCRL : TwbSignature = 'SCRL';
   SCRN : TwbSignature = 'SCRN';
   SCRO : TwbSignature = 'SCRO';
+  SCRS : TwbSignature = 'SCRS'; { Morrowind saves }
   SCRV : TwbSignature = 'SCRV';
   SCSN : TwbSignature = 'SCSN'; { New To Fallout 4 }
   SCSP : TwbSignature = 'SCSP'; { New To Starfield }
@@ -1360,7 +1375,10 @@ const
   SHWB : TwbSignature = 'SHWB'; { New To Starfield }
   SKIL : TwbSignature = 'SKIL'; { New to Fallout 4 }
   SLCP : TwbSignature = 'SLCP';
+  SLCS : TwbSignature = 'SLCS'; { Morrowind saves }
+  SLFD : TwbSignature = 'SLFD'; { Morrowind saves }
   SLGM : TwbSignature = 'SLGM';
+  SLLD : TwbSignature = 'SLLD'; { Morrowind saves }
   SLPD : TwbSignature = 'SLPD';
   SLSD : TwbSignature = 'SLSD';
   SKDT : TwbSignature = 'SKDT';
@@ -1396,6 +1414,7 @@ const
   SPIT : TwbSignature = 'SPIT';
   SPKW : TwbSignature = 'SPKW'; { New To Starfield }
   SPKY : TwbSignature = 'SPKY'; { New To Starfield }
+  SPLM : TwbSignature = 'SPLM'; { Morrowind saves }
   SPLO : TwbSignature = 'SPLO';
   SPMA : TwbSignature = 'SPMA'; { New To Starfield }
   SPMV : TwbSignature = 'SPMV'; { New To Skyrim }
@@ -1426,6 +1445,7 @@ const
   STHD : TwbSignature = 'STHD'; { New To Fallout 76 }
   STIJ : TwbSignature = 'STIJ';
   STKD : TwbSignature = 'STKD'; { New to Fallout 4 }
+  STLN : TwbSignature = 'STLN'; { Morrowind saves }
   STLS : TwbSignature = 'STLS'; { New To Starfield }
   STMP : TwbSignature = 'STMP'; { New To Fallout 76 }
   STMS : TwbSignature = 'STMS'; { New To Starfield }
@@ -1595,11 +1615,13 @@ const
   WEAT : TwbSignature = 'WEAT';
   WED0 : TwbSignature = 'WED0'; { New To Starfield }
   WED1 : TwbSignature = 'WED1'; { New To Starfield }
+  WERE : TwbSignature = 'WERE'; { Morrowind saves }
   WFIR : TwbSignature = 'WFIR'; { New To Starfield }
   WFLG : TwbSignature = 'WFLG'; { New To Starfield }
   WGDR : TwbSignature = 'WGDR'; { New To Fallout 4 }
   WGEN : TwbSignature = 'WGEN'; { New To Starfield }
   WHGT : TwbSignature = 'WHGT'; { New To Fallout 76 }
+  WIDX : TwbSignature = 'WIDX'; { Morrowind saves }
   WKMF : TwbSignature = 'WKMF'; { New To Starfield }
   WKMV : TwbSignature = 'WKMV'; { New to Skyrim }
   WLEV : TwbSignature = 'WLEV'; { New To Fallout 4 }
@@ -1722,6 +1744,7 @@ const
   XHRS : TwbSignature = 'XHRS';
   XHTW : TwbSignature = 'XHTW'; { New To Skyrim }
   XIBS : TwbSignature = 'XIBS';
+  XIDX : TwbSignature = 'XIDX'; { Morrowind saves }
   XILL : TwbSignature = 'XILL'; { New To Skyrim }
   XILS : TwbSignature = 'XILS'; { New To Fallout 76 }
   XILW : TwbSignature = 'XILW'; { New To Fallout 4 }

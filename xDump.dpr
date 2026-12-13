@@ -1073,7 +1073,7 @@ begin
       nxEHAppVersion := HostApplicationTitle;
       {$ENDIF}
 
-      if DumpSaves then begin
+      if DumpSaves and not HostContext.GameDefObj.HasRecordStreamSaves then begin
         HostSaveContextRef := wbCreateSaveContext(HostContextRef);
         HostSaveContext := HostSaveContextRef as TwbSaveContext;
       end;
@@ -1521,6 +1521,8 @@ begin
       if HostToolMode in [tmDump] then
         if Assigned(HostSaveContext) then
           _File := HostSaveContext.LoadSave(s, High(Integer))
+        else if DumpSaves then
+          _File := HostContext.LoadRecordStreamSave(s, High(Integer))
         else
           _File := HostContext.LoadFile(s, High(Integer));
 
