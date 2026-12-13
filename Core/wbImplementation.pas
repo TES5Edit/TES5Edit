@@ -1187,7 +1187,8 @@ type
     dcfDontMerge,
     dcfDontSave,
     dcfStorageInvalid,
-    dcfBasePtrInvalid
+    dcfBasePtrInvalid,
+    dcfUpdatingStorage
   );
 
   TwbDataContainerFlags = set of TwbDataContainerFlag;
@@ -37687,33 +37688,41 @@ begin
   if not (dcfStorageInvalid in dcFlags) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  if dcfUpdatingStorage in dcFlags then
+    Exit;
 
-  for i := Low(cntElements) to High(cntElements) do
-    if Supports(cntElements[i], IwbDataContainerInternal, DataContainerInternal) then
-      DataContainerInternal.UpdateStorageFromElements;
+  Include(dcFlags, dcfUpdatingStorage);
+  try
+    SelfRef := Self as IwbContainerElementRef;
 
-  SetLength(NewStorage, inherited GetDataSize + GetDataPrefixSize);
-  if Length(NewStorage) > 0 then begin
-    BasePtr := @NewStorage[0];
-    EndPtr := PByte(BasePtr) + Length(NewStorage);
-    PrefixSize := GetDataPrefixSize;
-    if (PrefixSize > 0) then
-      Move(dcDataBasePtr^, BasePtr^, PrefixSize);
-    Inc(PByte(BasePtr), PrefixSize);
-    inherited MergeStorageInternal(BasePtr, EndPtr);
+    for i := Low(cntElements) to High(cntElements) do
+      if Supports(cntElements[i], IwbDataContainerInternal, DataContainerInternal) then
+        DataContainerInternal.UpdateStorageFromElements;
 
-    dcDataStorage := NewStorage;
-    dcDataBasePtr := @NewStorage[0];
-    dcDataEndPtr := PByte(dcDataBasePtr) + Length(dcDataStorage);
-    Assert(dcDataEndPtr = EndPtr);
-  end else begin
-    dcDataStorage := nil;
-    dcDataBasePtr := @EmptyPtr;
-    dcDataEndPtr := @EmptyPtr;
+    SetLength(NewStorage, inherited GetDataSize + GetDataPrefixSize);
+    if Length(NewStorage) > 0 then begin
+      BasePtr := @NewStorage[0];
+      EndPtr := PByte(BasePtr) + Length(NewStorage);
+      PrefixSize := GetDataPrefixSize;
+      if (PrefixSize > 0) then
+        Move(dcDataBasePtr^, BasePtr^, PrefixSize);
+      Inc(PByte(BasePtr), PrefixSize);
+      inherited MergeStorageInternal(BasePtr, EndPtr);
+
+      dcDataStorage := NewStorage;
+      dcDataBasePtr := @NewStorage[0];
+      dcDataEndPtr := PByte(dcDataBasePtr) + Length(dcDataStorage);
+      Assert(dcDataEndPtr = EndPtr);
+    end else begin
+      dcDataStorage := nil;
+      dcDataBasePtr := @EmptyPtr;
+      dcDataEndPtr := @EmptyPtr;
+    end;
+
+    Exclude(dcFlags, dcfStorageInvalid);
+  finally
+    Exclude(dcFlags, dcfUpdatingStorage);
   end;
-
-  Exclude(dcFlags, dcfStorageInvalid);
 end;
 
 procedure TwbDataContainer.WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified);
