@@ -1559,8 +1559,11 @@ begin
             WriteLn;
           end;
 
-          if not DontWriteReport then
+          if not DontWriteReport then begin
             HostContext.GameDefObj.ReportDefs;
+            if DumpSaves and HostContext.GameDefObj.HasRecordStreamSaves then
+              HostContext.GameDefObj.SaveDef.ReportDefs;
+          end;
         end;
       end else if HostToolMode in [tmExport] then begin
         for Pass := epRead to epRemaining do begin

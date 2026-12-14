@@ -19191,6 +19191,7 @@ begin
   Exclude(mrStates, mrsGridCellChecked);
   var lDeletedIndex := mrDef.KnownSubRecordMemberIndex[ksrDeleted];
   var lDeletedSignature := mrDef.KnownSubRecordSignatures[ksrDeleted];
+  var lOverflowBound := False;
 
   while (CurrentRecPos < Length(cntElements)) do begin
     if cntElements[CurrentRecPos].ElementType <> etSubRecord then begin
@@ -19213,6 +19214,25 @@ begin
         Continue;
       end;
       CurrentDef := mrDef.Members[CurrentDefPos];
+      if (CurrentDefPos in PresentRecords) and (CurrentDef.DefType = dtSubRecord) then begin
+        var lOverflow := mrDef.GetOverflowIndex(CurrentDefPos);
+        if lOverflow >= 0 then begin
+          if lOverflow in PresentRecords then begin
+            if wbHasProgressCallback then
+              wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature));
+            FoundError := True;
+            Inc(CurrentRecPos);
+            Continue;
+          end;
+          var lEarlier := LastElementForMember[CurrentDefPos];
+          (lEarlier as IwbSubRecordInternal).SetDef(mrDef.Members[lOverflow] as IwbSubRecordDef);
+          (lEarlier as IwbElementInternal).SetSortOrder(lOverflow);
+          (lEarlier as IwbElementInternal).SetMemoryOrder(lOverflow);
+          Include(PresentRecords, lOverflow);
+          LastElementForMember[lOverflow] := lEarlier;
+          lOverflowBound := True;
+        end;
+      end;
     end else begin
       if (lDeletedIndex >= 0) and (CurrentRec.Signature = lDeletedSignature) and (lDeletedIndex in PresentRecords) then begin
         if wbHasProgressCallback then
@@ -19348,7 +19368,8 @@ begin
 {$ENDIF}
     end;
 
-  if lContext.Settings.SortSubRecords and (mrDef.AllowUnordered or (esModified in eStates)) and (Length(cntElements) > 1) then
+  if (lOverflowBound or (lContext.Settings.SortSubRecords and (mrDef.AllowUnordered or (esModified in eStates)))) and
+     (Length(cntElements) > 1) then
     wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSubRecords);
 
   if (not lContext.Settings.WriteOffsetData) and (GetSignature = 'WRLD') then begin

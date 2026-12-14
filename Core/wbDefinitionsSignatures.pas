@@ -24,15 +24,19 @@ const
   AAPS : TwbSignature = 'AAPS'; { New To Fallout 76 }
   ABPO : TwbSignature = 'ABPO'; { New To Fallout 76 }
   ACBS : TwbSignature = 'ACBS';
+  ACDT : TwbSignature = 'ACDT';
   ACEC : TwbSignature = 'ACEC'; { New To Dawnguard }
   ACEP : TwbSignature = 'ACEP'; { New To Dawnguard }
   ACHR : TwbSignature = 'ACHR';
   ACID : TwbSignature = 'ACID'; { New To Dawnguard }
   ACPR : TwbSignature = 'ACPR'; { New To Skyrim }
   ACRE : TwbSignature = 'ACRE';
+  ACSC : TwbSignature = 'ACSC';
   ACSH : TwbSignature = 'ACSH'; { New To Starfield }
+  ACSL : TwbSignature = 'ACSL';
   ACSR : TwbSignature = 'ACSR'; { New To Dawnguard }
   ACTI : TwbSignature = 'ACTI';
+  ACTN : TwbSignature = 'ACTN';
   ACTV : TwbSignature = 'ACTV'; { New To Fallout 4 }
   ACUN : TwbSignature = 'ACUN'; { New To Dawnguard }
   ACUR : TwbSignature = 'ACUR'; { New To Starfield }
@@ -130,6 +134,7 @@ const
   AORU : TwbSignature = 'AORU'; { New To Fallout 4 }
   APPA : TwbSignature = 'APPA';
   APPR : TwbSignature = 'APPR'; { New To Fallout 4 }
+  APUD : TwbSignature = 'APUD';
   AQIC : TwbSignature = 'AQIC'; { New To Fallout 76 }
   ARMA : TwbSignature = 'ARMA';
   ARMO : TwbSignature = 'ARMO';
@@ -261,6 +266,7 @@ const
   CHAL : TwbSignature = 'CHAL'; { New To Fallout 76 }
   CHGL : TwbSignature = 'CHGL'; { New To Starfield }
   CHIP : TwbSignature = 'CHIP';
+  CHRD : TwbSignature = 'CHRD';
   CHRR : TwbSignature = 'CHRR';
   CIDH : TwbSignature = 'CIDH'; { New to Fallout 76 }
   CIFK : TwbSignature = 'CIFK'; { New to Fallout 76 }
@@ -307,6 +313,7 @@ const
   CRDT : TwbSignature = 'CRDT';
   CREA : TwbSignature = 'CREA';
   CREC : TwbSignature = 'CREC'; { Morrowind saves }
+  CRED : TwbSignature = 'CRED';
   CRFT : TwbSignature = 'CRFT';
   CRGP : TwbSignature = 'CRGP'; { New To Starfield }
   CRGR : TwbSignature = 'CRGR'; { New to Skyrim }
@@ -335,6 +342,7 @@ const
   CSEN : TwbSignature = 'CSEN'; { New To Fallout 76 }
   CSFL : TwbSignature = 'CSFL'; { New to Skyrim }
   CSGD : TwbSignature = 'CSGD'; { New to Skyrim }
+  CSHN : TwbSignature = 'CSHN';
   CSLR : TwbSignature = 'CSLR'; { New to Skyrim }
   CSMD : TwbSignature = 'CSMD'; { New to Skyrim }
   CSME : TwbSignature = 'CSME'; { New to Skyrim }
@@ -545,6 +553,7 @@ const
   FFKW : TwbSignature = 'FFKW'; { New to Starfield }
   FGGA : TwbSignature = 'FGGA';
   FGGS : TwbSignature = 'FGGS';
+  FGTN : TwbSignature = 'FGTN';
   FGTS : TwbSignature = 'FGTS';
   FHCL : TwbSignature = 'FHCL'; { New To Starfield }
   FHLS : TwbSignature = 'FHLS'; { New To Starfield }
@@ -786,9 +795,11 @@ const
   LRNM : TwbSignature = 'LRNM'; { New to Fallout 76 }
   LSCR : TwbSignature = 'LSCR';
   LSCT : TwbSignature = 'LSCT';
+  LSHN : TwbSignature = 'LSHN';
   LSPC : TwbSignature = 'LSPC'; { New to Fallout 76 }
   LSPR : TwbSignature = 'LSPR'; { New to Fallout 4 }
   LSST : TwbSignature = 'LSST'; { New to Fallout 76 }
+  LSTN : TwbSignature = 'LSTN';
   LTEX : TwbSignature = 'LTEX';
   LTMP : TwbSignature = 'LTMP';
   LTPC : TwbSignature = 'LTPC'; { New to Fallout 4 }
@@ -969,6 +980,7 @@ const
   NAVH : TwbSignature = 'NAVH'; { New To Fallout 76 }
   NAVI : TwbSignature = 'NAVI';
   NAVM : TwbSignature = 'NAVM';
+  ND3D : TwbSignature = 'ND3D';
   NETO : TwbSignature = 'NETO'; { New to Fallout 4 }
   NEXT : TwbSignature = 'NEXT';
   NIFT : TwbSignature = 'NIFT';
@@ -1134,6 +1146,7 @@ const
   PRCB : TwbSignature = 'PRCB'; { New to Skyrim }
   PRCS : TwbSignature = 'PRCS'; { New To Starfield }
   PRDS : TwbSignature = 'PRDS'; { New To Starfield }
+  PRDT : TwbSignature = 'PRDT';
   PRFI : TwbSignature = 'PRFI'; { New To Fallout 76 }
   PRFS : TwbSignature = 'PRFS'; { New To Fallout 76 }
   PRFV : TwbSignature = 'PRFV';
@@ -1173,6 +1186,8 @@ const
   PUID : TwbSignature = 'PUID';
   PUSH : TwbSignature = 'PUSH'; { New To Starfield }
   PWAT : TwbSignature = 'PWAT';
+  PWPC : TwbSignature = 'PWPC';
+  PWPS : TwbSignature = 'PWPS';
   QARF : TwbSignature = 'QARF'; { New to Fallout 76 1.2.2.1 }
   QARV : TwbSignature = 'QARV'; { New to Fallout 76 1.2.2.1 }
   QDUP : TwbSignature = 'QDUP'; { New To Starfield }
@@ -1453,6 +1468,7 @@ const
   STOL : TwbSignature = 'STOL'; { New to Skyrim }
   STON : TwbSignature = 'STON'; { New To Starfield }
   STOP : TwbSignature = 'STOP'; { New to Fallout 4 }
+  STPR : TwbSignature = 'STPR';
   STPT : TwbSignature = 'STPT'; { New To Fallout 76 }
   STRD : TwbSignature = 'STRD'; { New To Starfield }
   STRT : TwbSignature = 'STRT'; { New To Starfield }
@@ -1479,6 +1495,7 @@ const
   TETC : TwbSignature = 'TETC'; { New To Starfield }
   TETI : TwbSignature = 'TETI'; { New to Fallout 4 }
   TEXT : TwbSignature = 'TEXT';
+  TGTN : TwbSignature = 'TGTN';
   TIAS : TwbSignature = 'TIAS'; { New to Skyrim }
   TIFC : TwbSignature = 'TIFC'; { New To Skyrim }
   TIFL : TwbSignature = 'TIFL'; { New To Starfield }

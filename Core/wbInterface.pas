@@ -3000,6 +3000,7 @@ type
   PwbMainRecordDef = ^IwbMainRecordDef;
   IwbMainRecordDef = interface(IwbRecordDef)
     ['{B9559BE2-705B-43BF-A1B2-5B7829F65B53}']
+    function GetOverflowIndex(aIndex: Integer): Integer;
     function GetIsReference: Boolean;
 
     function GetQuickInitLimit: Integer;
@@ -3443,6 +3444,7 @@ type
   end;
 
   TwbNameUnresolved = (nuError, nuDoorCell, nuTravelCell, nuPackageCell);
+  TwbNameNotFoundFallback = function(const aValue: string; out aRetry: string): Boolean;
 
   IwbNameValueDef = interface(IwbStringDef)
     ['{851FF720-30CE-4CE2-B662-9C3D66CCD345}']
@@ -4081,8 +4083,15 @@ type
                                const aMembers     : array of IwbRecordMemberDef;
                                      aPriority    : TwbConflictPriority = cpNormal;
                                      aRequired    : Boolean = False;
-                                     aIsReference : Boolean = False)
+                                     aIsReference : Boolean = False;
+                               const aRecordFlags : IwbIntegerDefFormater = nil)
                                                   : IwbMainRecordDef;
+    procedure RegisterSaveForm(const aSignature    : TwbSignature;
+                               const aOptional     : array of TwbSignature;
+                               const aReplacements : array of IwbRecordMemberDef;
+                               const aAppended     : array of IwbRecordMemberDef;
+                               const aEarlier      : array of TwbSignature;
+                                     aUnordered    : Boolean);
   public
     FileExtension   : string;
     FileMagic       : TwbFileMagic;
@@ -4096,6 +4105,7 @@ type
     procedure Define; virtual;
     class function IsRecordStream: Boolean; virtual;
     function FindRecordDef(const aSignature: TwbSignature; out aRecordDef: PwbMainRecordDef): Boolean;
+    procedure ReportDefs;
 
     property GameDef: TwbGameDef
       read sdGameDef;
@@ -5144,7 +5154,8 @@ function wbNameReference(const aSignature    : TwbSignature;
                                aEmptyIsError : Boolean = False;
                                aUnresolved   : TwbNameUnresolved = nuError;
                                aPriority     : TwbConflictPriority = cpNormal;
-                               aRequired     : Boolean = False)
+                               aRequired     : Boolean = False;
+                               aNotFoundFallback : TwbNameNotFoundFallback = nil)
                                              : IwbSubRecordWithBaseStringDef; overload;
 
 function wbNameReference(const aSignature    : TwbSignature;
@@ -5162,7 +5173,8 @@ function wbNameReference(const aName         : string;
                                aEmptyIsError : Boolean = False;
                                aUnresolved   : TwbNameUnresolved = nuError;
                                aPriority     : TwbConflictPriority = cpNormal;
-                               aRequired     : Boolean = False)
+                               aRequired     : Boolean = False;
+                               aNotFoundFallback : TwbNameNotFoundFallback = nil)
                                              : IwbNameReferenceDef; overload;
 
 function wbNameReference(const aName         : string;
@@ -7182,6 +7194,14 @@ begin
     end;
   aRecordDef := nil;
   Result := False;
+end;
+
+procedure TwbSaveDef.ReportDefs;
+begin
+  WriteLn;
+  WriteLn('Save file definitions (', FileExtension, '):');
+  for var lRecordDef in sdRecordDefs do
+    lRecordDef.Report(nil);
 end;
 
 class function TwbGameDefInputs.Detect(aGameMode: TwbGameMode; const aDataPath: string): TwbGameDefInputs;
@@ -9875,8 +9895,11 @@ type
     recSummaryDelimiter   : string;
     recIgnoreList         : TwbSignatures;
     recBuildIndexKeys     : TwbBuildIndexKeysCallback;
+    recOverflow           : TArray<Integer>;
 
     procedure recBuildReferences;
+    function GetOverflowIndex(aIndex: Integer): Integer;
+    procedure SetOverflow(aSlot, aOverflow: Integer);
   protected
     function defGameDefObj: TwbGameDef; override; final;
 
@@ -10774,6 +10797,7 @@ type
     nrdSentinels    : TArray<string>;
     nrdEmptyIsError : Boolean;
     nrdUnresolved   : TwbNameUnresolved;
+    nrdNotFoundFallback : TwbNameNotFoundFallback;
 
     constructor Create(aPriority   : TwbConflictPriority;
                        aRequired   : Boolean;
@@ -10827,7 +10851,8 @@ type
                  const aAllowed      : array of TwbSignature;
                  const aSentinels    : array of string;
                        aEmptyIsError : Boolean;
-                       aUnresolved   : TwbNameUnresolved); overload;
+                       aUnresolved   : TwbNameUnresolved;
+                       aNotFoundFallback : TwbNameNotFoundFallback = nil); overload;
     procedure AfterConstruction; override; final;
   end;
 
@@ -11997,15 +12022,132 @@ function TwbSaveDef.RegisterRecordDef(const aSignature   : TwbSignature;
                                       const aMembers     : array of IwbRecordMemberDef;
                                             aPriority    : TwbConflictPriority;
                                             aRequired    : Boolean;
-                                            aIsReference : Boolean)
+                                            aIsReference : Boolean;
+                                      const aRecordFlags : IwbIntegerDefFormater)
                                                          : IwbMainRecordDef;
 begin
   var lExisting: PwbMainRecordDef;
   if FindRecordDef(aSignature, lExisting) then
     raise Exception.CreateFmt('Duplicated save record definition for signature %s', [string(aSignature)]);
-  Result := TwbMainRecordDef.Create(sdGameDef, aPriority, aRequired, aSignature, aName, aKnownSRs, nil, aMembers, aIsReference);
+  Result := TwbMainRecordDef.Create(sdGameDef, aPriority, aRequired, aSignature, aName, aKnownSRs, aRecordFlags, aMembers, aIsReference);
   SetLength(sdRecordDefs, Succ(Length(sdRecordDefs)));
   sdRecordDefs[High(sdRecordDefs)] := Result;
+end;
+
+procedure TwbSaveDef.RegisterSaveForm(const aSignature    : TwbSignature;
+                                      const aOptional     : array of TwbSignature;
+                                      const aReplacements : array of IwbRecordMemberDef;
+                                      const aAppended     : array of IwbRecordMemberDef;
+                                      const aEarlier      : array of TwbSignature;
+                                            aUnordered    : Boolean);
+
+  function SameSlot(const aLeft, aRight: IwbRecordMemberDef): Boolean;
+  begin
+    Result := SameText(aLeft.Name, aRight.Name) and (aLeft.SignatureCount = aRight.SignatureCount);
+    if Result then
+      for var lIdx := 0 to Pred(aLeft.SignatureCount) do
+        if aLeft.Signatures[lIdx] <> aRight.Signatures[lIdx] then
+          Exit(False);
+  end;
+
+  function InList(const aList: TArray<Integer>; aValue: Integer): Boolean;
+  begin
+    for var lItem in aList do
+      if lItem = aValue then
+        Exit(True);
+    Result := False;
+  end;
+
+  function IndexOfSignature(const aSource: IwbMainRecordDef; const aMemberSignature: TwbSignature): Integer;
+  begin
+    for var lIdx := 0 to Pred(aSource.MemberCount) do
+      if (aSource.Members[lIdx].SignatureCount = 1) and (aSource.Members[lIdx].Signatures[0] = aMemberSignature) then
+        Exit(lIdx);
+    Result := -1;
+  end;
+
+begin
+  var lExisting: PwbMainRecordDef;
+  if FindRecordDef(aSignature, lExisting) then
+    raise Exception.CreateFmt('Duplicated save record definition for signature %s', [string(aSignature)]);
+  var lSourceDef: PwbMainRecordDef;
+  if not sdGameDef.FindRecordDef(aSignature, lSourceDef) then
+    raise Exception.CreateFmt('A save form of %s needs the game''s own definition of it', [string(aSignature)]);
+  var lSource: IwbMainRecordDef := lSourceDef^;
+  var lSourceObj := lSource as TwbMainRecordDef;
+  var lMembers: TArray<IwbRecordMemberDef>;
+  SetLength(lMembers, lSource.MemberCount + Length(aAppended));
+  for var lCopyIdx := 0 to Pred(lSource.MemberCount) do
+    lMembers[lCopyIdx] := lSource.Members[lCopyIdx];
+  for var lOptional in aOptional do begin
+    var lIndex := IndexOfSignature(lSource, lOptional);
+    if lIndex < 0 then
+      raise Exception.CreateFmt('The save form of %s makes %s optional, which %s does not hold', [string(aSignature), string(lOptional),
+        string(aSignature)]);
+    lMembers[lIndex] := lSource.Members[lIndex].SetRequired(False);
+  end;
+  for var lReplacement in aReplacements do begin
+    var lIndex := -1;
+    for var lSlotIdx := 0 to Pred(lSource.MemberCount) do
+      if SameSlot(lSource.Members[lSlotIdx], lReplacement) then begin
+        lIndex := lSlotIdx;
+        Break;
+      end;
+    if lIndex < 0 then
+      raise Exception.CreateFmt('The save form of %s replaces %s, which matches no member of %s', [string(aSignature), lReplacement.Name,
+        string(aSignature)]);
+    lMembers[lIndex] := lReplacement;
+  end;
+  for var lAppendIdx := 0 to High(aAppended) do
+    lMembers[lSource.MemberCount + lAppendIdx] := aAppended[lAppendIdx];
+  var lSlots: TArray<Integer>;
+  var lOverflows: TArray<Integer>;
+  if (Length(aEarlier) > 0) and not aUnordered then
+    raise Exception.CreateFmt('The save form of %s keeps an earlier subrecord, which only an unordered form can', [string(aSignature)]);
+  for var lEarlier in aEarlier do begin
+    var lSlot := IndexOfSignature(lSource, lEarlier);
+    var lOverflow := -1;
+    for var lAppendIdx := 0 to High(aAppended) do
+      if (aAppended[lAppendIdx].SignatureCount = 1) and (aAppended[lAppendIdx].Signatures[0] = lEarlier) and
+         (aAppended[lAppendIdx].DefType = dtSubRecord) then
+        lOverflow := lSource.MemberCount + lAppendIdx;
+    var lKnown := False;
+    for var lKind := Low(TwbKnownSubRecord) to High(TwbKnownSubRecord) do
+      if lSource.KnownSubRecordSignatures[lKind] = lEarlier then
+        lKnown := True;
+    if (lSlot < 0) or (lOverflow < 0) or lKnown or (lMembers[lSlot].DefType <> dtSubRecord) then
+      raise Exception.CreateFmt('The save form of %s keeps an earlier %s, which needs a single subrecord member that is no known ' +
+        'subrecord, and an appended one', [string(aSignature), string(lEarlier)]);
+    lSlots := lSlots + [lSlot];
+    lOverflows := lOverflows + [lOverflow];
+  end;
+  if aUnordered then begin
+    var lSeen := TStringList.Create;
+    try
+      lSeen.CaseSensitive := True;
+      lSeen.Sorted := True;
+      for var lMemberIdx := 0 to High(lMembers) do
+        if not InList(lOverflows, lMemberIdx) then
+          for var lSigIdx := 0 to Pred(lMembers[lMemberIdx].SignatureCount) do
+            if lSeen.IndexOf(string(lMembers[lMemberIdx].Signatures[lSigIdx])) >= 0 then
+              raise Exception.CreateFmt('The unordered save form of %s holds %s twice', [string(aSignature),
+                string(lMembers[lMemberIdx].Signatures[lSigIdx])])
+            else
+              lSeen.Add(string(lMembers[lMemberIdx].Signatures[lSigIdx]));
+    finally
+      lSeen.Free;
+    end;
+  end;
+  var lForm := TwbMainRecordDef.Create(lSourceObj.recGameDef, lSourceObj.defPriority, lSourceObj.defRequired, aSignature,
+    lSourceObj.ndName, lSourceObj.recKnownSRs, lSourceObj.recRecordFlags, lMembers, rdfIsReference in lSourceObj.recDefFlags);
+  var lDef: IwbMainRecordDef := lForm;
+  lForm.AfterClone(lSourceObj);
+  for var lEarlierIdx := 0 to High(lSlots) do
+    lForm.SetOverflow(lSlots[lEarlierIdx], lOverflows[lEarlierIdx]);
+  if aUnordered then
+    lDef := lDef.SetUnordered;
+  SetLength(sdRecordDefs, Succ(Length(sdRecordDefs)));
+  sdRecordDefs[High(sdRecordDefs)] := lDef;
 end;
 
 procedure TwbSaveDef.InitRecords;
@@ -12131,10 +12273,12 @@ function wbNameReference(const aSignature    : TwbSignature;
                                aEmptyIsError : Boolean = False;
                                aUnresolved   : TwbNameUnresolved = nuError;
                                aPriority     : TwbConflictPriority = cpNormal;
-                               aRequired     : Boolean = False)
+                               aRequired     : Boolean = False;
+                               aNotFoundFallback : TwbNameNotFoundFallback = nil)
                                              : IwbSubRecordWithBaseStringDef; overload;
 begin
-  Result := wbSubRecord(aSignature, aName, wbNameReference('', aAllowed, aSentinels, aSize, aEmptyIsError, aUnresolved, aPriority),
+  Result := wbSubRecord(aSignature, aName, wbNameReference('', aAllowed, aSentinels, aSize, aEmptyIsError, aUnresolved, aPriority, False,
+    aNotFoundFallback),
     aPriority, aRequired) as IwbSubRecordWithBaseStringDef;
 end;
 
@@ -12156,10 +12300,12 @@ function wbNameReference(const aName         : string;
                                aEmptyIsError : Boolean = False;
                                aUnresolved   : TwbNameUnresolved = nuError;
                                aPriority     : TwbConflictPriority = cpNormal;
-                               aRequired     : Boolean = False)
+                               aRequired     : Boolean = False;
+                               aNotFoundFallback : TwbNameNotFoundFallback = nil)
                                              : IwbNameReferenceDef; overload;
 begin
-  Result := TwbNameReferenceDef.Create(aPriority, aRequired, aName, aSize, aAllowed, aSentinels, aEmptyIsError, aUnresolved);
+  Result := TwbNameReferenceDef.Create(aPriority, aRequired, aName, aSize, aAllowed, aSentinels, aEmptyIsError, aUnresolved,
+    aNotFoundFallback);
 end;
 
 function wbNameReference(const aName         : string;
@@ -14524,6 +14670,28 @@ begin
     Result := '';
 end;
 
+function TwbMainRecordDef.GetOverflowIndex(aIndex: Integer): Integer;
+begin
+  if (aIndex >= 0) and (aIndex < Length(recOverflow)) then
+    Result := recOverflow[aIndex]
+  else
+    Result := -1;
+end;
+
+procedure TwbMainRecordDef.SetOverflow(aSlot, aOverflow: Integer);
+begin
+  for var lSigIdx := Pred(recSignatures.Count) downto 0 do
+    if NativeInt(recSignatures.Objects[lSigIdx]) = aOverflow then
+      recSignatures.Delete(lSigIdx);
+  if Length(recOverflow) < Length(recMembers) then begin
+    var lOld := Length(recOverflow);
+    SetLength(recOverflow, Length(recMembers));
+    for var lOvfIdx := lOld to High(recOverflow) do
+      recOverflow[lOvfIdx] := -1;
+  end;
+  recOverflow[aSlot] := aOverflow;
+end;
+
 procedure TwbMainRecordDef.AfterClone(const aSource: TwbDef);
 begin
   inherited;
@@ -14547,6 +14715,9 @@ begin
     Self.recSummarySuffix := Copy(recSummarySuffix);
     Self.recSummaryMaxDepth := Copy(recSummaryMaxDepth);
     Self.recIgnoreList := Copy(recIgnoreList);
+    for var lSlot := 0 to High(recOverflow) do
+      if recOverflow[lSlot] >= 0 then
+        Self.SetOverflow(lSlot, recOverflow[lSlot]);
   end;
 end;
 
@@ -26349,7 +26520,8 @@ begin
 end;
 
 constructor TwbNameReferenceDef.Create(aPriority: TwbConflictPriority; aRequired: Boolean; const aName: string; aSize: Integer;
-  const aAllowed: array of TwbSignature; const aSentinels: array of string; aEmptyIsError: Boolean; aUnresolved: TwbNameUnresolved);
+  const aAllowed: array of TwbSignature; const aSentinels: array of string; aEmptyIsError: Boolean; aUnresolved: TwbNameUnresolved;
+  aNotFoundFallback: TwbNameNotFoundFallback);
 begin
   Create(aPriority, aRequired, aName, aSize, False, True);
   SetLength(nrdAllowed, Length(aAllowed));
@@ -26378,6 +26550,7 @@ begin
   end;
   nrdEmptyIsError := aEmptyIsError;
   nrdUnresolved := aUnresolved;
+  nrdNotFoundFallback := aNotFoundFallback;
 end;
 
 procedure TwbNameReferenceDef.AfterClone(const aSource: TwbDef);
@@ -26388,6 +26561,7 @@ begin
     Self.nrdSentinels := Copy(nrdSentinels);
     Self.nrdEmptyIsError := nrdEmptyIsError;
     Self.nrdUnresolved := nrdUnresolved;
+    Self.nrdNotFoundFallback := nrdNotFoundFallback;
   end;
 end;
 
@@ -26477,6 +26651,16 @@ begin
     Exit(nvSentinel);
   ViewValue(aElement, aValue, lViews);
   Result := VerdictOf(lViews, aTarget);
+  var lRetry: string;
+  if (Result = nvNotFound) and Assigned(nrdNotFoundFallback) and nrdNotFoundFallback(aValue, lRetry) and (lRetry <> '') then begin
+    var lRetryTarget: IwbMainRecord;
+    ViewValue(aElement, lRetry, lViews);
+    var lRetryVerdict := VerdictOf(lViews, lRetryTarget);
+    if not (lRetryVerdict in [nvNotFound, nvEmpty]) then begin
+      aTarget := lRetryTarget;
+      Result := lRetryVerdict;
+    end;
+  end;
 end;
 
 function TwbNameReferenceDef.Resolve(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aTarget: IwbMainRecord): TwbNameVerdict;
