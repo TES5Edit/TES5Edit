@@ -228,6 +228,8 @@ type
 
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
 
+function wbConflictRowMemberDef(const aNodeDatas: PwbConflictNodeDatas; aNodeCount, aRow: Integer): IwbRecordMemberDef;
+
 function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells = nil): TConflictAll;
 
 procedure wbConflictInitNodes(const aNodeDatas: PwbConflictNodeDatas;
@@ -826,6 +828,19 @@ begin
     end;
 end;
 
+function wbConflictRecordRowCount(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer): Integer;
+begin
+  Result := 0;
+  for var i := 0 to Pred(aNodeCount) do begin
+    var lContainer := aNodeDatas[i].Container;
+    if Assigned(lContainer) and (lContainer.ElementType in [etMainRecord, etSubRecordStruct]) and Assigned(lContainer.Def) then begin
+      var lCount := (lContainer.Def as IwbRecordDef).MemberCount + lContainer.AdditionalElementCount;
+      if lCount > Result then
+        Result := lCount;
+    end;
+  end;
+end;
+
 procedure wbConflictInitChildren(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer;
   var aChildCount: Cardinal; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc);
 var
@@ -847,7 +862,9 @@ var
   AllKeys                     : TwbFastStringListCS;
   LeftKeys,RightKeys          : array of integer;
   KeyedElements               : array of array of Pointer;{skip the ref counting}
+  RecordRowCount              : Integer;
 begin
+  RecordRowCount := -1;
   SortedCount := 0;
   NonSortedCount := 0;
   AlignableCount := 0;
@@ -964,6 +981,11 @@ begin
                   aOnMessage('  #'+IntToStr(j)+': ' + Container.Elements[j].Name);
                   //Assert(Cardinal(Container.ElementCount) <= aChildCount);
                 end;
+                if Container.ElementType = etMainRecord then begin
+                  if RecordRowCount < 0 then
+                    RecordRowCount := wbConflictRecordRowCount(aNodeDatas, aNodeCount);
+                  aChildCount := RecordRowCount;
+                end;
               end;
             etSubRecordArray, etSubRecord, etArray: begin
 
@@ -1071,6 +1093,23 @@ begin
 
     finally
       AllKeys.Free;
+    end;
+  end;
+end;
+
+function wbConflictRowMemberDef(const aNodeDatas: PwbConflictNodeDatas; aNodeCount, aRow: Integer): IwbRecordMemberDef;
+begin
+  Result := nil;
+  var lFirst := True;
+  for var i := 0 to Pred(aNodeCount) do begin
+    var lContainer := aNodeDatas[i].Container;
+    if Assigned(lContainer) and (lContainer.ElementType in [etMainRecord, etSubRecordStruct]) and Assigned(lContainer.Def) then begin
+      var lIndex := aRow - lContainer.AdditionalElementCount;
+      if lFirst and (lIndex < 0) then
+        Exit;
+      lFirst := False;
+      if (lIndex >= 0) and (lIndex < (lContainer.Def as IwbRecordDef).MemberCount) then
+        Exit((lContainer.Def as IwbRecordDef).Members[lIndex]);
     end;
   end;
 end;
@@ -1251,7 +1290,6 @@ var
   ConflictAll      : TConflictAll;
   ConflictThis     : TConflictThis;
   Element          : IwbElement;
-  ElementCount     : Integer;
   TranslationMode  : Boolean;
 begin
   TranslationMode := aView.Context.Settings.TranslationMode;
@@ -1312,10 +1350,9 @@ begin
         end;
 
         if Assigned(Element) and (Element.ElementType in [etMainRecord, etSubRecordStruct]) then begin
-          ElementCount := (Element.Def as IwbRecordDef).MemberCount;
-          j := (Element as IwbContainer).AdditionalElementCount;
-          if (i >= j) and (i-j < ElementCount) then
-            with (Element.Def as IwbRecordDef).Members[i - j] do
+          var lMember := wbConflictRowMemberDef(@aNodeDatas[0], Length(aNodeDatas), i);
+          if Assigned(lMember) then
+            with lMember do
               if (TranslationMode and (not (dfTranslatable in DefFlags))) or
                 (TranslationMode and (ConflictPriority[nil] = cpIgnore)) then
                 ConflictThis := ctIgnored;
@@ -2552,14 +2589,17 @@ constructor TwbConflictTree.CreateForMainRecord(aView: TwbConflictView; const aM
   const aOnMessage: TwbConflictMessageProc);
 var
   lMaster : IwbMainRecord;
+  lDatas  : TwbDynConflictNodeDatas;
   lCount  : Integer;
 begin
   inherited Create;
   lMaster := aMainRecord.MasterOrSelf;
+  lDatas := aView.NodeDatasForMainRecord(aMainRecord, aFiles);
   lCount := 0;
   if Assigned(lMaster.Def) then
-    lCount := (lMaster.Def as IwbRecordDef).MemberCount + lMaster.AdditionalElementCount;
-  Setup(aView, aView.NodeDatasForMainRecord(aMainRecord, aFiles), False,
+    lCount := Max((lMaster.Def as IwbRecordDef).MemberCount + lMaster.AdditionalElementCount,
+      wbConflictRecordRowCount(@lDatas[0], Length(lDatas)));
+  Setup(aView, lDatas, False,
     lMaster.IsInjected and not ((lMaster.Signature = 'GMST') or (lMaster.Signature = 'DFOB')), lCount, aOnMessage);
   if not Assigned(lMaster.Def) then begin
     ctUndefinedChain := True;
@@ -2584,7 +2624,7 @@ begin
   end;
   lCount := 0;
   if Assigned(aRecords[0].Def) then
-    lCount := (aRecords[0].Def as IwbRecordDef).MemberCount + aRecords[0].AdditionalElementCount;
+    lCount := wbConflictRecordRowCount(@lDatas[0], Length(lDatas));
   Setup(aView, lDatas, True, False, lCount, aOnMessage);
 end;
 
@@ -2770,8 +2810,7 @@ var
   lVisible        : Boolean;
   lParentDatas    : TwbDynConflictNodeDatas;
   lElement        : IwbElement;
-  lMemberCount    : Integer;
-  lAdditional     : Integer;
+  lMember         : IwbRecordMemberDef;
 begin
   lDatas := aNode.tnDatas;
   if aNode.ChildCount = 0 then
@@ -2842,10 +2881,9 @@ begin
         end;
 
         if Assigned(lElement) and (lElement.ElementType in [etMainRecord, etSubRecordStruct]) then begin
-          lMemberCount := (lElement.Def as IwbRecordDef).MemberCount;
-          lAdditional := (lElement as IwbContainer).AdditionalElementCount;
-          if (aNode.tnIndex >= lAdditional) and (aNode.tnIndex - lAdditional < lMemberCount) then
-            with (lElement.Def as IwbRecordDef).Members[aNode.tnIndex - lAdditional] do begin
+          lMember := wbConflictRowMemberDef(@lParentDatas[0], Length(lParentDatas), aNode.tnIndex);
+          if Assigned(lMember) then
+            with lMember do begin
               if (lTranslation and not (dfTranslatable in DefFlags)) or (lTranslation and (ConflictPriority[nil] = cpIgnore)) then begin
                 lConflictThis := ctIgnored;
                 for var k := Low(lDatas) to High(lDatas) do
@@ -2877,10 +2915,9 @@ begin
               Break;
           end;
           if Assigned(lElement) and (lElement.ElementType in [etMainRecord, etSubRecordStruct]) then begin
-            lMemberCount := (lElement.Def as IwbRecordDef).MemberCount;
-            lAdditional := (lElement as IwbContainer).AdditionalElementCount;
-            if (aNode.tnIndex >= lAdditional) and (aNode.tnIndex - lAdditional < lMemberCount) then
-              with (lElement.Def as IwbRecordDef).Members[aNode.tnIndex - lAdditional] do
+            lMember := wbConflictRowMemberDef(@lParentDatas[0], Length(lParentDatas), aNode.tnIndex);
+            if Assigned(lMember) then
+              with lMember do
                 if ConflictPriority[nil] = cpIgnore then
                   lConflictThis := ctIgnored;
           end;

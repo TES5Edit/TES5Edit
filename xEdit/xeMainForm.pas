@@ -3334,6 +3334,14 @@ var
 begin
   States := [];
   CompareFile := aSelected;
+  if xeContext.GameDefObj.HasRecordStreamSaves then begin
+    var lNames: TArray<string> := [aFile.FileName, aSelected];
+    for var lName in lNames do
+      if not wbIsModule(lName, xeContext.GameDefObj.GameExeName) then begin
+        wbProgress('Compare To takes modules only in ' + xeContext.GameDefObj.GameName + ': ' + lName);
+        Exit;
+      end;
+  end;
   if wbIsModule(CompareFile, xeContext.GameDefObj.GameExeName) then
     fPath := xeContext.Settings.DataPath
   else
@@ -4900,7 +4908,8 @@ begin
           gmTES5VR,
           gmEnderal,
           gmEnderalSE,
-          gmSSE: ;
+          gmSSE,
+          gmTES3: ;
           gmFO3,
           gmTES4:
             if lGameDef.SaveDefFor(s) = lGameDef.SaveDef then begin
@@ -4916,7 +4925,7 @@ begin
         sl.Clear;
         //assumption: for a savegame, we should load exactly the listed masters in the listed order, followed by the savegame
         xeContext.MastersForFile(xeContext.Settings.SavePath + s, sl);
-        sl.Add(s);
+        sl.Add(xeContext.Settings.SavePath + s);
       end else begin
         Modules.ActivateMasters;         //Activate all required masters in their current load order position first
         Modules := lModules.SimulateLoad(Modules); //Simulate a load, which might re-order masters
@@ -18122,8 +18131,7 @@ procedure TfrmMain.vstViewGetText(Sender: TBaseVirtualTree;
 var
   NodeDatas    : PViewNodeDatas;
   Element      : IwbElement;
-  ElementCount : Integer;
-  i,j          : Integer;
+  i            : Integer;
   UseSuffix    : Boolean;
   FocusedColumn: TColumnIndex;
 begin
@@ -18190,11 +18198,9 @@ begin
           Break;
       end;
       if Assigned(Element) and (Element.ElementType in [etMainRecord, etSubRecordStruct]) then begin
-        ElementCount := (Element.Def as IwbRecordDef).MemberCount;
-        i := (Element as IwbContainer).AdditionalElementCount;
-        j := Integer(Node.Index);
-        if (j >= i) and ((j-i) < ElementCount) then
-          with (Element.Def as IwbRecordDef).Members[j - i] do begin
+        var lMember := wbConflictRowMemberDef(NodeDatas, Length(ActiveRecords), Integer(Node.Index));
+        if Assigned(lMember) then
+          with lMember do begin
             if DefType = dtSubRecord then
               CellText := Displayable(DefaultSignature) + ' - ' + GetName
             else
@@ -20640,7 +20646,13 @@ begin
           DoTestFilter;
 
         if xeTestSwitches.SaveContexts then
-          DoTestSaveContextsCompare;
+          if xeTestSwitches.SaveContextsCompare <> '' then
+            DoTestSaveContextsCompare
+          else begin
+            TestSaveContextsReport('LOAD-DONE');
+            if xeAutoExit then
+              tmrShutdown.Enabled := True;
+          end;
 
         if xeTestSwitches.EndSession and not xeTestSwitches.EndSessionDuringLoad then
           DoTestEndSession;
@@ -21226,7 +21238,7 @@ begin
           var lIsSave := xeSavesMode and
             not wbIsModule(ltLoadList[lLoadListIdx], xeContext.GameDefObj.GameExeName);
           var lSaveContext: IwbSaveContext := nil;
-          if FileExists(ltLoadList[lLoadListIdx]) then
+          if FileExists(ltLoadList[lLoadListIdx]) or TPath.IsPathRooted(ltLoadList[lLoadListIdx]) then
             s := ltLoadList[lLoadListIdx]
           else begin
             s := ltDataPath + ltLoadList[lLoadListIdx];
@@ -21234,7 +21246,9 @@ begin
               if not FileExists(s) then // Assume its a save in the save path
                 s := xeContext.Settings.SavePath + ltLoadList[lLoadListIdx];
           end;
-          if lIsSave then begin
+          if lIsSave and (ltMaster = '') and Assigned(lGameDef.RecordStreamSaveDefFor(s)) then
+            _File := xeContext.LoadRecordStreamSave(s, lLoadListIdx + ltLoadOrderOffset)
+          else if lIsSave then begin
             lSaveContext := wbCreateSaveContext(xeContextRef);
             _File := (lSaveContext as TwbSaveContext).LoadSave(s, lLoadListIdx + ltLoadOrderOffset, ltStates, ltMasterFile);
           end else

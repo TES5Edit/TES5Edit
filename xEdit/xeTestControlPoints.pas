@@ -510,8 +510,29 @@ begin
     for var lFile in _TestSaveContextsFiles do begin
       lLines.Add(Format('save %s: file=%s compareLoad=%s saveContext=%s module=%s', [FileLabel(lFile), lFile.FileName,
         BoolToStr(fsIsCompareLoad in lFile.FileStates, True), ContextLabel(lFile.SaveContextObj), ModuleText(lFile)]));
-      if aStage <> 'AFTER-FORCECLOSEDFILES' then
+      if aStage <> 'AFTER-FORCECLOSEDFILES' then begin
         lLines.Add(Format('save %s masters:%s', [FileLabel(lFile), MastersText(lFile)]));
+        var lWhat: string;
+        lLines.Add(Format('save %s: notPlugin=%s editable=%s canBeSaved=%s records=%d', [FileLabel(lFile),
+          BoolToStr(lFile.IsNotPlugin, True), BoolToStr(lFile.IsEditable, True), BoolToStr(lFile.CanBeSaved(lWhat), True),
+          lFile.RecordCount]));
+        if (aStage = 'LOAD-DONE') and lFile.IsNotPlugin and not Assigned(lFile.SaveContextObj) then begin
+          var lCell: string := '-';
+          var lRef: string := '-';
+          for var lRecIdx := 0 to Pred(lFile.RecordCount) do begin
+            var lRecord := lFile.Records[lRecIdx];
+            if lRecord.IsMaster then
+              Continue;
+            if (lCell = '-') and (lRecord.Signature = 'CELL') and Assigned(lRecord.ElementByName['Fog of War']) then
+              lCell := lRecord.LoadOrderFormID.ToString;
+            if (lRef = '-') and (lRecord.Signature = 'REFR') and
+               not SameText(lRecord.ElementEditValues['NAME'], lRecord.MasterOrSelf.ElementEditValues['NAME']) then
+              lRef := lRecord.LoadOrderFormID.ToString;
+          end;
+          lLines.Add(Format('save %s: a changed cell with fog of war %s, an overriding reference storing another base name %s',
+            [FileLabel(lFile), lCell, lRef]));
+        end;
+      end;
     end;
     if (aStage = 'LOAD-DONE') and (Length(_TestSaveContextsFiles) = 2) then begin
       var lA := _TestSaveContextsFiles[0];
@@ -534,8 +555,13 @@ end;
 procedure TxeTestFormHelper.DoTestSaveContextsCompare;
 begin
   for var lIdx := High(Files) downto Low(Files) do
-    if not wbIsModule(Files[lIdx].FileName, xeContext.GameDefObj.GameExeName) then begin
+    if ((xeTestSwitches.SaveContextsCompareFrom = '') and not wbIsModule(Files[lIdx].FileName, xeContext.GameDefObj.GameExeName)) or
+       SameText(Files[lIdx].FileName, xeTestSwitches.SaveContextsCompareFrom) then begin
       DoCompareTo(Files[lIdx], xeTestSwitches.SaveContextsCompare);
+      if xeContext.LoaderDone then begin
+        TestSaveContextsReport('COMPARE-REFUSED');
+        tmrShutdown.Enabled := True;
+      end;
       Exit;
     end;
   TestSaveContextsReport('NO-SAVE-LOADED');

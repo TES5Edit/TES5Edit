@@ -10810,7 +10810,8 @@ type
     function Judged(const aElement: IwbElement): Boolean;
     procedure ViewValue(const aElement: IwbElement; const aValue: string; out aViews: TwbNameKeyViews);
     function VerdictOf(const aViews: TwbNameKeyViews; out aTarget: IwbMainRecord): TwbNameVerdict;
-    function ResolveValue(const aElement: IwbElement; const aValue: string; out aTarget: IwbMainRecord): TwbNameVerdict;
+    function ResolveValue(const aElement: IwbElement; const aValue: string; out aTarget: IwbMainRecord): TwbNameVerdict; overload;
+    function ResolveValue(const aElement: IwbElement; const aValue: string; out aTarget: IwbMainRecord; out aName: string): TwbNameVerdict; overload;
     function Resolve(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aTarget: IwbMainRecord): TwbNameVerdict;
     function TargetWritable: Boolean;
     function TargetWrite(const aElement: IwbElement; const aKey: TwbFormID; const aTargetName: string;
@@ -10833,6 +10834,7 @@ type
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
     function ReportValueMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet): Boolean; override; final;
     function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
 
     {---IwbNameReferenceDef---}
     function GetAllowedSignatures: TwbSignatures;
@@ -26642,9 +26644,18 @@ end;
 
 function TwbNameReferenceDef.ResolveValue(const aElement: IwbElement; const aValue: string; out aTarget: IwbMainRecord): TwbNameVerdict;
 var
+  lName: string;
+begin
+  Result := ResolveValue(aElement, aValue, aTarget, lName);
+end;
+
+function TwbNameReferenceDef.ResolveValue(const aElement: IwbElement; const aValue: string; out aTarget: IwbMainRecord;
+  out aName: string): TwbNameVerdict;
+var
   lViews: TwbNameKeyViews;
 begin
   aTarget := nil;
+  aName := aValue;
   if aValue = '' then
     Exit(nvEmpty);
   if IsSentinel(aValue) then
@@ -26658,6 +26669,7 @@ begin
     var lRetryVerdict := VerdictOf(lViews, lRetryTarget);
     if not (lRetryVerdict in [nvNotFound, nvEmpty]) then begin
       aTarget := lRetryTarget;
+      aName := lRetry;
       Result := lRetryVerdict;
     end;
   end;
@@ -26672,6 +26684,20 @@ begin
   if not TryReadValue(aBasePtr, aEndPtr, aElement, lValue) then
     Exit(nvUndecodable);
   Result := ResolveValue(aElement, lValue, aTarget);
+end;
+
+function TwbNameReferenceDef.ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string;
+var
+  lValue  : string;
+  lName   : string;
+  lTarget : IwbMainRecord;
+begin
+  Result := inherited;
+  if Assigned(nrdNotFoundFallback) and Judged(aElement) and TryReadValue(aBasePtr, aEndPtr, aElement, lValue) then begin
+    ResolveValue(aElement, lValue, lTarget, lName);
+    if lName <> lValue then
+      Result := UpperCase(lName);
+  end;
 end;
 
 function TwbNameReferenceDef.TargetWritable: Boolean;

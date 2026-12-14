@@ -440,6 +440,7 @@ type
     SaveContextsFile      : string;
     SaveContextsSave      : string;
     SaveContextsCompare   : string;
+    SaveContextsCompareFrom : string;
 
     function ParsePump: Boolean;
     function ParseStateManifest: Boolean;
@@ -1048,14 +1049,32 @@ begin
   Result := True;
   if wbFindCmdLineParam('testsavecontexts', SaveContextsFile) then begin
     if (SaveContextsFile = '') or not xeSavesMode or
-       not wbFindCmdLineParam('testsavecontextssave', SaveContextsSave) or
-       not wbFindCmdLineParam('testsavecontextscompare', SaveContextsCompare) then begin
-      ShowMessage('testsavecontexts runs in saves mode and requires -testsavecontexts:<filename> -testsavecontextssave:<save> -testsavecontextscompare:<save>');
+       not wbFindCmdLineParam('testsavecontextssave', SaveContextsSave) then begin
+      ShowMessage('testsavecontexts runs in saves mode and requires -testsavecontexts:<filename> -testsavecontextssave:<save> [-testsavecontextscompare:<file> [-testsavecontextscomparefrom:<loaded file>]]');
       Exit(False);
     end;
+    wbFindCmdLineParam('testsavecontextscompare', SaveContextsCompare);
+    wbFindCmdLineParam('testsavecontextscomparefrom', SaveContextsCompareFrom);
     SaveContexts := True;
     xeAutoLoad := True;
     xeAutoExit := True;
+    if wbFindCmdLineParam('testviewtree', ViewTreeFile) then begin
+      if (ViewTreeFile = '') or not wbFindCmdLineParam('testviewrecords', ViewTreeList) or (ViewTreeList = '') then begin
+        ShowMessage('testviewtree requires an output file and a record list, as -testviewtree:<filename> -testviewrecords:<filename>');
+        Exit(False);
+      end;
+      ViewTree := True;
+    end;
+    if wbFindCmdLineParam('testviewtext', ViewTextFile) then begin
+      if ViewTextFile = '' then begin
+        ShowMessage('testviewtext requires an output file, as -testviewtext:<filename>');
+        Exit(False);
+      end;
+      ViewText := True;
+      var lValue: string;
+      if wbFindCmdLineParam('testviewrecord', lValue) and (lValue <> '') then
+        ViewTextRecord := lValue;
+    end;
   end;
 end;
 
