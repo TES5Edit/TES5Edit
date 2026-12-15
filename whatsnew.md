@@ -27,6 +27,11 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, = and <> of two objects, class references or pointers compare the whole address: they compared only its lower half, so two different objects could compare equal, and an object could compare equal to nil.
 * In scripts, a variable declared TObject keeps nil and an object taken from a TList: both were lost, so after q := nil the test q = nil was False, and using q := list[0] stopped the script.
 * In scripts, an object, class reference or set used where text goes, such as s := SomeObject, stops the script with "Incompatible types": it gave garbage characters read from memory, empty text or an access violation. Numbers kept in a TList or in a list's Objects still come back as numbers.
+* In scripts, try .. finally and try .. except work however the statements are written: after an error, Exit, Break or Continue the finally or except was skipped when the statement before it had no semicolon, a finally left by Break or Continue stopped after its first statement, and an error in a condition could not be caught.
+* In scripts, a case branch, an "on .. do" handler or an "else" directly before end no longer skips the rest of the block, the else of a case or an except section runs all its statements, and a negative number works as a case label.
+* In scripts, an exception no handler of an except section matches goes on to the caller, and an error inside an except section stops the script or reaches the next handler: both could be dropped without a word. Nested handlers may use the same variable name.
+* In scripts, Continue in a repeat goes to its until condition, and the last statement of a repeat needs no semicolon.
+* The line xEdit names for a script error is the line of the error it shows: it could be the line of an earlier error or of the call, or missing.
 
 # What's New in xEdit 4.1.5t?
 
