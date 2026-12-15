@@ -25,6 +25,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, High of a variant array, one made by VarArrayOf or VarArrayCreate or a bracketed list such as High([1, 2, 3]), gives its upper bound; it gave the lower bound. High and Low of a value that is not an array (an integer or a string, for example), and DeleteFromArray and InsertIntoArray of anything but a script array, now stop the script with "Array type required"; they read memory as if it held an array, which ended the script with an access violation or a misleading message.
 * In scripts, an array declared with a negative upper bound, such as array [-3..-1] of Integer, has that upper bound: the minus was dropped, so it ran to 1 (High 1, Length 5) and accepted indices past it. A range whose upper bound then lies below the lower one, such as [1..-3], is refused as an invalid range, as in Delphi.
 * In scripts, = and <> of two objects, class references or pointers compare the whole address: they compared only its lower half, so two different objects could compare equal, and an object could compare equal to nil.
+* In scripts, a variable declared TObject keeps nil and an object taken from a TList: both were lost, so after q := nil the test q = nil was False, and using q := list[0] stopped the script.
+* In scripts, an object, class reference or set used where text goes, such as s := SomeObject, stops the script with "Incompatible types": it gave garbage characters read from memory, empty text or an access violation. Numbers kept in a TList or in a list's Objects still come back as numbers.
 
 # What's New in xEdit 4.1.5t?
 
