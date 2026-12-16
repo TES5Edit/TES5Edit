@@ -2336,6 +2336,8 @@ var
     for var i := Low(ActiveRecords) to High(ActiveRecords) do
       lExpected := lExpected + Format(' | %s text %.6x', [wbNameConflictThis[ActiveRecords[i].ConflictThis],
         ColorToRGB(ViewHeaderCaptionColor(ActiveRecords[i].ConflictThis))]);
+    var lHeightBefore := vstView.Header.Height;
+    var lFontColorBefore := vstView.Header.Font.Color;
     var lOptions := vstView.TreeOptions.PaintOptions;
     vstView.TreeOptions.PaintOptions := lOptions - [toThemeAware];
     try
@@ -2353,6 +2355,40 @@ var
     finally
       vstView.TreeOptions.PaintOptions := lOptions;
     end;
+    lLines.Add(Format('# header %d'#9'heights'#9'nav row %d header %d'#9'view header before %d after %d'#9'font colour before %.8x after %.8x',
+      [aEntry, Integer(vstNav.DefaultNodeHeight), Integer(vstNav.Header.Height), Integer(lHeightBefore), Integer(vstView.Header.Height),
+      Cardinal(lFontColorBefore), Cardinal(vstView.Header.Font.Color)]));
+  end;
+
+  procedure StyleProbe(const aStyles: string);
+
+    function TreeHeights(const aName: string; aTree: TVirtualEditTree): string;
+    begin
+      aTree.HandleNeeded;
+      var lNode := 'none';
+      var lFirst := aTree.GetFirst;
+      if Assigned(lFirst) then
+        lNode := IntToStr(Integer(aTree.NodeHeight[lFirst]));
+      Result := Format(#9'%s row %d node %s header %d roots %d', [aName, Integer(aTree.DefaultNodeHeight), lNode, Integer(aTree.Header.Height),
+        Integer(aTree.RootNodeCount)]);
+    end;
+
+    function Heights: string;
+    begin
+      Result := TreeHeights('nav', vstNav) + TreeHeights('view', vstView) + TreeHeights('weapon', vstSpreadSheetWeapon) +
+        TreeHeights('armor', vstSpreadSheetArmor) + TreeHeights('ammo', vstSpreadSheetAmmo) + TreeHeights('referenced by', vstReferencedBy);
+    end;
+
+  begin
+    lLines.Add('# style'#9'before'#9 + TStyleManager.ActiveStyle.Name + Heights);
+    for var lStyle in aStyles.Split([',']) do begin
+      var lSet := TStyleManager.TrySetStyle(lStyle, False);
+      for var lPump := 1 to 20 do
+        Application.ProcessMessages;
+      lLines.Add('# style'#9'after'#9 + BoolToStr(lSet, True) + ' ' + TStyleManager.ActiveStyle.Name + Heights);
+    end;
+    SetDefaultNodeHeight(vstNav.DefaultNodeHeight + 8);
+    lLines.Add('# style'#9'row height + 8'#9 + TStyleManager.ActiveStyle.Name + Heights);
   end;
 
   procedure ModalProbe(aEntry: Integer; const aRecord, aTarget, aSwitchTo: IwbMainRecord);
@@ -3740,6 +3776,8 @@ begin
         if xeTestSwitches.ViewTreePopup then
           PopupProbe(lEntry);
       end;
+      if xeTestSwitches.ViewTreeStyle <> '' then
+        StyleProbe(xeTestSwitches.ViewTreeStyle);
       DoSetActiveRecord(IwbMainRecord(nil));
       if xeTestSwitches.ViewTreeHeader then
         HeaderProbe(0);

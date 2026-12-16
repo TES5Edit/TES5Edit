@@ -256,6 +256,7 @@ type
     ViewTreeFile          : string;
     ViewTreeList          : string;
     ViewTreeHide          : string;
+    ViewTreeStyle         : string;
     ViewTreeHideNoConflict: Boolean;
     ViewTreeLoading       : Boolean;
     ViewTreeReset         : Boolean;
@@ -661,6 +662,7 @@ begin
     ViewTree := True;
     xeAutoLoad     := True;
     wbFindCmdLineParam('testviewtreehide', ViewTreeHide);
+    wbFindCmdLineParam('testviewtreestyle', ViewTreeStyle);
     ViewTreeHideNoConflict := FindCmdLineSwitch('testviewtreehidenoconflict');
     ViewTreeLoading := FindCmdLineSwitch('testviewtreeloading');
     ViewTreeReset := FindCmdLineSwitch('testviewtreereset');

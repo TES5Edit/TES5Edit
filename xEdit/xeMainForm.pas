@@ -968,7 +968,7 @@ type
     procedure CheckHistoryRemove(const aList: IInterfaceList; const aMainRecord: IwbMainRecord);
   protected
     procedure UpdateColumnWidths;
-    procedure SetDefaultNodeHeight(aHeight: Integer);
+    procedure SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean = False);
 
     function ScriptProcessSingleElement(const aElement: IwbElement; var aCount: Cardinal; const abShowMessages: boolean): Variant;
     function ScriptCanProcessElement(const aElement: IwbElement): Boolean;
@@ -16870,11 +16870,13 @@ begin
     pnlCancel.BringToFront;
 end;
 
-procedure TfrmMain.SetDefaultNodeHeight(aHeight: Integer);
+procedure TfrmMain.SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean);
 
   procedure SetTreeHeights(aTree: TVirtualEditTree);
   begin
     aTree.HandleNeeded;
+    if aScaleNodes and (aHeight > 0) and (aTree.DefaultNodeHeight <> aHeight) then
+      aTree.ScaleNodeHeights(aHeight, aTree.DefaultNodeHeight);
     aTree.DefaultNodeHeight := aHeight;
     aTree.Header.Height := aHeight + 3;
   end;
@@ -18333,8 +18335,8 @@ begin
     (PaintInfo.Column.Index <= Length(ActiveRecords)) then begin
 
     var lConflictThis := ActiveRecords[Pred(PaintInfo.Column.Index)].ConflictThis;
-    if (ViewHeaderConflictAll >= caNoConflict) and TStyleManager.IsCustomStyleActive and (seFont in vstView.StyleElements) and
-      (ConflictThisToColor(lConflictThis) <> clWindowText) then
+    if not (TStyleManager.IsCustomStyleActive and (seFont in vstView.StyleElements)) or
+      ((ViewHeaderConflictAll >= caNoConflict) and (ConflictThisToColor(lConflictThis) <> clWindowText)) then
       Include(Elements, hpeText);
 
     with PaintInfo.TargetCanvas.Font do begin
@@ -18360,7 +18362,6 @@ begin
     end;
 
     PaintInfo.TargetCanvas.Brush.Color := Sender.Background;
-    Sender.Font.Color := ViewHeaderCaptionColor(lConflictThis);
   end;
 end;
 
@@ -20963,7 +20964,8 @@ procedure TfrmMain.WndProc(var Message: TMessage);
 var
   StyleName: string;
 begin
-  if Message.Msg = CM_CUSTOMSTYLECHANGED then begin
+  var lStyleChanged := Message.Msg = CM_CUSTOMSTYLECHANGED;
+  if lStyleChanged then begin
     wbDarkMode := wbIsDarkMode;
     ViewHeaderDarkKnown := False;
     StyleName := TStyleManager.ActiveStyle.Name;
@@ -20975,16 +20977,17 @@ begin
     if not ClosedDown then
       UpdateTreeLineColor;
   end;
-  if (wbParallelRefBuilds = 0) or (Length(MessageScopeMarks) > 0) then
-    inherited
-  else begin
-    var lScopes := Length(MessageScopeMarks);
-    try
+  var lScopes := Length(MessageScopeMarks);
+  var lScoped := (wbParallelRefBuilds <> 0) and (lScopes = 0);
+  try
+    if lScoped then
       MessageScopeOpen;
-      inherited;
-    finally
+    inherited;
+    if lStyleChanged and (RowHeight > 0) and not ClosedDown and not (csDestroying in ComponentState) then
+      SetDefaultNodeHeight(Trunc(RowHeight * (GetCurrentPPIScreen / PixelsPerInch)), True);
+  finally
+    if lScoped then
       MessageScopeClose(lScopes);
-    end;
   end;
 end;
 
