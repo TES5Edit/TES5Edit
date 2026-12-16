@@ -11439,10 +11439,10 @@ begin
         ]))
     ]),
 
-    wbArray(XPOD, 'Portal Data', wbStruct('References', [
-      wbFormIDCk('Origin', [REFR, NULL]),
-      wbFormIDCk('Destination', [REFR, NULL])
-    ])),
+    wbStruct(XPOD, 'Portal Data', [
+      wbFormIDCk('Origin', [REFR]).SetFormIDFilter(wbREFRPortalFilter),
+      wbFormIDCk('Destination', [REFR]).SetFormIDFilter(wbREFRPortalFilter)
+    ]),
 
     // not seen in FO4 vanilla files, but can be added in CK
     wbSizePosRot(XPTL, 'Room Portal'),

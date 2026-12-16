@@ -7090,7 +7090,10 @@ begin
       wbUnused(2)
     ]),
 
-    wbArray(XPOD, 'Portal Data', wbFormIDCk('Room', [REFR, NULL]), 2),
+    wbStruct(XPOD, 'Portal Data', [
+      wbFormIDCk('Origin', [REFR]).SetFormIDFilter(wbREFRPortalFilter),
+      wbFormIDCk('Destination', [REFR]).SetFormIDFilter(wbREFRPortalFilter)
+    ]),
     wbSizePosRot(XPTL, 'Portal Data'),
 
     wbInteger(XSED, 'SpeedTree Seed', itU8),

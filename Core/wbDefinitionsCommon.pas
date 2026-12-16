@@ -439,11 +439,12 @@ function wbWorldXWEMDontShow        (const aElement: IwbElement): Boolean;
 {>>> Float Normalizers <<<} //1
 function wbNormalizeToRange(aMin, aMax: Extended): TwbFloatNormalizer;
 
-{>>> FormID Filter Callbacks <<<} //6
+{>>> FormID Filter Callbacks <<<} //7
 function wbCELLRegionFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbNPCCrimeFactionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbPACKTemplateFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbQUSTUniqueActorFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+function wbREFRPortalFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbREFRTeleportFilter   (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 function wbVMADObjectFilter     (const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 
@@ -2640,7 +2641,7 @@ begin
     aConflictPriority := cpIgnore;
 end;
 
-{>>> FormID Filter Callbacks <<<} //6
+{>>> FormID Filter Callbacks <<<} //7
 
 function wbCELLRegionFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
 begin
@@ -2735,6 +2736,32 @@ begin
     Exit;
 
   if (lACBS.ElementNativeValues['Flags'] and $20) <> 0 then
+    Result := True;
+end;
+
+function wbREFRPortalFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := False;
+
+  if not (Assigned(aElement) and Assigned(aMainRecord)) then
+    Exit;
+
+  var lElementRec := aElement.ContainingMainRecord;
+  if not Assigned(lElementRec) then
+    Exit;
+
+  var lElementCell := lElementRec.ElementLinksTo['Cell'] as IwbMainRecord;
+  if not Assigned(lElementCell) then
+    Exit;
+
+  var lMainRecCell := aMainRecord.ElementLinksTo['Cell'] as IwbMainRecord;
+  if not Assigned(lMainRecCell) then
+    Exit;
+
+  if lElementCell.MasterOrSelf <> lMainRecCell.MasterOrSelf then
+    Exit;
+
+  if aMainRecord.BaseRecord.EditorID = 'RoomMarker' then
     Result := True;
 end;
 
