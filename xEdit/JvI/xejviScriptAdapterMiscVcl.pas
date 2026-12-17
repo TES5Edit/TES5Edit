@@ -122,20 +122,32 @@ begin
   case VarType(Args.Values[0]) of
     varByte:
       TBinaryWriter(Args.Obj).Write(Byte(Args.Values[0]));
-    System.varArray:
+    System.varArray or varByte:
       TBinaryWriter(Args.Obj).Write(TBytes(Args.Values[0]));
+    varBoolean:
+      TBinaryWriter(Args.Obj).Write(Boolean(Args.Values[0]));
+    varShortInt:
+      TBinaryWriter(Args.Obj).Write(ShortInt(Args.Values[0]));
+    varSmallInt:
+      TBinaryWriter(Args.Obj).Write(SmallInt(Args.Values[0]));
+    varWord:
+      TBinaryWriter(Args.Obj).Write(Word(Args.Values[0]));
     varInteger:
       TBinaryWriter(Args.Obj).Write(Integer(Args.Values[0]));
     varLongWord:
       TBinaryWriter(Args.Obj).Write(Cardinal(Int64(Args.Values[0])));
-    varWord, varShortInt, varSmallInt:
-      TBinaryWriter(Args.Obj).Write(ShortInt(Args.Values[0]));
+    varInt64:
+      TBinaryWriter(Args.Obj).Write(Int64(Args.Values[0]));
+    varUInt64:
+      TBinaryWriter(Args.Obj).Write(UInt64(Args.Values[0]));
     varSingle:
       TBinaryWriter(Args.Obj).Write(Single(Args.Values[0]));
-    varDouble:
+    varDouble, varDate, varCurrency:
       TBinaryWriter(Args.Obj).Write(Double(Args.Values[0]));
-    varString, varUString:
+    varString, varUString, varOleStr:
       TBinaryWriter(Args.Obj).Write(String(Args.Values[0]));
+  else
+    JvInterpreterErrorN2(ieIncompatibleTypes, -1, 'Number or String', VarTypeAsText(VarType(Args.Values[0])));
   end;
 end;
 
