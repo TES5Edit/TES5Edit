@@ -40,6 +40,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, CompareMem compares a string or an integer by its bytes (a string's characters converted to the system code page) and a pointer, object or class by the memory it points to; given integers it read them as addresses and could stop the script with an access violation.
 * In scripts, an array bound may be an integer constant expression such as cMax - 1, with cMax a constant of the script or one xEdit provides (only an integer literal, optionally with a minus sign, was accepted). A variable, a parameter or a function call as a bound stops the script with "Constant expression expected". An array whose elements take 2 GB or more stops the script with "Invalid array range", whether it is declared or grown by SetLength: the size of a large array could wrap around and the script write outside it.
 * In scripts, a number in a set literal is that member: f.Style := [0] sets the first member, [1] the second and [3] the fourth (they set none, the first, and the first two); a member below 0 or above 31 stops the script.
+* In scripts, Exit with a value, as in Exit(5), sets the function's result before leaving it: the value was ignored. An Exit with a value that a script passes over without running it, such as one in the then part of an if whose condition is False, stopped the script with "'end' expected but '(' found". In a procedure, Exit with a value stops the script with "')' expected". Exit() is a plain Exit.
 
 # What's New in xEdit 4.1.5t?
 
