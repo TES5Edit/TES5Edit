@@ -2764,6 +2764,7 @@ procedure TwbConflictTree.Resolve(aHideNoConflict: Boolean);
 begin
   if not Assigned(ctView) then
     raise Exception.Create('The conflict view of this conflict tree has been freed');
+  var lKeepAlive := wbCreateKeepAliveRoot;
   ctHideNoConflict := aHideNoConflict;
   if ctUndefinedChain then
     ResolveUndefinedChain
