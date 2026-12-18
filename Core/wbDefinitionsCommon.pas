@@ -6818,16 +6818,25 @@ begin
   if not Assigned(aElement) then
     Exit;
 
-  var lContainer: IwbContainer;
-  if not Supports(aElement, IwbContainer, lContainer) then
-    lContainer := aElement.Container;
+  var lElement: IwbElement := nil;
+  if aElement.ElementType = etUnion then begin
+    var lParent := aElement.Container;
+    if Assigned(lParent) then
+      lElement := lParent.ElementByName['Has Island Data'];
+  end;
 
-  if not Assigned(lContainer) then
-    Exit;
+  if not Assigned(lElement) then begin
+    var lContainer: IwbContainer;
+    if not Supports(aElement, IwbContainer, lContainer) then
+      lContainer := aElement.Container;
 
-  var lElement := lContainer.ElementByPath['...\Has Island Data'];
-  if not Assigned(lElement) then
-    Exit;
+    if not Assigned(lContainer) then
+      Exit;
+
+    lElement := lContainer.ElementByPath['...\Has Island Data'];
+    if not Assigned(lElement) then
+      Exit;
+  end;
 
   Result := lElement.NativeValue;
 end;
