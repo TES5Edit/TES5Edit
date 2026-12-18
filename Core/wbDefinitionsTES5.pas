@@ -7390,7 +7390,9 @@ begin
       wbUnused(SCRO, 0)
     ]).IncludeFlag(dfInternalEditOnly)
       .SetDontShow(wbNeverShow),
-    wbEmpty(NEXT, 'Marker').SetRequired,
+    wbEmpty(NEXT, 'Unused')
+      .IncludeFlag(dfInternalEditOnly)
+      .SetDontShow(wbNeverShow),
     wbRStruct('Unused', [
       wbUnused(SCHR, 0),
       wbUnused(SCDA, 0),
