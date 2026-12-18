@@ -55,6 +55,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, an OLE object's method receives the argument after an integer, and a first argument with a fraction, as they are: they arrived as garbage or ended in an access violation. It also takes a date, Null and an Int64, which stopped the script. Its result can be used as a condition, a bound or an index, and a property with an index can be written, as in d.Item['a'] := 6.
 * In scripts, a record or an array used where an object or a pointer goes, as in sl.AddObject('a', aRecord), and a constant made of a variable declared as a record or an array stop the script with a message: the first stored something that was no object, the second freed the variable's memory twice.
 * In scripts, an expression with a long chain of operators of one rank, such as 250 additions, no longer stops the script with "Expression is too complex - overflow". An expression such as 1 + 2 + * 3, with an operator where a value belongs, now stops the script with an error, as 1 + * 3 does: it took a value left over from earlier in the expression and gave 9.
+* In scripts, a value directly followed by a bracket or by not, as in 10 (3) or 5 not 3, stops the script with "Missing operator or semicolon": they gave 3 and -4.
 
 # What's New in xEdit 4.1.5t?
 
