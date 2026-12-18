@@ -243,7 +243,7 @@ type
 
   IwbElementInternal = interface(IwbElement)
     ['{556DF03C-2723-46FC-99C6-F50BB5E66F86}']
-    procedure SetContainer(const aContainer: IwbContainer);
+    procedure SetContainer(aContainer: TwbContainer);
     procedure SetSortOrder(aIndex: Integer);
     procedure SetMemoryOrder(aIndex: Integer);
     function GetMemoryOrder: Integer;
@@ -467,7 +467,7 @@ type
     procedure SetLinksTo(const aElement: IwbElement); virtual;
     function GetNoReach: Boolean;
 
-    procedure SetContainer(const aContainer: IwbContainer); virtual;
+    procedure SetContainer(aContainer: TwbContainer); virtual;
     procedure SetSortOrder(aIndex: Integer);
 
     procedure DoAfterSet(const aOldValue, aNewValue: Variant); virtual;
@@ -1230,7 +1230,7 @@ type
     function ContentIsAllZero: Boolean; override; final;
 
     procedure InvalidateStorage; override; final;
-    procedure SetContainer(const aContainer: IwbContainer); override;
+    procedure SetContainer(aContainer: TwbContainer); override;
 
     procedure SetModified(aValue: Boolean); override;
     procedure RequestStorageChange(var aBasePtr, aEndPtr: Pointer; aNewSize: Cardinal); override; final;
@@ -1562,7 +1562,7 @@ type
     function GetNativeValue: Variant; override; final;
     procedure SetNativeValue(const aValue: Variant); override; final;
     function IsElementRemovable(const aElement: IwbElement): Boolean; override; final;
-    procedure SetContainer(const aContainer: IwbContainer); override; final;
+    procedure SetContainer(aContainer: TwbContainer); override; final;
 
     function FindReferencedBy(const aMainRecord: IwbMainRecord; var Index: Integer): Boolean;
 
@@ -14463,12 +14463,9 @@ begin
   var lLength := Length(cntElements);
   SetLength(cntElements, Succ(lLength));
 
-  var lElementInternal := aElement as IwbElementInternal;
-
-  cntElements[lLength] := lElementInternal;
-
-  lElementInternal.MemoryOrder := lLength;
-  lElementInternal.SetContainer(Self);
+  cntElements[lLength] := aElement as IwbElementInternal;
+  cntElements[lLength].MemoryOrder := lLength;
+  cntElements[lLength].SetContainer(Self);
 
   NotifyChanged(eContainer);
 end;
@@ -24404,7 +24401,7 @@ begin
   end;
 end;
 
-procedure TwbMainRecord.SetContainer(const aContainer: IwbContainer);
+procedure TwbMainRecord.SetContainer(aContainer: TwbContainer);
 begin
   inherited;
   ContainerChanged;
@@ -26181,10 +26178,11 @@ var
 begin
   Result := aValueDef;
 
-  Supports(aElement, IwbElementInternal, Internal);
   CanResolve := False;
   try
     while Supports(Result, IwbResolvableDef, ResolvableDef) do begin
+      if not Assigned(Internal) then
+        Supports(aElement, IwbElementInternal, Internal);
       CanResolve := CanResolve or (Assigned(Internal) and Internal.BeginResolve);
       if (not ResolvableDef.NeedsElementToResolve) or CanResolve then
         Result := ResolvableDef.ResolveDef(aBasePtr,aEndPtr, aElement)
@@ -32055,18 +32053,18 @@ begin
   Exclude(eStates, esTagged);
 end;
 
-procedure TwbElement.SetContainer(const aContainer: IwbContainer);
+procedure TwbElement.SetContainer(aContainer: TwbContainer);
 begin
   if Assigned(aContainer) then begin
     Assert(not Assigned(eContainer));
-    if esNotReachable in aContainer.ElementStates then
+    if esNotReachable in aContainer.GetElementStates then
       Include(eStates, esNotReachable);
   end else
     Assert(Assigned(eContainer));
 
   if Assigned(aContainer) then begin
     eContextObj := nil;
-    eContainer := Pointer(aContainer as IwbContainerInternal);
+    eContainer := Pointer(IwbContainerInternal(aContainer));
   end else begin
     if eExternalRefs > 0 then
       eContextObj := ContextObj;
@@ -32077,7 +32075,7 @@ begin
     eContainerRef := nil
   else
     if eExternalRefs > 0 then
-      eContainerRef := aContainer as IwbContainerElementRef;
+      eContainerRef := IwbContainerElementRef(aContainer);
 end;
 
 procedure TwbElement.SetDataSize(aSize: Integer);
@@ -37643,12 +37641,10 @@ begin
   aEndPtr := dcDataEndPtr;
 end;
 
-procedure TwbDataContainer.SetContainer(const aContainer: IwbContainer);
-var
-  DataContainer: IwbDataContainer;
+procedure TwbDataContainer.SetContainer(aContainer: TwbContainer);
 begin
   if not (dcfDontCompare in dcFlags) then
-    if Supports(aContainer, IwbDataContainer, DataContainer) and DataContainer.DontCompare then
+    if (aContainer is TwbDataContainer) and TwbDataContainer(aContainer).GetDontCompare then
       Include(dcFlags, dcfDontCompare);
   inherited;
 end;
