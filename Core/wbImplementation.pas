@@ -238,6 +238,9 @@ begin
 end;
 
 type
+  TwbElement = class;
+  TwbContainer = class;
+
   IwbElementInternal = interface(IwbElement)
     ['{556DF03C-2723-46FC-99C6-F50BB5E66F86}']
     procedure SetContainer(const aContainer: IwbContainer);
@@ -260,6 +263,7 @@ type
 
     function BeginResolve: Boolean;
     procedure EndResolve;
+    function ElementObj: TwbElement;
 
     property Modified: Boolean
       read GetModified
@@ -332,6 +336,7 @@ type
 
     function BeginResolve: Boolean;
     procedure EndResolve;
+    function ElementObj: TwbElement;
 
     procedure NotifyChanged(aContainer: Pointer); virtual;
     procedure NotifyChangedInternal(aContainer: Pointer); virtual;
@@ -560,6 +565,7 @@ type
     procedure UpdateNameSuffixes;
 
     function ResolveElementName(aName: string; out aRemainingName: string; aCanCreate: Boolean = False): IwbElement;
+    function ContainerObj: TwbContainer;
   end;
 
   TwbContainer = class(TwbElement, IwbContainerElementRef, IwbContainer, IwbContainerInternal)
@@ -689,6 +695,8 @@ type
 
     function IndexOf(const aElement: IwbElement): Integer;
 
+    function ContainerObj: TwbContainer;
+    function ElementAt(aIndex: Integer): IwbElement;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); virtual;
     procedure NotifyChanged(aContainer: Pointer); override; final;
@@ -2801,7 +2809,7 @@ begin
   if not IsElementEditable(nil) then
     raise Exception.Create('File "' + GetFileName + '" is not editable');
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if not Supports(aElement, IwbGroupRecord, GroupRecord) then
     raise Exception.Create('Only group records can be added to files');
   if GroupRecord.GroupType <> 0 then
@@ -10506,7 +10514,7 @@ end;
 
 function TwbFile.GetElementBySignature(const aSignature: TwbSignature): IwbElement;
 begin
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
   Result := inherited;
   if not Assigned(Result) then
   for var i := Low(cntElements) to High(cntElements) do begin
@@ -10607,7 +10615,7 @@ end;
 
 function TwbFile.GetFileFileID(aNewMasters : Boolean): TwbFileID;
 begin
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if flComplexFileFileID then case GetModuleType of
     mtLight:
@@ -11052,7 +11060,7 @@ begin
   if not flContextObj.GameDefObj.IsMediumSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11067,7 +11075,7 @@ begin
   if not flContextObj.GameDefObj.IsMediumSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11082,7 +11090,7 @@ begin
   if not flContextObj.GameDefObj.IsBlueprintSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11097,7 +11105,7 @@ begin
   if not flContextObj.GameDefObj.IsBlueprintSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11125,7 +11133,7 @@ begin
   if not flContextObj.GameDefObj.IsLightSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11140,7 +11148,7 @@ begin
   if not flContextObj.GameDefObj.IsLightSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11158,7 +11166,7 @@ begin
   if not flContextObj.GameDefObj.IsUpdateSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11173,7 +11181,7 @@ begin
   if not flContextObj.GameDefObj.IsUpdateSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
     raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
@@ -11575,7 +11583,7 @@ end;
 
 function TwbFile.GetRecordBySignature(const aSignature: TwbSignature): IwbRecord;
 begin
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
   Result := inherited;
   if not Assigned(Result) then
   for var i := Low(cntElements) to High(cntElements) do begin
@@ -11897,7 +11905,7 @@ begin
 
   Assert(not (fsMastersUpdating in flStates));
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if Length(cntElements) < 1 then
@@ -12016,7 +12024,7 @@ begin
   Assert(not (fsMastersUpdating in flStates));
 
   var lGameDef := flContextObj.GameDefObj;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if Length(cntElements) < 1 then
@@ -13092,7 +13100,7 @@ var
 begin
   BookCount := 0;
   var lGameDef := flContextObj.GameDefObj;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   flProgress('Start processing');
 
   Include(flStates, fsScanning);
@@ -14000,7 +14008,7 @@ procedure TwbFile.WriteToStreamInternal(aStream: TStream; aResetModified: TwbRes
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   PrepareSave;
   var lUnsaved := esUnsaved in eStates;
   try
@@ -14485,7 +14493,7 @@ var
   ElementPtrs         : PwbPointerArray;
   i                   : Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -14671,7 +14679,7 @@ begin
       Exit;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if Assigned(eContainer) then
     if not IwbContainer(eContainer).IsElementEditable(Self) then
@@ -14808,7 +14816,7 @@ begin
   if Assigned(lValueDef) and (dfExcludeFromBuildRef in lValueDef.DefFlags) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Include(cntStates, csRefsBuild);
   for i := Low(cntElements) to High(cntElements) do
@@ -14848,7 +14856,7 @@ begin
     if not IwbContainer(eContainer).IsElementEditable(Self) then
       Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := inherited CanAssignInternal(aIndex, aElement, aCheckDontShow);
 
@@ -14991,7 +14999,7 @@ var
   SelfRef  : IwbContainerElementRef;
   Elements : TDynElementInternals;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := False;
   BeginUpdate;
@@ -15018,7 +15026,7 @@ begin
   if dfIsReflection in lDef.DefFlags then
     Exit(True);
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   for var lElementIdx := 0 to Pred(GetElementCount) do begin
     Result := cntElements[lElementIdx].ContainsReflection;
@@ -15037,7 +15045,7 @@ begin
   if not Assigned(lDef) or not (dfCanContainUnmappedFormID in lDef.DefFlags) then
     Exit;
 
-  var SelfRef := Self as IwbContainerElementRef;
+  var SelfRef := IwbContainerElementRef(Self);
 
   for var lElementIdx := 0 to Pred(GetElementCount) do begin
     Result := cntElements[lElementIdx].ContainsUnmappedFormID;
@@ -15051,7 +15059,7 @@ var
   SelfRef : IwbContainerElementRef;
   i       : Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := True;
@@ -15125,7 +15133,7 @@ begin
           KAC := wbKeepAliveContext;
           if Assigned(KAC) then begin
             cntKeepAliveNext := KAC.kacHead;
-            KAC.kacHead := Self as IwbContainerElementRef;
+            KAC.kacHead := IwbContainerElementRef(Self);
           end;
         end;
   finally
@@ -15320,7 +15328,7 @@ var
   SelfRef : IwbContainerElementRef;
 begin
   inherited;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   for i := Low(cntElements) to High(cntElements) do
     if cntElements[i].CanContainFormIDs then
@@ -15347,7 +15355,7 @@ function TwbContainer.GetAnyElement: IwbElement;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
   if Length(cntElements) > 0 then
@@ -15405,7 +15413,7 @@ var
   SelfRef       : IwbContainerElementRef;
   DataContainer : IwbDataContainer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := 0;
   DoInit(False);
 
@@ -15428,7 +15436,7 @@ function TwbContainer.GetElement(aIndex: Integer): IwbElement;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
   if not Assigned(cntElements) or (aIndex < 0) or (aIndex >= Length(cntElements)) then begin // Using the wrong contained array at the time
@@ -15439,7 +15447,7 @@ begin
   end else begin
     if Length(cntElementsMap) = Length(cntElements) then
       aIndex := cntElementsMap[aIndex];
-    Result := IInterface(cntElements[aIndex]) as IwbElement;
+    Result := ElementAt(aIndex);
   end;
 end;
 
@@ -15448,18 +15456,18 @@ var
   i: integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := nil;
   try
     for i := Low(cntElements) to High(cntElements) do
       if SameText(cntElements[i].Name, aName) then begin
-        Result := IInterface(cntElements[i]) as IwbElement;
+        Result := ElementAt(i);
         Exit;
       end;
     for i := Low(cntElements) to High(cntElements) do
       if SameText(cntElements[i].DisplayName[True], aName) then begin
-        Result := IInterface(cntElements[i]) as IwbElement;
+        Result := ElementAt(i);
         Exit;
       end;
   except
@@ -15477,7 +15485,7 @@ var
 begin
   Result := nil;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aPath, Path);
@@ -15495,13 +15503,13 @@ var
   i: integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   Dec(aSortOrder, GetAdditionalElementCount);
   Result := nil;
   for i := Low(cntElements) to High(cntElements) do
     if cntElements[i].MemoryOrder = aSortOrder then begin
-      Result := IInterface(cntElements[i]) as IwbElement;
+      Result := ElementAt(i);
       Exit;
     end;
 end;
@@ -15512,7 +15520,7 @@ var
   HasSignature: IwbHasSignature;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   Result := nil;
 
@@ -15529,18 +15537,18 @@ var
   i: integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   Dec(aSortOrder, GetAdditionalElementCount);
 
   Result := nil;
   if (csSortedBySortOrder in cntStates) and (Length(cntElements) > 8)  then begin
     if FindBySortOrder(aSortOrder, i) then
-      Result := IInterface(cntElements[i]) as IwbElement;
+      Result := ElementAt(i);
   end else
     for i := Low(cntElements) to High(cntElements) do
       if cntElements[i].SortOrder = aSortOrder then begin
-        Result := IInterface(cntElements[i]) as IwbElement;
+        Result := ElementAt(i);
         Exit;
       end;
 end;
@@ -15549,7 +15557,7 @@ function TwbContainer.GetElementCount: Integer;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 //  if not (csInit in cntStates) then
     DoInit(False);
   Result := Length(cntElements);
@@ -15564,7 +15572,7 @@ var
 begin
   Result := '';
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15589,7 +15597,7 @@ var
 begin
   Result := False;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15611,7 +15619,7 @@ var
 begin
   Result := nil;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15633,7 +15641,7 @@ var
 begin
   VarClear(Result);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15659,7 +15667,7 @@ var
 begin
   Result := '';
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15681,7 +15689,7 @@ var
 begin
   Result := '';
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15703,7 +15711,7 @@ var
 begin
   Result := '';
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name);
@@ -15769,7 +15777,7 @@ var
   lRecord: IwbRecord;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := nil;
   for i := Low(cntElements) to High(cntElements) do
@@ -15785,7 +15793,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := 0;
   DoInit(False);
   for i := Low(cntElements) to High(cntElements) do
@@ -15797,7 +15805,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   Result := '';
   for i := Low(cntElements) to High(cntElements) do begin
@@ -15812,7 +15820,7 @@ var
   SelfRef : IwbContainerElementRef;
   i       : Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := inherited HasErrors;
@@ -15830,10 +15838,10 @@ function TwbContainer.LastElement: IwbElement;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   if Length(cntElements) > 0 then
-    Result := IInterface(cntElements[High(cntElements)]) as IwbElement
+    Result := ElementAt(High(cntElements))
   else
     Result := nil;
 end;
@@ -15845,7 +15853,7 @@ begin
   Result := 0;
   if not (GetElementType in [etFile, etGroupRecord]) then
     Exit;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   var lElements := Copy(cntElements);
   for var i := Low(lElements) to High(lElements) do begin
@@ -15864,7 +15872,7 @@ begin
 
   wbTick;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   BeginUpdate;
   try
@@ -15881,7 +15889,7 @@ var
   i       : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   BeginUpdate;
   try
     wbTick;
@@ -15904,7 +15912,7 @@ var
   ElementPtrs         : PwbPointerArray;
   i                   : Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -15956,7 +15964,7 @@ var
 begin
   if not Assigned(aElement) or (Length(cntElements) < 1) then
     Exit;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   i := High(cntElements);
   while (i >= 0) and not cntElements[i].Equals(aElement) do
@@ -16053,7 +16061,7 @@ begin
     if not (esModified in eStates) then
       Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   //DoInit(True);
   for i := High(cntElements) downto Low(cntElements) do
     cntElements[i].PrepareSave;
@@ -16084,7 +16092,7 @@ var
 begin
   Result := aElement;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not Assigned(aElement) then
     Exit;
@@ -16228,7 +16236,7 @@ begin
   if GetDontShow then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := inherited Reached;
@@ -16240,13 +16248,27 @@ begin
       cntElements[i].Reached;
 end;
 
+function TwbContainer.ContainerObj: TwbContainer;
+begin
+  Result := Self;
+end;
+
+function TwbContainer.ElementAt(aIndex: Integer): IwbElement;
+begin
+  var lElement := Pointer(cntElements[aIndex]);
+  if Assigned(lElement) then
+    Result := IwbElementInternal(lElement).ElementObj
+  else
+    Result := nil;
+end;
+
 function TwbContainer.ReleaseElements: TDynElementInternals;
 var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
   if not (esDestroying in eStates) then
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
 
   Result := cntElements;
   cntElements := nil;
@@ -16276,7 +16298,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := aElement;
   if not Assigned(aElement) then
     Exit;
@@ -16304,7 +16326,7 @@ var
   Name      : string;
   Container : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := ResolveElementName(aName, Name);
@@ -16324,7 +16346,7 @@ var
   i       : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := GetReferencesInjected;
@@ -16359,7 +16381,7 @@ begin
   if Assigned(ValueDef) and (dfDontAssign in ValueDef.DefFlags) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   inherited;
   if Recursive or (Initial and not Supports(Self, IwbGroupRecord)) then
@@ -16372,7 +16394,7 @@ function TwbContainer.RemoveElement(aPos: Integer; aMarkModified: Boolean = Fals
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := nil;
@@ -16387,7 +16409,7 @@ begin
     InvalidateStorage;
   end;
 
-  Result := IInterface(cntElements[aPos]) as IwbElement;
+  Result := ElementAt(aPos);
   cntElements[aPos].SetContainer(nil);
   cntElements[aPos] := nil;
 
@@ -16418,7 +16440,7 @@ var
   SelfRef : IwbContainerElementRef;
 begin
   Result := True;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   //DoInit; elements that don't exist yet don't have anything to reset...
   for i := Low(cntElements) to High(cntElements) do
     Result := cntElements[i].ResetLeafFirst and Result;
@@ -16429,7 +16451,7 @@ var
   i       : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 //  DoInit; elements that don't exist yet don't have anything to reset...
   inherited;
   for i := Low(cntElements) to High(cntElements) do
@@ -16451,7 +16473,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   // NOT Init... we only need to reset elements that already exist
 
@@ -16477,7 +16499,7 @@ var
   i       : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 //  DoInit; elements that don't exist yet don't have anything to reset...
   inherited;
   for i := Low(cntElements) to High(cntElements) do
@@ -16572,7 +16594,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   SetModified(True);
   InvalidateStorage;
   SetLength(Temp, Length(cntElements));
@@ -16621,7 +16643,7 @@ var
   Name      : string;
   Container : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name, True);
@@ -16644,7 +16666,7 @@ var
   Name      : string;
   Container : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Element := ResolveElementName(aName, Name, True);
@@ -16742,7 +16764,7 @@ var
   i         : Integer;
   SelfRef   : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   inherited;
@@ -16848,7 +16870,7 @@ var
   i: Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
   inherited;
@@ -17147,7 +17169,7 @@ begin
 
   if Assigned(mrDef) then begin
 
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(True);
 
     for i := 0 to Pred(mrDef.MemberCount) do
@@ -17192,7 +17214,7 @@ begin
 
   if Assigned(mrDef) then begin
 
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(True);
 
     Assert(Assigned(aElement.Def));
@@ -17365,7 +17387,7 @@ begin
 
     wbBeginKeepAlive;
     try
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       DoInit(True);
 
       if aIndex = wbAssignThis then begin
@@ -17925,7 +17947,7 @@ begin
   if mrsBuildingRef in mrStates then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   FullFilesCount := -1;
   MediumFilesCount := -1;
@@ -18387,7 +18409,7 @@ var
   KAR: IwbKeepAliveRoot;
 begin
   KAR := wbCreateKeepAliveRoot;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not GetIsEditable then
     Exit(False);
@@ -18551,7 +18573,7 @@ begin
         GridCell     : TwbGridCell;
       begin
         Assert(Assigned(mrDef));
-        SelfRef := Self as IwbContainerElementRef;
+        SelfRef := IwbContainerElementRef(Self);
         DoInit(True);
         SetModified(True);
         InvalidateStorage;
@@ -18938,7 +18960,7 @@ var
   lContainer : IwbContainer;
   lTarget    : IwbElement;
 begin
-  lSelfRef := Self as IwbContainerElementRef;
+  lSelfRef := IwbContainerElementRef(Self);
 
   if Assigned(aSource) and (aSource.ElementType = etMainRecord) then begin
     if aSource.Equals(Self) then
@@ -19610,7 +19632,7 @@ begin
   lMasterZeroIsGameMaster := False;
 
   KAR := wbCreateKeepAliveRoot;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   var lFormID := GetFixedFormID;
@@ -19736,7 +19758,7 @@ begin
 
   if not (mrsBaseRecordChecked in mrStates) then begin
     if Assigned(mrDef) and mrDef.ContainsKnownSubRecord[ksrBaseRecord] then begin
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       if not ((mrsQuickInitDone in mrStates) or (csInitOnce in cntStates)) then begin
         if csInit in cntStates then
           Exit;
@@ -19880,7 +19902,7 @@ function TwbMainRecord.GetCheck: string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := CheckContents;
   if Assigned(mrDef) and not recSkipped and GameDefObj.IsMorrowind then begin
     var lOwn := CheckOwnKey;
@@ -19962,7 +19984,7 @@ var
   FormID : TwbFormID;
   FixedFormID : TwbFormID;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Assigned(mrDef) then
@@ -20333,7 +20355,7 @@ begin
   if mrsEditorIDFromCache in mrStates then
     Exit(mrEditorID);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not ((mrsQuickInitDone in mrStates) or (csInitOnce in cntStates)) then
     if GetCanHaveEditorID then begin
@@ -20472,7 +20494,7 @@ begin
   if mrsFullNameFromCache in mrStates then
     Exit(mrFullName);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not ((mrsQuickInitDone in mrStates) or (csInitOnce in cntStates)) then
     if GetCanHaveFullName then begin
@@ -20601,7 +20623,7 @@ begin
   aGrid := Default(TwbGridCell);
   if not Assigned(mrDef) then
     Exit(False);
-  lSelfRef := Self as IwbContainerElementRef;
+  lSelfRef := IwbContainerElementRef(Self);
   if mrDef.ContainsKnownSubRecord[ksrGridCell] and
      Supports(GetRecordBySignature(mrDef.KnownSubRecordSignatures[ksrGridCell]), IwbSubRecord, lSub) then
     aHasGrid := mrDef.GetGridCell(lSub, aGrid);
@@ -20999,7 +21021,7 @@ begin
   if not Assigned(mrDef) or not mrDef.ContainsKnownSubRecord[ksrGridCell] then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not (mrsGridCellChecked in mrStates) then
     if not ((mrsQuickInitDone in mrStates) or (csInitOnce in cntStates)) then begin
@@ -21045,7 +21067,7 @@ begin
     if GetSignature = 'TREE' then begin
       Include(mrStates, mrsHasMesh);
     end else begin
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       if Supports(GetElementByName('Model'), IwbContainerElementRef, ModelCnt) then
         if Supports(ModelCnt.RecordBySignature['MODL'], IwbContainerElementRef, MODL) then begin
           s := Trim(StringReplace(MODL.EditValue, '/', '\', [rfReplaceAll]));
@@ -21124,7 +21146,7 @@ begin
     then
       Exit;
 
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
 
     // markers can't be precombined
     if Int64(SelfRef.ElementNativeValues[mrDef.KnownSubRecordSignatures[ksrBaseRecord]]) < $800 then
@@ -21184,7 +21206,7 @@ begin
       Result := 'Precombined\' + IntToHex(Self.mrPrecombinedCellID, 8) + '\' + IntToHex(Self.mrPrecombinedCellID, 8) + 'nif';
     end else begin
       MasterFolder := '';
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       if Supports(SelfRef.Container, IwbGroupRecord, Group) then
         if Supports(Group.ChildrenOf, IwbMainRecord, Cell) then begin
           Cell := Cell.MasterOrSelf;
@@ -21210,7 +21232,7 @@ begin
   if not (mrsHasVWDMeshChecked in mrStates) and (lContext.ContainerHandler <> nil) then begin
     Include(mrStates, mrsHasVWDMeshChecked);
     if GetSignature = 'TREE' then begin
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       if Supports(GetElementByName('Model'), IwbContainerElementRef, ModelCnt) then
         if Supports(ModelCnt.RecordBySignature['MODL'], IwbContainerElementRef, MODL) then begin
           s := Trim(StringReplace(MODL.EditValue, '/', '\', [rfReplaceAll]));
@@ -21221,7 +21243,7 @@ begin
           end;
         end;
     end else begin
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       if Supports(GetElementByName('Model'), IwbContainerElementRef, ModelCnt) then
         if Supports(ModelCnt.RecordBySignature['MODL'], IwbContainerElementRef, MODL) then begin
           s := Trim(StringReplace(MODL.EditValue, '/', '\', [rfReplaceAll]));
@@ -22504,7 +22526,7 @@ begin
 
   if (Signature = 'CELL') then begin
     Result := True;
-    SelfPtr := Self as IwbContainerElementRef;
+    SelfPtr := IwbContainerElementRef(Self);
     DATA := GetRecordBySignature('DATA');
     if Assigned(DATA) then begin
       s := DATA.EditValue;
@@ -22737,7 +22759,7 @@ var
   SelfPtr      : IwbContainerElementRef;
   RecordHeader : IwbElement;
 begin
-  SelfPtr := Self as IwbContainerElementRef;
+  SelfPtr := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -22941,7 +22963,7 @@ begin
     wbProgressCallback('[' + GetName + '] Fixups not applied: the record is in use');
     Exit;
   end;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if SavedChange(SelfRef) then begin
     if not ContextObj.Settings.AllowInternalEdit then begin
       wbProgressCallback('[' + GetName + '] Fixups not applied: the record has changed in this session');
@@ -22975,7 +22997,7 @@ begin
   if not (GetElementType in aElementTypes) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   inherited;
   Group := GetChildGroup;
@@ -23011,7 +23033,7 @@ var
         mrBaseRecordID := TwbFormID.Null;
         Exclude(mrStates, mrsBaseRecordChecked);
 
-        SelfRef := Self as IwbContainerElementRef;
+        SelfRef := IwbContainerElementRef(Self);
         DoInit(False);
 
         RefsOutOfDate := cntRefsBuildAt < eGeneration;
@@ -23797,7 +23819,7 @@ begin
     _Collector := @Collector;
 
   try
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(False);
 
     Signature := GetSignature;
@@ -23971,7 +23993,7 @@ end;
 
 function TwbMainRecord.RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement;
 begin
-  var lSelfRef := Self as IwbContainerElementRef;
+  var lSelfRef := IwbContainerElementRef(Self);
   if not wbIsInternalEdit then
     DoInit(False);
   if not wbIsInternalEdit and (aPos >= Low(cntElements)) and (aPos <= High(cntElements)) and IsDeletionElement(cntElements[aPos]) then
@@ -24054,7 +24076,7 @@ var
   SelfRef   : IwbContainerElementRef;
   Element   : IwbElement;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Result := False;
@@ -24343,7 +24365,7 @@ var
   SelfRef : IwbContainerElementRef;
 begin
   if (not ContextObj.Settings.DelayLoadRecords) or ((gcReferencesEmbeddedInCell in GameDefObj.Capabilities) and ((GetSignature = 'CELL') or (GetSignature = 'REFR')) ) then begin
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(True);
   end;
 end;
@@ -24411,7 +24433,7 @@ begin
   if aValue = GetEditorID then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   Rec := GetRecordBySignature(mrDef.KnownSubRecordSignatures[ksrEditorID]);
@@ -25861,7 +25883,7 @@ var
     end;
 
     if (esModified in eStates) or ContextObj.Settings.TestWrite then begin
-      SelfRef := Self as IwbContainerElementRef;
+      SelfRef := IwbContainerElementRef(Self);
       DoInit(True);
 
       mrs := Default(TwbMainRecordStruct);
@@ -26257,7 +26279,7 @@ begin
       raise Exception.Create(GetName + ' can not be modified.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -26405,7 +26427,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   var lVtexRecord := GetContainingMainRecord;
@@ -26640,7 +26662,7 @@ begin
   if Assigned(lValueDef) and (dfExcludeFromBuildRef in lValueDef.DefFlags) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if Assigned(srDef) then begin
     DoInit(False);
@@ -26812,7 +26834,7 @@ var
   OldValue    : Variant;
   NewValue    : Variant;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := False;
   if not Assigned(srDef) then
     Exit;
@@ -26924,7 +26946,7 @@ var
   SelfRef     : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not Assigned(srDef) then
     Exit;
@@ -27043,7 +27065,7 @@ begin
   if ContextObj.Settings.CompareRawData then
     Exit(False);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if GetSorted then
     Exit(False);
@@ -27090,7 +27112,7 @@ function TwbSubRecord.CheckIn(const aRun: TwbCheckRun): string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
 
@@ -27127,7 +27149,7 @@ function TwbSubRecord.GetDataSize: Integer;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -27149,7 +27171,7 @@ var
   SelfRef  : IwbContainerElementRef;
   ValueDef : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := inherited GetName;
 
@@ -27186,7 +27208,7 @@ function TwbSubRecord.GetEditValue: string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
 
@@ -27209,7 +27231,7 @@ function TwbSubRecord.GetIsEditable: Boolean;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := wbIsInternalEdit;
   if Result then
@@ -27237,7 +27259,7 @@ var
 begin
   Result := False;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if not Supports(srValueDef, IwbHasSortKeyDef, HasSortKey) then
@@ -27251,7 +27273,7 @@ var
   SelfRef: IwbContainerElementRef;
 begin
   Result := nil;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   if not Assigned(srValueDef) then
     Exit;
@@ -27274,7 +27296,7 @@ function TwbSubRecord.GetNativeValue: Variant;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
 
@@ -27296,7 +27318,7 @@ begin
   if ContextObj.Settings.CompareRawData then
     Exit(False);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not Assigned(srValueDef) then
     DoInit(True);
@@ -27309,7 +27331,7 @@ function TwbSubRecord.GetSortKeyInternal(aExtended: Boolean): string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := GetSignature;
 
@@ -27345,7 +27367,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Assigned(srDef) then
@@ -27379,7 +27401,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Assigned(srDef) then
@@ -27400,7 +27422,7 @@ var
   SelfRef : IwbContainerElementRef;
 begin
   if not Assigned(srValueDef) or ((srsIsUnion in srStates) and not (csInit in cntStates)) then begin
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(False);
   end;
   Result := srValueDef;
@@ -27524,7 +27546,7 @@ var
 begin
   Result := False;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if not Assigned(srDef) then
     Exit;
@@ -27566,7 +27588,7 @@ begin
   if lValueDef.DefType <> dtArray then
     Exit(False);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if not (srsIsArray in srStates) then
@@ -27657,7 +27679,7 @@ var
   i       : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   Result := False;
@@ -27739,7 +27761,7 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if not Assigned(srDef) then
     if aValue <> '' then
       raise Exception.Create(GetName + ' can not be edited')
@@ -27779,7 +27801,7 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if not Assigned(srDef) then
     if Assigned(aValue) then
       raise Exception.Create(GetName + ' can not be edited')
@@ -27828,7 +27850,7 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if not Assigned(srDef) then
     raise Exception.Create(GetName + ' can not be edited');
 
@@ -27860,7 +27882,7 @@ var
   DefaultEditValues: TArray<string>;
   i: Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   var lOldData := GetDataBytes;
   TakePositionBaseline(False);
 
@@ -27957,7 +27979,7 @@ var
 
 begin
   if not (dcfDontSave in dcFlags) then begin
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(False);
     var lSize32Bit := gcSubrecordSize32Bit in GameDefObj.Capabilities;
     if (esModified in eStates) or (dcfBasePtrInvalid in dcFlags) or ContextObj.Settings.TestWrite or (srStruct.srsDataSize[lSize32Bit] = 0) then begin
@@ -28040,7 +28062,7 @@ var
 
   SelfRef   : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := nil;
   if Length(aName) < 4 then
@@ -28539,7 +28561,7 @@ var
 
 begin
   Result := nil;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   _File := GetFile;
   if not Assigned(_File) then begin
     wbTick;
@@ -29608,7 +29630,7 @@ var
   p       : PwbGroupRecordStruct;
   SelfPtr : IwbContainerElementRef;
 begin
-  SelfPtr := Self as IwbContainerElementRef;
+  SelfPtr := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -29632,7 +29654,7 @@ var
   Changed     : Boolean;
   IsInternal  : Boolean;
 begin
-  SelfPtr := Self as IwbContainerElementRef;
+  SelfPtr := IwbContainerElementRef(Self);
 
   BeginUpdate;
   try
@@ -29719,7 +29741,7 @@ begin
   if esReachable in eStates then
     Exit(False);
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if GetGroupType in [0, 2, 3] then begin
@@ -29740,7 +29762,7 @@ var
   SelfRef    : IwbContainerElementRef;
   MainRecord : IwbMainRecord;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   for i := High(cntElements) downto Low(cntElements) do
     cntElements[i].Remove;
   MainRecord := GetChildrenOf;
@@ -29781,7 +29803,7 @@ end;
 
 procedure TwbGroupRecord.SetGroupLabel(aLabel: Cardinal);
 begin
-  var SelfPtr := Self as IwbContainerElementRef;
+  var SelfPtr := IwbContainerElementRef(Self);
 
   case grStruct.grsGroupType of
     1: ;//Result := Result + ' World Children of ';
@@ -31250,6 +31272,11 @@ begin
     Result := nil;
 end;
 
+function TwbElement.ElementObj: TwbElement;
+begin
+  Result := Self;
+end;
+
 function TwbElement.ContextObj: TwbGameContext;
 begin
   if Assigned(eContainer) then
@@ -31912,7 +31939,7 @@ var
 begin
   if Assigned(eContainer) then begin
     SelfRef := Self as IwbElement;
-    lContainer := IwbContainer(eContainer) as IwbContainerElementRef;
+    lContainer := IwbContainerInternal(eContainer).ContainerObj;
 
     lContainer.BeginUpdate;
     try
@@ -32322,7 +32349,10 @@ end;
 
 procedure TwbElement.PinContainer;
 begin
-  var lNew := IInterface(eContainer) as IwbContainerElementRef;
+  var lContainer := eContainer;
+  var lNew: IwbContainerElementRef;
+  if Assigned(lContainer) then
+    lNew := IwbContainerInternal(lContainer).ContainerObj;
   var lOld := AtomicExchange(PPointer(@eContainerRef)^, Pointer(lNew));
   Pointer(lNew) := nil;
   if Assigned(lOld) then
@@ -32416,7 +32446,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   Result := nil;
@@ -32537,7 +32567,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   var lMultipleElements: IwbMultipleElements;
@@ -32990,7 +33020,7 @@ function TwbSubRecordArray.GetCheck: string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
 
@@ -33034,7 +33064,7 @@ var
 
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if GetElementCount > 0 then begin
@@ -33071,7 +33101,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Assigned(arcDef) then
@@ -33104,7 +33134,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Assigned(arcDef) then
@@ -33239,7 +33269,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   Assert(aElement.SortOrder >= 0);
@@ -33789,7 +33819,7 @@ function TwbSubRecordStruct.GetCheck: string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
 
@@ -33817,7 +33847,7 @@ var
 begin
   Result := False;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if not Supports(srcDef, IwbHasSortKeyDef, HasSortKey) then
@@ -33842,7 +33872,7 @@ var
 
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := NONE;
   for i := 0 to Pred(GetElementCount) do
@@ -33860,7 +33890,7 @@ var
   i          : Integer;
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
   if Supports(srcDef, IwbHasSortKeyDef, HasSortKey) then begin
     DoInit(True);
@@ -33892,7 +33922,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   Result := '';
   if not Supports(srcDef, IwbRecordMemberDef, RMD) then
@@ -33925,7 +33955,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   Result := '';
 
   if not Supports(srcDef, IwbRecordMemberDef, RMD) then
@@ -33952,7 +33982,7 @@ begin
   if SameText(GetName, 'Result Script') then begin
     Result := False;
 
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
     DoInit(False);
 
     if Supports(GetElementByName('References'), IwbContainerElementRef, Container) then
@@ -34011,7 +34041,7 @@ begin
   if not Supports(SourceContainer.Def, IwbRecordDef, SourceRecordDef) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if not Supports(GetDef, IwbRecordDef, SelfRecordDef) then
@@ -34251,7 +34281,7 @@ begin
       raise Exception.Create(GetName + ' can not be modified.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(True);
 
@@ -34314,7 +34344,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False); //function will only either replace all elements or add new elements, sort order is irrelevant
 
   ArrayDef := vbValueDef as IwbArrayDef;
@@ -34707,7 +34737,7 @@ var
   DefaultEditValues : TArray<string>;
   i                 : Integer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   inherited;
 
@@ -34960,7 +34990,7 @@ var
   OldValue    : Variant;
   NewValue    : Variant;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -35040,7 +35070,7 @@ var
   SelfRef     : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   BeginUpdate;
   try
@@ -35065,7 +35095,7 @@ var
   SelfRef    : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -35122,7 +35152,7 @@ var
   OldValue    : Variant;
   NewValue    : Variant;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -35298,7 +35328,7 @@ var
   OldValue : Variant;
   NewValue : Variant;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   BeginUpdate;
   try
@@ -35329,7 +35359,7 @@ var
   SelfRef    : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -37135,7 +37165,7 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
 
@@ -37237,7 +37267,7 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if not lStringDef.TryGetStringID(GetDataBasePtr, dcDataEndPtr, Self, lID) then
@@ -37442,7 +37472,7 @@ var
 begin
   aFlags := 0;
   aFlagsDef := nil;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   var lBasePtr := GetDataBasePtr;
   Result := Supports(Resolve(GetValueDef, lBasePtr, GetDataEndPtr, Self), IwbIntegerDef, IntegerDef) and
@@ -37463,7 +37493,7 @@ var
   MainRecord : IwbMainRecord;
 begin
   aCanChange := False;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   if not (Supports(Resolve(GetValueDef, GetDataBasePtr, GetDataEndPtr, Self), IwbIntegerDef, IntegerDef) and
           Supports(IntegerDef.Formater[Self], IwbFlagsDef, FlagsDef)) then
@@ -37510,7 +37540,7 @@ begin
   if not (GetElementType in aElementTypes) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self) then begin
@@ -37661,7 +37691,7 @@ var
   ValueDef           : IwbValueDef;
   OldValue, NewValue : Variant;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   ValueDef := GetValueDef;
@@ -37721,7 +37751,7 @@ begin
 
   Include(dcFlags, dcfUpdatingStorage);
   try
-    SelfRef := Self as IwbContainerElementRef;
+    SelfRef := IwbContainerElementRef(Self);
 
     for i := Low(cntElements) to High(cntElements) do
       if Supports(cntElements[i], IwbDataContainerInternal, DataContainerInternal) then
@@ -37829,7 +37859,7 @@ begin
   if Assigned(lValueDef) and (dfExcludeFromBuildRef in lValueDef.DefFlags) then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   inherited;
   vbValueDef.BuildRef(GetDataBasePtr, dcDataEndPtr, Self);
@@ -37917,7 +37947,7 @@ function TwbValueBase.CheckIn(const aRun: TwbCheckRun): string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := vbValueDef.CheckIn(GetDataBasePtr, dcDataEndPtr, Self, aRun);
 end;
@@ -37982,7 +38012,7 @@ function TwbValueBase.GetEditValue: string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := vbValueDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self]
 end;
@@ -37995,7 +38025,7 @@ begin
   if Result then
     Exit;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
 
   if Assigned(eContainer) and not IwbContainer(eContainer).IsElementEditable(SelfRef) then
     Exit;
@@ -38011,7 +38041,7 @@ var
 begin
   Result := False;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
   if not Supports(vbValueDef, IwbHasSortKeyDef, HasSortKey) then
@@ -38025,7 +38055,7 @@ var
   SelfRef: IwbContainerElementRef;
 begin
   Result := nil;
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   if not Assigned(vbValueDef) then
     Exit;
@@ -38048,7 +38078,7 @@ function TwbValueBase.GetNativeValue: Variant;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
   Result := vbValueDef.NativeValue[GetDataBasePtr, dcDataEndPtr, Self]
 end;
@@ -38057,7 +38087,7 @@ function TwbValueBase.GetSortKeyInternal(aExtended: Boolean): string;
 var
   SelfRef : IwbContainerElementRef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   if (dcfDontCompare in dcFlags) then
     Result := ''
   else begin
@@ -38081,7 +38111,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if dfCanContainNameReference in vbValueDef.DefFlags then
@@ -38110,7 +38140,7 @@ begin
       Def.Used;
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
   Result := vbValueDef.ToString(GetDataBasePtr, dcDataEndPtr, Self);
 
@@ -38227,7 +38257,7 @@ var
   SelfRef: IwbContainerElementRef;
   BasePtr, EndPtr: Pointer;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   var lOldData := GetDataBytes;
 
   if csInit in cntStates then
@@ -38260,7 +38290,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
   end;
 
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
 
   if not Supports(GetDef, IwbStructDef, StructDef) then
@@ -38945,7 +38975,7 @@ var
   fPath       : String;
   ValueDef    : IwbValueDef;
 begin
-  SelfRef := Self as IwbContainerElementRef;
+  SelfRef := IwbContainerElementRef(Self);
   flProgress('Start processing');
 
   var lSaveDef := flSaveDef;
