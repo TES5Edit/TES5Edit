@@ -1486,6 +1486,7 @@ type
 
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); override; final;
     function RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement; overload; override; final;
+    procedure ResetMemoryOrder(aFrom: Integer = 0; aTo: Integer = High(Integer)); override; final;
     function ResolveElementName(aName: string; out aRemainingName: string; aCanCreate: Boolean = False): IwbElement; override; final;
 
     function GetIsInjected: Boolean; override; final;
@@ -23960,6 +23961,12 @@ begin
     mrGroup := nil;
     mrGroupSearchGen := -1;
   end;
+end;
+
+procedure TwbMainRecord.ResetMemoryOrder(aFrom: Integer = 0; aTo: Integer = High(Integer));
+begin
+  if not (csInitializing in cntStates) then
+    inherited;
 end;
 
 function TwbMainRecord.RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement;
