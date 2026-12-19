@@ -715,6 +715,7 @@ type
     function CanMoveElementUp(const aElement: IwbElement): Boolean;
     function CanMoveElementDown(const aElement: IwbElement): Boolean;
     function CanMoveElement: Boolean; virtual;
+    function CanReverseElements: Boolean; virtual;
 
     function ChangeElementMember(const aElement: IwbElement; aPrevious: Boolean): IwbElement;
     function CanChangeElementMember(const aElement: IwbElement): Boolean;
@@ -1962,6 +1963,7 @@ type
     function GetDataSize: Integer; override; final;
 
     function CanMoveElement: Boolean; override; final;
+    function CanReverseElements: Boolean; override; final;
 
     procedure CheckTerminator;
 
@@ -2083,6 +2085,7 @@ type
     procedure NotifyChangedInternal(aContainer: Pointer); override; final;
 
     function CanMoveElement: Boolean; override; final;
+    function CanReverseElements: Boolean; override; final;
 
     function Add(const aName: string; aSilent: Boolean): IwbElement; override; final;
 
@@ -2443,6 +2446,7 @@ type
     function AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement; override; final;
 
     function CanMoveElement: Boolean; override; final;
+    function CanReverseElements: Boolean; override; final;
 
     procedure UpdateNameSuffixes; override; final;
 
@@ -14924,6 +14928,11 @@ begin
   Result := False;
 end;
 
+function TwbContainer.CanReverseElements: Boolean;
+begin
+  Result := False;
+end;
+
 function TwbContainer.CanMoveElementDown(const aElement: IwbElement): Boolean;
 var
   i        : Integer;
@@ -16595,6 +16604,18 @@ var
 begin
   SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
+  var lReversible := CanReverseElements;
+  if lReversible and not wbIsInternalEdit then begin
+    var lDef := GetDef;
+    var lValueDef := GetValueDef;
+    lReversible :=
+      not (Assigned(lDef) and (dfInternalEditOnly in lDef.DefFlags)) and
+      not (Assigned(lValueDef) and (dfInternalEditOnly in lValueDef.DefFlags));
+  end;
+  if not lReversible then
+    raise Exception.Create(GetName + ' can not be reversed.');
+  if Length(cntElements) < 2 then
+    Exit;
   SetModified(True);
   InvalidateStorage;
   SetLength(Temp, Length(cntElements));
@@ -26761,8 +26782,13 @@ end;
 
 function TwbSubRecord.CanMoveElement: Boolean;
 begin
+  Result := not (srsSorted in srStates) and CanReverseElements;
+end;
+
+function TwbSubRecord.CanReverseElements: Boolean;
+begin
   Result :=
-    (srStates * [srsIsArray, srsSorted] = [srsIsArray]) and
+    (srsIsArray in srStates) and
     not (dfNoMove in srDef.DefFlags) and
     not (dfNoMove in srValueDef.DefFlags) and
     not (dfElementsFixed in srValueDef.DefFlags);
@@ -32784,9 +32810,12 @@ end;
 
 function TwbSubRecordArray.CanMoveElement: Boolean;
 begin
-  Result :=
-    not arcSorted and
-    not (dfNoMove in arcDef.DefFlags);
+  Result := not arcSorted and CanReverseElements;
+end;
+
+function TwbSubRecordArray.CanReverseElements: Boolean;
+begin
+  Result := not (dfNoMove in arcDef.DefFlags);
 end;
 
 function TwbSubRecordArray.CanElementReset: Boolean;
@@ -34502,9 +34531,12 @@ end;
 
 function TwbArray.CanMoveElement: Boolean;
 begin
-  Result :=
-    not arrSorted and
-    not (dfNoMove in vbValueDef.DefFlags);
+  Result := not arrSorted and CanReverseElements;
+end;
+
+function TwbArray.CanReverseElements: Boolean;
+begin
+  Result := not (dfNoMove in vbValueDef.DefFlags);
 end;
 
 procedure TwbArray.CheckCount;

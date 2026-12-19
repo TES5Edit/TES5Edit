@@ -63,6 +63,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The bundled "Worldspace region change height" script raises the references of the region's cells, and the teleport destination of a door leading to a raised persistent reference, by the height given: it set their height to their X coordinate plus that height.
 * Oblivion, Fallout 3, Fallout: New Vegas: the bundled scripts "Worldspace region change height" and "Worldspace region move" raise or move the placed creatures of the region's cells with the other references: they removed them from the plugin. "Worldspace change height" raises them too: it left them at their old height.
 * In scripts, ReverseElements on a list held in one subrecord, such as a record's keywords (KWDA) or an idle marker's animations (IDLA), reverses it: the list lost its entries, and a save wrote it empty with its count 0. A list xEdit shows sorted, such as keywords, still shows sorted.
+* In scripts, ReverseElements reverses only a list. For anything else, such as a record, a group, a structure or a single value, and for a list whose entries have fixed places, such as a skill's perk tree, or that xEdit maintains itself, such as a world's offset tables, it stops the script with "... can not be reversed.": it emptied a record's Editor ID, wrote a structure such as an item's DATA with its fields in reverse order, reordered a perk tree, and could make a save write a topic's responses in reverse order.
 
 # What's New in xEdit 4.1.5t?
 
