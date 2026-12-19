@@ -7390,7 +7390,9 @@ begin
       wbUnused(SCRO, 0)
     ]).IncludeFlag(dfInternalEditOnly)
       .SetDontShow(wbNeverShow),
-    wbEmpty(NEXT, 'Marker').SetRequired,
+    wbEmpty(NEXT, 'Unused')
+      .IncludeFlag(dfInternalEditOnly)
+      .SetDontShow(wbNeverShow),
     wbRStruct('Unused', [
       wbUnused(SCHR, 0),
       wbUnused(SCDA, 0),
@@ -9725,10 +9727,10 @@ begin
     ]),
     wbSizePosRot(XOCP, 'Occlusion Plane Data'),
 
-    wbArray(XPOD, 'Portal Data', wbStruct('References', [
-      wbFormIDCk('Origin', [REFR, NULL]),
-      wbFormIDCk('Destination', [REFR, NULL])
-    ])),
+    wbStruct(XPOD, 'Portal Data', [
+      wbFormIDCk('Origin', [REFR]).SetFormIDFilter(wbREFRPortalFilter),
+      wbFormIDCk('Destination', [REFR]).SetFormIDFilter(wbREFRPortalFilter)
+    ]),
     wbSizePosRot(XPTL, 'Room Portal (unused)', cpIgnore), // removed by CK
 
     wbRStruct('Bound Data', [

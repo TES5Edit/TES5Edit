@@ -26320,7 +26320,7 @@ begin
             RefuseEntryAtMaxCount;
             ValueDef := ArrayDef.Element;
             if ValueDef.DefType = dtResolvable then
-              ValueDef := Resolve(ValueDef, nil, nil, aElement);
+              ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
             if dfUnionStaticResolve in ValueDef.DefFlags then
               ValueDef := Resolve(ValueDef, nil, nil, aElement);
             case ValueDef.DefType of
@@ -26580,7 +26580,7 @@ begin
                 if not Supports(aElement, IwbStringListTerminator) then begin
                   ValueDef := ArrayDef.Element;
                   if ValueDef.DefType = dtResolvable then
-                    ValueDef := Resolve(ValueDef, nil, nil, aElement);
+                    ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
                   if dfUnionStaticResolve in ValueDef.DefFlags then
                     ValueDef := Resolve(ValueDef, nil, nil, aElement);
                   case ValueDef.DefType of
@@ -34128,7 +34128,7 @@ begin
 
   ValueDef := ArrayDef.Element;
   if ValueDef.DefType = dtResolvable then
-    ValueDef := Resolve(ValueDef, nil, nil, aContainer);
+    ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aContainer);
   if dfUnionStaticResolve in ValueDef.DefFlags then
     ValueDef := Resolve(ValueDef, nil, nil, aContainer);
 
@@ -34305,7 +34305,7 @@ begin
   if not Supports(aElement, IwbStringListTerminator) then
     ValueDef := ArrayDef.Element;
     if ValueDef.DefType = dtResolvable then
-      ValueDef := Resolve(ValueDef, nil, nil, aElement);
+      ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
     if dfUnionStaticResolve in ValueDef.DefFlags then
       ValueDef := Resolve(ValueDef, nil, nil, aElement);
     case ValueDef.DefType of
@@ -34402,7 +34402,7 @@ begin
       if not Supports(aElement, IwbStringListTerminator) then
         ValueDef := ArrayDef.Element;
         if ValueDef.DefType = dtResolvable then
-          ValueDef := Resolve(ValueDef, nil, nil, aElement);
+          ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
         if dfUnionStaticResolve in ValueDef.DefFlags then
           ValueDef := Resolve(ValueDef, nil, nil, aElement);
         case ValueDef.DefType of
@@ -34805,7 +34805,7 @@ begin
   for i := 0 to Pred(StructDef.MemberCount) do begin
     ValueDef := StructDef.Members[i];
     if ValueDef.DefType = dtResolvable then
-      ValueDef := Resolve(ValueDef, nil, nil, aContainer);
+      ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aContainer);
     if dfUnionStaticResolve in ValueDef.DefFlags then
       ValueDef := Resolve(ValueDef, nil, nil, aContainer);
 
