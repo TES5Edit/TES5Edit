@@ -16594,6 +16594,7 @@ var
   SelfRef : IwbContainerElementRef;
 begin
   SelfRef := IwbContainerElementRef(Self);
+  DoInit(True);
   SetModified(True);
   InvalidateStorage;
   SetLength(Temp, Length(cntElements));
