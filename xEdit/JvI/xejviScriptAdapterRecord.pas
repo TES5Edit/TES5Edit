@@ -154,7 +154,8 @@ var
   Rec: TwbGridCell;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    MainRecord.GetGridCell(Rec);
+    if not MainRecord.GetGridCell(Rec) then
+      Rec := Default(TwbGridCell);
     Value := wbGridCell2Var(Rec);
   end;
 end;
@@ -210,7 +211,8 @@ var
   Vec: TwbVector;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    MainRecord.GetPosition(Vec);
+    if not MainRecord.GetPosition(Vec) then
+      Vec := Default(TwbVector);
     Value := wbVector2Var(Vec);
   end;
 end;
@@ -221,7 +223,8 @@ var
   Vec: TwbVector;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    MainRecord.GetRotation(Vec);
+    if not MainRecord.GetRotation(Vec) then
+      Vec := Default(TwbVector);
     Value := wbVector2Var(Vec);
   end;
 end;

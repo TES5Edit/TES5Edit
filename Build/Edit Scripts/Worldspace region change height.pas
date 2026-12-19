@@ -147,6 +147,9 @@ begin
   
   for i := 0 to Pred(ElementCount(refs)) do begin
     r := ElementByIndex(refs, i);
+    // skip references without position data, such as deleted ones
+    if not ElementExists(r, 'DATA') then
+      Continue;
     // convert absolute position to X,Y cells grid coordinates
     grid := wbPositionToGridCell(GetPosition(r));
     

@@ -55,6 +55,10 @@ begin
   if GetIsPersistent(e) then
     Exit;
 
+  // skip references without position data, such as deleted ones
+  if not ElementExists(e, 'DATA') then
+    Exit;
+
   // check that reference is in the right cell
   cell := LinksTo(ElementByName(e, 'Cell'));
   if not Assigned(Cell) then

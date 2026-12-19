@@ -279,6 +279,9 @@ begin
     // in reverse order since elements count might change
     for i := Pred(ElementCount(PRefs)) downto 0 do begin
       ref := WinningOverride(ElementByIndex(PRefs, i));
+      // skip references without position data, such as deleted ones
+      if not ElementExists(ref, 'DATA') then
+        Continue;
       c := wbPositionToGridCell(GetPosition(ref));
       // not in our cell
       if (c.X <> cellx) or (c.Y <> celly) then
