@@ -14,7 +14,7 @@ const
   MaxX = 10;
   MaxY = 10;
   CellSize = 4096;
-  sRefSignatures = 'REFR,ACHR,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
+  sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
  
 //===========================================================================
 function RefusedForMorrowind: Boolean;

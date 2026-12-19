@@ -23,7 +23,7 @@ const
   // remove navmeshes, pathgrids and other records from the moved cells
   bRemoveNavmeshes = True;
   CellSize = 4096;
-  sRefSignatures = 'REFR,ACHR,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
+  sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
 
 
 var

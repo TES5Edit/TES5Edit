@@ -19,7 +19,7 @@ const
   // remove navmeshes, pathgrids and other records from the moved cells
   bRemoveNavmeshes = True;
   CellSize = 4096;
-  sRefSignatures = 'REFR,ACHR,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
+  sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
 
 
 var
@@ -66,7 +66,7 @@ begin
       
       // update references position
       if Pos(Signature(r), sRefSignatures) <> 0 then
-        SetElementNativeValues(r, 'DATA\Position\Z', GetElementNativeValues(r, 'DATA\Position\X') + h)
+        SetElementNativeValues(r, 'DATA\Position\Z', GetElementNativeValues(r, 'DATA\Position\Z') + h)
       
       // update the offset height of landscape
       else if Signature(r) = 'LAND' then
@@ -170,7 +170,7 @@ begin
       
       // update if teleport is linked to the moved persistent ref
       if GetElementEditValues(rref, 'XTEL\Door') = Name(r) then begin
-        SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Z', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\X') + AddPosZ);
+        SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Z', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Z') + AddPosZ);
         // if we removed navmeshes, then also remove navmesh ref from door
         if bRemoveNavmeshes then
           RemoveElement(rref, 'XNDP');
