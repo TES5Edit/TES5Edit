@@ -970,6 +970,7 @@ type
     procedure UpdateColumnWidths;
     procedure SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean = False);
 
+    function CallScriptForElement(const aName: string; const aElement: IwbElement): Variant;
     function ScriptProcessSingleElement(const aElement: IwbElement; var aCount: Cardinal; const abShowMessages: boolean): Variant;
     function ScriptCanProcessElement(const aElement: IwbElement): Boolean;
     procedure ApplyScriptToSelection(const aSelection: TNodeArray; aCount: Cardinal; const abShowMessages: boolean); overload;
@@ -7694,6 +7695,15 @@ begin
   Result := True;
 end;
 
+function TfrmMain.CallScriptForElement(const aName: string; const aElement: IwbElement): Variant;
+var
+  lKeepDecoded: IwbContainerElementRef;
+begin
+  if aElement.ElementType = etMainRecord then
+    Supports(aElement, IwbContainerElementRef, lKeepDecoded);
+  Result := Script.CallFunction(aName, [aElement]);
+end;
+
 function TfrmMain.ScriptProcessSingleElement(const aElement: IwbElement; var aCount: Cardinal; const abShowMessages: boolean): Variant;
 begin
   if not (aElement.ElementType in ScriptProcessElements) then
@@ -7705,7 +7715,7 @@ begin
   try
     Inc(wbHideStartTime);
     try
-      Result := Script.CallFunction('Process', [aElement]);
+      Result := CallScriptForElement('Process', aElement);
     finally
       Dec(wbHideStartTime);
     end;
@@ -12909,7 +12919,7 @@ begin
       Result :=
         Assigned(Script) and
         Script.FunctionExists('Filter') and
-        Boolean(Script.CallFunction('Filter', [MainRecord]));
+        Boolean(CallScriptForElement('Filter', MainRecord));
     end;
 
     function CheckValueRegex(const aRegex: string; const aComparisonText: string): Boolean;
