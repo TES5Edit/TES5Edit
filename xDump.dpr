@@ -667,6 +667,7 @@ end;
 
 procedure WriteElement(aElement: IwbElement; aIndent: string = '');
 var
+  KeepAlive   : IwbKeepAliveRoot;
   Container   : IwbContainer;
   Name        : string;
   Value       : string;
@@ -675,6 +676,7 @@ var
   i            : Integer;
   GroupRecord  : IwbGroupRecord;
 begin
+  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
   if Assigned(DumpGroups) and (aElement.ElementType = etGroupRecord) then
     if Supports(aElement, IwbGroupRecord, GroupRecord) then
       if GroupRecord.GroupType = 0 then begin
@@ -756,11 +758,13 @@ end;
 {==============================================================================}
 function CheckForErrors(const aIndent: Integer; const aElement: IwbElement; const aRun: TwbCheckRun): Boolean;
 var
+  KeepAlive                   : IwbKeepAliveRoot;
   Error                       : string;
   Container                   : IwbContainerElementRef;
   i                           : Integer;
   GroupRecord                 : IwbGroupRecord;
 begin
+  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
   Error := aElement.CheckIn(aRun);
   Result := Error <> '';
   if Result then

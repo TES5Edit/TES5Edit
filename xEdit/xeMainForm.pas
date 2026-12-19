@@ -3081,10 +3081,12 @@ end;
 
 function TfrmMain.CheckForErrorsLinear(const aElement: IwbElement; LastRecord: IwbMainRecord; aRun: TwbCheckRun): IwbMainRecord;
 var
+  KeepAlive                   : IwbKeepAliveRoot;
   Error                       : string;
   Container                   : IwbContainerElementRef;
   i                           : Integer;
 begin
+  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
   Error := aElement.CheckIn(aRun);
   var lNotice := aRun.NoticeFor(aElement);
   if lNotice <> '' then

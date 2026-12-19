@@ -106,6 +106,7 @@ function StartsWith(const s, t: string): Boolean;
 function wbFormListToArray(const aFormList: IwbMainRecord; const aSignatures: string): TDynMainRecords;
 
 function wbCreateKeepAliveRoot: IwbKeepAliveRoot;
+function wbCreateMainRecordKeepAliveRoot(const aElement: IwbElement): IwbKeepAliveRoot;
 
 function wbBeginKeepAlive: Integer;
 function wbEndKeepAlive: Integer;
@@ -1513,6 +1514,7 @@ type
     procedure TakeDeletionIdentity(const aSource: IwbMainRecord; const aKey: TwbFormID);
     procedure InitDataPtr; override; final;
     procedure DecompressIfNeeded;
+    function GetUncompressedDataSize: Int64;
     procedure ScanData; override; final;
     procedure WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified); override; final;
     procedure MergeStorageInternal(var aBasePtr: Pointer; aEndPtr: Pointer); override; final;
@@ -21389,6 +21391,14 @@ begin
   Result := (gcCompressedRecords in lCapabilities) and mrStruct.mrsFlags(gcFormIDInRecordHeader in lCapabilities).IsCompressed;
 end;
 
+function TwbMainRecord.GetUncompressedDataSize: Int64;
+begin
+  if (dcfStorageInvalid in dcFlags) or not Assigned(dcEndPtr) or Assigned(mrDataStorage) or not GetIsCompressed or
+     (mrStruct.mrsDataSize < SizeOf(Cardinal)) then
+    Exit(GetDataSize);
+  Result := PCardinal(PByte(dcBasePtr) + mrGameDefObj.SizeOfMainRecordStruct)^;
+end;
+
 function TwbMainRecord.GetIsDeletionKept: Boolean;
 begin
   Result := (mrsDeletionKept in mrStates) and GetIsDeleted;
@@ -39184,6 +39194,17 @@ begin
     Dispose(KAC);
     KAC := wbKeepAliveContext;
   end;
+end;
+
+const
+  MainRecordKeepAliveMaxDataSize = 4 * 1024 * 1024;
+
+function wbCreateMainRecordKeepAliveRoot(const aElement: IwbElement): IwbKeepAliveRoot;
+begin
+  Result := nil;
+  if aElement.ElementType = etMainRecord then
+    if TwbMainRecord((aElement as IwbElementInternal).ElementObj).GetUncompressedDataSize <= MainRecordKeepAliveMaxDataSize then
+      Result := TwbKeepAliveRoot.Create;
 end;
 
 { TwbSubRecordHeaderStruct }
