@@ -4943,7 +4943,10 @@ begin
       wbFloat('Addon Models - Scale End'),
       wbFloat('Addon Models - Scale In Time'),
       wbFloat('Addon Models - Scale Out Time'),
-      wbFormIDCk('Ambient Sound', [SNDR,SOUN,NULL]),
+      wbUnion('Ambient Sound', wbFormVersionDecider(37), [
+        wbFormIDCk('Ambient Sound', [SOUN, NULL]),
+        wbFormIDCk('Ambient Sound', [SNDR, NULL])
+      ]).IncludeFlag(dfUnionStaticResolve),
       wbByteColors('Fill/Texture Effect - Color Key 2'),
       wbByteColors('Fill/Texture Effect - Color Key 3'),
       wbStruct('Fill/Texture Effect - Color Key Scale/Time', [

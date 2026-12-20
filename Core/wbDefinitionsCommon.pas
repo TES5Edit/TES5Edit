@@ -10024,7 +10024,9 @@ begin
   Result :=
     wbArrayS(IfThen(IsOblivion or IsFallout3, RDSD, RDSA), 'Sounds',
       wbStructSK([0], 'Sound', [
-        wbFormIDCk('Sound', [SNDR, SOUN, NULL]),
+        IsTES4FO3(
+          wbFormIDCk('Sound', [SOUN, NULL]),
+          wbFormIDCk('Sound', [SNDR, NULL])),
         wbInteger('Flags', itU32,
           wbFlags([
           {0} 'Pleasant',
@@ -10495,7 +10497,14 @@ begin
   Result :=
     wbRArray('Sounds',
       wbStruct(SNAM, 'Sound', [
-        wbFormIDCK('Sound', [SNDR, SOUN, NULL]),
+        IsTES4FO3(
+          wbFormIDCk('Sound', [SOUN, NULL]),
+          IsTES5(
+            wbUnion('Sound', wbFormVersionDecider(37), [
+              wbFormIDCk('Sound', [SOUN, NULL]),
+              wbFormIDCk('Sound', [SNDR, NULL])
+            ]).IncludeFlag(dfUnionStaticResolve),
+            wbFormIDCk('Sound', [SNDR, NULL]))),
         wbInteger('Type', itU32,
           wbEnum([
             {0} 'Default',
