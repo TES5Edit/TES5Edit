@@ -7,9 +7,15 @@ unit AlternateTextures;
 var
   slNode: TStringList;
 
+function IsShape(aBlockType: string): Boolean;
+begin
+  Result := (aBlockType = 'NiTriShape') or (aBlockType = 'NiTriStrips') or (aBlockType = 'BSTriShape') or
+    (aBlockType = 'BSSubIndexTriShape') or (aBlockType = 'BSMeshLODTriShape') or (aBlockType = 'BSDynamicTriShape');
+end;
+
 function ListNodes(aMesh: string; sl: TStringList): Boolean;
 var
-  i: integer;
+  i, read: integer;
 begin
   sl.Clear;
   aMesh := wbNormalizeResourceName(aMesh, resMesh);
@@ -18,9 +24,20 @@ begin
     Exit;
   end;
   
-  NifBlockList(ResourceOpenData('', aMesh), sl);
+  read := 0;
+  try
+    if NifBlockList(ResourceOpenData('', aMesh), sl) then
+      read := 1;
+  except
+    on E: Exception do
+      read := 0;
+  end;
+  if read = 0 then begin
+    Result := False;
+    Exit;
+  end;
   for i := Pred(sl.Count) downto 0 do
-    if (sl.ValueFromIndex[i] <> 'NiTriShape') and (sl.ValueFromIndex[i] <> 'NiTriStrips') then
+    if not IsShape(sl.ValueFromIndex[i]) then
       sl.Delete(i);
 
   for i := 0 to Pred(sl.Count) do begin
@@ -42,7 +59,7 @@ begin
     Exit;
 
   mods := ElementByPath(e, aMODS);
-  if not Assigned(mods) then
+  if ElementCount(mods) = 0 then
     Exit;
 
   model := GetEditValue(modl);
@@ -50,7 +67,7 @@ begin
     Exit;
     
   if not ListNodes(model, slNode) then begin
-    AddMessage(FullPath(modl) + ' file not found: ' + model);
+    AddMessage(FullPath(modl) + ' file not found or not readable: ' + model);
     Exit;
   end;
   
@@ -81,17 +98,31 @@ begin
     CheckTextures(e, 'Model\MODL', 'Model\MODS');
    
   // specific ones
-  if (sig = 'ARMO') or (sig = 'ARMA') then begin
-    CheckTextures(e, 'Male\Biped Model\MODL', 'Male\Biped Model\MODS');
+  if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
+    if (sig = 'ARMO') or (sig = 'ARMA') then begin
+      CheckTextures(e, 'Male\Biped Model\MODL', 'Male\Biped Model\MODS');
+      CheckTextures(e, 'Male\World Model\MOD2', 'Male\World Model\MO2S');
+      CheckTextures(e, 'Female\Biped Model\MOD3', 'Female\Biped Model\MO3S');
+      CheckTextures(e, 'Female\World Model\MOD4', 'Female\World Model\MO4S');
+    end
+    else if sig = 'WEAP' then begin
+      CheckTextures(e, 'Shell Casing Model\MOD2', 'Shell Casing Model\MO2S');
+      CheckTextures(e, 'Scope Model\MOD3', 'Scope Model\MO3S');
+      CheckTextures(e, 'World Model\MOD4', 'World Model\MO4S');
+    end;
+  end
+  else if sig = 'ARMO' then begin
     CheckTextures(e, 'Male\World Model\MOD2', 'Male\World Model\MO2S');
-    CheckTextures(e, 'Female\Biped Model\MOD3', 'Female\Biped Model\MO3S');
     CheckTextures(e, 'Female\World Model\MOD4', 'Female\World Model\MO4S');
   end
-  else if sig = 'WEAP' then begin
-    CheckTextures(e, 'Shell Casing Model\MOD2', 'Shell Casing Model\MO2S');
-    CheckTextures(e, 'Scope Model\MOD3', 'Scope Model\MO3S');
-    CheckTextures(e, 'World Model\MOD4', 'World Model\MO4S');
-  end;
+  else if sig = 'ARMA' then begin
+    CheckTextures(e, 'Biped Model\Male\MOD2', 'Biped Model\Male\MO2S');
+    CheckTextures(e, 'Biped Model\Female\MOD3', 'Biped Model\Female\MO3S');
+    CheckTextures(e, '1st Person\Male\MOD4', '1st Person\Male\MO4S');
+    CheckTextures(e, '1st Person\Female\MOD5', '1st Person\Female\MO5S');
+  end
+  else if sig = 'WEAP' then
+    CheckTextures(e, 'Has Scope\MOD3', 'Has Scope\MO3S');
 end;
 
 function Finalize: integer;

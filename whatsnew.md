@@ -97,6 +97,11 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Read Books Aloud sets the sound file and the marker of the records it makes, and makes none for a book that already has scripts.
 * Export dialogues finds the voices of a quest alias filled by a specific reference, a unique actor or conditions on an actor, a voice type, a faction, a class or another alias, and of a scene's actor. The New Vegas version finds those of a GetIsID condition's actor, of leveled NPCs and of placed creatures.
 * Worldspace browser: Regional Weather and Jump to Cell tell weathers and cells of different plugins with the same local FormID apart.
+* In scripts, NifBlockList reads Fallout 4 meshes: it misread their headers and stopped with an error. It also names the shapes of Skyrim Special Edition and Fallout 4 meshes (BSTriShape, BSSubIndexTriShape, BSMeshLODTriShape, BSDynamicTriShape) and Fallout 3's BSSegmentedTriShape, which it listed without a name.
+* The bundled "Check for invalid alternate textures" script checks Skyrim's armor addons (their worn and first-person models) and weapon scopes, which it skipped, and in Skyrim Special Edition it no longer reports every alternate texture of a mesh as naming a node the mesh does not have. A mesh it can not read is reported as such.
+* The bundled "Remove duplicate references" script treats a reference with patrol data as one to keep in Skyrim and later games, as it did in Fallout 3 and New Vegas; before, of two duplicates, the one with the patrol data could be the one removed.
+* The bundled "Remove invalid entries from from lists" script removes region sounds that link to nothing in Oblivion, Fallout 3 and New Vegas, and an Oblivion NPC's AI packages that link to nothing, which it left; in Oblivion Remastered it takes the same fields as in Oblivion.
+* The bundled "Replace model file name" script no longer stops with "Does not support editing" on an armor addon that has a male first-person model (Skyrim, Fallout 4 and Fallout 76), replaces its female first-person model, which it never read, and changes only the models a record has.
 
 # What's New in xEdit 4.1.5t?
 

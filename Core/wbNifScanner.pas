@@ -95,6 +95,11 @@ type
     procedure Load(aStream: TStream); override; final;
   end;
 
+  TNodeNamed = class(TBaseNiNode)
+  public
+    procedure Load(aStream: TStream); override; final;
+  end;
+
   TNodeBSShaderTextureSet = class(TBaseNiNode)
   public
     Textures: array of string;
@@ -315,12 +320,19 @@ begin
   // User version 2
   UserVersion2 := data.ReadUInt32;
 
-  // Export Info \ Creator
+  // Export Info \ Author
   Creator := ReadShortString;
-  // Export Info \ Export Info 1
+  // Export Info \ Unknown Int
+  if UserVersion2 > 130 then
+    data.ReadUInt32;
+  // Export Info \ Process Script
+  if UserVersion2 < 131 then
+    ReadShortString;
+  // Export Info \ Export Script
   ReadShortString;
-  // Export Info \ Export Info 2
-  ReadShortString;
+  // Export Info \ Max Filepath
+  if UserVersion2 >= 103 then
+    ReadShortString;
 
   // Num Block Types
   n := data.ReadUInt16;
@@ -397,6 +409,13 @@ end;
 
 //===========================================================================
 procedure TNodeNiAlphaProperty.Load(aStream: TStream);
+begin
+  inherited;
+  Name := ReadString;
+end;
+
+//===========================================================================
+procedure TNodeNamed.Load(aStream: TStream);
 begin
   inherited;
   Name := ReadString;
@@ -648,6 +667,9 @@ begin
       Nodes[i] := TNodeBSEffectShaderProperty.Create(Self, i)
     else if NodeType = 'NiAlphaProperty' then
       Nodes[i] := TNodeNiAlphaProperty.Create(Self, i)
+    else if (NodeType = 'BSTriShape') or (NodeType = 'BSSubIndexTriShape') or (NodeType = 'BSMeshLODTriShape') or
+      (NodeType = 'BSDynamicTriShape') or (NodeType = 'BSSegmentedTriShape') then
+      Nodes[i] := TNodeNamed.Create(Self, i)
     else
       Nodes[i] := TBaseNiNode.Create(Self, i);
 

@@ -25,6 +25,11 @@ begin
     Result := 1;
 end;
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 // the name of an entry's object in a leveled list
 function LeveledObject(e: IInterface): string;
 begin
@@ -72,7 +77,7 @@ begin
   
   else if Pos(Signature(e), 'LVLI LVLN LVLC LVSP') > 0 then begin
     entries := ElementByName(e, 'Leveled List Entries');
-    if wbGameMode <> gmTES4 then
+    if not IsOblivion then
       SanitizeList(entries, 'LVLO\' + LeveledObject(e))
     else
       SanitizeList(entries, LeveledObject(e));
@@ -83,7 +88,10 @@ begin
     for i := 0 to Pred(ElementCount(entries)) do begin
       entry := ElementByIndex(entries, i);
       SanitizeList(ElementBySignature(entry, 'RDWT'), 'Weather');
-      SanitizeList(ElementBySignature(entry, 'RDSA'), 'Sound');
+      if IsOblivion or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
+        SanitizeList(ElementBySignature(entry, 'RDSD'), 'Sound')
+      else
+        SanitizeList(ElementBySignature(entry, 'RDSA'), 'Sound');
     end;
   end
   
@@ -91,12 +99,15 @@ begin
     SanitizeList(ElementBySignature(e, 'INAM'), '')
   
   else if Signature(e) = 'NPC_' then begin
-    if wbGameMode <> gmTES4 then
+    if not IsOblivion then
       SanitizeList(ElementByName(e, 'Items'), 'CNTO\Item')
     else
       SanitizeList(ElementByName(e, 'Items'), 'Item');
     SanitizeList(ElementByName(e, 'Factions'), 'Faction');
-    SanitizeList(ElementByName(e, 'Packages'), '');
+    if not IsOblivion then
+      SanitizeList(ElementByName(e, 'Packages'), '')
+    else
+      SanitizeList(ElementByName(e, 'AI Packages'), '');
     SanitizeList(ElementByName(e, 'Head Parts'), '');
   end;
   

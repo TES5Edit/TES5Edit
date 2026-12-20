@@ -48,7 +48,8 @@ begin
     ElementExists(e, 'XLKR') or
     ElementExists(e, 'XNDP') or
     ElementExists(e, 'Activate Parents') or
-    ElementExists(e, 'Patrol Data');
+    ElementExists(e, 'Patrol Data') or
+    ElementExists(e, 'Patrol');
   
   // or referenced by PACK
   if not Result then
