@@ -1937,7 +1937,11 @@ var
 begin
   // defaults
   case aType of
-    ctToStr, ctToSummary, ctToEditValue: Result := aInt.ToString;
+    ctToStr, ctToSummary: Result := aInt.ToString;
+    ctToEditValue: begin
+      Result := aInt.ToString;
+      Exit;
+    end;
     ctToSortKey: begin
       Result := IntToHex64(aInt, 8);
       Exit;
