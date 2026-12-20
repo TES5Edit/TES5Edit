@@ -68,6 +68,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, CreateProcessWait with a timeout it can not convert gives its error before it starts the program: it started the program first, which kept running.
 * Check for Errors, in the editor and in xDump's -check, no longer warns "is not in its Persist Location" for a persistent placed reference or actor in a worldspace whose position data (DATA) can not be read: where it is in the worldspace can not be told, so this check gives it no verdict. Other checks still run.
 * Skyrim Special Edition, Skyrim VR and Enderal SE: xLODGen's object LOD generation no longer counts a reference listed in a worldspace's Large References (RNAM) as a large reference when its position data can not be read.
+* ExecuteCaptureConsoleOutput, which scripts can call and xEdit's LOD generation uses to run LODGen and Texconv, takes a command line longer than 260 characters, within the limits of Windows and of the program it runs: one that long overwrote memory xEdit was using and could crash it.
+* ExecuteCaptureConsoleOutput, from a script or in xEdit's LOD generation, no longer hangs when the program it runs pauses or ends right after output that filled a 4,096-byte read: it waited for more output, and for good if none came.
 
 # What's New in xEdit 4.1.5t?
 

@@ -915,10 +915,8 @@ var
   suiStartup: TStartupInfo;
   piProcess: TProcessInformation;
   pBuffer: array [0..CReadBuffer] of AnsiChar;
-  dBuffer: array [0..CReadBuffer] of Char;
-  pCmdLine: array [0..MAX_PATH] of Char;
-  dRead, dRunning, dw: DWord;
-  s: string;
+  dAvail, dRead, dRunning, dWait, dw: DWord;
+  s, CommandLine: string;
 begin
   saSecurity.nLength := SizeOf(TSecurityAttributes);
   saSecurity.bInheritHandle := True;
@@ -934,11 +932,12 @@ begin
       suiStartup.dwFlags := STARTF_USESTDHANDLES or STARTF_USESHOWWINDOW;
       suiStartup.wShowWindow := SW_HIDE;
 
-      StrPCopy(pCmdLine, aCommandLine);
-      if CreateProcess(nil, pCmdLine, @saSecurity, @saSecurity, True, NORMAL_PRIORITY_CLASS, nil, nil, suiStartup, piProcess) then begin
+      CommandLine := aCommandLine + #0;
+      if CreateProcess(nil, PChar(CommandLine), @saSecurity, @saSecurity, True, NORMAL_PRIORITY_CLASS, nil, nil, suiStartup, piProcess) then begin
         try
+          dWait := 100;
           repeat
-            dRunning := WaitForSingleObject(piProcess.hProcess, 100);
+            dRunning := WaitForSingleObject(piProcess.hProcess, dWait);
             wbDoProcessMessages;
 
             if wbForceTerminate or (GetKeyState(VK_ESCAPE) and 128 = 128) then begin
@@ -946,7 +945,9 @@ begin
               if dw <> 0 then begin
                 dw := WaitForSingleObject(piProcess.hProcess, 1000);
                 if dw = WAIT_FAILED then
-                  Result := GetLastError;
+                  Result := GetLastError
+                else
+                  Result := 1;
               end else
                 Result := GetLastError;
 
@@ -954,19 +955,18 @@ begin
               Exit;
             end;
 
-            if PeekNamedPipe(hRead, nil, 0, nil, @dRead, nil) then begin
-              if dRead > 0 then repeat
-                dRead := 0;
-                ReadFile(hRead, pBuffer[0], CReadBuffer, dRead, nil);
+            dWait := 100;
+            if PeekNamedPipe(hRead, nil, 0, nil, @dAvail, nil) and (dAvail > 0) then
+              if ReadFile(hRead, pBuffer[0], CReadBuffer, dRead, nil) then begin
                 pBuffer[dRead] := #0;
-                OemToChar(pBuffer, dBuffer);
                 s := Trim(string(Oemstring(pBuffer)));
                 if s <> '' then
                   wbProgressCallback(s);
-              until dRead < CReadBuffer;
-            end;
-          until dRunning <> WAIT_TIMEOUT;
-          GetExitCodeProcess(piProcess.hProcess, Result);
+                dWait := 0;
+              end;
+          until (dRunning <> WAIT_TIMEOUT) and (dWait <> 0);
+          if not GetExitCodeProcess(piProcess.hProcess, Result) then
+            RaiseLastOSError;
         finally
           CloseHandle(piProcess.hProcess);
           CloseHandle(piProcess.hThread);

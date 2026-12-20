@@ -768,6 +768,7 @@ begin
   if fAtlas.Format = ifUnknown then
     Exit;
 
+  InitImage(img);
   with AtlasRect[aIndex] do begin
     NewImage(w, h, ifDXT3, img);
     try
