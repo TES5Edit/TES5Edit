@@ -6328,7 +6328,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCPR, 'Removed Persist Location References',
-      wbFormIDCk('Reference', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Reference', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA], False, cpBenign),
     0, cpBenign),
     wbArrayS(ACUN, 'Added Unique NPCs',
       wbStructSK([1], 'Actor', [
@@ -6374,7 +6374,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCSR, 'Removed Special References',
-      wbFormIDCk('Ref', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Ref', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA], False, cpBenign),
     0, cpBenign),
     wbRArrayS('Added Worldspace Cells',
       wbStructSK(ACEC,[0],'Worldspace', [
@@ -8789,7 +8789,7 @@ begin
             {3} 'Keep Instance Data From Here On'
             ])
           ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-          wbUnknown(1)
+          wbUnused(1)
         ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
         wbRArray('Log Entries',
           wbRStruct('Log Entry', [
@@ -9563,6 +9563,7 @@ begin
     11, 'Initially Disabled'
     ])),
     wbFlags(wbFlagsList([ //ACTI
+    7,  'Turn Off Fire',
     9,  'Hidden From Local Map',
     10, 'Persistent',
     11, 'Initially Disabled',
@@ -9576,6 +9577,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //ADDN ARTO ASPC FLOR FURN IDLM SOUN TACT TXST
+    7,  'Turn Off Fire',
     10, 'Persistent',
     11, 'Initially Disabled',
     16, 'Is Full LOD',
@@ -9586,6 +9588,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //ALCH AMMO APPA ARMO BOOK INGR KEYM MISC SCRL SLGM WEAP
+    7,  'Turn Off Fire',
     10, 'Persistent',
     11, 'Initially Disabled',
     16, 'Is Full LOD',
@@ -9597,6 +9600,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //CONT
+    7,  'Turn Off Fire',
     10, 'Persistent',
     11, 'Initially Disabled',
     16, 'Is Full LOD',
@@ -9611,6 +9615,7 @@ begin
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //DOOR
     6,  'Hidden From Local Map',
+    7,  'Turn Off Fire',
     8,  'Inaccessible',
     10, 'Persistent',
     11, 'Initially Disabled',
@@ -9622,6 +9627,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //LIGH
+    7,  'Turn Off Fire',
     8,  'Doesn''t Light Water',
     9,  'Cast Shadows',
     10, 'Persistent',
@@ -9635,6 +9641,7 @@ begin
     31, 'Multibound'
     ])).SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //MSTT
+    7,  'Turn Off Fire',
     9,  'Motion Blur',
     10, 'Persistent',
     11, 'Initially Disabled',
@@ -9648,6 +9655,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //SCOL
+    7,  'Turn Off Fire',
     10, 'Persistent',
     11, 'Initially Disabled',
     15, 'Visible When Distant',
@@ -9661,6 +9669,7 @@ begin
     ])).SetFlagHasDontShow(16, wbFlagREFRInteriorDontShow)
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags(wbFlagsList([ //STAT
+    7,  'Turn Off Fire',
     9,  'Hidden From Local Map',
     10, 'Persistent',
     11, 'Initially Disabled',
@@ -9678,6 +9687,7 @@ begin
        .SetFlagHasDontShow(28, wbFlagREFRInteriorDontShow),
     wbFlags
     (wbFlagsList([ //TREE
+    7,  'Turn Off Fire',
     9,  'Hidden From Local Map',
     10, 'Persistent',
     11, 'Initially Disabled',
@@ -9748,7 +9758,8 @@ begin
           'Has Image Space',
           'Has Lighting Template'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-        wbByteArray('Unknown', 2)
+        wbInteger('Master Room', itU8, wbBoolEnum),
+        wbUnused(1)
       ]),
       wbFormIDCk(LNAM, 'Lighting Template', [LGTM]),
       wbFormIDCk(INAM, 'Image Space', [IMGS]),

@@ -8017,7 +8017,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCPR, 'Removed Persist Location References',
-      wbFormIDCk('Reference', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Reference', sigReferences, False, cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(ACUN, 'Added Unique NPCs',
       wbStructSK([1], 'Actor', [
@@ -8063,7 +8063,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCSR, 'Removed Special References',
-      wbFormIDCk('Reference', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Reference', sigReferences, False, cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbRArrayS('Added Worldspace Cells',
       wbStructSK(ACEC, [0], 'Worldspace', [
@@ -10712,7 +10712,7 @@ begin
           {0x04} 'Run On Stop',
           {0x08} 'Keep Instance Data From Here On'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-        wbInteger('Unknown', itU8)
+        wbUnused(1)
       ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbRArray('Log Entries', wbRStruct('Log Entry', [
         wbInteger(QSDT, 'Stage Flags', itU8, wbFlags([
@@ -11470,7 +11470,8 @@ begin
           'Has Image Space',
           'Has Lighting Template'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-        wbByteArray('Unknown', 2)
+        wbInteger('Master Room', itU8, wbBoolEnum),
+        wbUnused(1)
       ]),
       wbFormIDCk(LNAM, 'Lighting Template', [LGTM]),
       wbFormIDCk(INAM, 'Image Space', [IMGS]),

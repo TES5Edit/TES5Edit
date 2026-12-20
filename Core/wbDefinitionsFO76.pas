@@ -10279,7 +10279,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCPR, 'Removed Persist Location References',
-      wbFormIDCk('Reference', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Reference', sigReferences, False, cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbArrayS(ACUN, 'Added Unique NPCs',
       wbStructSK([1], 'Actor', [
@@ -10325,7 +10325,7 @@ begin
       ], cpBenign),
     0, cpBenign),
     wbArrayS(RCSR, 'Removed Special References',
-      wbFormIDCk('Reference', [ACHR, REFR], False, cpBenign),
+      wbFormIDCk('Reference', sigReferences, False, cpBenign),
     0, cpBenign).IncludeFlag(dfKeepInPartialForm),
     wbRArrayS('Added Worldspace Cells',
       wbStructSK(ACEC, [0], 'Worldspace', [

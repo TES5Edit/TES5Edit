@@ -80,6 +80,10 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * xEdit's LOD generation again leaves a worldspace that uses its parent's LOD data, such as Fallout 4's Diamond City, out of its list: since 4.1.5h it was offered. Where several plugins change a worldspace, the winning override decides.
 * Skyrim, Fallout 3 and Fallout: New Vegas: in xEdit's tree LOD, a tree whose billboard gives no size gets the width and height of its object bounds: it got 0 for both.
 * The bundled "Worldspace browser" script also takes the regions and references of the child worldspaces that use the shown worldspace's land, such as Whiterun's: it left them out.
+* Skyrim and Fallout 4: a room marker's header shows "Master Room", as the Creation Kit does, instead of two unknown bytes.
+* Skyrim and Fallout 4: the byte after a quest stage's flags is unused: it holds leftovers, and an override that differs in nothing else no longer counts as a change. The same goes for the last byte of a room marker's header.
+* Skyrim: record flag 7 of a placed object is "Turn Off Fire", as in the Creation Kit.
+* Skyrim, Fallout 4, Fallout 76 and Starfield: Check for Errors accepts every kind of placed object in a location's lists of removed references, as in the lists they remove from; it reported all but objects and actors.
 
 # What's New in xEdit 4.1.5t?
 
