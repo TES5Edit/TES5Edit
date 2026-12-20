@@ -220,6 +220,7 @@ type
     function wbLandLayers                 : IwbRecordMemberDef;
     function wbLandNormals                : IwbRecordMemberDef;
     function wbMagicEffectSounds          : IwbRecordMemberDef;
+    function wbMDOB: IwbRecordMemberDef;
     function wbMHDTCELL: IwbRecordMemberDef;
     function wbObjectBounds: IwbRecordMemberDef;
     function wbRagdoll: IwbRecordMemberDef;
@@ -717,7 +718,6 @@ function wbPerkEffectType(const aAfterSetCallback : TwbAfterSetCallback)
 function wbINOA                       : IwbRecordMemberDef;
 function wbINOM                       : IwbRecordMemberDef;
 function wbLoadScreenLocations        : IwbRecordMemberDef;
-function wbMDOB                       : IwbRecordMemberDef;
 function wbQSTI                       : IwbRecordMemberDef;
 function wbQSTR                       : IwbRecordMemberDef;
 function wbSeasons                    : IwbRecordMemberDef;
@@ -9721,9 +9721,12 @@ begin
       ]));
 end;
 
-function wbMDOB: IwbRecordMemberDef;
+function TwbGameDefCommon.wbMDOB: IwbRecordMemberDef;
 begin
-  Result := wbFormID(MDOB, 'Menu Display Object');
+  if IsSkyrim then
+    Result := wbFormIDCk(MDOB, 'Menu Display Object', [STAT,NULL])
+  else
+    Result := wbFormID(MDOB, 'Menu Display Object');
 end;
 
 function TwbGameDefCommon.wbMHDTCELL: IwbRecordMemberDef;

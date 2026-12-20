@@ -4089,7 +4089,7 @@ begin
         {0x00010000} 'Medicine',
         {0x00020000} 'Poison'
       ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFormID('Addiction'),
+      wbFormIDCk('Addiction', [SPEL,NULL]),
       wbFloat('Addiction Chance'),
       wbFormIDCk('Sound - Consume', [SNDR,NULL])
     ], cpNormal, True),
@@ -4943,7 +4943,7 @@ begin
       wbFloat('Addon Models - Scale End'),
       wbFloat('Addon Models - Scale In Time'),
       wbFloat('Addon Models - Scale Out Time'),
-      wbFormIDCk('Ambient Sound', [SNDR,NULL]),
+      wbFormIDCk('Ambient Sound', [SNDR,SOUN,NULL]),
       wbByteColors('Fill/Texture Effect - Color Key 2'),
       wbByteColors('Fill/Texture Effect - Color Key 3'),
       wbStruct('Fill/Texture Effect - Color Key Scale/Time', [
@@ -5069,7 +5069,7 @@ begin
     wbFactionRelations,
     wbInteger(DATA, 'Flags', itU32,
       wbFlags(wbSparseFlags([
-      0,  'Hidden From NPC',
+      0,  'Hidden from PC',
       1,  'Special Combat',
       6,  'Track Crime',
       7,  'Ignore Crimes: Murder',
@@ -5837,9 +5837,9 @@ begin
         {0} 'Mode - Front',
         {1} 'Mode - Back',
         {2} 'No Sky',
-        {3} 'Unknown 3',
-        {4} 'Unknown 4',
-        {5} 'Unknown 5'
+        {3} 'Blur Radius Bit 0',
+        {4} 'Blur Radius Bit 1',
+        {5} 'Blur Radius Bit 2'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(2),
       wbInteger('Radial Blur Ramp Down', itU32),
@@ -8124,7 +8124,7 @@ begin
            {21}  'Power Affects Magnitude',
            {22}  'Power Affects Duration',
            {23}  'Unknown 23',
-           {24}  'Unknown 24',
+           {24}  'No Spell Cost Contribution',
            {25}  'Unknown 25',
            {26}  'Painless',
            {27}  'No Hit Effect',
@@ -8652,7 +8652,7 @@ begin
         wbInteger(UNAM, 'Index', itU8).SetToStr(wbPACKDataInputIndexToStr)
       )
     ]),
-    wbByteArray(XNAM, 'Marker', 1).SetRequired,
+    wbInteger(XNAM, 'Next Index', itU8).SetRequired,
     wbRStruct('Procedure Tree', [
       wbString(ANAM, 'Branch Type')
         .SetFormaterOnValue(wbPACKProcedureTreeTypeEnum)
@@ -9288,7 +9288,7 @@ begin
   ]);
 
   wbMorphs := wbRStruct('Available Morphs', [
-    wbByteArray(MPAI, 'Unknown', 0),
+    wbInteger(MPAI, 'Index', itU32).SetDefaultNativeValue(0),
     wbStruct(MPAV, 'Nose Variants', [
       wbNoseMorphFlags,
       wbByteArray('Unknown', 4),
@@ -9299,7 +9299,7 @@ begin
       wbByteArray('Unknown', 4),
       wbByteArray('Unknown', 4)
     ]),
-    wbByteArray(MPAI, 'Unknown', 0),
+    wbInteger(MPAI, 'Index', itU32).SetDefaultNativeValue(1),
     wbStruct(MPAV, 'Brow Variants', [
       wbBrowMorphFlags,
       wbByteArray('Unknown', 4),
@@ -9310,7 +9310,7 @@ begin
       wbByteArray('Unknown', 4),
       wbByteArray('Unknown', 4)
     ]),
-    wbByteArray(MPAI, 'Unknown', 0),
+    wbInteger(MPAI, 'Index', itU32).SetDefaultNativeValue(2),
     wbStruct(MPAV, 'Eye Variants', [
       wbEyesMorphFlags01,
       wbEyesMorphFlags02,
@@ -9322,7 +9322,7 @@ begin
       wbByteArray('Unknown', 4),
       wbByteArray('Unknown', 4)
     ]),
-    wbByteArray(MPAI, 'Unknown', 0),
+    wbInteger(MPAI, 'Index', itU32).SetDefaultNativeValue(3),
     wbStruct(MPAV, 'Lip Variants', [
       wbLipMorphFlags,
       wbByteArray('Unknown', 4),
@@ -10426,10 +10426,10 @@ begin
       wbInteger('Texture Blend', itU8),
       wbUnused(3),
       wbStruct('Rain Simulator (Unused)', [
-        wbFloat.SetDefaultNativeValue(0.1),
-        wbFloat.SetDefaultNativeValue(0.6),
-        wbFloat.SetDefaultNativeValue(0.985),
-        wbFloat.SetDefaultNativeValue(2)
+        wbFloat('Force').SetDefaultNativeValue(0.1),
+        wbFloat('Velocity').SetDefaultNativeValue(0.6),
+        wbFloat('Falloff').SetDefaultNativeValue(0.985),
+        wbFloat('Dampner').SetDefaultNativeValue(2)
       ]),
       wbStruct('Displacement Simulator', [
         wbFloat('Starting Size').SetDefaultNativeValue(0.01),
@@ -10592,7 +10592,7 @@ begin
         {0x00000010} 'Minor Crime',
         {0x00000020} 'Range Fixed',
         {0x00000040} 'Not Used in Normal Combat',
-        {0x00000080} 'Unknown 8',
+        {0x00000080} 'Override - Damage to Weapon Mult',
         {0x00000100} 'Don''t Use 3rd Person IS Anim (unused)',
         {0x00000200} 'Burst Shot',
         {0x00000400} 'Rumble - Alternate',
