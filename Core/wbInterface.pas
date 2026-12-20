@@ -23777,6 +23777,8 @@ begin
 end;
 
 function TwbByteArrayDef.ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
+const
+  HexDigits : array[0..15] of Char = '0123456789ABCDEF';
 var
   p: PByte;
 {}  _File: IwbFile;
@@ -23796,11 +23798,23 @@ begin
     -4 : aBasePtr := PByte(aBasePtr) + SizeOf(Byte);
   end;
   p := aBasePtr;
-  while NativeUInt(p) < NativeUInt(aEndPtr) do begin
-    Result := Result + IntToHex64(p^, 2) + ' ';
-    Inc(p);
+  if NativeUInt(p) < NativeUInt(aEndPtr) then begin
+    var lCount := NativeUInt(aEndPtr) - NativeUInt(p);
+    if lCount > High(Integer) div (3 * SizeOf(Char)) then
+      OutOfMemoryError;
+    SetLength(Result, Integer(lCount) * 3 - 1);
+    var lChar := PChar(Pointer(Result));
+    for i := 1 to Integer(lCount) do begin
+      if i > 1 then begin
+        lChar^ := ' ';
+        Inc(lChar);
+      end;
+      lChar[0] := HexDigits[p^ shr 4];
+      lChar[1] := HexDigits[p^ and $F];
+      Inc(lChar, 2);
+      Inc(p);
+    end;
   end;
-  SetLength(Result, Length(Result) - 1);
 
   if wbReportMode and not (dfNoReport in defFlags) then begin
     if Assigned(aElement) and (Self.ndName <> 'Unused') then begin
