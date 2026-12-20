@@ -97,6 +97,14 @@ begin
 end;
 
 //============================================================================
+// is worldspace using lod data of its parent?
+function UsesParentLOD(wrld: IInterface): boolean;
+begin
+  wrld := WinningOverride(wrld);
+  Result := (GetElementNativeValues(wrld, 'Parent Worldspace\PNAM') and 2 <> 0) and Assigned(LinksTo(ElementByPath(wrld, 'Parent Worldspace\WNAM')));
+end;
+
+//============================================================================
 // get south west cell of lod
 function LODCellSW(wrld: IInterface; var SWCellX, SWCellY: integer): Boolean;
 var
@@ -130,11 +138,11 @@ begin
   else if LodType = iLODFull then
     Result := GetElementEditValues(rec, 'Model\MODL')
   else if LODType = iLOD4 then
-    Result := GetElementEditValues(rec, 'MNAM\LOD #0 (Level 0)\Mesh')
+    Result := GetElementEditValues(rec, 'MNAM\Level 0')
   else if LODType = iLOD8 then
-    Result := GetElementEditValues(rec, 'MNAM\LOD #1 (Level 1)\Mesh')
+    Result := GetElementEditValues(rec, 'MNAM\Level 1')
   else if LODType = iLOD16 then
-    Result := GetElementEditValues(rec, 'MNAM\LOD #2 (Level 2)\Mesh')
+    Result := GetElementEditValues(rec, 'MNAM\Level 2')
   else if LODType = iLODFar then begin
     Result := GetElementEditValues(rec, 'Model\MODL');
     Result := Copy(Result, 1, Length(Result) - 4);
@@ -316,6 +324,7 @@ begin
         // atlas file name and map name
         if Pos('meshes\', LowerCase(sDestination)) = 0 then begin
           AddMessage('Error: LODGen path must contain "meshes\" folder if building atlas');
+          Result := False;
           Exit;
         end else
           AtlasName := StringReplace(sDestination, 'meshes\', 'textures\', [rfIgnoreCase]) + EditorID(wrld) + 'ObjectsLOD.dds';
@@ -324,6 +333,7 @@ begin
         if not DirectoryExists(ExtractFilePath(AtlasName)) then
           if not ForceDirectories(ExtractFilePath(AtlasName)) then begin
             AddMessage('Error: can not create output folder for atlas ' + ExtractFilePath(AtlasName));
+            Result := False;
             Exit;
           end;
         AddMessage('Building LOD textures atlas: ' + AtlasName);
@@ -430,9 +440,12 @@ var
   sl: TStringList;
 begin
   ini := TMemIniFile.Create(aFileName);
-  cbWorld.ItemIndex := IndexIn(cbWorld.Items, ini.ReadString(wbGameName, 'World', cbWorld.Text));
-  edExport.Text := ini.ReadString(wbGameName, 'Export', edExport.Text);
-  edDestination.Text := ini.ReadString(wbGameName, 'Destination', edDestination.Text);
+  i := cbWorld.Items.IndexOf(ini.ReadString(wbGameName, 'World', cbWorld.Text));
+  if i <> -1 then begin
+    cbWorld.ItemIndex := i;
+    edExport.Text := ini.ReadString(wbGameName, 'Export', edExport.Text);
+    edDestination.Text := ini.ReadString(wbGameName, 'Destination', edDestination.Text);
+  end;
   edDataPath.Text := ini.ReadString(wbGameName, 'DataPath', edDataPath.Text);
   chkDontFixTangents.Checked := ini.ReadBool(wbGameName, 'DontFixTangents', chkDontFixTangents.Checked);
   chkNoTangents.Checked := ini.ReadBool(wbGameName, 'NoTangents', chkNoTangents.Checked);
@@ -490,7 +503,7 @@ begin
         wrld := ElementByIndex(wrlds, j);
         if ElementType(wrld) <> etMainRecord then
           Continue;
-        if HasLOD(wrld) then
+        if HasLOD(wrld) and not UsesParentLOD(wrld) then
           sl.AddObject(EditorID(wrld), MasterOrSelf(wrld));
       end;
     end;

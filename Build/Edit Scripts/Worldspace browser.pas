@@ -1021,7 +1021,7 @@ begin
     slWeathers.Clear;
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then
-        slWeathers.Add(IntToHex(FormID(ObjectToElement(clb.Items.Objects[i])), 8));
+        slWeathers.Add(IntToHex(GetLoadOrderFormID(ObjectToElement(clb.Items.Objects[i])), 8));
     // go through all regions and check for any of selected weathers
     for i := 0 to Pred(slRegion.Count) do begin
       ent := ObjectToElement(slRegion.Objects[i]);
@@ -1031,7 +1031,7 @@ begin
         // list of weathers FormIDs in region
         s := '';
         for w := 0 to Pred(ElementCount(regdata)) do
-          s := s + ' ' + SortKey(ElementByIndex(regdata, w), False);
+          s := s + ' ' + IntToHex(GetLoadOrderFormID(LinksTo(ElementByIndex(ElementByIndex(regdata, w), 0))), 8);
         if s = '' then
           Continue;
         // find FormIDs of selected weathers
@@ -1289,7 +1289,7 @@ begin
     cell := GetCellFromWorldspace(w, SelectedCellX, SelectedCellY);
     if not Assigned(cell) then
       Continue;
-    s := IntToHex(FormID(cell), 8);
+    s := IntToHex(GetLoadOrderFormID(cell), 8);
     if sl.IndexOf(s) <> - 1 then
       Continue;
     MenuItem := TMenuItem.Create(mnMapPopup);

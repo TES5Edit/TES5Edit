@@ -59,14 +59,14 @@ var
 begin
   // recursive function, prevent calling itself in loop
   // check against the list of processed FormIDs
-  if lstRecursion.IndexOf(FormID(e)) <> -1 then Exit
-    else lstRecursion.Add(FormID(e));
+  if lstRecursion.IndexOf(GetLoadOrderFormID(e)) <> -1 then Exit
+    else lstRecursion.Add(GetLoadOrderFormID(e));
   
   e := WinningOverride(e);
   AddDebug('GetRecordVoiceType '+Name(e));
 
   sig := Signature(e);
-  if (sig = 'REFR') or (sig = 'ACHR') then begin
+  if (sig = 'REFR') or (sig = 'ACHR') or (sig = 'ACRE') then begin
     e := WinningOverride(BaseRecord(e));
     sig := Signature(e);
   end;
@@ -91,11 +91,14 @@ begin
     end;
   end
   // npc leveled list
-  else if sig = 'LVLN' then begin
+  else if (sig = 'LVLN') or (sig = 'LVLC') then begin
     ents := ElementByName(e, 'Leveled List Entries');
     for i := 0 to Pred(ElementCount(ents)) do begin
       ent := ElementByIndex(ents, i);
-      ent := LinksTo(ElementByPath(ent, 'LVLO\Reference'));
+      if sig = 'LVLN' then
+        ent := LinksTo(ElementByPath(ent, 'LVLO\NPC'))
+      else
+        ent := LinksTo(ElementByPath(ent, 'LVLO\Creature'));
       GetRecordVoiceTypes2(ent, lstVoice);
     end;
   end
@@ -160,7 +163,7 @@ begin
     ConditionFunction := GetElementEditValues(Condition, 'Function');
     // NPC
     if ConditionFunction = 'GetIsID' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'Referenceable Object'));
+      Elem := LinksTo(ElementByPath(Condition, 'Base Object'));
       GetRecordVoiceTypes(Elem, lstVoiceCondition);
     end else
     

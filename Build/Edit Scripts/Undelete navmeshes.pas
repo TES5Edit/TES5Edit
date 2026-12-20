@@ -53,13 +53,13 @@ begin
     Exit;
   end;
 
-  nvmis := ElementByName(navi, 'Navigation Map Infos');
+  nvmis := ElementByName(navi, 'Navmesh Infos');
   if not Assigned(nvmis) then
     Exit;
     
   for i := 0 to ElementCount(nvmis) - 1 do begin
     entry := ElementByIndex(nvmis, i);
-    if GetElementNativeValues(entry, 'Navigation Mesh') = FormID(e) then begin
+    if GetLoadOrderFormID(LinksTo(ElementByPath(entry, 'Navmesh'))) = GetLoadOrderFormID(e) then begin
       nvmi := entry;
       Break;
     end;

@@ -12,7 +12,7 @@ begin
     Exit;
   
   // search for 'tree' in model name to skip bushes and flowers
-  if Pos('tree', LowerCase(GetElementEditValues(BaseRecord(e), 'Model\MODL'))) = 0 then
+  if Pos('tree', LowerCase(GetElementEditValues(BaseRecord(e), 'Model\MODL') + ExtractFileName(GetElementEditValues(BaseRecord(e), 'SPT File\MODL')))) = 0 then
     Exit;
   
   if not ElementExists(e, 'XSCL') then begin

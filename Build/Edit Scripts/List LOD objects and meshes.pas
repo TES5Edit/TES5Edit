@@ -15,10 +15,16 @@ var
 begin
   for i := 0 to 3 do begin
     ent := ElementByIndex(lod, i);
-    mesh := GetElementEditValues(ent, 'Mesh');
+    mesh := GetEditValue(ent);
     if mesh = '' then Continue;
     s := Format('%s;LOD %d;%s', [Name(rec), i, mesh]);
-    NifTextureList(ResourceOpenData('', 'meshes\' + mesh), slTex);
+    slTex.Clear;
+    try
+      NifTextureList(ResourceOpenData('', 'meshes\' + mesh), slTex);
+    except
+      on E: Exception do
+        AddMessage('Error reading "' + mesh + '": ' + E.Message);
+    end;
     for j := 0 to Pred(slTex.Count) do
       s := s +  ';' + slTex[j];
     slLOD.Add(s);

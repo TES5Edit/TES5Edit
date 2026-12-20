@@ -37,6 +37,19 @@ begin
   end;
 end;
 
+// the name of an entry's object in a leveled list
+function LeveledObject(e: IInterface): string;
+begin
+  if Signature(e) = 'LVLN' then
+    Result := 'NPC'
+  else if Signature(e) = 'LVLC' then
+    Result := 'Creature'
+  else if Signature(e) = 'LVSP' then
+    Result := 'Spell'
+  else
+    Result := 'Item';
+end;
+
 function Process(e: IInterface): integer;
 var
   s: string;
@@ -51,7 +64,7 @@ begin
   else
   // leveled items, npcs and spells
   if (s = 'LVLI') or (s = 'LVLN') or (s = 'LVSP') then
-    RemoveInvalidEntries(e, 'Leveled List Entries', 'LVLO\Reference', 'LLCT');
+    RemoveInvalidEntries(e, 'Leveled List Entries', 'LVLO\' + LeveledObject(e), 'LLCT');
 
 end;
 

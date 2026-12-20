@@ -8,7 +8,15 @@ unit userscript;
 const
   ShiftX = 2;
   ShiftY = -3;
-  CellSize = 4096;
+
+// the size of a cell in the units of a position
+function CellSize: integer;
+begin
+  if wbGameMode = gmSF1 then
+    Result := 100
+  else
+    Result := 4096;
+end;
 
 function RefusedForMorrowind: Boolean;
 begin
@@ -51,10 +59,10 @@ begin
 
   // update worldspace bounds
   if Sig = 'WRLD' then begin
-    SetElementNativeValues(e, 'Object Bounds\NAM0\X', GetElementNativeValues(e, 'Object Bounds\NAM0\X') + ShiftX);
-    SetElementNativeValues(e, 'Object Bounds\NAM0\Y', GetElementNativeValues(e, 'Object Bounds\NAM0\Y') + ShiftY);
-    SetElementNativeValues(e, 'Object Bounds\NAM9\X', GetElementNativeValues(e, 'Object Bounds\NAM9\X') + ShiftX);
-    SetElementNativeValues(e, 'Object Bounds\NAM9\Y', GetElementNativeValues(e, 'Object Bounds\NAM9\Y') + ShiftY);
+    SetElementNativeValues(e, 'Worldspace Bounds\NAM0\X', GetElementNativeValues(e, 'Worldspace Bounds\NAM0\X') + ShiftX);
+    SetElementNativeValues(e, 'Worldspace Bounds\NAM0\Y', GetElementNativeValues(e, 'Worldspace Bounds\NAM0\Y') + ShiftY);
+    SetElementNativeValues(e, 'Worldspace Bounds\NAM9\X', GetElementNativeValues(e, 'Worldspace Bounds\NAM9\X') + ShiftX);
+    SetElementNativeValues(e, 'Worldspace Bounds\NAM9\Y', GetElementNativeValues(e, 'Worldspace Bounds\NAM9\Y') + ShiftY);
   end else
 
   // update CELL grid coords except persistent cell

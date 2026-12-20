@@ -7,93 +7,111 @@ unit FO4ImportSCLP;
 const
   bUseDataPath = 0; // 0 - use Edit Scripts folder by default, 1 - use Data folder
 
+// the value of a number written with a decimal point, whatever the system's separator is
+function PointToFloat(s: string): double;
+var
+  i: integer;
+  digit: double;
+begin
+  i := Pos('.', s);
+  if i = 0 then
+    i := Length(s) + 1;
+  Result := StrToInt(Copy(s, 1, i - 1));
+  digit := 1;
+  for i := i + 1 to Length(s) do begin
+    digit := digit / 10;
+    Result := Result + StrToInt(Copy(s, i, 1)) * digit;
+  end;
+end;
+
 procedure ImportSCLP(e: IInterface; aGender, aFileName: string);
 var
-  BoneData, GenderEntry, Bones, Bone, Scales: IInterface;
-  sl: TStringList;
+  BoneData, GenderEntry, Bones, Bone: IInterface;
+  sl, slBones: TStringList;
   regexp: TPerlRegEx;
   i: integer;
+  x, y, z: double;
   bFound: Boolean;
 begin
-  // if not bone scales present, then create
-  if not ElementExists(e, 'Bone Data') then begin
-    BoneData := Add(e, 'Bone Data', True);
-    // gender entry is created automatically
-    GenderEntry := ElementByIndex(BoneData, 0);
-  end
-  // otherwise find existing one for our gender
-  else begin
-    BoneData := ElementByName(e, 'Bone Data');
-    for i := 0 to Pred(ElementCount(BoneData)) do begin
-      GenderEntry := ElementByIndex(BoneData, i);
-      if GetElementEditValues(GenderEntry, 'BSMP') = aGender then begin
-        // if found, remove current bones
-        RemoveElement(GenderEntry, 'Bones');
-        bFound := True;
-        Break;
-      end;
-    end;
-    // if gender entry not found, then add a new one
-    if not bFound then
-      GenderEntry := ElementAssign(BoneData, HighInteger, nil, False);
-  end;
-  
-  // setting gender
-  SetElementEditValues(GenderEntry, 'BSMP', aGender);
-  // adding bone scales
-  Bones := ElementAssign(GenderEntry, 1, nil, False);
-
   sl := TStringList.Create;
-  sl.LoadFromFile(aFileName);
+  slBones := TStringList.Create;
   regexp := TPerlRegEx.Create;
   try
+    // reading the bones first, a file without any leaves the record as it is
+    sl.LoadFromFile(aFileName);
     regexp.Subject := sl.Text;
     regexp.RegEx := '"Name"[:\s]*"(\w+)".+?"x"[:\s]*([0-9\.]+).+?"y"[:\s]*([0-9\.]+).+?"z"[:\s]*([0-9\.]+)';
     regexp.Options := [preCaseLess, preMultiLine, preSingleLine];
-    i := 0;
     while regexp.MatchAgain do begin
       // skip unchanged 1.0 bone weights
-      if SameValue(FloatToStr(regexp.Groups[2]), 1.0) and SameValue(FloatToStr(regexp.Groups[3]), 1.0) and SameValue(FloatToStr(regexp.Groups[4]), 1.0) then begin
+      x := PointToFloat(regexp.Groups[2]);
+      y := PointToFloat(regexp.Groups[3]);
+      z := PointToFloat(regexp.Groups[4]);
+      if SameValue(x, 1.0) and SameValue(y, 1.0) and SameValue(z, 1.0) then begin
         AddMessage('Skipping "' + regexp.Groups[1] + '" because of unchanged weights');
         Continue;
       end;
-      
+      for i := 1 to 4 do
+        slBones.Add(regexp.Groups[i]);
+    end;
+
+    if slBones.Count = 0 then begin
+      AddMessage('No bones to import in ' + aFileName);
+      Exit;
+    end;
+
+    // if not bone scales present, then create
+    if not ElementExists(e, 'Sculpt Data') then begin
+      BoneData := Add(e, 'Sculpt Data', True);
+      // gender entry is created automatically
+      GenderEntry := ElementByIndex(BoneData, 0);
+    end
+    // otherwise find existing one for our gender
+    else begin
+      BoneData := ElementByName(e, 'Sculpt Data');
+      for i := 0 to Pred(ElementCount(BoneData)) do begin
+        GenderEntry := ElementByIndex(BoneData, i);
+        if GetElementEditValues(GenderEntry, 'BSMP') = aGender then begin
+          // if found, remove current bones
+          RemoveElement(GenderEntry, 'Bone Scale Modifiers');
+          bFound := True;
+          Break;
+        end;
+      end;
+      // if gender entry not found, then add a new one
+      if not bFound then
+        GenderEntry := ElementAssign(BoneData, HighInteger, nil, False);
+    end;
+
+    // setting gender
+    SetElementEditValues(GenderEntry, 'BSMP', aGender);
+    // adding bone scales
+    Bones := ElementAssign(GenderEntry, 1, nil, False);
+
+    for i := 0 to Pred(slBones.Count div 4) do begin
       // first entry is created automatically
       if i = 0 then
         Bone := ElementByIndex(Bones, 0)
       else
         Bone := ElementAssign(Bones, HighInteger, nil, False);
-      Inc(i);
 
-      // adding BSMS scale values
-      Scales := ElementAssign(Bone, 1, nil, False);
-      
-      // add 3 values
-      while ElementCount(Scales) < 3 do
-        ElementAssign(Scales, HighInteger, nil, False);
-      
-      // setting values
-      SetElementEditValues(Bone, 'BSMB', regexp.Groups[1]);
-      SetElementEditValues(Bone, 'BSMS\Value #0', regexp.Groups[2]);
-      SetElementEditValues(Bone, 'BSMS\Value #1', regexp.Groups[3]);
-      SetElementEditValues(Bone, 'BSMS\Value #2', regexp.Groups[4]);
-      
-      // normalize around 0.0
-      SetElementNativeValues(Bone, 'BSMS\Value #0', GetElementNativeValues(Bone, 'BSMS\Value #0') - 1.0);
-      SetElementNativeValues(Bone, 'BSMS\Value #1', GetElementNativeValues(Bone, 'BSMS\Value #1') - 1.0);
-      SetElementNativeValues(Bone, 'BSMS\Value #2', GetElementNativeValues(Bone, 'BSMS\Value #2') - 1.0);
+      // setting values, normalized around 0.0
+      SetElementEditValues(Bone, 'BSMB', slBones[i * 4]);
+      SetElementNativeValues(Bone, 'BSMS\X', PointToFloat(slBones[i * 4 + 1]) - 1.0);
+      SetElementNativeValues(Bone, 'BSMS\Y', PointToFloat(slBones[i * 4 + 2]) - 1.0);
+      SetElementNativeValues(Bone, 'BSMS\Z', PointToFloat(slBones[i * 4 + 3]) - 1.0);
     end;
+    AddMessage(Format('Done. Imported %d bones.', [slBones.Count div 4]));
   finally
     regexp.Free;
+    slBones.Free;
     sl.Free;
   end;
-  
-  AddMessage(Format('Done. Imported %d bones.', [i]));
 end;
 
 function Process(e: IInterface): Integer;
 var
-  dlg: TOpenDialogue;
+  dlg: TOpenDialog;
   fname, gender: string;
 begin
   if Signature(e) <> 'ARMA' then

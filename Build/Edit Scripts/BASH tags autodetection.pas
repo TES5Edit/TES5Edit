@@ -52,6 +52,19 @@ begin
 end;
 
 {==================================================================}
+// the name of an entry's object in a leveled list
+function LeveledObject(e: IInterface): string;
+begin
+  if Signature(e) = 'LVLN' then
+    Result := 'NPC'
+  else if Signature(e) = 'LVLC' then
+    Result := 'Creature'
+  else if Signature(e) = 'LVSP' then
+    Result := 'Spell'
+  else
+    Result := 'Item';
+end;
+
 // Delev, Relev
 function CheckDelevRelev(e, m: IInterface): integer;
 var
@@ -59,7 +72,7 @@ var
   entries, entriesmaster: IInterface; // leveled list entries
   ent, entm: IInterface; // leveled list entry
   coed, coedm: IInterface; // extra data
-  s1, s2: string; // sortkeys for extra data, sortkey is a compact text representation of element's values
+  base, s1, s2: string; // path to an entry's data, sortkeys for extra data, sortkey is a compact text representation of element's values
 begin
   Result := 0;
 
@@ -74,13 +87,19 @@ begin
   if not Assigned(entries) or not Assigned(entriesmaster) then
     Exit;
   
+  // an Oblivion entry is the LVLO member itself
+  if wbGameMode = gmTES4 then
+    base := ''
+  else
+    base := 'LVLO\';
+
   // count matched on reference entries
   matched := 0;
   // iterate through all entries
   for i := 0 to ElementCount(entries) - 1 do begin
     ent := ElementByIndex(entries, i);
     // find the same entry in master
-    entm := GetElementByValue(entriesmaster, 'LVLO\Reference', GetElementEditValues(ent, 'LVLO\Reference'));
+    entm := GetElementByValue(entriesmaster, base + LeveledObject(e), GetElementEditValues(ent, base + LeveledObject(e)));
     if Assigned(entm) then begin
       Inc(matched);
       // Relev check for changed level, count, extra data
@@ -88,8 +107,8 @@ begin
       coedm := ElementByName(entm, 'COED - Extra Data');
       if Assigned(coed) then s1 := SortKey(coed, True) else s1 := '';
       if Assigned(coedm) then s2 := SortKey(coedm, True) else s2 := '';
-      if (GetElementNativeValues(ent, 'LVLO\Level') <> GetElementNativeValues(entm, 'LVLO\Level')) or
-         (GetElementNativeValues(ent, 'LVLO\Count') <> GetElementNativeValues(entm, 'LVLO\Count')) or
+      if (GetElementNativeValues(ent, base + 'Level') <> GetElementNativeValues(entm, base + 'Level')) or
+         (GetElementNativeValues(ent, base + 'Count') <> GetElementNativeValues(entm, base + 'Count')) or
          (s1 <> s2) then
         AddTag('Relev');
     end;

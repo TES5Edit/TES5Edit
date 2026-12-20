@@ -25,6 +25,19 @@ begin
     Result := 1;
 end;
 
+// the name of an entry's object in a leveled list
+function LeveledObject(e: IInterface): string;
+begin
+  if Signature(e) = 'LVLN' then
+    Result := 'NPC'
+  else if Signature(e) = 'LVLC' then
+    Result := 'Creature'
+  else if Signature(e) = 'LVSP' then
+    Result := 'Spell'
+  else
+    Result := 'Item';
+end;
+
 procedure SanitizeList(entries: IInterface; refpath: string);
 var
   entry: IInterface;
@@ -34,6 +47,9 @@ begin
     entry := ElementByIndex(entries, i);
     if refpath <> '' then
       entry := ElementByPath(entry, refpath);
+    // an entry without a link, such as a script property that is a number, stays
+    if not Assigned(entry) then
+      Continue;
     // remove invalid (reported in Check for Errors) or NULL entries
     if (Check(entry) <> '') or not Assigned(LinksTo(entry)) then begin
       AddMessage('Removing ' + FullPath(entry));
@@ -57,9 +73,9 @@ begin
   else if Pos(Signature(e), 'LVLI LVLN LVLC LVSP') > 0 then begin
     entries := ElementByName(e, 'Leveled List Entries');
     if wbGameMode <> gmTES4 then
-      SanitizeList(entries, 'LVLO\Reference')
+      SanitizeList(entries, 'LVLO\' + LeveledObject(e))
     else
-      SanitizeList(entries, 'Reference');
+      SanitizeList(entries, LeveledObject(e));
   end
   
   else if Signature(e) = 'REGN' then begin
@@ -75,7 +91,10 @@ begin
     SanitizeList(ElementBySignature(e, 'INAM'), '')
   
   else if Signature(e) = 'NPC_' then begin
-    SanitizeList(ElementByName(e, 'Items'), 'CNTO\Item');
+    if wbGameMode <> gmTES4 then
+      SanitizeList(ElementByName(e, 'Items'), 'CNTO\Item')
+    else
+      SanitizeList(ElementByName(e, 'Items'), 'Item');
     SanitizeList(ElementByName(e, 'Factions'), 'Faction');
     SanitizeList(ElementByName(e, 'Packages'), '');
     SanitizeList(ElementByName(e, 'Head Parts'), '');

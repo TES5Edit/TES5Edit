@@ -228,8 +228,8 @@ begin
   SetElementEditValues(Weather, 'Cloud Textures\' + slCloudSignatures[Layer], cmbCloudTexture.Text);
 
   if IsFormat3 then begin
-    SetElementEditValues(Weather, Format('Cloud Speed\QNAM - X Speed\Layer #%d', [Layer]), edCloudXSpeed.Text);
-    SetElementEditValues(Weather, Format('Cloud Speed\RNAM - Y Speed\Layer #%d', [Layer]), edCloudYSpeed.Text);
+    SetElementEditValues(Weather, Format('Cloud Speeds\QNAM\Layer #%d', [Layer]), edCloudXSpeed.Text);
+    SetElementEditValues(Weather, Format('Cloud Speeds\RNAM\Layer #%d', [Layer]), edCloudYSpeed.Text);
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Sunrise', [Layer]), edCloudAlpha1.Text);
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Day', [Layer]), edCloudAlpha2.Text);
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Sunset', [Layer]), edCloudAlpha3.Text);
@@ -271,8 +271,8 @@ begin
 
   // fill layer parameters
   if IsFormat3 then begin
-    edCloudXSpeed.Text := GetElementEditValues(Weather, Format('Cloud Speed\QNAM - X Speed\Layer #%d', [Layer]));
-    edCloudYSpeed.Text := GetElementEditValues(Weather, Format('Cloud Speed\RNAM - Y Speed\Layer #%d', [Layer]));
+    edCloudXSpeed.Text := GetElementEditValues(Weather, Format('Cloud Speeds\QNAM\Layer #%d', [Layer]));
+    edCloudYSpeed.Text := GetElementEditValues(Weather, Format('Cloud Speeds\RNAM\Layer #%d', [Layer]));
     edCloudAlpha1.Text := GetElementEditValues(Weather, Format('JNAM\Layer #%d\Sunrise', [Layer]));
     edCloudAlpha2.Text := GetElementEditValues(Weather, Format('JNAM\Layer #%d\Day', [Layer]));
     edCloudAlpha3.Text := GetElementEditValues(Weather, Format('JNAM\Layer #%d\Sunset', [Layer]));
@@ -372,7 +372,7 @@ begin
   // copy clouds speed, alpha, colors
   if IsFormat3 then begin
     CopyElement(WeatherFrom, Weather, 'NAM1');
-    CopyElement(WeatherFrom, Weather, 'Cloud Speed');
+    CopyElement(WeatherFrom, Weather, 'Cloud Speeds');
     CopyElement(WeatherFrom, Weather, 'JNAM');
     CopyElement(WeatherFrom, Weather, 'PNAM');
     CopyElement(WeatherFrom, Weather, 'Sky Statics');

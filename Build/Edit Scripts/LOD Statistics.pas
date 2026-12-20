@@ -118,7 +118,7 @@ begin
     s := Name(stat) + #9 + IntToStr(cnt) + #9 + '{TOTALFACES}';
     for j := 0 to 3 do begin
       if wbGameMode >= gmTES5 then
-        mesh := GetElementEditValues(stat, 'MNAM\[' + IntToStr(j) + ']\Mesh')
+        mesh := GetElementEditValues(stat, 'MNAM\Level ' + IntToStr(j))
       else if j = 0 then
         mesh := FalloutLODMesh(stat)
       else

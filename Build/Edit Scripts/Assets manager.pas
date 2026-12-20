@@ -898,16 +898,14 @@ begin
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'ICON'), atTexture);
     end;
+    ProcessAsset(ElementByPath(e, 'Male Body Data\Model\MODL'), atMesh);
     ents := ElementByPath(e, 'Male Body Data\Parts');
-    for i := 0 to Pred(ElementCount(ents)) do begin
-      ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
+    for i := 0 to Pred(ElementCount(ents)) do
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'ICON'), atTexture);
-    end;
+    ProcessAsset(ElementByPath(e, 'Female Body Data\Model\MODL'), atMesh);
     ents := ElementByPath(e, 'Female Body Data\Parts');
-    for i := 0 to Pred(ElementCount(ents)) do begin
-      ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
+    for i := 0 to Pred(ElementCount(ents)) do
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'ICON'), atTexture);
-    end;
   end
 
   else if (sig = 'SOUN') then
@@ -915,10 +913,10 @@ begin
 
   // Trees billboard LOD
   else if (sig = 'TREE') and (optMode <> wmCheck) then begin
-    s := ExtractFileName(GetElementEditValues(e, 'Model\MODL'));
+    s := ExtractFileName(GetElementEditValues(e, 'SPT File\MODL'));
     if s <> '' then begin
       s := 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds');
-      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atMesh);
+      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
     end;
   end
 
@@ -943,7 +941,7 @@ begin
   if Pos(sig, sNoModels) = 0 then
     if sig = 'TREE' then begin
       ProcessAssetEx(ElementByPath(e, 'Model\MODL'), 'trees' + GetElementEditValues(e, 'Model\MODL'), '', atSpeedTree);
-      ProcessAssetEx(ElementBySignature(e, 'Icon\ICON'), 'textures\trees\leaves\' + GetElementEditValues(e, 'Icon\ICON'), '', atTexture);
+      ProcessAssetEx(ElementByPath(e, 'Icon\ICON'), 'textures\trees\leaves\' + GetElementEditValues(e, 'Icon\ICON'), '', atTexture);
     end
     else begin
       ProcessAsset(ElementByPath(e, 'Model\MODL'), atMesh);
@@ -954,11 +952,13 @@ begin
 
   if (sig = 'ARMA') or (sig = 'ARMO') then begin
     ProcessAsset(ElementByPath(e, 'Male\Biped Model\MODL'), atMesh);
-    ProcessAsset(ElementByPath(e, 'Male\World Model\ICON'), atTexture);
-    ProcessAsset(ElementByPath(e, 'Male\World Model\MICO'), atTexture);
-    ProcessAsset(ElementByPath(e, 'Female\Biped Model\MODL'), atMesh);
-    ProcessAsset(ElementByPath(e, 'Female\World Model\ICO2'), atTexture);
-    ProcessAsset(ElementByPath(e, 'Female\World Model\MIC2'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Male\World Model\MOD2'), atMesh);
+    ProcessAsset(ElementByPath(e, 'Male\ICON'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Male\MICO'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Female\Biped Model\MOD3'), atMesh);
+    ProcessAsset(ElementByPath(e, 'Female\World Model\MOD4'), atMesh);
+    ProcessAsset(ElementByPath(e, 'Female\ICO2'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Female\MIC2'), atTexture);
   end
 
   else if (sig = 'CCRD') then begin
@@ -1071,7 +1071,7 @@ begin
     s := ExtractFileName(GetElementEditValues(e, 'Model\MODL'));
     if s <> '' then begin
       s := 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds');
-      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atMesh);
+      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
     end;
   end
 
@@ -1103,10 +1103,10 @@ begin
   end
 
   else if (sig = 'WTHR') then begin
-    ProcessAsset(ElementByPath(e, 'DNAM'), atTexture);
-    ProcessAsset(ElementByPath(e, 'CNAM'), atTexture);
-    ProcessAsset(ElementByPath(e, 'ANAM'), atTexture);
-    ProcessAsset(ElementByPath(e, 'BNAM'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Cloud Textures\DNAM'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Cloud Textures\CNAM'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Cloud Textures\ANAM'), atTexture);
+    ProcessAsset(ElementByPath(e, 'Cloud Textures\BNAM'), atTexture);
   end;
 
 end;
@@ -1152,7 +1152,7 @@ begin
   else if (sig = 'ARMO') then begin
     ProcessAsset(ElementByPath(e, 'Male\World Model\MOD2'), atMesh);
     ProcessAsset(ElementByPath(e, 'Female\World Model\MOD4'), atMesh);
-    ProcessAsset(ElementBySignature(e, 'BCMT'), atMesh);
+    ProcessAsset(ElementBySignature(e, 'BMCT'), atMesh);
   end
 
   else if (sig = 'BOOK') then
@@ -1243,11 +1243,11 @@ begin
       //ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
     ProcessAsset(ElementByPath(e, 'Male Behavior Graph\Model\MODL'), atMesh);
     ProcessAsset(ElementByPath(e, 'Female Behavior Graph\Model\MODL'), atMesh);
-    ProcessAsset(ElementByPath(e, 'Head Data\Male Head Data\Model'), atMesh);
+    ProcessAsset(ElementByPath(e, 'Head Data\Male Head Data\Model\MODL'), atMesh);
     ents := ElementByPath(e, 'Head Data\Male Head Data\Tint Masks');
     for i := 0 to Pred(ElementCount(ents)) do
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Tint Layer\TINT'), atTexture);
-    ProcessAsset(ElementByPath(e, 'Head Data\Female Head Data\Model'), atMesh);
+    ProcessAsset(ElementByPath(e, 'Head Data\Female Head Data\Model\MODL'), atMesh);
     ents := ElementByPath(e, 'Head Data\Female Head Data\Tint Masks');
     for i := 0 to Pred(ElementCount(ents)) do
       ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Tint Layer\TINT'), atTexture);
@@ -1331,7 +1331,7 @@ begin
       ProcessAsset(ElementByIndex(ents, i), atTexture);
     // check cloud texture layers except disabled ones
     sl := TStringList.Create;
-    sl.CommaText := '00TX,10TX,20TX,30TX,40TX,50TX,60TX,70TX,80TX,90TX,:0TX,;0TX,<0TX,=0TX,>0TX,?0TX,@0TX,A0TX,B0TX,C0TX,D0TX,E0TX,F0TX,G0TX,H0TX,I0TX,J0TX,K0TX,L0TX';
+    sl.CommaText := '00TX,10TX,20TX,30TX,40TX,50TX,60TX,70TX,80TX,90TX,:0TX,;0TX,<0TX,=0TX,>0TX,?0TX,@0TX,A0TX,B0TX,C0TX,D0TX,E0TX,F0TX,G0TX,H0TX,I0TX,J0TX,K0TX,L0TX,M0TX,N0TX,O0TX';
     DisabledClouds := GetElementNativeValues(e, 'NAM1');
     for i := 0 to Pred(sl.Count) do begin
       if DisabledClouds and (1 shl i) = 0 then
@@ -1339,6 +1339,23 @@ begin
     end;
     sl.Free;
     ProcessAsset(ElementByPath(e, 'Aurora\Model\MODL'), atMesh);
+  end;
+end;
+
+//==========================================================================
+// textures of the tint layers of a Fallout 4 race
+procedure ProcessTintLayers(groups: IInterface);
+var
+  options, textures: IInterface;
+  i, j, k: integer;
+begin
+  for i := 0 to Pred(ElementCount(groups)) do begin
+    options := ElementByName(ElementByIndex(groups, i), 'Options');
+    for j := 0 to Pred(ElementCount(options)) do begin
+      textures := ElementByName(ElementByIndex(options, j), 'Textures');
+      for k := 0 to Pred(ElementCount(textures)) do
+        ProcessAsset(ElementByIndex(textures, k), atTexture);
+    end;
   end;
 end;
 
@@ -1466,7 +1483,7 @@ begin
   end
 
   else if (sig = 'LSCR') then
-    ProcessAsset(ElementByPath(e, 'MOD2'))
+    ProcessAsset(ElementByPath(e, 'MOD2'), atMesh)
 
   else if (sig = 'MATT') then
     ProcessAsset(ElementByPath(e, 'ANAM'), atMesh)
@@ -1485,7 +1502,7 @@ begin
       ProcessAsset(ElementBySignature(ElementByIndex(ents, i), 'SNAM'), atMaterial);
   end
 
-  else if (sig = 'MUSC') then begin
+  else if (sig = 'MUST') then begin
     ProcessAsset(ElementByPath(e, 'ANAM'), atMusic);
     ProcessAsset(ElementByPath(e, 'BNAM'), atMusic);
   end
@@ -1517,34 +1534,18 @@ begin
     ProcessAsset(ElementByPath(e, 'SNAM'), atInterface)
 
   else if (sig = 'RACE') then begin
-    ProcessAsset(ElementByPath(e, 'ANAM - Male Skeletal Model'));
-    ProcessAsset(ElementByPath(e, 'ANAM - Female Skeletal Model'));
+    ProcessAsset(ElementByName(e, 'ANAM - Male Skeletal Model'), atMesh);
+    ProcessAsset(ElementByName(e, 'ANAM - Female Skeletal Model'), atMesh);
     ents := ElementByPath(e, 'Body Data\Male Body Data\Parts');
-      for i := 0 to Pred(ElementCount(ents) do
-        ProcessAsset(ElementByIndex(ents, i), atMesh);
-      ents := ElementByPath(e, 'Body Data\Female Body Data\Parts');
-    for i := 0 to Pred(ElementCount(ents) do
-      ProcessAsset(ElementByIndex(ents, i), atMesh);
+    for i := 0 to Pred(ElementCount(ents)) do
+      ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
+    ents := ElementByPath(e, 'Body Data\Female Body Data\Parts');
+    for i := 0 to Pred(ElementCount(ents)) do
+      ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\MODL'), atMesh);
     ProcessAsset(ElementByPath(e, 'Male Behavior Graph\Model\MODL'), atMesh);
     ProcessAsset(ElementByPath(e, 'Female Behavior Graph\Model\MODL'), atMesh);
-    ents := ElementByName(e, 'Male Tint Layers');
-    for i := 0 to Pred(ElementCount(ents)) do begin
-      ents2 := ElementByName(ents, 'Options');
-      for j := 0 to Pred(ElementCount(ents2)) do begin
-        ents3 := ElementByName(ents2, 'Textures');
-        for k := 0 to Pred(ElementCount(ents3)) do
-          ProcessAsset(ElementByIndex(ents3, k), atTexture);
-      end;
-      end;
-    ents := ElementByName(e, 'Female Tint Layers');
-    for i := 0 to Pred(ElementCount(ents)) do begin
-      ents2 := ElementByName(ents, 'Options');
-      for j := 0 to Pred(ElementCount(ents2)) do begin
-        ents3 := ElementByName(ents2, 'Textures');
-        for k := 0 to Pred(ElementCount(ents3) do
-          ProcessAsset(ElementByIndex(ents3, k), atTexture);
-      end;
-    end;
+    ProcessTintLayers(ElementByName(e, 'Male Tint Layers'));
+    ProcessTintLayers(ElementByName(e, 'Female Tint Layers'));
   end
 
   else if (sig = 'SNDR') then begin
@@ -1598,11 +1599,11 @@ begin
   else if (sig = 'WTHR') then begin
     // check cloud texture layers except disabled ones
     sl := TStringList.Create;
-    sl.CommaText := '00TX,10TX,20TX,30TX,40TX,50TX,60TX,70TX,80TX,90TX,:0TX,;0TX,<0TX,=0TX,>0TX,?0TX,@0TX,A0TX,B0TX,C0TX,D0TX,E0TX,F0TX,G0TX,H0TX,I0TX,J0TX,K0TX,L0TX';
+    sl.CommaText := '00TX,10TX,20TX,30TX,40TX,50TX,60TX,70TX,80TX,90TX,:0TX,;0TX,<0TX,=0TX,>0TX,?0TX,@0TX,A0TX,B0TX,C0TX,D0TX,E0TX,F0TX,G0TX,H0TX,I0TX,J0TX,K0TX,L0TX,M0TX,N0TX,O0TX';
     DisabledClouds := GetElementNativeValues(e, 'NAM1');
     for i := 0 to Pred(sl.Count) do begin
       if DisabledClouds and (1 shl i) = 0 then
-        ProcessAsset(ElementBySignature(e, sl[i]), atTexture);
+        ProcessAsset(ElementByPath(e, 'Cloud Textures\' + sl[i]), atTexture);
     end;
     sl.Free;
     ProcessAsset(ElementByPath(e, 'Aurora\Model\MODL'), atMesh);

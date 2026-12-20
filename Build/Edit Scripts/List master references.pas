@@ -57,8 +57,12 @@ begin
       ListEntries(e, 'Items', 'Item')
     else
     // leveled items, npcs and spells
-    if (s = 'LVLI') or (s = 'LVLN') then
-      ListEntries(e, 'Leveled List Entries', 'Reference');
+    if s = 'LVLI' then
+      ListEntries(e, 'Leveled List Entries', 'Item')
+    else if s = 'LVLC' then
+      ListEntries(e, 'Leveled List Entries', 'Creature')
+    else if s = 'LVSP' then
+      ListEntries(e, 'Leveled List Entries', 'Spell');
   end;
   
   if (s = 'REFR') or (s = 'ACHR') then begin

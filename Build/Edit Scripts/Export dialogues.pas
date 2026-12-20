@@ -10,6 +10,7 @@ const
 var
   slExport: TStringList;
   lstRecursion: TList;
+  slAliases: TStringList;
   ExportFileName, InfoNPCID, InfoSPEAKER, InfoRACEID, InfoCONDITION: string;
 
 //============================================================================
@@ -59,8 +60,8 @@ var
 begin
   // recursive function, prevent calling itself in loop
   // check against a list of processed FormIDs
-  if lstRecursion.IndexOf(FormID(e)) <> -1 then Exit
-    else lstRecursion.Add(FormID(e));
+  if lstRecursion.IndexOf(GetLoadOrderFormID(e)) <> -1 then Exit
+    else lstRecursion.Add(GetLoadOrderFormID(e));
   
   e := WinningOverride(e);
   AddDebug('GetRecordVoiceType '+Name(e));
@@ -138,7 +139,16 @@ var
   Aliases, Alias: IInterface;
   i, j: integer;
   lstLimit: TStringList;
+  sAlias: string;
 begin
+  // the conditions of an alias can name an alias, also itself
+  sAlias := IntToHex(GetLoadOrderFormID(Quest), 8) + ':' + IntToStr(aAlias);
+  if not Assigned(slAliases) then
+    slAliases := TStringList.Create;
+  if slAliases.IndexOf(sAlias) <> -1 then
+    Exit;
+  slAliases.Add(sAlias);
+
   Quest := WinningOverride(Quest);
   AddDebug('GetAliasVoiceTypes ' + Name(Quest) + ' -- ' + IntToStr(aAlias));
   
@@ -148,18 +158,18 @@ begin
     if GetNativeValue(ElementByIndex(Alias, 0)) <> aAlias then
       Continue;
 
-    if ElementExists(Alias, 'ALFR - Forced Reference') then
-      GetRecordVoiceTypes(LinksTo(ElementByName(Alias, 'ALFR - Forced Reference')), lstVoice)
-    else if ElementExists(Alias, 'ALUA - Unique Actor') then
-      GetRecordVoiceTypes(LinksTo(ElementByName(Alias, 'ALUA - Unique Actor')), lstVoice)
+    if ElementExists(Alias, 'Specific Reference') then
+      GetRecordVoiceTypes(LinksTo(ElementByPath(Alias, 'Specific Reference\ALFR')), lstVoice)
+    else if ElementExists(Alias, 'Unique Actor') then
+      GetRecordVoiceTypes(LinksTo(ElementByPath(Alias, 'Unique Actor\ALUA')), lstVoice)
     else if ElementExists(Alias, 'External Alias Reference') then
       GetAliasVoiceTypes(
         LinksTo(ElementByPath(Alias, 'External Alias Reference\ALEQ - Quest')),
         GetElementNativeValues(Alias, 'External Alias Reference\ALEA - Alias'),
         lstVoice
       )
-    else if ElementExists(Alias, 'Conditions') then
-      GetConditionsVoiceTypes(ElementByName(Alias, 'Conditions'), lstVoice);
+    else if ElementExists(Alias, 'Match Conditions\Conditions') then
+      GetConditionsVoiceTypes(ElementByPath(Alias, 'Match Conditions\Conditions'), lstVoice);
     
     // from CK Wiki "... list of voice types which the editor uses to limit any dialogue assigned to this alias"
     // so remove everything that is not in list
@@ -181,6 +191,8 @@ begin
     // stop processing other aliases
     Break;
   end;
+
+  slAliases.Delete(slAliases.IndexOf(sAlias));
 end;
 
 //============================================================================
@@ -282,9 +294,6 @@ begin
   if not Assigned(lstVoice) then
     Exit; 
     
-  lstVoiceQuestConditions := TStringList.Create; 
-  lstVoiceQuestConditions.Duplicates := dupIgnore; 
-  lstVoiceQuestConditions.Sorted := True;
   lstVoice.Clear;
   
   // check Speaker
@@ -297,6 +306,9 @@ begin
   end;
   
   // check Conditions
+  lstVoiceQuestConditions := TStringList.Create; 
+  lstVoiceQuestConditions.Duplicates := dupIgnore; 
+  lstVoiceQuestConditions.Sorted := True;
   if QuestConditions <> nil then
     GetConditionsVoiceTypes(QuestConditions, lstVoiceQuestConditions);
   if ElementExists(Info, 'Conditions') then
@@ -314,6 +326,8 @@ begin
         AddMessage('Warning: Info conditions conflict with quest conditions: ' + Name(Info));   
     end;  
   
+  lstVoiceQuestConditions.Free;
+
   // check Scene aliases if above has no result
   if lstVoice.Count <> 0 then
     Exit;
@@ -323,7 +337,7 @@ begin
 
   if GetElementEditValues(Dialogue, 'DATA\Category') = 'Scene' then begin
     for i := Pred(ReferencedByCount(Dialogue)) downto 0 do begin
-      Scene := ReferencedByIndex(Dialogue, i);
+      Scene := WinningOverride(ReferencedByIndex(Dialogue, i));
       if Signature(Scene) <> 'SCEN' then Continue;
       
       AddDebug('Searching for alias and dialog in scene ' + Name(Scene));
@@ -331,12 +345,13 @@ begin
       for j := 0 to Pred(ElementCount(Actions)) do begin
         Action := ElementByIndex(Actions, j);
         if (GetElementEditValues(Action, 'ANAM - Type') = 'Dialogue') and
-           (GetElementNativeValues(Action, 'DATA - Topic') = GetLoadOrderFormID(Dialogue))
+           (GetLoadOrderFormID(LinksTo(ElementByPath(Action, 'Dialogue\DATA'))) = GetLoadOrderFormID(Dialogue))
         then begin
           Alias := GetElementNativeValues(Action, 'ALID - Actor ID');
-          GetAliasVoiceTypes(LinksTo(ElementByName(Scene, 'PNAM - Quest')), Alias, lstVoice);
-          bAliasFound := True;
-          Break;
+          GetAliasVoiceTypes(LinksTo(ElementByName(Scene, 'PNAM - Parent Quest')), Alias, lstVoice);
+          bAliasFound := lstVoice.Count <> 0;
+          if bAliasFound then
+            Break;
         end;
       end;
       if bAliasFound then
@@ -545,6 +560,8 @@ begin
   end;
   slExport.Free;
   lstRecursion.Free;
+  if Assigned(slAliases) then
+    slAliases.Free;
 end;
 
 end.

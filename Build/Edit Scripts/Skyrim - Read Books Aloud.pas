@@ -38,6 +38,12 @@ begin
   // getting the last override
   Book := WinningOverride(Book);
 
+  // scipt books with scripts already attached
+  if ElementExists(Book, 'VMAD') then begin
+    AddMessage('Skipping because scripts already attached: ' + Name(Book));
+    Exit;
+  end;
+  
   // create a new patch plugin if needed
   if not Assigned(pluginPatch) then
     pluginPatch := AddNewFile;
@@ -55,7 +61,7 @@ begin
     Exit;
   end;
   SetElementEditValues(recSNDR, 'EDID', '_SD_' + EditorID(Book) + '_01');
-  SetElementEditValues(recSNDR, 'Sounds\Sound Files\ANAM - File Name', s);
+  SetElementEditValues(recSNDR, 'Sounds\ANAM', s);
   
   // create a sound marker from template
   AddRequiredElementMasters(tplSoundMarker, pluginPatch, False);
@@ -68,12 +74,6 @@ begin
   SetElementEditValues(recSOUN, 'EDID', '_SM_' + EditorID(Book) + '_01');
   SetElementEditValues(recSOUN, 'SDSC', Name(recSNDR));
 
-  // scipt books with scripts already attached
-  if ElementExists(Book, 'VMAD') then begin
-    AddMessage('Skipping because scripts already attached: ' + Name(Book));
-    Exit;
-  end;
-  
   // create override for book
   AddRequiredElementMasters(Book, pluginPatch, False);
   recBOOK := wbCopyElementToFile(Book, pluginPatch, False, True);
@@ -84,7 +84,7 @@ begin
   end;
   Add(recBOOK, 'VMAD', True);
   ElementAssign(ElementByPath(recBOOK, 'VMAD'), LowInteger, ElementByPath(tplBook, 'VMAD'), False);
-  props := ElementByPath(recBOOK, 'VMAD\Data\Scripts\Script\Properties');
+  props := ElementByPath(recBOOK, 'VMAD\Scripts\[0]\Properties');
   prop := ElementByIndex(props, 0);
   SetElementEditValues(prop, 'String', GetElementEditValues(recBOOK, 'FULL'));
   prop := ElementByIndex(props, 2);
