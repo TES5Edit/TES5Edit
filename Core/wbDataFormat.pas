@@ -3805,21 +3805,19 @@ begin
     StringSize := Length(aString);
     if StringSize > Cardinal(Size) then StringSize := Size;
     if StringSize <> 0 then
-      System.Move(aString[1], FDataStart^, Length(aString));
+      System.Move(aString[1], FDataStart^, StringSize);
     if Terminated then
       (FDataStart + Pred(Size))^ := Byte(TdfCharsDef(Def).Terminator);
   end
   // variable length
   else if Size = 0 then begin
-    //SetLength(FValue, Length(aString));
-    AllocateValue(Length(aString));
+    if Terminated then
+      AllocateValue(Length(aString) + 1)
+    else
+      AllocateValue(Length(aString));
     System.Move(aString[1], FDataStart^, Length(aString));
-    if TdfCharsDef(Def).Terminated then begin
-      //SetLength(FValue, Succ(Length(FValue)));
-      AllocateValue(Length(aString) + 1);
-      //[Pred(Length(FValue))] := Byte(TdfCharsDef(Def).Terminator);
+    if Terminated then
       (FDataEnd - 1)^ := Byte(TdfCharsDef(Def).Terminator);
-    end;
   end
   // Size < 0, prefixed string
   else begin

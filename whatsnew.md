@@ -70,6 +70,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim Special Edition, Skyrim VR and Enderal SE: xLODGen's object LOD generation no longer counts a reference listed in a worldspace's Large References (RNAM) as a large reference when its position data can not be read.
 * ExecuteCaptureConsoleOutput, which scripts can call and xEdit's LOD generation uses to run LODGen and Texconv, takes a command line longer than 260 characters, within the limits of Windows and of the program it runs: one that long overwrote memory xEdit was using and could crash it.
 * ExecuteCaptureConsoleOutput, from a script or in xEdit's LOD generation, no longer hangs when the program it runs pauses or ends right after output that filled a 4,096-byte read: it waited for more output, and for good if none came.
+* In scripts, a fixed-width text field of a DDS, FUZ, BGSM or BGEM file (its Magic, or a DDS file's dwFourCC) set to a longer text keeps the text's first bytes, as many as the field holds (4): the rest was written past the field and could crash xEdit. A NIF file's header Magic set to a text of exactly 16 bytes (16 characters of plain ASCII) keeps that text: it was replaced by leftover memory, which a save wrote to the file.
 
 # What's New in xEdit 4.1.5t?
 
