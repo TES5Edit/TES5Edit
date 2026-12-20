@@ -229,7 +229,7 @@ end;
 // check if reference belongs to current worldspace or it's children worldspaces
 function IsReferenceInWorldspace(refr: IInterface): Boolean;
 begin
-  Result := slWorldspaces.IndexOf(IntToHex(FormID(LinksTo(ElementByName(LinksTo(ElementByName(refr, 'Cell')), 'Worldspace'))), 8)) <> -1;
+  Result := slWorldspaces.IndexOf(IntToHex(GetLoadOrderFormID(LinksTo(ElementByName(LinksTo(ElementByName(refr, 'Cell')), 'Worldspace'))), 8)) <> -1;
 end;
 
 //============================================================================
@@ -419,6 +419,22 @@ begin
 end;
 
 //============================================================================
+// is ent a child worldspace of wrld showing its parent's land (Oblivion has no flags there)
+function IsLandChildOf(wrld, ent: IInterface): Boolean;
+var
+  parent: IInterface;
+begin
+  ent := WinningOverride(ent);
+  if wbGameMode = gmTES4 then
+    parent := ElementBySignature(ent, 'WNAM')
+  else
+    parent := ElementByPath(ent, 'Parent Worldspace\WNAM');
+  Result := GetLoadOrderFormID(wrld) = GetLoadOrderFormID(LinksTo(parent));
+  if Result and (wbGameMode <> gmTES4) then
+    Result := GetElementNativeValues(ent, 'Parent Worldspace\PNAM') and 1 = 1;
+end;
+
+//============================================================================
 // create map from lod textures, requires FormID and EditorID of worldspace
 function CreateWorldspaceMap(wrld: IInterface; bmpMap: TBitMap): Boolean;
 var
@@ -548,25 +564,24 @@ begin
   // flagged "use land data" (except Oblivion, no flags there)
   slPlugin.Clear;
   slWorldspaces.Clear;
-  slWorldspaces.AddObject(IntToHex(FormID(wrld), 8), wrld);
+  slWorldspaces.AddObject(IntToHex(GetLoadOrderFormID(wrld), 8), wrld);
   for k := 0 to Pred(OverrideCount(wrld)) do begin
     w := OverrideByIndex(wrld, k);
-    slWorldspaces.AddObject(IntToHex(FormID(wrld), 8), w);
+    slWorldspaces.AddObject(IntToHex(GetLoadOrderFormID(wrld), 8), w);
     slPlugin.AddObject(Name(GetFile(w)), w);
   end;
   for i := 0 to Pred(FileCount) do begin
     ents := GroupBySignature(FileByIndex(i), 'WRLD');
     for j := 0 to Pred(ElementCount(ents)) do begin
       ent := ElementByIndex(ents, j);
-      if FormID(wrld) = FormID(LinksTo(ElementByPath(ent, 'Parent\WNAM'))) then
-        if (wbGameMode = gmTES4) or (GetElementNativeValues(ent, 'Parent\PNAM\Flags') and 1 = 1) then begin
-          slWorldspaces.AddObject(IntToHex(FormID(ent), 8), ent);
-          for k := 0 to Pred(OverrideCount(ent)) do begin
-            w := OverrideByIndex(ent, k);
-            if slPlugin.IndexOf(Name(GetFile(w))) = -1 then
-              slPlugin.AddObject(Name(GetFile(w)), w);
-          end;
+      if IsLandChildOf(wrld, ent) then begin
+        slWorldspaces.AddObject(IntToHex(GetLoadOrderFormID(ent), 8), ent);
+        for k := 0 to Pred(OverrideCount(ent)) do begin
+          w := OverrideByIndex(ent, k);
+          if slPlugin.IndexOf(Name(GetFile(w))) = -1 then
+            slPlugin.AddObject(Name(GetFile(w)), w);
         end;
+      end;
     end;
   end;
 
@@ -579,7 +594,7 @@ begin
       if not IsMaster(regn) then
         Continue;
       regn := WinningOverride(regn);
-      if (slWorldspaces.IndexOf(IntToHex(FormID(LinksTo(ElementBySignature(regn, 'WNAM'))), 8)) <> -1) and ElementExists(regn, 'Region Areas') then
+      if (slWorldspaces.IndexOf(IntToHex(GetLoadOrderFormID(LinksTo(ElementBySignature(regn, 'WNAM'))), 8)) <> -1) and ElementExists(regn, 'Region Areas') then
         slRegion.AddObject(Name(regn), regn);
     end;
   end;

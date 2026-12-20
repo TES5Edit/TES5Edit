@@ -211,6 +211,8 @@ type
 
 function wbLODExtraOptionsFileName(const aGameDef: TwbGameDef; const PluginName, WorldspaceID: string): string;
 function wbLODSettingsFileName(const aGameDef: TwbGameDef; const WorldspaceID: string): string;
+function wbLODWorldspaces(const aContext: TwbGameContext; const aFiles: TwbFiles): TDynMainRecords;
+procedure wbDefaultTreeSize(const aTree: IwbMainRecord; out aWidth, aHeight: Single);
 function wbLODTreeBlockFileExt(const aGameDef: TwbGameDef): string;
 function wbDefaultNormalTexture(const aGameDef: TwbGameDef): string;
 function wbDefaultSpecularTexture(const aGameDef: TwbGameDef): string;
@@ -332,6 +334,59 @@ begin
     Result := 'lodsettings\' + WorldspaceID + '.dlodsettings'
   else
     Result := 'lodsettings\' + WorldspaceID + '.lod';
+end;
+
+function wbLODWorldspaces(const aContext: TwbGameContext; const aFiles: TwbFiles): TDynMainRecords;
+
+  // FO4 ships lodsettings for DiamondCity, which uses its parent's LOD data
+  function UsesParentLOD(const aWorldspace: IwbMainRecord): Boolean;
+  begin
+    Result :=
+      Assigned(aWorldspace.ElementLinksTo['Parent Worldspace\WNAM']) and
+      (aWorldspace.ElementNativeValues['Parent Worldspace\PNAM'] and $2 = $2);
+  end;
+
+var
+  lGroup      : IwbContainerElementRef;
+  lWorldspace : IwbMainRecord;
+begin
+  Result := nil;
+  for var lFile in aFiles do
+    if Supports(lFile.GroupBySignature['WRLD'], IwbContainerElementRef, lGroup) then
+      for var i := 0 to Pred(lGroup.ElementCount) do
+        if Supports(lGroup.Elements[i], IwbMainRecord, lWorldspace) and (lWorldspace.Signature = 'WRLD') then begin
+          lWorldspace := lWorldspace.WinningOverride;
+          var lSettingsFileName := wbLODSettingsFileName(aContext.GameDefObj, lWorldspace.EditorID);
+          if (lSettingsFileName <> '') and not aContext.ContainerHandler.ResourceExists(lSettingsFileName) then
+            Continue;
+          if UsesParentLOD(lWorldspace) then
+            Continue;
+          SetLength(Result, Succ(Length(Result)));
+          Result[High(Result)] := lWorldspace;
+        end;
+
+  if Length(Result) > 1 then begin
+    wbMergeSortPtr(@Result[0], Length(Result), CompareElementsFormIDAndLoadOrder);
+
+    var j := 0;
+    for var i := Succ(Low(Result)) to High(Result) do begin
+      if Result[j].LoadOrderFormID <> Result[i].LoadOrderFormID then
+        Inc(j);
+      if j <> i then
+        Result[j] := Result[i];
+    end;
+    SetLength(Result, Succ(j));
+  end;
+end;
+
+procedure wbDefaultTreeSize(const aTree: IwbMainRecord; out aWidth, aHeight: Single);
+begin
+  aWidth := 0;
+  aHeight := 0;
+  if aTree.ElementExists['OBND'] then begin
+    aWidth := aTree.ElementNativeValues['OBND\Max\X'] - aTree.ElementNativeValues['OBND\Min\X'];
+    aHeight := aTree.ElementNativeValues['OBND\Max\Z'] - aTree.ElementNativeValues['OBND\Min\Z'];
+  end;
 end;
 
 function wbLODTreeBlockFileExt(const aGameDef: TwbGameDef): string;
@@ -2362,16 +2417,8 @@ var
     bsIni: TBytesStream;
     Width, Height: Single;
   begin
-    // calculate default width and height of a tree from object bounds
     Ovr := TreeRec.WinningOverride;
-    if Ovr.ElementExists['OBND'] then begin
-       Width  := Ovr.ElementNativeValues['OBND\X2'] - Ovr.ElementNativeValues['OBND\X1'];
-       Height := Ovr.ElementNativeValues['OBND\Z2'] - Ovr.ElementNativeValues['OBND\Z1'];
-    end
-    else begin
-      Width  := 0;
-      Height := 0;
-    end;
+    wbDefaultTreeSize(Ovr, Width, Height);
     Result := Lst.AddTree(TreeRec._File.FileName, Ovr.ElementEditValues['Model\MODL'], TreeRec.LoadOrderFormID, Width, Height);
     // load billboard texture
     Res := aWorldspace.ContextObj.ContainerHandler.OpenResource(Result^.Billboard);

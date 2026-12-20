@@ -4334,10 +4334,7 @@ end;
 
 procedure TfrmMain.DoGenerateLOD;
 var
-  i, j        : Integer;
-  _File       : IwbFile;
-  Group       : IwbContainerElementRef;
-  MainRecord  : IwbMainRecord;
+  i           : Integer;
   Worldspaces : TDynMainRecords;
 begin
   var lGameDef := xeContext.GameDefObj;
@@ -4356,32 +4353,7 @@ begin
   if lGameDef.GameMode = gmTES4 then try
     frmMain.PostAddMessage('[' + wbFormatElapsedTime(Now - wbStartTime) + '] LOD Generator: starting');
 
-    Worldspaces := nil;
-    for i := Low(Files) to High(Files) do begin
-      _File := Files[i];
-      if Supports(_File.GroupBySignature['WRLD'], IwbContainerElementRef, Group) then begin
-        for j := 0 to Pred(Group.ElementCount) do
-          if Supports(Group.Elements[j], IwbMainRecord, MainRecord) then begin
-            if Mainrecord.Signature = 'WRLD' then begin
-              SetLength(Worldspaces, Succ(Length(Worldspaces)));
-              Worldspaces[High(Worldspaces)] := MainRecord;
-            end;
-          end;
-      end;
-    end;
-
-    if Length(WorldSpaces) > 1 then begin
-      wbMergeSortPtr(@WorldSpaces[0], Length(WorldSpaces), CompareElementsFormIDAndLoadOrder);
-
-      j := 0;
-      for i := Succ(Low(WorldSpaces)) to High(WorldSpaces) do begin
-        if WorldSpaces[j].LoadOrderFormID <> WorldSpaces[i].LoadOrderFormID then
-          Inc(j);
-        if j <> i then
-          WorldSpaces[j] := WorldSpaces[i];
-      end;
-      SetLength(WorldSpaces, Succ(j));
-    end;
+    Worldspaces := wbLODWorldspaces(xeContext, Files);
 
     if Length(Worldspaces) = 0 then
       Exit;
@@ -10134,8 +10106,6 @@ var
   i, j        : Integer;
   NodeData    : PNavNodeData;
   _File       : IwbFile;
-  Group       : IwbContainerElementRef;
-  MainRecord  : IwbMainRecord;
   Worldspaces : TDynMainRecords;
   lodTypes    : TLODTypes;
   Section     : string;
@@ -10152,64 +10122,18 @@ begin
     if Length(Selection) < 1 then
       Exit;
 
-    Worldspaces := nil;
+    var lSelectedFiles: TwbFiles := nil;
     for i := Low(Selection) to High(Selection) do begin
       NodeData := vstNav.GetNodeData(Selection[i]);
-      if Supports(NodeData.Element, IwbFile, _File) then begin
-        if Supports(_File.GroupBySignature['WRLD'], IwbContainerElementRef, Group) then begin
-          for j := 0 to Pred(Group.ElementCount) do
-            if Supports(Group.Elements[j], IwbMainRecord, MainRecord) then begin
-              // TES5LODGen works only for worldspaces with lodsettings file
-              if (lGameDef.IsSkyrim or lGameDef.IsFallout3 or lGameDef.IsFallout4 or lGameDef.IsStarfield) and not xeContext.ContainerHandler.ResourceExists(wbLODSettingsFileName(lGameDef, MainRecord.EditorID)) then
-                Continue;
-              if Mainrecord.Signature = 'WRLD' then begin
-                // do not list worldspace if Use LOD Data flag of parent world is set - FO4 has a orphaned LOD data for Diamond City
-                if Mainrecord.ElementExists['Parent\WNAM'] and (Mainrecord.ElementNativeValues['Parent\PNAM\Flags'] and $2 = $2) then
-                  Continue;
-                SetLength(Worldspaces, Succ(Length(Worldspaces)));
-                Worldspaces[High(Worldspaces)] := MainRecord;
-              end;
-            end;
-        end;
-      end;
+      if Supports(NodeData.Element, IwbFile, _File) then
+        lSelectedFiles := lSelectedFiles + [_File];
     end;
+    Worldspaces := wbLODWorldspaces(xeContext, lSelectedFiles);
   end
 
   // called manually, LODGen mode, worldspaces from all loaded plugins
-  else begin
-    Worldspaces := nil;
-    for i := Low(Files) to High(Files) do begin
-      _File := Files[i];
-      if Supports(_File.GroupBySignature['WRLD'], IwbContainerElementRef, Group) then begin
-        for j := 0 to Pred(Group.ElementCount) do
-          if Supports(Group.Elements[j], IwbMainRecord, MainRecord) then begin
-            if Mainrecord.Signature = 'WRLD' then begin
-              // TES5LODGen works only for worldspaces with lodsettings file
-              if (lGameDef.IsSkyrim or lGameDef.IsFallout3 or lGameDef.IsFallout4 or lGameDef.IsStarfield) and not xeContext.ContainerHandler.ResourceExists(wbLODSettingsFileName(lGameDef, MainRecord.EditorID)) then
-                Continue;
-              // do not list worldspace if Use LOD Data flag of parent world is set - FO4 has a orphaned LOD data for Diamond City
-              if Mainrecord.ElementExists['Parent\WNAM'] and (Mainrecord.ElementNativeValues['Parent\PNAM\Flags'] and $2 = $2) then
-                Continue;
-              SetLength(Worldspaces, Succ(Length(Worldspaces)));
-              Worldspaces[High(Worldspaces)] := MainRecord;
-            end;
-          end;
-      end;
-    end;
-  end;
-
-  if Length(WorldSpaces) > 1 then begin
-    wbMergeSortPtr(@WorldSpaces[0], Length(WorldSpaces), CompareElementsFormIDAndLoadOrder);
-
-    j := 0;
-    for i := Succ(Low(WorldSpaces)) to High(WorldSpaces) do begin
-      if WorldSpaces[j].LoadOrderFormID <> WorldSpaces[i].LoadOrderFormID then
-        Inc(j);
-      if j <> i then
-        WorldSpaces[j] := WorldSpaces[i];
-    end;
-    SetLength(WorldSpaces, Succ(j));
-  end;
+  else
+    Worldspaces := wbLODWorldspaces(xeContext, Files);
 
   if Length(Worldspaces) = 0 then
     Exit;

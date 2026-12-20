@@ -77,6 +77,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim: the faction flag "Hidden From NPC" is now "Hidden from PC", as in the Creation Kit. A script that reads or sets the flag by its name needs the new one.
 * Skyrim: a package's XNAM, named "Marker" until now, is the number "Next Index", and a race's MPAI, named "Unknown" until now, is the number "Index". Both were shown as bytes in hexadecimal, so a script that reads or sets one gets other text: 14 where XNAM gave 0E, 1 where MPAI gave 01 00 00 00. An MPAI that xEdit adds to a race now holds its index; it was empty.
 * Skyrim: an image space modifier's blur radius bits, a magic effect flag (No Spell Cost Contribution), a weapon flag (Override - Damage to Weapon Mult) and the four rain simulator values of a water have names.
+* xEdit's LOD generation again leaves a worldspace that uses its parent's LOD data, such as Fallout 4's Diamond City, out of its list: since 4.1.5h it was offered. Where several plugins change a worldspace, the winning override decides.
+* Skyrim, Fallout 3 and Fallout: New Vegas: in xEdit's tree LOD, a tree whose billboard gives no size gets the width and height of its object bounds: it got 0 for both.
+* The bundled "Worldspace browser" script also takes the regions and references of the child worldspaces that use the shown worldspace's land, such as Whiterun's: it left them out.
 
 # What's New in xEdit 4.1.5t?
 
