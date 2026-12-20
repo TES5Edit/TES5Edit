@@ -5850,7 +5850,8 @@ begin
   if Assigned(lWorld) and lRef.IsPersistent then
   begin
     var lPosition: TwbVector;
-    lRef.GetPosition(lPosition);
+    if not lRef.GetPosition(lPosition) then
+      Exit;
     lCell := FindGridCell(lWorld, lRef.GameDefObj.PositionToGridCell(lPosition));
   end;
 

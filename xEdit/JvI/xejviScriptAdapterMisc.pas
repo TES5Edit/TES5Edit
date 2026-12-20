@@ -700,8 +700,15 @@ begin
     nShow := Args.Values[5];
   end;
   if ShellExecuteEx(@SEInfo) then begin
-    WaitforSingleObject(SEInfo.hProcess, INFINITE);
-    GetExitCodeProcess(SEInfo.hProcess, ExitCode);
+    ExitCode := 0;
+    if SEInfo.hProcess <> 0 then
+      try
+        WaitforSingleObject(SEInfo.hProcess, INFINITE);
+        if not GetExitCodeProcess(SEInfo.hProcess, ExitCode) then
+          raise Exception.Create('GetExitCodeProcess failed, error code ' + IntToStr(GetLastError));
+      finally
+        CloseHandle(SEInfo.hProcess);
+      end;
     Value := ExitCode;
   end else
     raise Exception.Create('ShellExecute failed, error code ' + IntToStr(GetLastError));
@@ -712,7 +719,8 @@ procedure JvInterpreter_CreateProcessWait(var Value: Variant; Args: TJvInterpret
 var
   StartUpInfo: TStartUpInfo;
   ProcessInfo: TProcessInformation;
-  ExitCode: Cardinal;
+  CommandLine: string;
+  Timeout, ExitCode: Cardinal;
 begin
   FillChar(StartUpInfo, SizeOf(TStartUpInfo), 0);
   with StartUpInfo do begin
@@ -720,19 +728,26 @@ begin
     dwFlags := STARTF_USESHOWWINDOW or STARTF_FORCEONFEEDBACK;
     wShowWindow := Args.Values[2];
   end;
+  Timeout := Cardinal(Int64(Args.Values[3]));
+  CommandLine := String(Args.Values[1]);
+  UniqueString(CommandLine);
 
   if CreateProcess(
     PWideChar(String(Args.Values[0])),
-    PWideChar(String(Args.Values[1])),
+    PWideChar(CommandLine),
     nil, nil, False, NORMAL_PRIORITY_CLASS,
     nil,
     nil,
     StartUpInfo, ProcessInfo)
   then begin
-    WaitforSingleObject(ProcessInfo.hProcess, Cardinal(Int64(Args.Values[3])));
-    GetExitCodeProcess(ProcessInfo.hProcess, ExitCode);
-    CloseHandle(ProcessInfo.hThread);
-    CloseHandle(ProcessInfo.hProcess);
+    try
+      WaitforSingleObject(ProcessInfo.hProcess, Timeout);
+      if not GetExitCodeProcess(ProcessInfo.hProcess, ExitCode) then
+        raise Exception.Create('GetExitCodeProcess failed, error code ' + IntToStr(GetLastError));
+    finally
+      CloseHandle(ProcessInfo.hThread);
+      CloseHandle(ProcessInfo.hProcess);
+    end;
     Value := ExitCode;
   end else
     raise Exception.Create('CreateProcess failed, error code ' + IntToStr(GetLastError));

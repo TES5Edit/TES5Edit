@@ -2434,8 +2434,7 @@ var
           if Supports(GridEntry.ElementByPath['References'], IwbContainerElementRef, References) then
             for j := 0 to Pred(References.ElementCount) do
               if Supports(References.Elements[j], IwbContainerElementRef, ReferenceEntry) then
-                if Supports(ReferenceEntry.ElementByPath['Ref'].LinksTo, IwbMainRecord, Reference) then begin
-                  Reference.GetPosition(Pos);
+                if Supports(ReferenceEntry.ElementByPath['Ref'].LinksTo, IwbMainRecord, Reference) and Reference.GetPosition(Pos) then begin
                   Cell := aWorldspace.GameDefObj.PositionToGridCell(Pos);
                   // the origin of reference needs to be in the grids cell
                   // references listed in other grids has no effect

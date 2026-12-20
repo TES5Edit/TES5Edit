@@ -64,6 +64,10 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Oblivion, Fallout 3, Fallout: New Vegas: the bundled scripts "Worldspace region change height" and "Worldspace region move" raise or move the placed creatures of the region's cells with the other references: they removed them from the plugin. "Worldspace change height" raises them too: it left them at their old height.
 * In scripts, ReverseElements on a list held in one subrecord, such as a record's keywords (KWDA) or an idle marker's animations (IDLA), reverses it: the list lost its entries, and a save wrote it empty with its count 0. A list xEdit shows sorted, such as keywords, still shows sorted.
 * In scripts, ReverseElements reverses only a list. For anything else, such as a record, a group, a structure or a single value, and for a list whose entries have fixed places, such as a skill's perk tree, or that xEdit maintains itself, such as a world's offset tables, it stops the script with "... can not be reversed.": it emptied a record's Editor ID, wrote a structure such as an item's DATA with its fields in reverse order, reordered a perk tree, and could make a save write a topic's responses in reverse order.
+* In scripts, ShellExecuteWait no longer keeps a handle to each program it has waited for, and gives 0 when Windows returns no program to wait for, such as when a document is handed to a program that is already running.
+* In scripts, CreateProcessWait with a timeout it can not convert gives its error before it starts the program: it started the program first, which kept running.
+* Check for Errors, in the editor and in xDump's -check, no longer warns "is not in its Persist Location" for a persistent placed reference or actor in a worldspace whose position data (DATA) can not be read: where it is in the worldspace can not be told, so this check gives it no verdict. Other checks still run.
+* Skyrim Special Edition, Skyrim VR and Enderal SE: xLODGen's object LOD generation no longer counts a reference listed in a worldspace's Large References (RNAM) as a large reference when its position data can not be read.
 
 # What's New in xEdit 4.1.5t?
 
