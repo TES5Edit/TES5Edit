@@ -22404,13 +22404,15 @@ begin
     if DataRec.ElementCount <> 2 then
       Exit;
 
-    with aPosition, (DataRec.Elements[0] as IwbContainerElementRef) do begin
-      if ElementCount <> 3 then
-        Exit;
+    var lVector: IwbContainerElementRef;
+    if not Supports(DataRec.Elements[0], IwbContainerElementRef, lVector) or (lVector.ElementCount <> 3) then
+      Exit;
 
-      X := Elements[0].NativeValue;
-      Y := Elements[1].NativeValue;
-      Z := Elements[2].NativeValue;
+    for var i := 0 to 2 do begin
+      var lCoord: IwbDataContainer;
+      if not Supports(lVector.Elements[i], IwbDataContainer, lCoord) or (lCoord.DataSize < SizeOf(Single)) then
+        Exit;
+      Move(lCoord.DataBasePtr^, (PByte(@aPosition) + i * SizeOf(Single))^, SizeOf(Single));
     end;
   except
     on E: Exception do begin
