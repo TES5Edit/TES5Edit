@@ -5827,23 +5827,19 @@ var
 
   function FindGridCell(const aWorld: IwbMainRecord; const aGridCell: TwbGridCell): IwbMainRecord;
   begin
-    Result := aWorld.ChildByGridCell[aGridCell];
-    if Assigned(Result) then
-      Exit;
+    Result := nil;
 
     var lFile := aElement._File;
     if not Assigned(lFile) then
       Exit;
 
-    var lFormID := aWorld.LoadOrderFormID;
-    for var lMasterIdx := Pred(lFile.MasterCount[True]) downto 0 do
+    for var lWorldOverride in aWorld.AllVisibleForFile[lFile] do
     begin
-      var lWorldOverride := lFile.Masters[lMasterIdx, True].ContainedRecordByLoadOrderFormID[lFormID, True];
-      if Assigned(lWorldOverride) then
+      Result := lWorldOverride.ChildByGridCell[aGridCell];
+      if Assigned(Result) then
       begin
-        Result := lWorldOverride.ChildByGridCell[aGridCell];
-        if Assigned(Result) then
-          Exit;
+        Result := Result.HighestOverrideVisibleForFile[lFile];
+        Exit;
       end;
     end;
   end;
