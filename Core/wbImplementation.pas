@@ -19114,9 +19114,7 @@ var
   Dummy                : Integer;
   LastElementForMember : array of IwbElement;
   GroupRecord          : IwbGroupRecord;
-  RequiredRecords      : set of byte;
-  PresentRecords       : set of byte;
-  i                    : Integer;
+  PresentRecords       : TwbMemberIndices;
   {$IFDEF DBGSUBREC}
   lSubRecords: TArray<IwbSubRecord>;
   lSubRecordCount: Integer;
@@ -19143,7 +19141,6 @@ var
 begin
   var lContext := ContextObj;
   var lGameDef := GameDefObj;
-  RequiredRecords := [];
   PresentRecords := [];
 
   inherited;
@@ -19302,13 +19299,10 @@ begin
         Continue;
       end;
 
-      if (CurrentDefPos < mrDef.MemberCount) then begin
-        CurrentDef := mrDef.Members[CurrentDefPos];
-        if not CurrentDef.CanHandle(Self, CurrentRec.Signature, CurrentRec) then begin
-          Inc(CurrentDefPos);
-          Continue;
-        end;
-      end else begin
+      CurrentDefPos := mrDef.FindMemberIndexFrom(CurrentDefPos, Self, CurrentRec.Signature, CurrentRec);
+      if (CurrentDefPos < mrDef.MemberCount) then
+        CurrentDef := mrDef.Members[CurrentDefPos]
+      else begin
         if wbHasProgressCallback then
           wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature) );
         FoundError := True;
@@ -19440,17 +19434,13 @@ begin
   mrDef.AfterLoad(Self);
 
   if not (GetIsDeleted or GetIsPartialForm) then begin
-    for i := 0 to Pred(mrDef.MemberCount) do
-      if mrDef.Members[i].Required then
-        Include(RequiredRecords, i);
-
-    RequiredRecords := RequiredRecords - PresentRecords;
-    if RequiredRecords <> [] then begin
+    var lMissingMembers := mrDef.RequiredMemberIndices - PresentRecords;
+    if lMissingMembers <> [] then begin
       var lSuspended := wbSuspendForcedInternalEditsForRecord(Self);
       try
         if ContextObj.BeginInternalEdit then try
-          for i := 0 to Pred(mrDef.MemberCount) do
-            if i in RequiredRecords then begin
+          for var i := 0 to Pred(mrDef.MemberCount) do
+            if i in lMissingMembers then begin
               if wbMoreInfoForRequired  then
                 wbProgressCallback(' [' + mrFixedFormID.ToDisplayString(ContextObj.SlotLayout) + '] Adding missing record: ' + mrDef.Members[i].GetName);
               Assign(i, nil, False);

@@ -439,6 +439,7 @@ type
   TwbKnownSubRecordSignatures = array[TwbKnownSubRecord] of TwbSignature;
 
   TwbKnownSubRecordIndices = array[TwbKnownSubRecord] of Integer;
+  TwbMemberIndices = set of Byte;
 
 type
   TwbFileMagic = string;
@@ -3008,6 +3009,7 @@ type
     function GetContainsKnownSubRecord(aKnownSubRecord: TwbKnownSubRecord): Boolean;
     function GetKnownSubRecordMemberIndex(aKnownSubRecord: TwbKnownSubRecord): Integer;
     function GetKnownSubRecordMember(aKnownSubRecord: TwbKnownSubRecord): IwbRecordMemberDef;
+    function GetRequiredMemberIndices: TwbMemberIndices;
 
     function GetCanBePartial: Boolean;
 
@@ -3071,6 +3073,8 @@ type
     property IsReference: Boolean
       read GetIsReference;
 
+    function FindMemberIndexFrom(aStartIndex: Integer; const aContainer: IwbContainerElementRef; const aSignature: TwbSignature; const aDataContainer: IwbDataContainer): Integer;
+
     property QuickInitLimit: Integer
       read GetQuickInitLimit;
 
@@ -3080,6 +3084,8 @@ type
       read GetKnownSubRecordMemberIndex;
     property KnownSubRecordMember[aKnownSubRecord: TwbKnownSubRecord]: IwbRecordMemberDef
       read GetKnownSubRecordMember;
+    property RequiredMemberIndices: TwbMemberIndices
+      read GetRequiredMemberIndices;
 
     property CanBePartial: Boolean
       read GetCanBePartial;
@@ -9879,6 +9885,7 @@ type
     recGameDef            : TwbGameDef;
     recKnownSRs           : PwbKnownSubRecordSignatures;
     recKnownSRMembers     : TwbKnownSubRecordIndices;
+    recRequiredMemberIndices : TwbMemberIndices;
     recGetFormIDCallback  : TwbMainRecordGetFormIDCallback;
     recIdentityCallback   : TwbMainRecordIdentityCallback;
     recNewRecordCallback  : TwbMainRecordNewRecordCallback;
@@ -9940,6 +9947,8 @@ type
                                const aDataContainer : IwbDataContainer)
                                                     : Integer;
 
+    function FindMemberIndexFrom(aStartIndex: Integer; const aContainer: IwbContainerElementRef; const aSignature: TwbSignature; const aDataContainer: IwbDataContainer): Integer;
+
     function GetMemberIndexByName(const aContainer     : IwbContainerElementRef;
                                   const aName          : string;
                                   const aDataContainer : IwbDataContainer)
@@ -9963,6 +9972,7 @@ type
     function GetContainsKnownSubRecord(aKnownSubRecord: TwbKnownSubRecord): Boolean;
     function GetKnownSubRecordMemberIndex(aKnownSubRecord: TwbKnownSubRecord): Integer;
     function GetKnownSubRecordMember(aKnownSubRecord: TwbKnownSubRecord): IwbRecordMemberDef;
+    function GetRequiredMemberIndices: TwbMemberIndices;
 
     function GetCanBePartial: Boolean;
 
@@ -14815,6 +14825,8 @@ begin
   for var lMemberIdx := Low(aMembers) to High(aMembers) do begin
     if Assigned(aMembers[lMemberIdx]) then begin
       recMembers[NewLength] := (aMembers[lMemberIdx] as IwbDefInternal).SetParent(Self, False) as IwbRecordMemberDef;
+      if recMembers[NewLength].Required then
+        Include(recRequiredMemberIndices, NewLength);
       for var lSigIdx := 0 to Pred(aMembers[lMemberIdx].SignatureCount) do begin
         var Sig := aMembers[lMemberIdx].Signatures[lSigIdx];
         if (Sig = recKnownSRs[ksrEditorID]) or
@@ -14922,9 +14934,21 @@ begin
     Result := -1;
 end;
 
+function TwbMainRecordDef.FindMemberIndexFrom(aStartIndex: Integer; const aContainer: IwbContainerElementRef; const aSignature: TwbSignature; const aDataContainer: IwbDataContainer): Integer;
+begin
+  Result := aStartIndex;
+  while (Result < Length(recMembers)) and not recMembers[Result].CanHandle(aContainer, aSignature, aDataContainer) do
+    Inc(Result);
+end;
+
 function TwbMainRecordDef.GetQuickInitLimit: Integer;
 begin
   Result := recQuickInitLimit;
+end;
+
+function TwbMainRecordDef.GetRequiredMemberIndices: TwbMemberIndices;
+begin
+  Result := recRequiredMemberIndices;
 end;
 
 function TwbMainRecordDef.defGameDefObj: TwbGameDef;
