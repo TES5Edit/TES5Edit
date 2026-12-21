@@ -84,6 +84,7 @@ type
     function NewFile(const aFileName: string; aLoadOrder: Integer; aTemplate: PwbModuleInfo): IwbFile; overload;
     function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; override; final;
     function MastersForFile(const aFileName: string; out aMasters: TDynStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; override; final;
+    procedure BuildRefsInParallel(const aFiles: TwbFiles; const aBuildFile: TwbRefBuildProc); override; final;
     procedure ForceClosedFiles; override; final;
     function WriteSave(const aFile: IwbFile; const aSuffix: string; const aReport: TwbSaveMessageProc): TwbSaveWrite; overload; override; final;
     function WriteSave(aFile: TwbLocalizationFile; const aSuffix: string; const aReport: TwbSaveMessageProc): TwbSaveWrite; overload; override; final;
@@ -135,6 +136,7 @@ uses
 {$IFDEF USE_PARALLEL_BUILD_REFS}
   System.SyncObjs,
 {$ENDIF}
+  System.Threading,
   System.Variants,
 
   Winapi.Windows,
@@ -886,6 +888,7 @@ type
     function SelectAtNameKey(const aKey: TwbFormID; out aCorrupt: Boolean): IwbMainRecord;
     function NameEdgeTarget(const aKey: TwbFormID; aAdd: Boolean; const aReferrer: IwbMainRecord = nil): IwbMainRecord;
     function BuildOrLoadRefInner(aOnlyLoad: Boolean): TwbBuildOrLoadRefResult;
+    procedure BuildRecordRefs;
     function IsDeltaPatch: Boolean;
     function NameReferencesJudged: Boolean;
     function HoldsCorruptKey: Boolean;
@@ -7380,6 +7383,8 @@ threadvar
   _RefThreadNo: Word;
   _RefDeferred: TObject;
   _RefDraining: Boolean;
+  _RefPool: TObject;
+  _RefCollect: TObject;
   _RefScopeDepth: Integer;
   _RefWaiting: Boolean;
   _RefBuildRec: TwbMainRecord;
@@ -8205,6 +8210,275 @@ begin
   end;
 end;
 
+const
+  RefChunkRecords = 64;
+
+type
+  TRefThreadMode = record
+    tmFileRefsBuilding : Boolean;
+    tmFileRefsOwning   : Boolean;
+    tmBuilder          : Boolean;
+    tmPrefill          : Integer;
+    tmDeferred         : TObject;
+    tmProgress         : TwbProgressCallback;
+    tmStartTime        : TDateTime;
+    procedure Take;
+    procedure Apply;
+  end;
+
+  TRefPool = class;
+
+  TRefSplit = class
+  private
+    spPool    : TRefPool;
+    spMode    : TRefThreadMode;
+    spRecords : TList<IwbMainRecord>;
+    spNext    : Integer;
+    spLeft    : Integer;
+    spError   : TObject;
+    procedure BuildRecord(aIndex: Integer);
+    procedure BuildChunk(aFrom: Integer);
+    function HasChunk: Boolean;
+  public
+    constructor Create(aPool: TRefPool);
+    destructor Destroy; override;
+    procedure Build;
+  end;
+
+  TRefPool = class
+  private
+    rpSplits    : TList<TRefSplit>;
+    rpFilesLeft : Integer;
+    rpError     : TObject;
+    procedure AddSplit(aSplit: TRefSplit);
+    function NextChunk(aFirst: TRefSplit; out aSplit: TRefSplit; out aFrom: Integer): Boolean;
+    function BuildNextChunk(aFirst: TRefSplit): Boolean;
+  public
+    constructor Create(aFileCount: Integer);
+    destructor Destroy; override;
+    procedure BuildFile(const aFile: IwbFile; const aBuildFile: TwbRefBuildProc);
+    procedure Help;
+  end;
+
+procedure RefKeepFirstError(var aError: TObject);
+begin
+  var lError := TObject(AcquireExceptionObject);
+  if AtomicCmpExchange(PPointer(@aError)^, Pointer(lError), nil) <> nil then
+    lError.Free;
+end;
+
+function RefTakeError(var aError: TObject): TObject;
+begin
+  Result := aError;
+  aError := nil;
+end;
+
+procedure TRefThreadMode.Take;
+begin
+  tmFileRefsBuilding := _FileRefsBuilding;
+  tmFileRefsOwning := _FileRefsOwning;
+  tmBuilder := _RefBuilder;
+  tmPrefill := _FilePrefill;
+  tmDeferred := _RefDeferred;
+  tmProgress := _wbProgressCallback;
+  tmStartTime := wbStartTime;
+end;
+
+procedure TRefThreadMode.Apply;
+begin
+  _FileRefsBuilding := tmFileRefsBuilding;
+  _FileRefsOwning := tmFileRefsOwning;
+  _RefBuilder := tmBuilder;
+  _FilePrefill := tmPrefill;
+  _RefDeferred := tmDeferred;
+  _wbProgressCallback := tmProgress;
+  wbStartTime := tmStartTime;
+end;
+
+constructor TRefSplit.Create(aPool: TRefPool);
+begin
+  inherited Create;
+  spPool := aPool;
+  spMode.Take;
+  spRecords := TList<IwbMainRecord>.Create;
+end;
+
+destructor TRefSplit.Destroy;
+begin
+  spRecords.Free;
+  spError.Free;
+  inherited;
+end;
+
+procedure TRefSplit.Build;
+begin
+  spLeft := (spRecords.Count + Pred(RefChunkRecords)) div RefChunkRecords;
+  if spLeft > 0 then
+    spPool.AddSplit(Self);
+  while spLeft > 0 do
+    if not spPool.BuildNextChunk(Self) then
+      Sleep(1);
+  if Assigned(spError) then
+    raise RefTakeError(spError);
+end;
+
+function TRefSplit.HasChunk: Boolean;
+begin
+  Result := spNext < spRecords.Count;
+end;
+
+procedure TRefSplit.BuildRecord(aIndex: Integer);
+begin
+  TwbMainRecord(spRecords[aIndex] as TObject).BuildRef;
+end;
+
+procedure TRefSplit.BuildChunk(aFrom: Integer);
+var
+  lMode     : TRefThreadMode;
+  lDeferred : TList<TwbMainRecord>;
+begin
+  lMode.Take;
+  lDeferred := nil;
+  try
+    if not Assigned(spError) then try
+      lDeferred := TList<TwbMainRecord>.Create;
+      spMode.Apply;
+      _RefDeferred := lDeferred;
+      for var i := aFrom to Pred(Min(aFrom + RefChunkRecords, spRecords.Count)) do
+        BuildRecord(i);
+      TMonitor.Enter(Self);
+      try
+        TList<TwbMainRecord>(spMode.tmDeferred).AddRange(lDeferred);
+      finally
+        TMonitor.Exit(Self);
+      end;
+    except
+      RefKeepFirstError(spError);
+    end;
+  finally
+    lMode.Apply;
+    lDeferred.Free;
+    AtomicDecrement(spLeft);
+  end;
+end;
+
+constructor TRefPool.Create(aFileCount: Integer);
+begin
+  inherited Create;
+  rpSplits := TList<TRefSplit>.Create;
+  rpFilesLeft := aFileCount;
+end;
+
+destructor TRefPool.Destroy;
+begin
+  rpSplits.Free;
+  rpError.Free;
+  inherited;
+end;
+
+procedure TRefPool.AddSplit(aSplit: TRefSplit);
+begin
+  TMonitor.Enter(Self);
+  try
+    rpSplits.Add(aSplit);
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+function TRefPool.NextChunk(aFirst: TRefSplit; out aSplit: TRefSplit; out aFrom: Integer): Boolean;
+begin
+  TMonitor.Enter(Self);
+  try
+    Result := rpSplits.Count > 0;
+    if not Result then
+      Exit;
+    if Assigned(aFirst) and aFirst.HasChunk then
+      aSplit := aFirst
+    else
+      aSplit := rpSplits[0];
+    aFrom := aSplit.spNext;
+    Inc(aSplit.spNext, RefChunkRecords);
+    if not aSplit.HasChunk then
+      rpSplits.Remove(aSplit);
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+function TRefPool.BuildNextChunk(aFirst: TRefSplit): Boolean;
+var
+  lSplit : TRefSplit;
+  lFrom  : Integer;
+begin
+  Result := NextChunk(aFirst, lSplit, lFrom);
+  if Result then
+    lSplit.BuildChunk(lFrom);
+end;
+
+procedure TRefPool.BuildFile(const aFile: IwbFile; const aBuildFile: TwbRefBuildProc);
+begin
+  try
+    try
+      _RefPool := Self;
+      aBuildFile(aFile);
+    except
+      RefKeepFirstError(rpError);
+    end;
+  finally
+    _RefPool := nil;
+    AtomicDecrement(rpFilesLeft);
+  end;
+end;
+
+procedure TRefPool.Help;
+begin
+  while rpFilesLeft > 0 do
+    if not BuildNextChunk(nil) then
+      Sleep(1);
+end;
+
+procedure TwbLoadingGameContext.BuildRefsInParallel(const aFiles: TwbFiles; const aBuildFile: TwbRefBuildProc);
+begin
+  var lFiles := aFiles;
+  var lBuildFile := aBuildFile;
+  var lPool := TRefPool.Create(Length(lFiles));
+  try
+    TParallel.&For(0, Pred(Length(lFiles) + TThread.ProcessorCount), procedure(aIndex: Integer)
+    begin
+      if aIndex < Length(lFiles) then
+        lPool.BuildFile(lFiles[aIndex], lBuildFile)
+      else
+        lPool.Help;
+    end);
+    if Assigned(lPool.rpError) then
+      raise RefTakeError(lPool.rpError);
+  finally
+    lPool.Free;
+  end;
+end;
+
+procedure TwbFile.BuildRecordRefs;
+begin
+  if not (Assigned(_RefPool) and (wbParallelRefBuilds <> 0) and flContextObj.BuildingRefsParallel) or
+     flContextObj.GameDefObj.IsMorrowind or flContextObj.Settings.AllowInternalEdit or
+     not flContextObj.Settings.WriteOffsetData or wbReportMode then begin
+    inherited BuildRef;
+    Exit;
+  end;
+  var lSplit := TRefSplit.Create(TRefPool(_RefPool));
+  try
+    _RefCollect := lSplit;
+    try
+      inherited BuildRef;
+    finally
+      _RefCollect := nil;
+    end;
+    lSplit.Build;
+  finally
+    lSplit.Free;
+  end;
+end;
 
 function TwbFile.BuildOrLoadRef(aOnlyLoad: Boolean): TwbBuildOrLoadRefResult;
 begin
@@ -8440,7 +8714,7 @@ begin
             if wbParallelRefBuilds <> 0 then
               _RefDeferred := lDeferred;
             try
-              inherited BuildRef;
+              BuildRecordRefs;
               _RefDeferred := nil;
               _RefDraining := True;
               for var lLater in lDeferred do
@@ -8512,7 +8786,7 @@ begin
         if wbParallelRefBuilds <> 0 then
           _RefDeferred := lDeferred;
         try
-          inherited BuildRef;
+          BuildRecordRefs;
           _RefDeferred := nil;
           _RefDraining := True;
           for var lLater in lDeferred do
@@ -17683,6 +17957,11 @@ begin
 
   if dfExcludeFromBuildRef in mrDef.DefFlags then
     Exit;
+
+  if Assigned(_RefCollect) then begin
+    TRefSplit(_RefCollect).spRecords.Add(Self);
+    Exit;
+  end;
 
   var lTook := False;
   if _RefBuilder and (wbParallelRefBuilds <> 0) and (mrRefOwner <> RefThreadNo) then begin

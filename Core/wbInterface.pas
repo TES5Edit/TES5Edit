@@ -4650,6 +4650,7 @@ type
   TwbModuleListClass = class of TwbModuleList;
 
   TwbSaveMessageProc = reference to procedure(const aText: string);
+  TwbRefBuildProc = reference to procedure(const aFile: IwbFile);
 
   TwbSaveWrite = record
     SaveName        : string;
@@ -4834,6 +4835,7 @@ type
     function NewFile(const aFileName: string; aLoadOrder: Integer; aIsLight, aIsMedium: Boolean): IwbFile; overload; virtual; abstract;
     function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; virtual; abstract;
     function MastersForFile(const aFileName: string; out aMasters: TDynStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; virtual; abstract;
+    procedure BuildRefsInParallel(const aFiles: TwbFiles; const aBuildFile: TwbRefBuildProc); virtual; abstract;
     procedure ForceClosedFiles; virtual; abstract;
     function WriteSave(const aFile: IwbFile; const aSuffix: string; const aReport: TwbSaveMessageProc): TwbSaveWrite; overload; virtual; abstract;
     function WriteSave(aFile: TwbLocalizationFile; const aSuffix: string; const aReport: TwbSaveMessageProc): TwbSaveWrite; overload; virtual; abstract;

@@ -21227,7 +21227,7 @@ begin
           try
             if not frmMain.SendRefPhase(True) then
               raise Exception.Create('The parallel reference build could not begin');
-            TParallel.&For(Low(ltFiles), High(ltFiles), procedure(lLoadListIdx: Integer)
+            xeContext.BuildRefsInParallel(ltFiles, procedure(const aFile: IwbFile)
             var
               OnlyLoad : Boolean;
               _File    : IwbFile;
@@ -21241,7 +21241,7 @@ begin
                 for {$IFNDEF USE_PARALLEL_BUILD_REFS}var {$ENDIF}lLoadListIdx := Low(ltFiles) to High(ltFiles) do
                 {$ENDIF}
                 begin
-                  _File := ltFiles[lLoadListIdx];
+                  _File := {$IFDEF USE_PARALLEL_BUILD_REFS}aFile{$ELSE}ltFiles[lLoadListIdx]{$ENDIF};
                   if (fsIsHardcoded in _File.FileStates) or not _File.IsNotPlugin then begin
                     try
                       OnlyLoad := False;
