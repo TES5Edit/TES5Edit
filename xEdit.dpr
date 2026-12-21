@@ -23,6 +23,7 @@ uses
   {$IFDEF EXCEPTION_LOGGING_ENABLED}
   nxExceptionHook,
   {$ENDIF }
+  wbMemoryManager in 'Core\wbMemoryManager.pas',
   System.SysUtils,
 
   VirtualEditTree,

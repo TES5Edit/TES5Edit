@@ -306,6 +306,7 @@ uses
   wbHelpers,
   wbImplementation,
   wbLOD,
+  wbMemoryManager,
   wbSort,
 
   xeDeveloperMessageForm,
@@ -1952,6 +1953,9 @@ var
       Inc(aBytes, Int64(lState.SmallBlockTypeStates[i].AllocatedBlockCount) * lState.SmallBlockTypeStates[i].UseableBlockSize);
       Inc(aBlocks, lState.SmallBlockTypeStates[i].AllocatedBlockCount);
     end;
+{$IFDEF CPUX64}
+    Inc(aBytes, wbSmallBlockBytesInUse);
+{$ENDIF}
   end;
 
   procedure TimeProbe(aEntry: Integer; const aRecords: TDynMainRecords);
@@ -6685,6 +6689,9 @@ var
     Result := Int64(lState.TotalAllocatedMediumBlockSize) + Int64(lState.TotalAllocatedLargeBlockSize);
     for var i := Low(lState.SmallBlockTypeStates) to High(lState.SmallBlockTypeStates) do
       Inc(Result, Int64(lState.SmallBlockTypeStates[i].AllocatedBlockCount) * lState.SmallBlockTypeStates[i].UseableBlockSize);
+{$IFDEF CPUX64}
+    Inc(Result, wbSmallBlockBytesInUse);
+{$ENDIF}
   end;
 
   function EditorHandle: HWND;

@@ -15,6 +15,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Records with many subrecords, such as Skyrim's races and world records, are read faster: the time to read one no longer grows with the square of its size, so the View tab shows such a record with its overrides noticeably sooner.
 * Check for Errors, in the editor and in xDump's -check, and xDump's -dump are faster: what they decode of a record is kept until they are done with it, where parts of it were decoded again and again. Records with nested data, such as quests, races, packages and perks, gain the most. A record with more than 4 MB of data, such as Starfield's navmesh info map, is read as before, to keep the memory it needs down.
 * Showing conflicts takes less time, most where records hold large fields shown as raw bytes, such as Skyrim's landscape with Simple Records on: the text xEdit compares them by is no longer built by growing it byte by byte.
+* Building reference information takes less time, as it is done at the first start with a new version of xEdit or with changed files: the threads doing it no longer put each other to sleep when they need memory at the same moment, and what a list holds is no longer read just to learn its length (64-bit version).
 * In scripts, reading several fields of a record is faster: the record handed to Process, or to a filter script's Filter, is decoded once per call instead of again by every function that reads it.
 
 ## Bugfixes
