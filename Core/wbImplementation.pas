@@ -2159,6 +2159,9 @@ type
 
   TwbRecordHeaderStruct = class(TwbStruct, IwbRecordHeaderStruct)
   protected
+    {---IwbElement---}
+    procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); override; final;
+
     function CanContainFormIDs: Boolean; override; final;
     procedure BuildRef; override; final;
     function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
@@ -38947,6 +38950,12 @@ begin
     SameText(aElement.ValueDef.Name, 'Record Flags');
   if Result and Assigned(eContainer) then
     Result := IwbContainer(eContainer).IsElementEditable(Self);
+end;
+
+procedure TwbRecordHeaderStruct.MarkModifiedRecursive(
+  const aElementTypes: TwbElementTypes);
+begin
+  // Intentionally empty override
 end;
 
 { TwbStringListTerminator }
