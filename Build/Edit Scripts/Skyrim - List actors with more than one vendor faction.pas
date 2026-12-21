@@ -15,6 +15,7 @@ function Process(e: IInterface): integer;
 var
   ents, ent, faction: IInterface;
   i: integer;
+  flagsPath: string;
 begin
   if Signature(e) <> 'NPC_' then
     Exit;
@@ -24,7 +25,11 @@ begin
   for i := 0 to Pred(ElementCount(ents)) do begin
     ent := ElementByIndex(ents, i);
     faction := LinksTo(ElementByName(ent, 'Faction'));
-    if GetElementNativeValues(faction, 'DATA\Flags') and $4000 > 0 then
+    if ElementExists(ElementBySignature(faction, 'DATA'), 'Flags') then
+      flagsPath := 'DATA\Flags'
+    else
+      flagsPath := 'DATA';
+    if GetElementNativeValues(faction, flagsPath) and $4000 > 0 then
       sl.Add(Name(faction));
   end;
 

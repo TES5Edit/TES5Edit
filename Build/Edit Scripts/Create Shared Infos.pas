@@ -36,7 +36,7 @@ begin
     SetElementEditValues(dial, 'EDID', 'SharedInfosTopic');
     SetElementEditValues(dial, 'QNAM', Name(quest));
     SetElementEditValues(dial, 'PNAM', '50');
-    SetElementEditValues(dial, 'SNAM', 'IDAT');
+    SetElementEditValues(dial, 'SNAM', 'SharedInfo');
     Add(dial, 'DATA', True);
     SetElementEditValues(dial, 'DATA\Category', 'Miscellaneous');
     SetElementEditValues(dial, 'DATA\Subtype', 'SharedInfo');
@@ -58,6 +58,7 @@ begin
       end;
       // link response INFO to the shared one
       SetElementEditValues(info, 'DNAM', Name(sharedinfo));
+      RemoveElement(info, 'Responses');
     end;
   end;
 
@@ -68,7 +69,7 @@ end;
 //===========================================================================
 procedure lvLinesData(Sender: TObject; Item: TListItem);
 begin
-  Item.Caption := slINFOs[Item.Index];
+  Item.Caption := Copy(slINFOs[Item.Index], 1, Pos(Chr(1), slINFOs[Item.Index]) - 1);
   Item.SubItems.Add(IntToStr(TList(slINFOs.Objects[Item.Index]).Count));
 end;
 
@@ -103,7 +104,7 @@ begin
     if Signature(dial) <> 'DIAL' then
       Continue;
 
-      if GetElementEditValues(dial, 'DATA\Subtype') = 'SharedInfo' then
+      if (GetElementEditValues(dial, 'SNAM') = 'SharedInfo') and (GetFileName(GetFile(dial)) = GetFileName(Plugin)) then
       cmbTopic.Items.AddObject(Name(dial), dial);
   end;
   cmbTopic.ItemIndex := 0;
@@ -211,13 +212,14 @@ end;
 //===========================================================================
 function Initialize: Integer;
 begin
-  if wbGameMode <> gmTES5 then begin
+  if (wbGameMode <> gmTES5) and (wbGameMode <> gmSSE) and (wbGameMode <> gmTES5VR) and (wbGameMode <> gmEnderal) and (wbGameMode <> gmEnderalSE) then begin
     MessageDlg('Supported games: Skyrim', mtInformation, [mbOk], 0);
     Result := 1;
     Exit;
   end;
   
   slINFOs := TStringList.Create;
+  slINFOs.CaseSensitive := True;
 end;
 
 //===========================================================================
@@ -225,7 +227,7 @@ function Process(e: IInterface): Integer;
 var
   responses, response: IInterface;
   i: integer;
-  line: string;
+  line, key: string;
   list: TList;
 begin
   // process only INFO records
@@ -241,7 +243,7 @@ begin
     Exit;
   
   // skip INFOs which are shared INFOs themselves
-  if GetElementEditValues(LinksTo(ElementByName(e, 'Topic')), 'DATA\Subtype') = 'SharedInfo' then
+  if GetElementEditValues(LinksTo(ElementByName(e, 'Topic')), 'SNAM') = 'SharedInfo' then
     Exit;
   
   responses := ElementByName(e, 'Responses');
@@ -249,11 +251,19 @@ begin
     Exit;
     
   // iterate over responses
+  line := '';
+  key := '';
   for i := 0 to Pred(ElementCount(responses)) do begin
     response := ElementByIndex(responses, i);
     // create a line with emotion value and response text
-    line := ' [' + GetElementEditValues(response, 'TRDT\Emotion Type') + '] ' + GetElementEditValues(response, 'NAM1');
+    line := line + ' [' + GetElementEditValues(response, 'TRDT\Emotion Type') + '] ' + GetElementEditValues(response, 'NAM1');
+    key := key + Chr(2) + GetElementEditValues(response, 'TRDT\Emotion Type') + Chr(3) + GetElementEditValues(response, 'NAM1') + Chr(3) +
+      GetElementEditValues(response, 'TRDT\Emotion Value') + Chr(3) + GetElementEditValues(response, 'TRDT\Response Number') + Chr(3) +
+      GetElementEditValues(response, 'TRDT\Sound') + Chr(3) + GetElementEditValues(response, 'TRDT\Use Emotion Animation') + Chr(3) +
+      GetElementEditValues(response, 'SNAM') + Chr(3) + GetElementEditValues(response, 'LNAM') + Chr(3) +
+      GetElementEditValues(response, 'NAM2') + Chr(3) + GetElementEditValues(response, 'NAM3');
   end;
+  line := line + Chr(1) + key;
   
   // collect list of all responses
   i := slINFOs.IndexOf(line);

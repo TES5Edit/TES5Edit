@@ -10789,7 +10789,7 @@ begin
                 ]),
             {3} wbRStruct('External Alias Reference', [
                   wbFormIDCk(ALEQ, 'Quest', [QUST]),
-                  wbInteger(ALEA, 'Ref Type', itS32, wbQuestExternalAliasToStr, wbAliasToInt).SetRequired
+                  wbInteger(ALEA, 'Alias', itS32, wbQuestExternalAliasToStr, wbAliasToInt).SetRequired
                 ]),
             {4} wbRStruct('Create Reference to Object', [
                   wbFormID(ALCO, 'Object'),
