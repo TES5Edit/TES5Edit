@@ -34549,7 +34549,7 @@ begin
   if eUpdateCount > 0 then
     Exit; {will be checked in NotifyChangedInternal}
 
-  if arrSizePrefix = 0 then
+  if GetDataPrefixSize = 0 then
     Exit;
 
   ArrayDef := vbValueDef as IwbArrayDef;
@@ -34672,7 +34672,10 @@ end;
 
 function TwbArray.GetDataPrefixSize: Integer;
 begin
-  Result := arrSizePrefix;
+  if csInitOnce in cntStates then
+    Result := arrSizePrefix
+  else
+    Result := (vbValueDef as IwbArrayDef).PrefixSize[dcDataBasePtr];
 end;
 
 function TwbArray.GetElementType: TwbElementType;

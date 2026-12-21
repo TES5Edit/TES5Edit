@@ -18621,7 +18621,7 @@ begin
 
       Element := nil;
 
-      if Container <> nil then
+      if (Assigned(ndAfterLoad) or arSorted or Assigned(arCountCallback)) and (Container <> nil) then
         Element := ArrayContainer.AnyElement;
 
       if not Assigned(Element) then
