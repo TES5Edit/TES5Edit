@@ -5020,6 +5020,7 @@ type
   private
     lhContext    : TwbGameContext;
     lFiles       : TStringList;
+    lhMissing    : TDictionary<string, Integer>;  // the number of containers the file was not found in
     fReuseDup    : Boolean;
   protected
     function Get(Index: Integer): TwbLocalizationFile;
@@ -31379,6 +31380,7 @@ constructor TwbLocalizationHandler.Create(aContext: TwbGameContext);
 begin
   lhContext := aContext;
   lFiles := TwbFastStringListIC.CreateSorted;
+  lhMissing := TDictionary<string, Integer>.Create;
   fReuseDup := false;
 end;
 
@@ -31386,6 +31388,7 @@ destructor TwbLocalizationHandler.Destroy;
 begin
   Clear;
   FreeAndNil(lFiles);
+  FreeAndNil(lhMissing);
 end;
 
 function TwbLocalizationHandler.Count: Integer;
@@ -31407,6 +31410,7 @@ begin
     for i := 0 to Pred(Count) do
       _Files[i].Destroy;
     lFiles.Clear;
+    lhMissing.Clear;
     Inc(Generation);
   finally
     TMonitor.Exit(Self);
@@ -31592,18 +31596,25 @@ begin
   if lhContext.ContainerHandler = nil then
     Exit;
 
+  var lContainers := TStringList.Create;
   TMonitor.Enter(Self);
   try
+    lhContext.ContainerHandler.ContainerList(lContainers);
     for ls := Low(TwbLStringType) to High(TwbLStringType) do begin
       s := GetLocalizationFileNameByType(aFileName, ls);
       if not lFiles.Find(ExtractFileName(s), i) then begin
+        if lhMissing.TryGetValue(s, i) and (i = lContainers.Count) and not FileExists(lhContext.Settings.DataPath + s) then
+          Continue;
         res := lhContext.ContainerHandler.OpenResource(s);
         if length(res) > 0 then
-          AddLocalization(lhContext.Settings.DataPath + s, res[High(res)].GetData);
+          AddLocalization(lhContext.Settings.DataPath + s, res[High(res)].GetData)
+        else
+          lhMissing.AddOrSetValue(s, lContainers.Count);
       end;
     end;
   finally
     TMonitor.Exit(Self);
+    lContainers.Free;
   end;
 end;
 
