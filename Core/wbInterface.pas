@@ -4989,6 +4989,8 @@ type
     procedure AppendString(aID: Cardinal; const aString: string);
     function IndexOfID(aID: Cardinal): Integer;
     function FileStringType(const aFileName: string): TwbLStringType;
+    function Decode(const aBytes: TBytes): string;
+    function TextOf(const aValue: string): string;
     function ReadZString(aStream: TMemoryStream): string;
     function ReadLenZString(aStream: TMemoryStream): string;
     procedure WriteZString(aStream: TMemoryStream; const aString: string);
@@ -5083,7 +5085,11 @@ type
   end;
 
 const
-  sStringID = 'STRINGID:';
+  sStringID         = 'STRINGID:';
+  sStringBytes      = 'STRINGBYTES:';
+  sNoStringsFile    = '<Error: No strings file for lstring ID ';
+  sUnknownStringID  = '<Error: Unknown lstring ID ';
+  sStringIDNotInt32 = '<Error: lstring ID is not Int32>';
 
   wbNoCopyRules: TwbCopyRules = ();
 
@@ -10703,6 +10709,9 @@ type
     bsdEncodingOverride : TEncoding;
     bsdFormater         : IwbStringDefFormater;
     function bsdGetEncoding(const aElement: IwbElement): TEncoding;
+    function bsdGetBytes(const aElement: IwbElement; const aValue: string): TBytes;
+    class function bsdTryStringBytes(const aValue: string; out aBytes: TBytes): Boolean; static;
+    class procedure bsdRefuseMissing(const aValue: string); static;
   protected
     procedure AfterClone(const aSource: TwbDef); override;
 
@@ -10945,7 +10954,7 @@ type
     function CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean; override; final;
 
     {---TwbLenStringDef---}
-    function ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
+    function ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aStored: Boolean = False): string;
     function SetFormater(const aFormater: IwbStringDefFormater): IwbLenStringDef;
 
     {---IwbValueDef---}
@@ -20950,6 +20959,7 @@ end;
 
 procedure TwbStringDef.FromEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string);
 begin
+  bsdRefuseMissing(aValue);
   var lValue := aValue;
 
   if Assigned(bsdFormater) then
@@ -20984,7 +20994,7 @@ var
   NewSize : Integer;
   b       : TBytes;
 begin
-  b := bsdGetEncoding(aElement).GetBytes(aValue);
+  b := bsdGetBytes(aElement, aValue);
 
   if sdSize > 0 then begin
     NewSize := sdSize;
@@ -21301,6 +21311,8 @@ begin
     except
       on E: Exception do begin
         Result := '';
+        if aTransformType in [ttToEditValue, ttToNativeValue] then
+          Result := sStringBytes;
         if aTransformType <> ttCheck then
           for i := Low(b) to High(b) do begin
             Result := Result + IntToHex64(b[i], 2);
@@ -26168,11 +26180,12 @@ var
   p       : Pointer;
   b       : TBytes;
 begin
+  bsdRefuseMissing(aValue);
   var lValue := aValue;
   if Assigned(bsdFormater) then
     lValue := bsdFormater.FromEditValue(lValue, aElement);
 
-  b := bsdGetEncoding(aElement).GetBytes(lValue);
+  b := bsdGetBytes(aElement, lValue);
   if (dfHasZeroTerminator in defFlags) and ((Length(b) < 1) or (b[High(b)] <> 0)) then
     SetLength(b, Succ(Length(b))); //new byte automatically 0
 
@@ -26304,14 +26317,14 @@ end;
 
 function TwbLenStringDef.ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
 begin
-  Result := ToStringInternal(aBasePtr, aEndPtr, aElement);
+  Result := ToStringInternal(aBasePtr, aEndPtr, aElement, True);
   if Assigned(ndToStr) then
     ndToStr(Result, aBasePtr, aEndPtr, aElement, ctToEditValue);
 end;
 
 function TwbLenStringDef.ToNativeValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Variant;
 begin
-  var s := ToStringInternal(aBasePtr, aEndPtr, aElement);
+  var s := ToStringInternal(aBasePtr, aEndPtr, aElement, True);
   if Assigned(ndToStr) then
     ndToStr(s, aBasePtr, aEndPtr, aElement, ctToNativeValue);
   Result := s;
@@ -26324,7 +26337,7 @@ begin
     ndToStr(Result, aBasePtr, aEndPtr, aElement, ctToStr);
 end;
 
-function TwbLenStringDef.ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
+function TwbLenStringDef.ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aStored: Boolean): string;
 var
   Size : Cardinal;
   Len  : Cardinal;
@@ -26350,14 +26363,15 @@ begin
     except
       on E: Exception do begin
         Result := '';
+        if aStored then
+          Result := sStringBytes;
         for i := Low(b) to High(b) do begin
           Result := Result + IntToHex64(b[i], 2);
           if i < High(b) then
             Result := Result + ' ';
         end;
-        Result := Result + ' <Error: ';
-        Result := Result + Format('Can''t read string: [%s] %s', [E.ClassName, E.Message]);
-        Result := Result + '>';
+        if not aStored then
+          Result := Result + Format(' <Error: Can''t read string: [%s] %s>', [E.ClassName, E.Message]);
         wbProgress('[%s] <Error reading string: [%s] %s>', [aElement.FullPath, E.ClassName, E.Message]);
       end;
     end;
@@ -26530,7 +26544,7 @@ begin
       if aTransformType = ttCheck then
         Result := 'lstring ID is not Int32'
       else
-        Result := '<Error: lstring ID is not Int32>'
+        Result := sStringIDNotInt32
     end else begin
       Found := aElement.ContextObj.LocalizationHandler.GetValue(PCardinal(aBasePtr)^, aElement, Result);
       if aTransformType = ttCheck then
@@ -29694,6 +29708,27 @@ begin
   end;
 end;
 
+function TwbBaseStringDef.bsdGetBytes(const aElement: IwbElement; const aValue: string): TBytes;
+begin
+  if not bsdTryStringBytes(aValue, Result) then
+    Result := bsdGetEncoding(aElement).GetBytes(aValue);
+end;
+
+class function TwbBaseStringDef.bsdTryStringBytes(const aValue: string; out aBytes: TBytes): Boolean;
+begin
+  if not aValue.StartsWith(sStringBytes, True) then
+    Exit(False);
+  var lHex := aValue.Substring(Length(sStringBytes)).Replace(' ', '').Trim;
+  SetLength(aBytes, Length(lHex) div 2);
+  Result := (lHex <> '') and not Odd(Length(lHex)) and (HexToBin(PChar(lHex), 0, aBytes, 0, Length(aBytes)) = Length(aBytes));
+end;
+
+class procedure TwbBaseStringDef.bsdRefuseMissing(const aValue: string);
+begin
+  if aValue.StartsWith(sNoStringsFile) or aValue.StartsWith(sUnknownStringID) or (aValue = sStringIDNotInt32) then
+    raise Exception.Create('A text without a string can not be stored: ' + aValue);
+end;
+
 constructor TwbBaseStringDef.Create(aPriority   : TwbConflictPriority;
                                     aRequired   : Boolean;
                               const aName       : string;
@@ -31090,7 +31125,32 @@ begin
   if Result then
     s := fStrings[idx]
   else
-    s := '<Error: Unknown lstring ID ' + IntToHex(ID, 8) + '>';
+    s := sUnknownStringID + IntToHex(ID, 8) + '>';
+end;
+
+function TwbLocalizationFile.Decode(const aBytes: TBytes): string;
+begin
+  try
+    Result := fEncoding[False].GetString(aBytes);
+  except
+    on E: EEncodingError do begin
+      if not Assigned(fEncoding[True]) then
+        raise;
+      Result := fEncoding[True].GetString(aBytes);
+    end;
+  end;
+end;
+
+function TwbLocalizationFile.TextOf(const aValue: string): string;
+var
+  lBytes : TBytes;
+begin
+  Result := aValue;
+  if TwbBaseStringDef.bsdTryStringBytes(aValue, lBytes) then try
+    Result := Decode(lBytes);
+  except
+    on EEncodingError do;
+  end;
 end;
 
 function TwbLocalizationFile.ReadZString(aStream: TMemoryStream): string;
@@ -31098,7 +31158,6 @@ var
   Position : Int64;
   p: PByte;
   i, j: Int64;
-  b: TBytes;
 begin
   Position := aStream.Position;
   p := @PByte(aStream.Memory)[Position];
@@ -31106,18 +31165,9 @@ begin
   j := aStream.Size - Position;
   while (i < j) and (p[i] <> 0) do
     Inc(i);
-  if i > 0 then begin
-    b := BytesOf(p, i);
-    try
-      Result := fEncoding[False].GetString(b);
-    except
-      on E: EEncodingError do begin
-        if not Assigned(fEncoding[True]) then
-          raise;
-        Result := fEncoding[True].GetString(b);
-      end;
-    end;
-  end else
+  if i > 0 then
+    Result := Decode(BytesOf(p, i))
+  else
     Result := '';
   aStream.Position := Position + Succ(i);
 end;
@@ -31127,7 +31177,6 @@ var
   Position : Int64;
   p: PByte;
   i: Integer;
-  b: TBytes;
 begin
   Position := aStream.Position;
   if Position + SizeOf(Integer) > aStream.Size then
@@ -31140,18 +31189,9 @@ begin
   Inc(PInteger(p), 1);
   if (i > 0) and (p[Pred(i)] = 0) then
     Dec(i);
-  if i > 0 then begin
-    b := BytesOf(p, i);
-    try
-      Result := fEncoding[False].GetString(b);
-    except
-      on E: EEncodingError do begin
-        if not Assigned(fEncoding[True]) then
-          raise;
-        Result := fEncoding[True].GetString(b);
-      end;
-    end;
-  end else
+  if i > 0 then
+    Result := Decode(BytesOf(p, i))
+  else
     Result := '';
 end;
 
@@ -31283,7 +31323,7 @@ begin
   if idx >= 0 then
     Result := fStrings[idx]
   else
-    Result := '<Error: Unknown lstring ID ' + IntToHex(Index, 8) + '>';
+    Result := sUnknownStringID + IntToHex(Index, 8) + '>';
 end;
 
 procedure TwbLocalizationFile.Put(Index: Cardinal; const S: string);
@@ -31763,16 +31803,17 @@ begin
     end;
 
     ls := LocalizedValueDecider(aElement);
+    var lText := wblf[ls].TextOf(aValue);
 
     // detect a duplicate string
     if ReuseDup then begin
-      idx := wblf[ls].fStrings.IndexOf(aValue);
+      idx := wblf[ls].fStrings.IndexOf(lText);
       if idx >= 0 then
         ID := Cardinal(wblf[ls].fStrings.Objects[idx])
       else
-        wblf[ls].AddString(ID, aValue);
+        wblf[ls].AddString(ID, lText);
     end else
-      wblf[ls].AddString(ID, aValue);
+      wblf[ls].AddString(ID, lText);
 
     Result := ID;
   finally
@@ -31792,7 +31833,8 @@ begin
 
   TMonitor.Enter(Self);
   try
-    TableOf(aElement._File, LocalizedValueDecider(aElement))[ID] := aValue;
+    var lTable := TableOf(aElement._File, LocalizedValueDecider(aElement));
+    lTable[ID] := lTable.TextOf(aValue);
   finally
     TMonitor.Exit(Self);
   end;
@@ -31826,7 +31868,7 @@ begin
     end;
 
     if idx < 0 then begin
-      aValue := '<Error: No strings file for lstring ID ' + IntToHex(ID, 8) + '>';
+      aValue := sNoStringsFile + IntToHex(ID, 8) + '>';
       Exit(False);
     end;
 

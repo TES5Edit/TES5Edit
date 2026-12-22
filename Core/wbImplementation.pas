@@ -37852,7 +37852,7 @@ begin
     lLocalized := GetLocalized;
     SetLocalized(tbFalse);
     try
-      lStringDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self] := lText;
+      lStringDef.NativeValue[GetDataBasePtr, dcDataEndPtr, Self] := lText;
     except
       SetLocalized(lLocalized);
       raise;
