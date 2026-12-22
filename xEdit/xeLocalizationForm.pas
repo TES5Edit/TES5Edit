@@ -217,6 +217,7 @@ var
 begin
   Data := vetStrings.GetNodeData(vetStrings.FocusedNode);
   Data.lFile[Data.ID] := memoText.Lines.Text;
+  Inc(xeContext.LocalizationHandler.Generation);
   memoText.Modified := false;
   pnlControls.Visible := false;
   vetStrings.Invalidate;

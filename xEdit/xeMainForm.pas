@@ -9655,6 +9655,7 @@ var
   NodeDatas                   : PViewNodeDatas;
   Element                     : IwbElement;
   EditValue                   : string;
+  lString                     : string;
   NamedDef                    : IwbNamedDef;
   IntegerDef                  : IwbIntegerDef;
   Flags                       : IwbFlagsDef;
@@ -9717,13 +9718,15 @@ begin
       end
 
       // localization editor
-      else if Element._File.IsLocalized and Assigned(Element.ValueDef) and (Element.ValueDef.DefType = dtLString) then begin
+      else if Element._File.IsLocalized and Assigned(Element.ValueDef) and (Element.ValueDef.DefType = dtLString) and
+        (Element.StringID <> 0) and xeContext.LocalizationHandler.GetValue(Element.StringID, Element, lString) then begin
         with TfrmLocalization.Create(Self) do try
           EditValue(ExtractFileName(xeContext.LocalizationHandler.GetLocalizationFileNameByElement(Element)), Element.StringID);
           ShowModal;
         finally
           Free;
         end;
+        vstNav.Invalidate;
         vstView.Invalidate;
         Exit;
       end
@@ -11795,6 +11798,8 @@ begin
   finally
     Free;
   end;
+  vstNav.Invalidate;
+  vstView.Invalidate;
 end;
 
 procedure TfrmMain.mniMainLocalizationLanguageClick(Sender: TObject);

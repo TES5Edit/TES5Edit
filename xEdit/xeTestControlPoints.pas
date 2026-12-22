@@ -222,6 +222,7 @@ type
     procedure TestSaveStepTimer(Sender: TObject);
     procedure TestSaveAnswerTimer(Sender: TObject);
     procedure TestSaveStep(const aStep: TArray<string>);
+    procedure TestSaveViewEdit(const aRecord: IwbMainRecord; const aField, aText: string);
     procedure TestSaveGesture(const aGesture: string);
     procedure TestSaveEndSession;
     procedure TestSaveMisplace(const aModule: string);
@@ -8595,6 +8596,7 @@ type
     CtrlDown     : Boolean;
     Lost         : Integer;
     AnsweredForm : TCustomForm;
+    EditText     : string;
     AtCommit     : TArray<TArray<string>>;
     Handles      : TArray<THandle>;
     Denied       : TArray<TArray<string>>;
@@ -8771,7 +8773,7 @@ end;
 
 procedure TxeTestFormHelper.TestSaveStart;
 const
-  cFields: array[0..17] of record Verb: string; Least, Most: Integer end = (
+  cFields: array[0..19] of record Verb: string; Least, Most: Integer end = (
     (Verb: 'loaded';      Least: 0; Most: 0),
     (Verb: 'filespublished'; Least: 0; Most: 0),
     (Verb: 'loadstate';   Least: 0; Most: 0),
@@ -8781,6 +8783,8 @@ const
     (Verb: 'copyinto';    Least: 4; Most: 4),
     (Verb: 'language';    Least: 1; Most: 1),
     (Verb: 'text';        Least: 4; Most: 4),
+    (Verb: 'name';        Least: 3; Most: 3),
+    (Verb: 'viewedit';    Least: 5; Most: 5),
     (Verb: 'answer';      Least: 1; Most: 4),
     (Verb: 'atcommit';    Least: 2; Most: 3),
     (Verb: 'holdpending'; Least: 1; Most: 1),
@@ -8945,7 +8949,11 @@ begin
   end else if lVerb = 'text' then begin
     var lText := FindRecord(aStep[1], aStep[2], aStep[3]).ElementBySignature[StrToSignature(aStep[4])];
     TestSaveAdd('text' + #9 + aStep[1] + #9 + aStep[3] + #9 + IntToStr(lText.StringID) + #9 + lText.EditValue);
-  end else if lVerb = 'answer' then
+  end else if lVerb = 'name' then
+    TestSaveAdd('name' + #9 + aStep[1] + #9 + aStep[3] + #9 + FindRecord(aStep[1], aStep[2], aStep[3]).FullName)
+  else if lVerb = 'viewedit' then
+    TestSaveViewEdit(FindRecord(aStep[1], aStep[2], aStep[3]), aStep[4], aStep[5])
+  else if lVerb = 'answer' then
     _TestSave.Answers := _TestSave.Answers + [Copy(aStep, 1, Length(aStep) - 1)]
   else if lVerb = 'atcommit' then begin
     if SameText(aStep[2], 'deny') <> (Length(aStep) = 4) then
@@ -8977,6 +8985,32 @@ begin
     _TestSave.Gesture := 'end';
     PostMessage(Handle, WM_CLOSE, 0, 0);
     _TestSave.NotBefore := GetTickCount64 + 300;
+  end;
+end;
+
+procedure TxeTestFormHelper.TestSaveViewEdit(const aRecord: IwbMainRecord; const aField, aText: string);
+begin
+  DoSetActiveRecord(aRecord);
+  var lColumn := High(ActiveRecords);
+  while (lColumn >= 0) and not aRecord.Equals(ActiveRecords[lColumn].Element) do
+    Dec(lColumn);
+  var lRow: PVirtualNode := nil;
+  if lColumn >= 0 then
+    for var lNode in vstView.Nodes(False) do
+      if (lNode.Parent = vstView.RootNode) and Assigned(ViewCells(lNode)[lColumn].Element) and
+         ViewCells(lNode)[lColumn].Element.Name.StartsWith(aField) then
+        lRow := lNode;
+  if not Assigned(lRow) then
+    raise Exception.Create('no row ' + aField + ' of ' + aRecord.Name);
+  vstViewFocusedNode := lRow;
+  vstView.FocusedColumn := Succ(lColumn);
+  pmuViewPopup(nil);
+  TestSaveAdd('viewedit' + #9 + aRecord.EditorID + #9 + aField + #9 + 'offered=' + BoolToStr(mniViewEdit.Visible, True));
+  _TestSave.EditText := aText;
+  try
+    mniViewEditClick(nil);
+  finally
+    _TestSave.EditText := '';
   end;
 end;
 
@@ -9072,7 +9106,31 @@ begin
       Continue;
     if lForm is TfrmFileSelect then
       TestSaveAnswerFiles(lForm)
-    else begin
+    else if (_TestSave.EditText <> '') and (lForm is TfrmLocalization) then begin
+      var lStrings := TfrmLocalization(lForm);
+      var lFocused := lStrings.vetStrings.FocusedNode;
+      if Assigned(lFocused) and (lFocused.Parent <> lStrings.vetStrings.RootNode) then begin
+        TestSaveAdd('strings' + #9 + lStrings.vetStrings.Text[lFocused, 0, False] + #9 + lStrings.vetStrings.Text[lFocused, 1, False] + #9 +
+          lStrings.vetStrings.Text[lFocused.Parent, 0, False]);
+        lStrings.memoText.Text := _TestSave.EditText;
+        lStrings.memoText.Modified := True;
+        lStrings.btnSave.Click;
+      end else
+        TestSaveAdd('strings' + #9 + 'no row');
+      lForm.ModalResult := mrOk;
+    end else if (_TestSave.EditText <> '') and (lForm is TfrmViewElements) then begin
+      var lPage := TfrmViewElements(lForm).pcView.ActivePage;
+      for var c := 0 to Pred(lPage.ControlCount) do
+        if lPage.Controls[c] is TSynMemo then begin
+          var lMemo := TSynMemo(lPage.Controls[c]);
+          TestSaveAdd('editor' + #9 + lPage.Caption + #9 + IfThen(lMemo.ReadOnly, 'read only', 'editable') + #9 + lMemo.Text);
+          if not lMemo.ReadOnly then begin
+            lMemo.Text := _TestSave.EditText;
+            lMemo.Modified := True;
+          end;
+        end;
+      lForm.ModalResult := mrOk;
+    end else begin
       TestSaveAdd('modal' + #9 + lForm.ClassName + #9 + lForm.Caption);
       lForm.ModalResult := mrOk;
     end;
