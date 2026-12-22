@@ -4981,10 +4981,13 @@ type
     fFileName    : string;
     fFileType    : TwbLStringType;
     fStrings     : TStrings;
+    fIndexes     : TDictionary<Cardinal, Integer>;
     fModified    : Boolean;
     fNextID      : Cardinal;
 
     procedure Init(aContext: TwbGameContext);
+    procedure AppendString(aID: Cardinal; const aString: string);
+    function IndexOfID(aID: Cardinal): Integer;
     function FileStringType(const aFileName: string): TwbLStringType;
     function ReadZString(aStream: TMemoryStream): string;
     function ReadLenZString(aStream: TMemoryStream): string;
@@ -30985,8 +30988,20 @@ end;
 
 destructor TwbLocalizationFile.Destroy;
 begin
+  FreeAndNil(fIndexes);
   FreeAndNil(fStrings);
   inherited;
+end;
+
+procedure TwbLocalizationFile.AppendString(aID: Cardinal; const aString: string);
+begin
+  fIndexes.TryAdd(aID, fStrings.AddObject(aString, Pointer(aID)));
+end;
+
+function TwbLocalizationFile.IndexOfID(aID: Cardinal): Integer;
+begin
+  if not fIndexes.TryGetValue(aID, Result) then
+    Result := -1;
 end;
 
 procedure TwbLocalizationFile.Init(aContext: TwbGameContext);
@@ -31040,6 +31055,7 @@ begin
 
   fFileType := FileStringType(fFileName);
   fStrings := TwbFastStringList.Create;
+  fIndexes := TDictionary<Cardinal, Integer>.Create;
   fNextID := 1;
 end;
 
@@ -31060,7 +31076,7 @@ var
   idx: integer;
 begin
   s := '';
-  idx := fStrings.IndexOfObject(Pointer(ID));
+  idx := IndexOfID(ID);
   Result := idx >= 0;
   if Result then
     s := fStrings[idx]
@@ -31184,7 +31200,7 @@ begin
         s := ReadZString(aStream)
       else
         s := ReadLenZString(aStream);
-      fStrings.AddObject(s, pointer(id));
+      AppendString(id, s);
       if Succ(id) > fNextID then
         fNextID := Succ(id);
       aStream.Position := oldPos;
@@ -31240,7 +31256,7 @@ end;
 
 function TwbLocalizationFile.IDExists(ID: Cardinal): Boolean;
 begin
-  Result := fStrings.IndexOfObject(Pointer(ID)) >= 0;
+  Result := IndexOfID(ID) >= 0;
 end;
 
 function TwbLocalizationFile.Get(Index: Cardinal): string;
@@ -31248,7 +31264,7 @@ var
   idx: integer;
 begin
   Result := '';
-  idx := fStrings.IndexOfObject(Pointer(Index));
+  idx := IndexOfID(Index);
   if idx >= 0 then
     Result := fStrings[idx]
   else
@@ -31259,7 +31275,7 @@ procedure TwbLocalizationFile.Put(Index: Cardinal; const S: string);
 var
   idx: integer;
 begin
-  idx := fStrings.IndexOfObject(Pointer(Index));
+  idx := IndexOfID(Index);
   if idx >= 0 then
     if fStrings[idx] <> S then begin
       fStrings[idx] := S;
@@ -31273,7 +31289,7 @@ begin
   if ID < NextID then
     Exit;
 
-  fStrings.AddObject(S, Pointer(ID));
+  AppendString(ID, S);
   fNextID := Succ(ID);
   fModified := true;
 

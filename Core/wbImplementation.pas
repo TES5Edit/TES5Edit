@@ -8270,6 +8270,19 @@ type
     procedure Help;
   end;
 
+  // a file's records, those under another record's groups after it: a name asks for the names of the records above, and waits while one is built
+  TRefCollector = class
+  private
+    rlDepths  : TObjectList<TList<IwbMainRecord>>;
+    rlGroup   : Pointer;
+    rlRecords : TList<IwbMainRecord>;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    procedure Add(aRecord: TwbMainRecord);
+    procedure MoveTo(aRecords: TList<IwbMainRecord>);
+  end;
+
   TRefCachePart = record
     cpSize : Integer;
     cpData : TBytes;
@@ -8488,6 +8501,47 @@ begin
     Result := TRefPool(_RefPool);
 end;
 
+constructor TRefCollector.Create;
+begin
+  inherited Create;
+  rlDepths := TObjectList<TList<IwbMainRecord>>.Create;
+end;
+
+destructor TRefCollector.Destroy;
+begin
+  rlDepths.Free;
+  inherited;
+end;
+
+procedure TRefCollector.Add(aRecord: TwbMainRecord);
+begin
+  if aRecord.eContainer <> rlGroup then begin
+    rlGroup := aRecord.eContainer;
+    var lDepth := 0;
+    var lContainer := aRecord.GetContainer;
+    while Assigned(lContainer) do begin
+      Inc(lDepth);
+      lContainer := lContainer.Container;
+    end;
+    while rlDepths.Count <= lDepth do
+      rlDepths.Add(TList<IwbMainRecord>.Create);
+    rlRecords := rlDepths[lDepth];
+  end;
+  rlRecords.Add(aRecord);
+end;
+
+procedure TRefCollector.MoveTo(aRecords: TList<IwbMainRecord>);
+begin
+  var lCount := 0;
+  for var lRecords in rlDepths do
+    Inc(lCount, lRecords.Count);
+  aRecords.Capacity := lCount;
+  while rlDepths.Count > 0 do begin
+    aRecords.AddRange(rlDepths[0]);
+    rlDepths.Delete(0);
+  end;
+end;
+
 procedure TwbFile.BuildRecordRefs;
 begin
   var lPool := RefPoolFor(Self);
@@ -8498,11 +8552,17 @@ begin
   var lDeferred := TList<TwbMainRecord>(_RefDeferred);
   var lRecords := TList<IwbMainRecord>.Create;
   try
-    _RefCollect := lRecords;
+    var lCollector := TRefCollector.Create;
     try
-      inherited BuildRef;
+      _RefCollect := lCollector;
+      try
+        inherited BuildRef;
+      finally
+        _RefCollect := nil;
+      end;
+      lCollector.MoveTo(lRecords);
     finally
-      _RefCollect := nil;
+      lCollector.Free;
     end;
     lPool.RunInChunks(lRecords.Count, RefChunkRecords, procedure(aFrom, aTo: Integer)
     begin
@@ -18082,7 +18142,7 @@ begin
     Exit;
 
   if Assigned(_RefCollect) then begin
-    TList<IwbMainRecord>(_RefCollect).Add(Self);
+    TRefCollector(_RefCollect).Add(Self);
     Exit;
   end;
 
@@ -21515,14 +21575,67 @@ threadvar
   PrecombinedCacheCellFormID: TwbFormID;
   PrecombinedCache: array of TwbPrecombinedInfo;
 
+function StoredCardinals(const aRecord: IwbMainRecord; const aSignature: TwbSignature): TArray<Cardinal>;
+var
+  lData : IwbDataContainer;
+begin
+  Result := nil;
+  if not Supports(aRecord.RecordBySignature[aSignature], IwbDataContainer, lData) then
+    Exit;
+  var lStart: PByte := lData.DataBasePtr;
+  if not Assigned(lStart) then
+    Exit;
+  SetLength(Result, (PByte(lData.DataEndPtr) - lStart) div SizeOf(Cardinal));
+  if Length(Result) > 0 then
+    Move(lStart^, Result[0], Length(Result) * SizeOf(Cardinal));
+end;
+
+procedure ReadPrecombinedCache(const aCell: IwbMainRecord; aPerCell: Boolean);
+var
+  lStored : TArray<Cardinal>;
+  lMark   : Int64;
+begin
+  PrecombinedCache := nil;
+  var lScoped := RefScopeEnter(lMark);
+  try
+    if aPerCell then
+      lStored := StoredCardinals(aCell, 'XCRP')
+    else
+      lStored := StoredCardinals(aCell, 'XCRI');
+  finally
+    if lScoped then
+      RefScopeLeave(lMark);
+  end;
+  if aPerCell then begin
+    // a number, then the references
+    if Length(lStored) < 2 then
+      Exit;
+    SetLength(PrecombinedCache, Pred(Length(lStored)));
+    for var i := Low(PrecombinedCache) to High(PrecombinedCache) do
+      PrecombinedCache[i].Ref := lStored[Succ(i)];
+  end else begin
+    // the number of meshes, twice the number of references, the meshes, then each reference and its mesh
+    if Length(lStored) < 2 then
+      Exit;
+    var lFirst := 2 + Int64(lStored[0]);
+    var lCount := Min(Int64(lStored[1] div 2), (Length(lStored) - lFirst) div 2);
+    if lCount < 1 then
+      Exit;
+    SetLength(PrecombinedCache, lCount);
+    for var i := Low(PrecombinedCache) to High(PrecombinedCache) do begin
+      PrecombinedCache[i].Ref := lStored[lFirst + 2 * i];
+      PrecombinedCache[i].ID := lStored[lFirst + 2 * i + 1];
+    end;
+  end;
+end;
+
 function TwbMainRecord.GetPrecombinedMesh: string;
 var
   Signature   : TwbSignature;
   SelfRef     : IwbContainerElementRef;
   Group       : IwbGroupRecord;
   Cell        : IwbMainRecord;
-  CombinedRefs, CombinedRef: IwbContainerElementRef;
-  cnt, i      : Integer;
+  i           : Integer;
   CellFormID  : TwbFormID;
   MasterFolder: string;
 begin
@@ -21577,34 +21690,14 @@ begin
     if (CellFormID <> PrecombinedCacheCellFormID) or (lFileSerial <> PrecombinedCacheFileSerial) then begin
       PrecombinedCacheCellFormID := CellFormID;
       PrecombinedCacheFileSerial := lFileSerial;
-      SetLength(PrecombinedCache, 0);
-
-      if gcPrecombinedMeshPerCell in lGameDef.Capabilities then begin
-        if Supports(Cell.ElementByPath['XCRP\References'], IwbContainerElementRef, CombinedRefs) then begin
-          cnt := CombinedRefs.ElementCount;
-          SetLength(PrecombinedCache, cnt);
-          for i := 0 to Pred(cnt) do begin
-            PrecombinedCache[i].Ref := CombinedRefs[i].NativeValue;
-            PrecombinedCache[i].ID := 0;
-          end;
-        end;
-      end else begin
-        if Supports(Cell.ElementByPath['XCRI\References'], IwbContainerElementRef, CombinedRefs) then begin
-          cnt := CombinedRefs.ElementCount;
-          SetLength(PrecombinedCache, cnt);
-          for i := 0 to Pred(cnt) do
-            if Supports(CombinedRefs[i], IwbContainerElementRef, CombinedRef) and (CombinedRef.ElementCount = 2) then begin
-              PrecombinedCache[i].Ref := CombinedRef.Elements[0].NativeValue;
-              PrecombinedCache[i].ID := CombinedRef.Elements[1].NativeValue;
-            end;
-        end;
-      end;
+      ReadPrecombinedCache(Cell, gcPrecombinedMeshPerCell in lGameDef.Capabilities);
     end;
 
     // search for ref in precombined index cache
+    var lFormID := Self.GetFormID.ToCardinal;
     if Length(PrecombinedCache) > 0 then
       for i := Low(PrecombinedCache) to High(PrecombinedCache) do
-        if PrecombinedCache[i].Ref = Self.GetFormID.ToCardinal then begin
+        if PrecombinedCache[i].Ref = lFormID then begin
           Self.mrPrecombinedCellID := Cell.FormID.ObjectID[ContextObj.SlotLayout];
           Self.mrPrecombinedID := PrecombinedCache[i].ID;
           Include(mrStates, mrsHasPrecombinedMesh);
