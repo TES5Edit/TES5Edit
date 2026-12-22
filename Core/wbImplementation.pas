@@ -1473,7 +1473,6 @@ type
 
     mrReferencedBy      : TDynMainRecords;
     mrReferencedByCount : Integer;
-    mrReferencedBySize  : Integer;
 
     mrReferences        : TwbFormIDs;
     mrTmpRefFormIDs     : TwbFormIDDictionary;
@@ -7864,9 +7863,16 @@ procedure RefSaveEntry(aRec: TwbMainRecord; aStream: TStream; aSaveNames: Boolea
 var
   lGuard : TRefGuard;
 begin
-  if wbParallelRefBuilds <> 0 then
-    RefAcquire(lGuard, aRec);
-  aRec.SaveRefsToStream(aStream, aSaveNames);
+  var lSaveMark: Int64;
+  var lSaveScoped := RefScopeEnter(lSaveMark);
+  try
+    if lSaveScoped then
+      RefAcquire(lGuard, aRec);
+    aRec.SaveRefsToStream(aStream, aSaveNames);
+  finally
+    if lSaveScoped then
+      RefScopeLeave(lSaveMark);
+  end;
 end;
 
 procedure RefShortHold(var aGuard: TRefGuard; aRec: TwbMainRecord);
@@ -8214,6 +8220,7 @@ end;
 
 const
   RefChunkRecords = 64;
+  RefCacheChunkRecords = 4096;
 
 type
   TRefThreadMode = record
@@ -8224,42 +8231,63 @@ type
     tmDeferred         : TObject;
     tmProgress         : TwbProgressCallback;
     tmStartTime        : TDateTime;
+    tmTick             : UInt64;
     procedure Take;
     procedure Apply;
   end;
 
-  TRefPool = class;
+  TRefChunkProc = reference to procedure(aFrom, aTo: Integer);
 
-  TRefSplit = class
+  TRefWork = class
   private
-    spPool    : TRefPool;
-    spMode    : TRefThreadMode;
-    spRecords : TList<IwbMainRecord>;
-    spNext    : Integer;
-    spLeft    : Integer;
-    spError   : TObject;
-    procedure BuildRecord(aIndex: Integer);
-    procedure BuildChunk(aFrom: Integer);
+    rwDoChunk : TRefChunkProc;
+    rwMode    : TRefThreadMode;
+    rwCount   : Integer;
+    rwChunk   : Integer;
+    rwNext    : Integer;
+    rwLeft    : Integer;
+    rwError   : TObject;
+    procedure RunChunk(aFrom: Integer);
     function HasChunk: Boolean;
   public
-    constructor Create(aPool: TRefPool);
+    constructor Create(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
     destructor Destroy; override;
-    procedure Build;
   end;
 
   TRefPool = class
   private
-    rpSplits    : TList<TRefSplit>;
+    rpWorks     : TList<TRefWork>;
     rpFilesLeft : Integer;
     rpError     : TObject;
-    procedure AddSplit(aSplit: TRefSplit);
-    function NextChunk(aFirst: TRefSplit; out aSplit: TRefSplit; out aFrom: Integer): Boolean;
-    function BuildNextChunk(aFirst: TRefSplit): Boolean;
+    procedure AddWork(aWork: TRefWork);
+    function NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aFrom: Integer): Boolean;
+    function RunNextChunk(aFirst: TRefWork): Boolean;
   public
     constructor Create(aFileCount: Integer);
     destructor Destroy; override;
+    procedure RunInChunks(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
     procedure BuildFile(const aFile: IwbFile; const aBuildFile: TwbRefBuildProc);
     procedure Help;
+  end;
+
+  TRefCachePart = record
+    cpSize : Integer;
+    cpData : TBytes;
+  end;
+
+  TRefCache = class
+  private
+    rcPool    : TRefPool;
+    rcRecords : TDynMainRecords;
+    rcNames   : Boolean;
+    rcParts   : TArray<TRefCachePart>;
+    procedure RunInParts(const aDoChunk: TRefChunkProc);
+  public
+    constructor Create(aFile: TwbFile);
+    procedure Gather;
+    procedure SaveTo(const aFileName: string);
+    procedure LoadFrom(const aFileName: string);
+    procedure Apply;
   end;
 
 procedure RefKeepFirstError(var aError: TObject);
@@ -8284,6 +8312,7 @@ begin
   tmDeferred := _RefDeferred;
   tmProgress := _wbProgressCallback;
   tmStartTime := wbStartTime;
+  tmTick := wbCurrentTick;
 end;
 
 procedure TRefThreadMode.Apply;
@@ -8295,127 +8324,116 @@ begin
   _RefDeferred := tmDeferred;
   _wbProgressCallback := tmProgress;
   wbStartTime := tmStartTime;
+  wbCurrentTick := tmTick;
 end;
 
-constructor TRefSplit.Create(aPool: TRefPool);
+constructor TRefWork.Create(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
 begin
   inherited Create;
-  spPool := aPool;
-  spMode.Take;
-  spRecords := TList<IwbMainRecord>.Create;
+  rwDoChunk := aDoChunk;
+  rwMode.Take;
+  rwCount := aCount;
+  rwChunk := aChunk;
+  rwLeft := (aCount + Pred(aChunk)) div aChunk;
 end;
 
-destructor TRefSplit.Destroy;
+destructor TRefWork.Destroy;
 begin
-  spRecords.Free;
-  spError.Free;
+  rwError.Free;
   inherited;
 end;
 
-procedure TRefSplit.Build;
+function TRefWork.HasChunk: Boolean;
 begin
-  spLeft := (spRecords.Count + Pred(RefChunkRecords)) div RefChunkRecords;
-  if spLeft > 0 then
-    spPool.AddSplit(Self);
-  while spLeft > 0 do
-    if not spPool.BuildNextChunk(Self) then
-      Sleep(1);
-  if Assigned(spError) then
-    raise RefTakeError(spError);
+  Result := rwNext < rwCount;
 end;
 
-function TRefSplit.HasChunk: Boolean;
-begin
-  Result := spNext < spRecords.Count;
-end;
-
-procedure TRefSplit.BuildRecord(aIndex: Integer);
-begin
-  TwbMainRecord(spRecords[aIndex] as TObject).BuildRef;
-end;
-
-procedure TRefSplit.BuildChunk(aFrom: Integer);
+procedure TRefWork.RunChunk(aFrom: Integer);
 var
-  lMode     : TRefThreadMode;
-  lDeferred : TList<TwbMainRecord>;
+  lMode : TRefThreadMode;
 begin
   lMode.Take;
-  lDeferred := nil;
   try
-    if not Assigned(spError) then try
-      lDeferred := TList<TwbMainRecord>.Create;
-      spMode.Apply;
-      _RefDeferred := lDeferred;
-      for var i := aFrom to Pred(Min(aFrom + RefChunkRecords, spRecords.Count)) do
-        BuildRecord(i);
-      TMonitor.Enter(Self);
-      try
-        TList<TwbMainRecord>(spMode.tmDeferred).AddRange(lDeferred);
-      finally
-        TMonitor.Exit(Self);
-      end;
+    if not Assigned(rwError) then try
+      rwMode.Apply;
+      rwDoChunk(aFrom, Pred(Min(aFrom + rwChunk, rwCount)));
     except
-      RefKeepFirstError(spError);
+      RefKeepFirstError(rwError);
     end;
   finally
     lMode.Apply;
-    lDeferred.Free;
-    AtomicDecrement(spLeft);
+    AtomicDecrement(rwLeft);
   end;
 end;
 
 constructor TRefPool.Create(aFileCount: Integer);
 begin
   inherited Create;
-  rpSplits := TList<TRefSplit>.Create;
+  rpWorks := TList<TRefWork>.Create;
   rpFilesLeft := aFileCount;
 end;
 
 destructor TRefPool.Destroy;
 begin
-  rpSplits.Free;
+  rpWorks.Free;
   rpError.Free;
   inherited;
 end;
 
-procedure TRefPool.AddSplit(aSplit: TRefSplit);
+procedure TRefPool.AddWork(aWork: TRefWork);
 begin
   TMonitor.Enter(Self);
   try
-    rpSplits.Add(aSplit);
+    rpWorks.Add(aWork);
   finally
     TMonitor.Exit(Self);
   end;
 end;
 
-function TRefPool.NextChunk(aFirst: TRefSplit; out aSplit: TRefSplit; out aFrom: Integer): Boolean;
+function TRefPool.NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aFrom: Integer): Boolean;
 begin
   TMonitor.Enter(Self);
   try
-    Result := rpSplits.Count > 0;
+    Result := rpWorks.Count > 0;
     if not Result then
       Exit;
     if Assigned(aFirst) and aFirst.HasChunk then
-      aSplit := aFirst
+      aWork := aFirst
     else
-      aSplit := rpSplits[0];
-    aFrom := aSplit.spNext;
-    Inc(aSplit.spNext, RefChunkRecords);
-    if not aSplit.HasChunk then
-      rpSplits.Remove(aSplit);
+      aWork := rpWorks[0];
+    aFrom := aWork.rwNext;
+    Inc(aWork.rwNext, aWork.rwChunk);
+    if not aWork.HasChunk then
+      rpWorks.Remove(aWork);
   finally
     TMonitor.Exit(Self);
   end;
 end;
 
-function TRefPool.BuildNextChunk(aFirst: TRefSplit): Boolean;
+function TRefPool.RunNextChunk(aFirst: TRefWork): Boolean;
 var
-  lSplit : TRefSplit;
-  lFrom  : Integer;
+  lWork : TRefWork;
+  lFrom : Integer;
 begin
-  Result := NextChunk(aFirst, lSplit, lFrom);
+  Result := NextChunk(aFirst, lWork, lFrom);
   if Result then
-    lSplit.BuildChunk(lFrom);
+    lWork.RunChunk(lFrom);
+end;
+
+procedure TRefPool.RunInChunks(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
+begin
+  var lWork := TRefWork.Create(aCount, aChunk, aDoChunk);
+  try
+    if lWork.HasChunk then
+      AddWork(lWork);
+    while lWork.rwLeft > 0 do
+      if not RunNextChunk(lWork) then
+        Sleep(1);
+    if Assigned(lWork.rwError) then
+      raise RefTakeError(lWork.rwError);
+  finally
+    lWork.Free;
+  end;
 end;
 
 procedure TRefPool.BuildFile(const aFile: IwbFile; const aBuildFile: TwbRefBuildProc);
@@ -8436,7 +8454,7 @@ end;
 procedure TRefPool.Help;
 begin
   while rpFilesLeft > 0 do
-    if not BuildNextChunk(nil) then
+    if not RunNextChunk(nil) then
       Sleep(1);
 end;
 
@@ -8460,25 +8478,181 @@ begin
   end;
 end;
 
+function RefPoolFor(aFile: TwbFile): TRefPool;
+begin
+  var lContext := aFile.flContextObj;
+  if (wbParallelRefBuilds = 0) or not lContext.BuildingRefsParallel or lContext.GameDefObj.IsMorrowind or
+     lContext.Settings.AllowInternalEdit or not lContext.Settings.WriteOffsetData or wbReportMode then
+    Result := nil
+  else
+    Result := TRefPool(_RefPool);
+end;
+
 procedure TwbFile.BuildRecordRefs;
 begin
-  if not (Assigned(_RefPool) and (wbParallelRefBuilds <> 0) and flContextObj.BuildingRefsParallel) or
-     flContextObj.GameDefObj.IsMorrowind or flContextObj.Settings.AllowInternalEdit or
-     not flContextObj.Settings.WriteOffsetData or wbReportMode then begin
+  var lPool := RefPoolFor(Self);
+  if not Assigned(lPool) then begin
     inherited BuildRef;
     Exit;
   end;
-  var lSplit := TRefSplit.Create(TRefPool(_RefPool));
+  var lDeferred := TList<TwbMainRecord>(_RefDeferred);
+  var lRecords := TList<IwbMainRecord>.Create;
   try
-    _RefCollect := lSplit;
+    _RefCollect := lRecords;
     try
       inherited BuildRef;
     finally
       _RefCollect := nil;
     end;
-    lSplit.Build;
+    lPool.RunInChunks(lRecords.Count, RefChunkRecords, procedure(aFrom, aTo: Integer)
+    begin
+      var lChunkDeferred := TList<TwbMainRecord>.Create;
+      try
+        _RefDeferred := lChunkDeferred;
+        for var i := aFrom to aTo do
+          TwbMainRecord(lRecords[i] as TObject).BuildRef;
+        TMonitor.Enter(lDeferred);
+        try
+          lDeferred.AddRange(lChunkDeferred);
+        finally
+          TMonitor.Exit(lDeferred);
+        end;
+      finally
+        lChunkDeferred.Free;
+      end;
+    end);
   finally
-    lSplit.Free;
+    lRecords.Free;
+  end;
+end;
+
+constructor TRefCache.Create(aFile: TwbFile);
+begin
+  inherited Create;
+  rcPool := RefPoolFor(aFile);
+  rcRecords := TDynMainRecords(aFile.flRecords);
+  rcNames := fsIsGameMaster in aFile.flStates;
+  SetLength(rcParts, (Length(rcRecords) + Pred(RefCacheChunkRecords)) div RefCacheChunkRecords);
+end;
+
+procedure TRefCache.RunInParts(const aDoChunk: TRefChunkProc);
+begin
+  if Assigned(rcPool) then
+    rcPool.RunInChunks(Length(rcRecords), RefCacheChunkRecords, aDoChunk)
+  else
+    for var i := 0 to High(rcParts) do
+      aDoChunk(i * RefCacheChunkRecords, Pred(Min(Succ(i) * RefCacheChunkRecords, Length(rcRecords))));
+end;
+
+procedure TRefCache.Gather;
+begin
+  RunInParts(procedure(aFrom, aTo: Integer)
+  begin
+    var lPart := aFrom div RefCacheChunkRecords;
+    var lStream := TMemoryStream.Create;
+    try
+      for var i := aFrom to aTo do begin
+        RefSaveEntry(TwbMainRecord(rcRecords[i] as TObject), lStream, rcNames);
+        wbTick;
+      end;
+      var lPacked: Integer;
+      rcParts[lPart].cpSize := lStream.Size;
+      rcParts[lPart].cpData := TwbCompression.Compress(ctLZ4F, lStream.Memory, lStream.Size, lPacked, 6);
+      SetLength(rcParts[lPart].cpData, lPacked);
+    finally
+      lStream.Free;
+    end;
+  end);
+end;
+
+procedure TRefCache.SaveTo(const aFileName: string);
+begin
+  var lStream := TFileStream.Create(aFileName, fmCreate);
+  try
+    var lCount: Integer := Length(rcRecords);
+    lStream.WriteBuffer(lCount, SizeOf(lCount));
+    for var i := 0 to High(rcParts) do begin
+      var lPacked: Integer := Length(rcParts[i].cpData);
+      lStream.WriteBuffer(rcParts[i].cpSize, SizeOf(Integer));
+      lStream.WriteBuffer(lPacked, SizeOf(lPacked));
+      lStream.WriteBuffer(rcParts[i].cpData, lPacked);
+    end;
+  finally
+    lStream.Free;
+  end;
+end;
+
+procedure TRefCache.LoadFrom(const aFileName: string);
+begin
+  var lStream := TBufferedFileStream.Create(aFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    var lCount, lPacked: Integer;
+    lStream.ReadBuffer(lCount, SizeOf(lCount));
+    if lCount <> Length(rcRecords) then
+      raise EReadError.Create('The reference cache holds another number of records');
+    for var i := 0 to High(rcParts) do begin
+      lStream.ReadBuffer(rcParts[i].cpSize, SizeOf(Integer));
+      lStream.ReadBuffer(lPacked, SizeOf(lPacked));
+      if (lPacked > lStream.Size - lStream.Position) or (rcParts[i].cpSize > Int64(255) * lPacked) then
+        raise EReadError.Create('The reference cache is damaged');
+      SetLength(rcParts[i].cpData, lPacked);
+      lStream.ReadBuffer(rcParts[i].cpData, lPacked);
+    end;
+  finally
+    lStream.Free;
+  end;
+  RunInParts(procedure(aFrom, aTo: Integer)
+  begin
+    var lPart := aFrom div RefCacheChunkRecords;
+    var lData: TBytes;
+    SetLength(lData, rcParts[lPart].cpSize);
+    TwbCompression.Decompress(ctLZ4F, Pointer(rcParts[lPart].cpData), Length(rcParts[lPart].cpData), Pointer(lData), Length(lData));
+    rcParts[lPart].cpData := lData;
+  end);
+end;
+
+procedure TRefCache.Apply;
+begin
+  var lLater := TList<TPair<Integer, Int64>>.Create;
+  try
+    RunInParts(procedure(aFrom, aTo: Integer)
+    begin
+      var lPart := aFrom div RefCacheChunkRecords;
+      var lStream := TBytesStream.Create(rcParts[lPart].cpData);
+      try
+        var lWhole := True;
+        for var i := aFrom to aTo do begin
+          var lPos := lStream.Position;
+          if wbParallelRefBuilds = 0 then
+            (rcRecords[i] as IwbMainRecordInternal).LoadRefsFromStream(lStream, rcNames)
+          else if not RefLoadEntry(TwbMainRecord(rcRecords[i] as TObject), lStream, rcNames, False) then begin
+            lWhole := False;
+            TMonitor.Enter(lLater);
+            try
+              lLater.Add(TPair<Integer, Int64>.Create(i, lPos));
+            finally
+              TMonitor.Exit(lLater);
+            end;
+          end;
+          wbTick;
+        end;
+        if lWhole then
+          rcParts[lPart].cpData := nil;
+      finally
+        lStream.Free;
+      end;
+    end);
+    for var lEntry in lLater do begin
+      var lStream := TBytesStream.Create(rcParts[lEntry.Key div RefCacheChunkRecords].cpData);
+      try
+        lStream.Position := lEntry.Value;
+        RefLoadEntry(TwbMainRecord(rcRecords[lEntry.Key] as TObject), lStream, rcNames, True);
+      finally
+        lStream.Free;
+      end;
+    end;
+  finally
+    lLater.Free;
   end;
 end;
 
@@ -8596,9 +8770,7 @@ end;
 function TwbFile.BuildOrLoadRefInner(aOnlyLoad: Boolean): TwbBuildOrLoadRefResult;
 var
   CacheFileName : string;
-  FileStream    : TFileStream;
-  MemoryStream  : TMemoryStream;
-  i             : Integer;
+  lCache        : TRefCache;
   StartTime,
   EndTime       : TDateTime;
 begin
@@ -8622,58 +8794,20 @@ begin
       '_' + flContextObj.Settings.Language;
 
     CacheFileName := CacheFileName + wbRefCacheExt;
-    MemoryStream := nil;
-    if not flContextObj.Settings.DontCacheLoad and FileExists(CacheFileName) then begin
-      MemoryStream := TMemoryStream.Create;
-      try
-        FileStream := TBufferedFileStream.Create(CacheFileName, fmOpenRead or fmShareDenyWrite);
-        try
-          TwbCompression.Decompress(ctLZ4F, FileStream, MemoryStream);
-        finally
-          FileStream.Free;
-        end;
-        MemoryStream.Position := 0;
-        if (MemoryStream.Read(flRecordsCount, SizeOf(flRecordsCount)) <> SizeOf(flRecordsCount)) or
-           (flRecordsCount <> Length(flRecords)) then begin
-          FreeAndNil(MemoryStream);
-          System.SysUtils.DeleteFile(CacheFileName);
-        end;
-      except
-        FreeAndNil(MemoryStream);
-        System.SysUtils.DeleteFile(CacheFileName);
-      end;
+    lCache := nil;
+    if not flContextObj.Settings.DontCacheLoad and FileExists(CacheFileName) then try
+      lCache := TRefCache.Create(Self);
+      lCache.LoadFrom(CacheFileName);
+    except
+      FreeAndNil(lCache);
+      System.SysUtils.DeleteFile(CacheFileName);
     end;
-    if Assigned(MemoryStream) then begin
+    if Assigned(lCache) then begin
       Include(flStates, fsRefsBuild);
+      _RefBuilder := True;
       try
         try
-          _RefBuilder := True;
-          try
-            var lLaterIdx := TList<Integer>.Create;
-            var lLaterPos := TList<Int64>.Create;
-            try
-            for i := 0 to Pred(flRecordsCount) do begin
-              if wbParallelRefBuilds <> 0 then begin
-                var lPos := MemoryStream.Position;
-                if not RefLoadEntry(TwbMainRecord(flRecords[i] as TObject), MemoryStream, fsIsGameMaster in flStates, False) then begin
-                  lLaterIdx.Add(i);
-                  lLaterPos.Add(lPos);
-                end;
-              end else
-                (flRecords[i] as IwbMainRecordInternal).LoadRefsFromStream(MemoryStream, fsIsGameMaster in flStates);
-              wbTick;
-            end;
-            for var k := 0 to Pred(lLaterIdx.Count) do begin
-              MemoryStream.Position := lLaterPos[k];
-              RefLoadEntry(TwbMainRecord(flRecords[lLaterIdx[k]] as TObject), MemoryStream, fsIsGameMaster in flStates, True);
-            end;
-            finally
-              lLaterIdx.Free;
-              lLaterPos.Free;
-            end;
-          finally
-            _RefBuilder := False;
-          end;
+          lCache.Apply;
         except
           on EAbort do
             raise;
@@ -8683,7 +8817,8 @@ begin
           end;
         end;
       finally
-        MemoryStream.Free;
+        _RefBuilder := False;
+        lCache.Free;
       end;
       _RefBuilder := True;
       try
@@ -8739,29 +8874,18 @@ begin
         EndTime := Now;
         Result := blrBuilt;
         if not flContextObj.Settings.DontCacheSave then begin
-          flRecordsCount := Length(flRecords);
-          if (flRecordsCount > wbCacheRecordsThreshold) or (EndTime - StartTime > wbCacheTimeThreshold) then try
-            MemoryStream := TMemoryStream.Create;
+          if (Length(flRecords) > wbCacheRecordsThreshold) or (EndTime - StartTime > wbCacheTimeThreshold) then try
+            lCache := TRefCache.Create(Self);
             try
-              MemoryStream.Write(flRecordsCount, SizeOf(flRecordsCount));
               _RefBuilder := True;
               try
-                for i := 0 to Pred(flRecordsCount) do begin
-                  RefSaveEntry(TwbMainRecord(flRecords[i] as TObject), MemoryStream, fsIsGameMaster in flStates);
-                  wbTick;
-                end;
+                lCache.Gather;
               finally
                 _RefBuilder := False;
               end;
-              MemoryStream.Position := 0;
               var lTempFileName := CacheFileName + '.' + IntToStr(GetCurrentProcessId) + '.' + IntToStr(GetCurrentThreadId) + '.tmp';
               try
-                FileStream := TFileStream.Create(lTempFileName, fmCreate);
-                try
-                  TwbCompression.Compress(ctLZ4F, MemoryStream, FileStream, False, 6);
-                finally
-                  FileStream.Free;
-                end;
+                lCache.SaveTo(lTempFileName);
                 if not MoveFileEx(PChar(lTempFileName), PChar(CacheFileName), MOVEFILE_REPLACE_EXISTING) then
                   RaiseLastOSError;
               except
@@ -8769,7 +8893,7 @@ begin
                 raise;
               end;
             finally
-              MemoryStream.Free;
+              lCache.Free;
             end;
             Result := blrBuiltAndSaved;
           except
@@ -17583,8 +17707,6 @@ var
 {$ENDIF}
 
 procedure TwbMainRecord.AddReferencedBy(const aMainRecord : IwbMainRecord);
-var
-  i : Integer;
 begin
   if Assigned(mrMaster) then begin
     IwbMainRecord(mrMasteR).AddReferencedBy(aMainRecord);
@@ -17595,17 +17717,10 @@ begin
     _ResizeLock.Enter;
   try
 {$ENDIF}
-    begin
-      i:= mrReferencedByCount;
-      Inc(mrReferencedByCount);
-      if i >= mrReferencedBySize then
-        if mrReferencedBySize = 0 then
-          mrReferencedBySize := 4
-        else
-          mrReferencedBySize := mrReferencedBySize * 2;
-        SetLength(mrReferencedBy, mrReferencedBySize);
-    end;
-    mrReferencedBy[i] := aMainRecord;
+    if mrReferencedByCount >= Length(mrReferencedBy) then
+      SetLength(mrReferencedBy, Max(4, 2 * mrReferencedByCount));
+    mrReferencedBy[mrReferencedByCount] := aMainRecord;
+    Inc(mrReferencedByCount);
     mrReferencedByUnsorted := True;
 {$IFDEF USE_PARALLEL_BUILD_REFS}
   finally
@@ -17967,7 +18082,7 @@ begin
     Exit;
 
   if Assigned(_RefCollect) then begin
-    TRefSplit(_RefCollect).spRecords.Add(Self);
+    TList<IwbMainRecord>(_RefCollect).Add(Self);
     Exit;
   end;
 
@@ -18639,7 +18754,6 @@ begin
   mrOverrides := nil;
   mrReferencedBy := nil;
   mrReferencedByCount := 0;
-  mrReferencedBySize := 0;
   mrGroup := nil;
   ReleaseElements;
   cntElementsMap := nil;
@@ -24267,7 +24381,6 @@ begin
     mrOverrides := nil;
     mrReferencedBy := nil;
     mrReferencedByCount := 0;
-    mrReferencedBySize := 0;
     mrFixedFormID := TwbFormID.Null;
     mrLoadOrderFormID := TwbFormID.Null;
     Exclude(mrStates, mrsIsInjectedChecked);
@@ -24479,7 +24592,6 @@ begin
     Dec(mrReferencedByCount);
     if mrReferencedByCount < 1 then begin
       mrReferencedBy := nil;
-      mrReferencedBySize := 0;
     end;
   end;
 {$IFDEF USE_PARALLEL_BUILD_REFS}
@@ -25243,7 +25355,6 @@ begin
   mrOverrides := nil;
   mrReferencedBy := nil;
   mrReferencedByCount := 0;
-  mrReferencedBySize := 0;
   Exclude(mrStates, mrsIsInjectedChecked);
   Exclude(mrStates, mrsConflictStored);
 end;
@@ -26372,6 +26483,7 @@ begin
   Assert(Length(mrOverrides) = 0);
   Assert(mrReferencedByCount = 0);
 
+  var lReferencedBy := Copy(aReferencedBy, 0, aReferencedByCount);
   mrMaster := nil;
   mrOverrides := Copy(aOverrides, 1, High(Integer));
   for var lOverrideIndex := Low(mrOverrides) to High(mrOverrides) do
@@ -26380,8 +26492,7 @@ begin
   mrMasterAndLeafs := nil;
   mrChainStamp := ContextObj.NextStamp;
 
-  mrReferencedBy := aReferencedBy;
-  mrReferencedBySize := Length(mrReferencedBy);
+  mrReferencedBy := lReferencedBy;
   mrReferencedByCount := aReferencedByCount;
   mrReferencedByUnsorted := True;
 
@@ -26406,6 +26517,7 @@ begin
   Assert(not ContextObj.BuildingRefsParallel);
 {$ENDIF}
 
+  var lReferencedBy := Copy(aReferencedBy, 0, aReferencedByCount);
   if Assigned(mrMaster) and Assigned(aOldMaster) and aOldMaster.Equals(IwbMainRecord(mrMaster)) then
     mrMaster := nil;
 
@@ -26429,8 +26541,7 @@ begin
   mrMasterAndLeafs := nil;
   mrChainStamp := ContextObj.NextStamp;
 
-  mrReferencedBy := aReferencedBy;
-  mrReferencedBySize := Length(mrReferencedBy);
+  mrReferencedBy := lReferencedBy;
   mrReferencedByCount := aReferencedByCount;
   mrReferencedByUnsorted := True;
 
@@ -26472,7 +26583,6 @@ begin
     Assert(aMaster.Equals(IwbElement(mrMaster)));
     mrOverrides := nil;
     mrReferencedBy := nil;
-    mrReferencedBySize := 0;
     mrReferencedByCount := 0;
 
     Exclude(mrStates, mrsIsInjectedChecked);
