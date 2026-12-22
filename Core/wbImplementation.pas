@@ -8220,6 +8220,7 @@ end;
 
 const
   RefChunkRecords = 64;
+  RefHeavyBytes = 32 * 1024;
   RefCacheChunkRecords = 4096;
 
 type
@@ -8242,15 +8243,14 @@ type
   private
     rwDoChunk : TRefChunkProc;
     rwMode    : TRefThreadMode;
-    rwCount   : Integer;
-    rwChunk   : Integer;
+    rwCuts    : TArray<Integer>;  // where each chunk starts, and the end of the last one
     rwNext    : Integer;
     rwLeft    : Integer;
     rwError   : TObject;
-    procedure RunChunk(aFrom: Integer);
+    procedure RunChunk(aChunk: Integer);
     function HasChunk: Boolean;
   public
-    constructor Create(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
+    constructor Create(const aCuts: TArray<Integer>; const aDoChunk: TRefChunkProc);
     destructor Destroy; override;
   end;
 
@@ -8260,27 +8260,35 @@ type
     rpFilesLeft : Integer;
     rpError     : TObject;
     procedure AddWork(aWork: TRefWork);
-    function NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aFrom: Integer): Boolean;
+    function NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aChunk: Integer): Boolean;
     function RunNextChunk(aFirst: TRefWork): Boolean;
   public
     constructor Create(aFileCount: Integer);
     destructor Destroy; override;
-    procedure RunInChunks(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
+    procedure RunInChunks(const aCuts: TArray<Integer>; const aDoChunk: TRefChunkProc);
     procedure BuildFile(const aFile: IwbFile; const aBuildFile: TwbRefBuildProc);
     procedure Help;
   end;
 
-  // a file's records, those under another record's groups after it: a name asks for the names of the records above, and waits while one is built
+  TRefDepth = class
+    rdHeavy   : TList<IwbMainRecord>;
+    rdRecords : TList<IwbMainRecord>;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+  // a file's records, those under another record's groups after it: a name asks for the names of the records above, and waits while one is built;
+  // the heavy ones of a depth first, each a chunk of its own
   TRefCollector = class
   private
-    rlDepths  : TObjectList<TList<IwbMainRecord>>;
-    rlGroup   : Pointer;
-    rlRecords : TList<IwbMainRecord>;
+    rlDepths : TObjectList<TRefDepth>;
+    rlGroup  : Pointer;
+    rlDepth  : TRefDepth;
   public
     constructor Create;
     destructor Destroy; override;
     procedure Add(aRecord: TwbMainRecord);
-    procedure MoveTo(aRecords: TList<IwbMainRecord>);
+    function MoveTo(aRecords: TList<IwbMainRecord>): TArray<Integer>;
   end;
 
   TRefCachePart = record
@@ -8340,14 +8348,20 @@ begin
   wbCurrentTick := tmTick;
 end;
 
-constructor TRefWork.Create(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
+function RefCuts(aCount, aChunk: Integer): TArray<Integer>;
+begin
+  SetLength(Result, Succ((aCount + Pred(aChunk)) div aChunk));
+  for var i := 0 to High(Result) do
+    Result[i] := Min(i * aChunk, aCount);
+end;
+
+constructor TRefWork.Create(const aCuts: TArray<Integer>; const aDoChunk: TRefChunkProc);
 begin
   inherited Create;
   rwDoChunk := aDoChunk;
   rwMode.Take;
-  rwCount := aCount;
-  rwChunk := aChunk;
-  rwLeft := (aCount + Pred(aChunk)) div aChunk;
+  rwCuts := aCuts;
+  rwLeft := High(aCuts);
 end;
 
 destructor TRefWork.Destroy;
@@ -8358,10 +8372,10 @@ end;
 
 function TRefWork.HasChunk: Boolean;
 begin
-  Result := rwNext < rwCount;
+  Result := rwNext < High(rwCuts);
 end;
 
-procedure TRefWork.RunChunk(aFrom: Integer);
+procedure TRefWork.RunChunk(aChunk: Integer);
 var
   lMode : TRefThreadMode;
 begin
@@ -8369,7 +8383,7 @@ begin
   try
     if not Assigned(rwError) then try
       rwMode.Apply;
-      rwDoChunk(aFrom, Pred(Min(aFrom + rwChunk, rwCount)));
+      rwDoChunk(rwCuts[aChunk], Pred(rwCuts[Succ(aChunk)]));
     except
       RefKeepFirstError(rwError);
     end;
@@ -8403,7 +8417,7 @@ begin
   end;
 end;
 
-function TRefPool.NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aFrom: Integer): Boolean;
+function TRefPool.NextChunk(aFirst: TRefWork; out aWork: TRefWork; out aChunk: Integer): Boolean;
 begin
   TMonitor.Enter(Self);
   try
@@ -8414,8 +8428,8 @@ begin
       aWork := aFirst
     else
       aWork := rpWorks[0];
-    aFrom := aWork.rwNext;
-    Inc(aWork.rwNext, aWork.rwChunk);
+    aChunk := aWork.rwNext;
+    Inc(aWork.rwNext);
     if not aWork.HasChunk then
       rpWorks.Remove(aWork);
   finally
@@ -8425,17 +8439,17 @@ end;
 
 function TRefPool.RunNextChunk(aFirst: TRefWork): Boolean;
 var
-  lWork : TRefWork;
-  lFrom : Integer;
+  lWork  : TRefWork;
+  lChunk : Integer;
 begin
-  Result := NextChunk(aFirst, lWork, lFrom);
+  Result := NextChunk(aFirst, lWork, lChunk);
   if Result then
-    lWork.RunChunk(lFrom);
+    lWork.RunChunk(lChunk);
 end;
 
-procedure TRefPool.RunInChunks(aCount, aChunk: Integer; const aDoChunk: TRefChunkProc);
+procedure TRefPool.RunInChunks(const aCuts: TArray<Integer>; const aDoChunk: TRefChunkProc);
 begin
-  var lWork := TRefWork.Create(aCount, aChunk, aDoChunk);
+  var lWork := TRefWork.Create(aCuts, aDoChunk);
   try
     if lWork.HasChunk then
       AddWork(lWork);
@@ -8501,10 +8515,24 @@ begin
     Result := TRefPool(_RefPool);
 end;
 
+constructor TRefDepth.Create;
+begin
+  inherited Create;
+  rdHeavy := TList<IwbMainRecord>.Create;
+  rdRecords := TList<IwbMainRecord>.Create;
+end;
+
+destructor TRefDepth.Destroy;
+begin
+  rdHeavy.Free;
+  rdRecords.Free;
+  inherited;
+end;
+
 constructor TRefCollector.Create;
 begin
   inherited Create;
-  rlDepths := TObjectList<TList<IwbMainRecord>>.Create;
+  rlDepths := TObjectList<TRefDepth>.Create;
 end;
 
 destructor TRefCollector.Destroy;
@@ -8524,21 +8552,36 @@ begin
       lContainer := lContainer.Container;
     end;
     while rlDepths.Count <= lDepth do
-      rlDepths.Add(TList<IwbMainRecord>.Create);
-    rlRecords := rlDepths[lDepth];
+      rlDepths.Add(TRefDepth.Create);
+    rlDepth := rlDepths[lDepth];
   end;
-  rlRecords.Add(aRecord);
+  if aRecord.mrStruct.mrsDataSize > RefHeavyBytes then
+    rlDepth.rdHeavy.Add(aRecord)
+  else
+    rlDepth.rdRecords.Add(aRecord);
 end;
 
-procedure TRefCollector.MoveTo(aRecords: TList<IwbMainRecord>);
+function TRefCollector.MoveTo(aRecords: TList<IwbMainRecord>): TArray<Integer>;
 begin
-  var lCount := 0;
-  for var lRecords in rlDepths do
-    Inc(lCount, lRecords.Count);
-  aRecords.Capacity := lCount;
-  while rlDepths.Count > 0 do begin
-    aRecords.AddRange(rlDepths[0]);
-    rlDepths.Delete(0);
+  var lCuts := TList<Integer>.Create;
+  try
+    lCuts.Add(0);
+    for var lDepth in rlDepths do begin
+      for var lRecord in lDepth.rdHeavy do begin
+        aRecords.Add(lRecord);
+        lCuts.Add(aRecords.Count);
+      end;
+      for var lRecord in lDepth.rdRecords do begin
+        aRecords.Add(lRecord);
+        if aRecords.Count - lCuts.Last = RefChunkRecords then
+          lCuts.Add(aRecords.Count);
+      end;
+      if lCuts.Last < aRecords.Count then
+        lCuts.Add(aRecords.Count);
+    end;
+    Result := lCuts.ToArray;
+  finally
+    lCuts.Free;
   end;
 end;
 
@@ -8552,6 +8595,7 @@ begin
   var lDeferred := TList<TwbMainRecord>(_RefDeferred);
   var lRecords := TList<IwbMainRecord>.Create;
   try
+    var lCuts: TArray<Integer>;
     var lCollector := TRefCollector.Create;
     try
       _RefCollect := lCollector;
@@ -8560,11 +8604,11 @@ begin
       finally
         _RefCollect := nil;
       end;
-      lCollector.MoveTo(lRecords);
+      lCuts := lCollector.MoveTo(lRecords);
     finally
       lCollector.Free;
     end;
-    lPool.RunInChunks(lRecords.Count, RefChunkRecords, procedure(aFrom, aTo: Integer)
+    lPool.RunInChunks(lCuts, procedure(aFrom, aTo: Integer)
     begin
       var lChunkDeferred := TList<TwbMainRecord>.Create;
       try
@@ -8598,7 +8642,7 @@ end;
 procedure TRefCache.RunInParts(const aDoChunk: TRefChunkProc);
 begin
   if Assigned(rcPool) then
-    rcPool.RunInChunks(Length(rcRecords), RefCacheChunkRecords, aDoChunk)
+    rcPool.RunInChunks(RefCuts(Length(rcRecords), RefCacheChunkRecords), aDoChunk)
   else
     for var i := 0 to High(rcParts) do
       aDoChunk(i * RefCacheChunkRecords, Pred(Min(Succ(i) * RefCacheChunkRecords, Length(rcRecords))));
