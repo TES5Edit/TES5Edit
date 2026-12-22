@@ -109,6 +109,7 @@ uses
 
   WinApi.Windows,
 
+  libdeflate,
   xxHash;
 
 function LastCharPos(const s: string; const Chr: char): Integer;
@@ -430,9 +431,11 @@ end;
 
 class function TwbHash.CRC32(aData: Pointer; aSize: Integer): TwbCRC32;
 begin
-  // our crc32 is ~10% faster in x86 and ~2% faster in x64
-  //Result := libdeflate_crc32(0, aData, aSize);
+{$IFDEF WIN64}
+  Result := libdeflate_crc32(0, aData, Cardinal(aSize));
+{$ELSE}
   Result := not ShaCrcRefresh($FFFFFFFF, aData, aSize);
+{$ENDIF}
 end;
 
 class function TwbHash.CRC32(const aData: TBytes): TwbCRC32;

@@ -790,6 +790,7 @@ type
     flData                   : TBytes;
     flFileName               : string;
     flFileNameOnDisk         : string;
+    flIsNotPlugin            : Boolean;
     flLoadOrder              : Integer;
     flLoadOrderFileID        : TwbFileID;
     flCompareTo              : string;
@@ -851,6 +852,7 @@ type
     flHardcodedGeneration    : Integer;
     flHardcodedPins          : Integer;
 
+    procedure TakeFileName(const aFileName: string);
     procedure flOpenFile;
     procedure flCloseFile;
     procedure flProgress(const aStatus: string);
@@ -9283,8 +9285,7 @@ begin
   end;
 
   flLoadOrder := aLoadOrder;
-  flFileName := aFileName;
-  flFileNameOnDisk := flFileName;
+  TakeFileName(aFileName);
 
   if GetIsNotPlugin then
     flRecordSaveDef := flContextObj.GameDefObj.RecordStreamSaveDefFor(flFileName);
@@ -9399,8 +9400,7 @@ begin
   Include(flStates, fsMediumCompatible);
   Include(flStates, fsUpdateCompatible);
   flLoadOrder := aLoadOrder;
-  flFileName := aFileName;
-  flFileNameOnDisk := flFileName;
+  TakeFileName(aFileName);
   flModule := flContextObj.ModuleList.ModuleByName(GetFileName);
   if not flModule.IsValid then
     flModule := nil;
@@ -9474,8 +9474,7 @@ begin
   Include(flStates, fsMediumCompatible);
   Include(flStates, fsUpdateCompatible);
   flLoadOrder := aLoadOrder;
-  flFileName := aFileName;
-  flFileNameOnDisk := flFileName;
+  TakeFileName(aFileName);
   flModule := flContextObj.ModuleList.ModuleByName(GetFileName);
   if not flModule.IsValid then
     flModule := nil;
@@ -10324,6 +10323,13 @@ begin
     flRecordsIndices[aIndex].TryGetValue(aKey, aMainRecord);
   if not Result then
     aMainRecord := nil;
+end;
+
+procedure TwbFile.TakeFileName(const aFileName: string);
+begin
+  flFileName := aFileName;
+  flFileNameOnDisk := aFileName;
+  flIsNotPlugin := not wbIsModule(aFileName, flContextObj.GameDefObj.GameExeName);
 end;
 
 procedure TwbFile.flOpenFile;
@@ -11540,7 +11546,7 @@ end;
 
 function TwbFile.GetIsNotPlugin: Boolean;
 begin
-  Result := not wbIsModule(flFileName, flContextObj.GameDefObj.GameExeName);
+  Result := flIsNotPlugin;
 end;
 
 function TwbFile.GetIsRemovable: Boolean;
@@ -17232,7 +17238,9 @@ var
 begin
   inherited Create(aContainer, aBasePtr, aEndPtr, aPrevMainRecord);
   try
-    recSkipped := recSkipped or ContextObj.RecordToSkip.Find(GetSignature, Dummy);
+    var lRecordToSkip := ContextObj.RecordToSkip;
+    if lRecordToSkip.Count > 0 then
+      recSkipped := recSkipped or lRecordToSkip.Find(GetSignature, Dummy);
     InformPrevMainRecord(aPrevMainRecord);
     ScanData;
   except
@@ -23482,7 +23490,11 @@ var
   FULLRec : IwbElement;
 begin
   _File := GetFile;
-  if Assigned(_File) and _File.IsLocalized then begin
+  if Assigned(_File) and
+     ((mrFullName <> '') or (mrName <> '') or (mrShortName <> '') or (mrDisplayName <> '') or
+      (mrStates * [mrsFullNameFromCache, mrsQuickInitDone] <> []) or (csInitOnce in cntStates)) and
+     _File.IsLocalized
+  then begin
     Exclude(mrStates, mrsFullNameFromCache);
     mrFullName := '';
     mrName := '';
@@ -39169,8 +39181,7 @@ begin
   flContextObj := aContext;
   Include(flStates, fsIsNew);
   flLoadOrder := aLoadOrder;
-  flFileName := aFileName;
-  flFileNameOnDisk := flFileName;
+  TakeFileName(aFileName);
 end;
 
 constructor TwbFileSource.CreateSave(const aSaveContext: TwbSaveContext; const aFileName: string; aLoadOrder: Integer; const aCompareToFile: IwbFile; aStates: TwbFileStates);
