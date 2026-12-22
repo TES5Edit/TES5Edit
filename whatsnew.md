@@ -22,6 +22,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In scripts, reading several fields of a record is faster: the record handed to Process, or to a filter script's Filter, is decoded once per call instead of again by every function that reads it.
 
 ## Bugfixes
+* Localized plugins (Skyrim, Fallout 4, Fallout 76 and Starfield): copying a record into one before any of its own texts had been shown or read no longer empties its strings files of the current language: they were replaced by new ones holding only the copied texts.
+* Localized plugins: changing the language (main menu, Localization, Language) keeps the texts edited and not saved yet, and a save writes them for each language; they were thrown away.
+* Localized plugins: a text entered in a language the plugin has no string for keeps its string ID, so the other languages still show theirs. It took a new ID, which could be that of another record's text.
 * The View tab's column header keeps the height set by Options > Row Height: since 4.1.5s it shrank to the height of its text as soon as a record was shown, with or without a theme. Changing the theme while xEdit runs, from the window menu or in Options, no longer resets the row and header heights of the trees to the font's.
 * Saves mode: the save picked at the start is loaded from the save folder, where its masters are read from. A file of the same name in the Data folder, or in the folder xEdit was started in, was loaded instead, with the picked save's masters.
 * Compare Selected: when the records compared differ in kind or in placement (a reference beside an actor in one cell, an interior cell beside an exterior one), the rows past the first record's own were cut off; every row of the longer record is shown now, each named after its field.

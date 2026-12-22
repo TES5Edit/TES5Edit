@@ -5014,6 +5014,7 @@ type
     function Find(ID: Cardinal; out s: string): Boolean;
     procedure WriteToStream(const aStream: TStream);
     procedure ExportToFile(const aFileName: string);
+    class function HighestID(const aData: TBytes): Cardinal;
   end;
 
   TwbLocalizationHandler = class
@@ -5021,7 +5022,12 @@ type
     lhContext    : TwbGameContext;
     lFiles       : TStringList;
     lhMissing    : TDictionary<string, Integer>;  // the number of containers the file was not found in
+    lhHighestIDs : TDictionary<string, Cardinal>; // of a module's strings, in any language
     fReuseDup    : Boolean;
+
+    function HighestIDOf(const aPluginFile: string): Cardinal;
+    function TableOf(const aFile: IwbFile; aType: TwbLStringType): TwbLocalizationFile;
+    function HoldsUnsaved(aTable: TwbLocalizationFile): Boolean;
   protected
     function Get(Index: Integer): TwbLocalizationFile;
     function GetStringsPath: string;
@@ -5033,6 +5039,7 @@ type
     constructor Create(aContext: TwbGameContext);
     destructor Destroy; override; final;
     procedure Clear;
+    procedure ChangeLanguage(const aLanguage: string);
     function Count: Integer;
     function LocalizedValueDecider(aElement: IwbElement): TwbLStringType;
     procedure AvailableLanguages(aLanguages : TStringList);
@@ -26448,7 +26455,8 @@ begin
 
   if aElement._File.IsLocalized and (aElement.Localized <> tbFalse) then begin
     // set localized string's value
-    ID := aElement.ContextObj.LocalizationHandler.SetValue(PCardinal(aBasePtr)^, aElement, aValue);
+    TryGetStringID(aBasePtr, aEndPtr, aElement, ID);
+    ID := aElement.ContextObj.LocalizationHandler.SetValue(ID, aElement, aValue);
     aElement.RequestStorageChange(aBasePtr, aEndPtr, SizeOf(Cardinal));
     PCardinal(aBasePtr)^ := ID;
     aElement.Localized := tbTrue;
@@ -31213,15 +31221,21 @@ var
   dir, data: TMemoryStream;
   i: integer;
   c: Cardinal;
+  lOrder: TArray<UInt64>;
 begin
+  SetLength(lOrder, fStrings.Count);
+  for i := Low(lOrder) to High(lOrder) do
+    lOrder[i] := UInt64(Cardinal(fStrings.Objects[i])) shl 32 or Cardinal(i);
+  TArray.Sort<UInt64>(lOrder);
   dir := TMemoryStream.Create;
   data := TMemoryStream.Create;
   c := fStrings.Count;
   dir.WriteBuffer(c, SizeOf(c)); // number of strings
   dir.WriteBuffer(c, SizeOf(c)); // dataSize, will overwrite later
   try
-    for i := 0 to Pred(fStrings.Count) do begin
-      c := Cardinal(fStrings.Objects[i]);
+    for var lEntry in lOrder do begin
+      i := Cardinal(lEntry);
+      c := lEntry shr 32;
       dir.WriteBuffer(c, SizeOf(c)); // ID
       c := data.Position;
       dir.WriteBuffer(c, SizeOf(c)); // relative position
@@ -31277,11 +31291,15 @@ var
   idx: integer;
 begin
   idx := IndexOfID(Index);
-  if idx >= 0 then
-    if fStrings[idx] <> S then begin
-      fStrings[idx] := S;
-      fModified := true;
-    end;
+  if idx < 0 then begin
+    AppendString(Index, S);
+    if Succ(Index) > fNextID then
+      fNextID := Succ(Index);
+    fModified := true;
+  end else if fStrings[idx] <> S then begin
+    fStrings[idx] := S;
+    fModified := true;
+  end;
 end;
 
 function TwbLocalizationFile.AddString(ID: Cardinal; const S: string): Boolean;
@@ -31311,6 +31329,19 @@ begin
     sl.SaveToFile(aFileName);
   finally
     FreeAndNil(sl);
+  end;
+end;
+
+class function TwbLocalizationFile.HighestID(const aData: TBytes): Cardinal;
+begin
+  Result := 0;
+  if Length(aData) < 8 then
+    Exit;
+  var lEntry := PCardinal(@aData[0]);
+  for var i := 1 to Min(lEntry^, (Length(aData) - 8) div 8) do begin
+    Inc(lEntry, 2);
+    if lEntry^ > Result then
+      Result := lEntry^;
   end;
 end;
 
@@ -31381,6 +31412,7 @@ begin
   lhContext := aContext;
   lFiles := TwbFastStringListIC.CreateSorted;
   lhMissing := TDictionary<string, Integer>.Create;
+  lhHighestIDs := TDictionary<string, Cardinal>.Create(TIStringComparer.Ordinal);
   fReuseDup := false;
 end;
 
@@ -31389,6 +31421,7 @@ begin
   Clear;
   FreeAndNil(lFiles);
   FreeAndNil(lhMissing);
+  FreeAndNil(lhHighestIDs);
 end;
 
 function TwbLocalizationHandler.Count: Integer;
@@ -31411,6 +31444,32 @@ begin
       _Files[i].Destroy;
     lFiles.Clear;
     lhMissing.Clear;
+    lhHighestIDs.Clear;
+    Inc(Generation);
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+function TwbLocalizationHandler.HoldsUnsaved(aTable: TwbLocalizationFile): Boolean;
+begin
+  Result := aTable.Modified;
+  for var lSave in lhContext.PendingSaves do
+    Result := Result or SameText(lhContext.Settings.DataPath + lSave.psTargetName, aTable.FileName);
+end;
+
+procedure TwbLocalizationHandler.ChangeLanguage(const aLanguage: string);
+begin
+  TMonitor.Enter(Self);
+  try
+    lhContext.Settings.Language := aLanguage;
+    for var i := Pred(lFiles.Count) downto 0 do
+      if not HoldsUnsaved(_Files[i]) then begin
+        _Files[i].Free;
+        lFiles.Delete(i);
+      end;
+    lhMissing.Clear;
+    lhHighestIDs.Clear;
     Inc(Generation);
   finally
     TMonitor.Exit(Self);
@@ -31639,14 +31698,50 @@ begin
   Result := GetLocalizationFileNameByType(aElement._File.FileName, LocalizedValueDecider(aElement));
 end;
 
+function TwbLocalizationHandler.HighestIDOf(const aPluginFile: string): Cardinal;
+begin
+  if lhHighestIDs.TryGetValue(aPluginFile, Result) then
+    Exit;
+  Result := 0;
+  var lPrefix := ChangeFileExt(aPluginFile, '') + '_';
+  for var i := 0 to Pred(lFiles.Count) do
+    if lFiles[i].StartsWith(lPrefix, True) then
+      Result := Max(Result, Pred(_Files[i].NextID));
+  if lhContext.ContainerHandler <> nil then begin
+    var lNames := TwbFastStringListIC.CreateSorted(dupIgnore);
+    try
+      AvailableLocalizationFiles(lNames);
+      for var lName in lNames do
+        if lName.StartsWith(lPrefix, True) then
+          for var lTable in lhContext.ContainerHandler.OpenResource('Strings\' + lName) do
+            Result := Max(Result, TwbLocalizationFile.HighestID(lTable.GetData));
+    finally
+      lNames.Free;
+    end;
+  end;
+  lhHighestIDs.Add(aPluginFile, Result);
+end;
+
+function TwbLocalizationHandler.TableOf(const aFile: IwbFile; aType: TwbLStringType): TwbLocalizationFile;
+begin
+  var lName := GetLocalizationFileNameByType(aFile.FileName, aType);
+  var i := lFiles.IndexOf(ExtractFileName(lName));
+  if (i < 0) and aFile.IsLocalized then begin
+    LoadForFile(aFile.FileName);
+    i := lFiles.IndexOf(ExtractFileName(lName));
+  end;
+  if i >= 0 then
+    Exit(_Files[i]);
+  Result := AddLocalization(lhContext.Settings.DataPath + lName, nil);
+  Result.Modified := True;
+end;
+
 // create a new lstring from aValue for aElement
 function TwbLocalizationHandler.AddValue(const aValue: string; aElement: IwbElement): Cardinal;
 var
   ls: TwbLStringType;
-  FileName: string;
   wblf: array [TwbLStringType] of TwbLocalizationFile;
   idx: integer;
-  data: TBytes;
   ID: Cardinal;
 begin
   Result := 0;
@@ -31660,16 +31755,9 @@ begin
   TMonitor.Enter(Self);
   // create localization files if absent
   try
-    ID := 1;
+    ID := Succ(HighestIDOf(aElement._File.FileName));
     for ls := Low(TwbLStringType) to High(TwbLStringType) do begin
-      FileName := GetLocalizationFileNameByType(aElement._File.FileName, ls);
-      idx := lFiles.IndexOf(ExtractFileName(FileName));
-      if idx < 0 then begin
-        wblf[ls] := AddLocalization(lhContext.Settings.DataPath + FileName, data);
-        wblf[ls].Modified := true;
-      end else
-        wblf[ls] := _Files[idx];
-
+      wblf[ls] := TableOf(aElement._File, ls);
       if wblf[ls].NextID > ID then
         ID := wblf[ls].NextID;
     end;
@@ -31693,32 +31781,18 @@ begin
 end;
 
 function TwbLocalizationHandler.SetValue(ID: Cardinal; aElement: IwbElement; const aValue: string): Cardinal;
-var
-  idx: integer;
-  FileName: string;
 begin
   Result := ID;
 
   if not Assigned(aElement) then
     Exit;
 
+  if ID = 0 then
+    Exit(AddValue(aValue, aElement));
+
   TMonitor.Enter(Self);
   try
-    FileName := GetLocalizationFileNameByElement(aElement);
-    idx := lFiles.IndexOf(ExtractFileName(FileName));
-
-    if (idx < 0 ) or (ID = 0) then begin
-      // new string
-      Result := AddValue(aValue, aElement);
-      Exit;
-    end;
-
-    if not _Files[idx].IDExists(ID) then
-      // string doesn't exist, create new
-      Result := AddValue(aValue, aElement)
-    else
-      // modify existing
-      _Files[idx][ID] := aValue;
+    TableOf(aElement._File, LocalizedValueDecider(aElement))[ID] := aValue;
   finally
     TMonitor.Exit(Self);
   end;

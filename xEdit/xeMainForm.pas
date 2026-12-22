@@ -11810,15 +11810,13 @@ begin
   if xeContext.Settings.Language = s then
     Exit;
 
-  xeContext.Settings.Language := s;
+  xeContext.LocalizationHandler.ChangeLanguage(s);
+  vstNav.Invalidate;
+  vstView.Invalidate;
 
-  xeContext.LocalizationHandler.Clear;
   for i := Low(Files) to High(Files) do
     if Files[i].IsLocalized then
       xeContext.LocalizationHandler.LoadForFile(Files[i].FileName);
-
-  vstNav.Invalidate;
-  vstView.Invalidate;
 end;
 
 procedure TfrmMain.mniNavLocalizationSwitchClick(Sender: TObject);

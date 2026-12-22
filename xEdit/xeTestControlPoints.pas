@@ -8771,13 +8771,16 @@ end;
 
 procedure TxeTestFormHelper.TestSaveStart;
 const
-  cFields: array[0..14] of record Verb: string; Least, Most: Integer end = (
+  cFields: array[0..17] of record Verb: string; Least, Most: Integer end = (
     (Verb: 'loaded';      Least: 0; Most: 0),
     (Verb: 'filespublished'; Least: 0; Most: 0),
     (Verb: 'loadstate';   Least: 0; Most: 0),
     (Verb: 'edit';        Least: 5; Most: 5),
     (Verb: 'newfile';     Least: 1; Most: 1),
     (Verb: 'addrecord';   Least: 5; Most: 5),
+    (Verb: 'copyinto';    Least: 4; Most: 4),
+    (Verb: 'language';    Least: 1; Most: 1),
+    (Verb: 'text';        Least: 4; Most: 4),
     (Verb: 'answer';      Least: 1; Most: 4),
     (Verb: 'atcommit';    Least: 2; Most: 3),
     (Verb: 'holdpending'; Least: 1; Most: 1),
@@ -8925,6 +8928,23 @@ begin
     lRecord.EditorID := aStep[3];
     lRecord.Add(aStep[4], True).EditValue := aStep[5];
     TestSaveAdd('added' + #9 + aStep[1] + #9 + lRecord.Name + #9 + 'unsaved=' + BoolToStr(esUnsaved in lFile.ElementStates, True));
+  end else if lVerb = 'copyinto' then begin
+    var lTarget := TestEndSessionFindFile(Files, aStep[4]);
+    lTarget.AddCopy(FindRecord(aStep[1], aStep[2], aStep[3]), [cfDeepCopy], wbNoCopyRules);
+    TestSaveAdd('copied' + #9 + aStep[4] + #9 + aStep[3] + #9 + 'unsaved=' + BoolToStr(esUnsaved in lTarget.ElementStates, True));
+  end else if lVerb = 'language' then begin
+    pmuMainPopup(nil);
+    var lItem: TMenuItem := nil;
+    for var i := 0 to Pred(mniMainLocalizationLanguage.Count) do
+      if SameText(StripHotkey(mniMainLocalizationLanguage[i].Caption), aStep[1]) then
+        lItem := mniMainLocalizationLanguage[i];
+    if not Assigned(lItem) then
+      raise Exception.Create('no language ' + aStep[1]);
+    lItem.Click;
+    TestSaveAdd('language' + #9 + xeContext.Settings.Language);
+  end else if lVerb = 'text' then begin
+    var lText := FindRecord(aStep[1], aStep[2], aStep[3]).ElementBySignature[StrToSignature(aStep[4])];
+    TestSaveAdd('text' + #9 + aStep[1] + #9 + aStep[3] + #9 + IntToStr(lText.StringID) + #9 + lText.EditValue);
   end else if lVerb = 'answer' then
     _TestSave.Answers := _TestSave.Answers + [Copy(aStep, 1, Length(aStep) - 1)]
   else if lVerb = 'atcommit' then begin
