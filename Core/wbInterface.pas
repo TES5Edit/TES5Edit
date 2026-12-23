@@ -26196,10 +26196,8 @@ begin
   p := PByte(aBasePtr) + GetPrefixOffset;
   if Len > 0 then
     Move(b[0], p^, Len);
-  if ndTerminator then begin
-    Inc(PByte(p), Len+1);
-    PByte(p)^ := wbTerminator;
-  end;
+  if ndTerminator then
+    PByte(p)[Len] := wbTerminator;
 end;
 
 procedure TwbLenStringDef.FromNativeValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: Variant);
