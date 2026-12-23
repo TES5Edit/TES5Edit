@@ -2869,6 +2869,7 @@ type
   TwbSetToDefaultCallback           = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Boolean;
   TwbShouldIncludeCallback          = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;//aBasePtr is for next array element. aArray is the array element that is currently parsing the next element
   TwbSizeCallback                   = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; var CompressedSize: Integer): Cardinal;
+  TwbStoredFormIDsCallback          = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
   TwbStrToIntCallback               = reference to function(const aString: string; const aElement: IwbElement): Int64;
   TwbStructSizeCallback             = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
   TwbToStrCallback                  = reference to procedure(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -3650,6 +3651,7 @@ type
     function SetSummaryDelimiter(const aDelimiter: string): {Self}IwbStructDef;
 
     function SetSizeCallback(const aCallback: TwbStructSizeCallback): {Self}IwbStructDef;
+    function SetStoredFormIDs(const aCallback: TwbStoredFormIDsCallback): {Self}IwbStructDef;
   end;
 
   IwbStructCDef = interface(IwbStructDef)
@@ -11335,6 +11337,11 @@ type
     stSummaryMaxDepth     : TArray<Integer>;
     stSummaryDelimiter    : string;
     stSizeCallback        : TwbStructSizeCallback;
+    stStoredFormIDs       : TwbStoredFormIDsCallback;
+    stFormID              : IwbFormID;
+
+    function StoredFormIDs(aBasePtr, aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
+    procedure StoreFormIDs(const aElement: IwbElement; const aOffsets: TArray<Integer>; const aFormIDs: TArray<Int64>);
   protected
     constructor Clone(const aSource: TwbDef); override;
     constructor Create(aPriority   : TwbConflictPriority;
@@ -11361,6 +11368,12 @@ type
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function GetFlatSizeInternal: Integer; override; final;
     procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement); override; final;
+    procedure BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override; final;
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
+    function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
+    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean; override; final;
+    procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
+    function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
@@ -11385,6 +11398,7 @@ type
     function SetSummaryDelimiter(const aDelimiter: string): {Self}IwbStructDef;
 
     function SetSizeCallback(const aCallback: TwbStructSizeCallback): {Self}IwbStructDef;
+    function SetStoredFormIDs(const aCallback: TwbStoredFormIDsCallback): {Self}IwbStructDef;
   end;
 
   TwbStructCDef = class(TwbStructDef, IwbStructCDef)
@@ -19200,6 +19214,8 @@ begin
     Self.stSummaryMaxDepth := Copy(stSummaryMaxDepth);
     Self.stSummaryDelimiter := stSummaryDelimiter;
     Self.stSizeCallback := stSizeCallback;
+    if Assigned(stStoredFormIDs) then
+      Self.SetStoredFormIDs(stStoredFormIDs);
   end;
 end;
 
@@ -19321,7 +19337,7 @@ end;
 function TwbStructDef.GetFlatSizeInternal: Integer;
 begin
   Result := 0;
-  if (GetDefType <> dtStruct) or Assigned(stSizeCallback) then
+  if (GetDefType <> dtStruct) or Assigned(stSizeCallback) or Assigned(stStoredFormIDs) then
     Exit;
 
   var lSize: Int64 := 0;
@@ -19417,6 +19433,8 @@ begin
   for var lMemberIdx := Low(stMembers) to High(stMembers) do
     if Assigned(stMembers[lMemberIdx]) then
       (stMembers[lMemberIdx] as IwbDefInternal).InitFromParent(Self);
+  if Assigned(stFormID) then
+    (stFormID as IwbDefInternal).InitFromParent(Self);
 end;
 
 function TwbStructDef.GetChildPos(const aChild: IwbDef): Integer;
@@ -19515,6 +19533,125 @@ begin
 
   Result := Self;
   stSizeCallback := aCallback;
+end;
+
+function TwbStructDef.SetStoredFormIDs(const aCallback: TwbStoredFormIDsCallback): IwbStructDef;
+begin
+  if defIsLocked then
+    Exit(TwbStructDef(Duplicate).SetStoredFormIDs(aCallback));
+
+  Result := Self;
+  stStoredFormIDs := aCallback;
+  stFormID := (wbFormID as IwbDefInternal).SetParent(Self, True) as IwbFormID;
+end;
+
+function TwbStructDef.StoredFormIDs(aBasePtr, aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
+begin
+  aOffsets := nil;
+  Result := not Assigned(stStoredFormIDs) or (aBasePtr = aEndPtr) or stStoredFormIDs(aBasePtr, aEndPtr, aOffsets);
+end;
+
+procedure TwbStructDef.StoreFormIDs(const aElement: IwbElement; const aOffsets: TArray<Integer>; const aFormIDs: TArray<Int64>);
+begin
+  var lContainer := aElement as IwbContainerElementRef;
+  var lMemberOffset := 0;
+  for var lMemberIdx := 0 to Pred(lContainer.ElementCount) do begin
+    var lMember := lContainer.Elements[lMemberIdx];
+    var lMemberSize := lMember.DataSize;
+    var lMemberBasePtr: Pointer := nil;
+    var lMemberEndPtr: Pointer := nil;
+    for var lOffsetIdx := Low(aOffsets) to High(aOffsets) do
+      for var lByteIdx := 0 to Pred(SizeOf(Cardinal)) do begin
+        var lOffset := aOffsets[lOffsetIdx] + lByteIdx - lMemberOffset;
+        if (lOffset >= 0) and (lOffset < lMemberSize) then begin
+          if not Assigned(lMemberBasePtr) then
+            lMember.RequestStorageChange(lMemberBasePtr, lMemberEndPtr, lMemberSize);
+          PByte(lMemberBasePtr)[lOffset] := Byte(aFormIDs[lOffsetIdx] shr (8 * lByteIdx));
+        end;
+      end;
+    Inc(lMemberOffset, lMemberSize);
+  end;
+end;
+
+procedure TwbStructDef.BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
+begin
+  inherited;
+  if Assigned(stStoredFormIDs) then
+    BuildStoredRefs(aBasePtr, aEndPtr, aElement);
+end;
+
+function TwbStructDef.BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  if not Assigned(stStoredFormIDs) then
+    Exit(inherited BuildStoredRefs(aBasePtr, aEndPtr, aElement));
+
+  var lOffsets: TArray<Integer>;
+  Result := StoredFormIDs(aBasePtr, aEndPtr, lOffsets);
+  for var lOffset in lOffsets do
+    stFormID.BuildRef(PCardinal(PByte(aBasePtr) + lOffset)^, aElement);
+end;
+
+function TwbStructDef.Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
+begin
+  Result := inherited Check(aBasePtr, aEndPtr, aElement);
+  var lOffsets: TArray<Integer>;
+  if not StoredFormIDs(aBasePtr, aEndPtr, lOffsets) then
+    Exit((Result + ' <Error: The FormIDs in this data could not be read>').Trim);
+  for var lOffset in lOffsets do begin
+    var lError := stFormID.Check(PCardinal(PByte(aBasePtr) + lOffset)^, aElement);
+    if (lError <> '') and (Pos(lError, Result) < 1) then
+      Result := (Result + ' ' + lError).Trim;
+  end;
+end;
+
+function TwbStructDef.CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean;
+begin
+  Result := inherited CompareExchangeFormID(aBasePtr, aEndPtr, aElement, aOldFormID, aNewFormID);
+  var lOffsets: TArray<Integer>;
+  if not StoredFormIDs(aBasePtr, aEndPtr, lOffsets) then
+    Exit;
+
+  var lChanged := False;
+  var lFormIDs: TArray<Int64>;
+  SetLength(lFormIDs, Length(lOffsets));
+  for var lOffsetIdx := Low(lOffsets) to High(lOffsets) do begin
+    lFormIDs[lOffsetIdx] := PCardinal(PByte(aBasePtr) + lOffsets[lOffsetIdx])^;
+    lChanged := stFormID.CompareExchangeFormID(lFormIDs[lOffsetIdx], aOldFormID, aNewFormID, aElement) or lChanged;
+  end;
+  if lChanged then begin
+    StoreFormIDs(aElement, lOffsets, lFormIDs);
+    Result := True;
+  end;
+end;
+
+procedure TwbStructDef.FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters);
+begin
+  inherited FindUsedMasters(aBasePtr, aEndPtr, aElement, aMasters);
+  var lOffsets: TArray<Integer>;
+  if StoredFormIDs(aBasePtr, aEndPtr, lOffsets) then
+    for var lOffset in lOffsets do
+      stFormID.FindUsedMasters(PCardinal(PByte(aBasePtr) + lOffset)^, aMasters, aElement);
+end;
+
+function TwbStructDef.MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean;
+begin
+  Result := inherited MastersUpdated(aBasePtr, aEndPtr, aElement, aOld, aNew, aOldCount, aNewCount);
+  var lOffsets: TArray<Integer>;
+  if not StoredFormIDs(aBasePtr, aEndPtr, lOffsets) then
+    Exit;
+
+  var lChanged := False;
+  var lFormIDs: TArray<Int64>;
+  SetLength(lFormIDs, Length(lOffsets));
+  for var lOffsetIdx := Low(lOffsets) to High(lOffsets) do begin
+    var lFormID: Int64 := PCardinal(PByte(aBasePtr) + lOffsets[lOffsetIdx])^;
+    lFormIDs[lOffsetIdx] := stFormID.MastersUpdated(lFormID, aOld, aNew, aOldCount, aNewCount, aElement);
+    lChanged := lChanged or (lFormIDs[lOffsetIdx] <> lFormID);
+  end;
+  if lChanged then begin
+    StoreFormIDs(aElement, lOffsets, lFormIDs);
+    Result := True;
+  end;
 end;
 
 function TwbStructDef.SetSummaryDelimiter(const aDelimiter: string): IwbStructDef;
