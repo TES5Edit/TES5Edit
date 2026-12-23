@@ -243,6 +243,7 @@ end;
 type
   TwbElement = class;
   TwbContainer = class;
+  TwbMainRecord = class;
 
   IwbElementInternal = interface(IwbElement)
     ['{556DF03C-2723-46FC-99C6-F50BB5E66F86}']
@@ -1009,6 +1010,7 @@ type
     function GetInjectedRecordCount: Integer; inline;
     function GetHighObjectID: Cardinal;
     function GetHeader: IwbMainRecord;
+    function HeaderObj: TwbMainRecord;
 
     function GetLoadOrder: Integer; inline;
     procedure ForceLoadOrder(aValue: Integer);
@@ -11564,9 +11566,17 @@ begin
       Exit(False);
 end;
 
+function TwbFile.HeaderObj: TwbMainRecord;
+begin
+  if Length(cntElements) > 0 then begin
+    var lFirst := cntElements[0].ElementObj;
+    if lFirst is TwbMainRecord then
+      Exit(TwbMainRecord(lFirst));
+  end;
+  raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
+end;
+
 function TwbFile.GetIsMedium: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if flContextObj.Settings.PseudoMedium then
     Exit(fsPseudoMedium in flStates);
@@ -11574,57 +11584,31 @@ begin
   if not flContextObj.GameDefObj.IsMediumSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsMedium;
+  Result := HeaderObj.GetIsMedium;
 end;
 
 function TwbFile.GetIsMediumDirect: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if not flContextObj.GameDefObj.IsMediumSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsMedium;
+  Result := HeaderObj.GetIsMedium;
 end;
 
 function TwbFile.GetIsBlueprint: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if not flContextObj.GameDefObj.IsBlueprintSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsBlueprint;
+  Result := HeaderObj.GetIsBlueprint;
 end;
 
 function TwbFile.GetIsBlueprintDirect: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if not flContextObj.GameDefObj.IsBlueprintSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsBlueprint;
+  Result := HeaderObj.GetIsBlueprint;
 end;
 
 function TwbFile.HasBlueprintMaster: Boolean;
@@ -11638,8 +11622,6 @@ begin
 end;
 
 function TwbFile.GetIsLight: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if flContextObj.Settings.PseudoLight then
     Exit(fsPseudoLight in flStates);
@@ -11647,32 +11629,18 @@ begin
   if not flContextObj.GameDefObj.IsLightSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsLight;
+  Result := HeaderObj.GetIsLight;
 end;
 
 function TwbFile.GetIsLightDirect: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if not flContextObj.GameDefObj.IsLightSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsLight;
+  Result := HeaderObj.GetIsLight;
 end;
 
 function TwbFile.GetIsUpdate: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if flContextObj.Settings.PseudoUpdate then
     Exit(fsPseudoUpdate in flStates);
@@ -11680,43 +11648,26 @@ begin
   if not flContextObj.GameDefObj.IsUpdateSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsUpdate;
+  Result := HeaderObj.GetIsUpdate;
 end;
 
 function TwbFile.GetIsUpdateDirect: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if not flContextObj.GameDefObj.IsUpdateSupported or GetIsNotPlugin then
     Exit(False);
 
-  var SelfRef := IwbContainerElementRef(Self);
-
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsUpdate;
+  Result := HeaderObj.GetIsUpdate;
 end;
 
 
 function TwbFile.GetIsESM: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if GetIsNotPlugin then begin
     Result := False;
     Exit;
   end;
 
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsESM;
+  Result := HeaderObj.GetIsESM;
 end;
 
 function TwbFile.GetIsFull: Boolean;
@@ -11730,18 +11681,13 @@ begin
 end;
 
 function TwbFile.GetIsLocalized: Boolean;
-var
-  Header         : IwbMainRecord;
 begin
   if GetIsNotPlugin then begin
     Result := False;
     Exit;
   end;
 
-  if (GetElementCount < 1) or not Supports(GetElement(0), IwbMainRecord, Header) then
-    raise Exception.CreateFmt('Unexpected error reading file "%s"', [flFileName]);
-
-  Result := Header.IsLocalized;
+  Result := HeaderObj.GetIsLocalized;
 end;
 
 function TwbFile.GetNextObjectID: Cardinal;
@@ -30354,12 +30300,17 @@ begin
 
   CurrentPtr := GetDataBasePtr;
   PrevMainRecord := nil;
-  while NativeUInt(CurrentPtr) < NativeUInt(dcDataEndPtr) do begin
-    Rec := TwbRecord.CreateForPtr(CurrentPtr, dcDataEndPtr, Self, PrevMainRecord);
-    if Supports(Rec, IwbMainRecord, MainRecord) then
-      PrevMainRecord := MainRecord;
-    Rec := nil;
-    MainRecord := nil;
+  BeginUpdate;
+  try
+    while NativeUInt(CurrentPtr) < NativeUInt(dcDataEndPtr) do begin
+      Rec := TwbRecord.CreateForPtr(CurrentPtr, dcDataEndPtr, Self, PrevMainRecord);
+      if Supports(Rec, IwbMainRecord, MainRecord) then
+        PrevMainRecord := MainRecord;
+      Rec := nil;
+      MainRecord := nil;
+    end;
+  finally
+    EndUpdate;
   end;
   PrevMainRecord := nil;
 end;
