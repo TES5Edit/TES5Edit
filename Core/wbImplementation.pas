@@ -7391,6 +7391,7 @@ threadvar
   _RefScopeDepth: Integer;
   _RefWaiting: Boolean;
   _RefBuildRec: TwbMainRecord;
+  _RefsAsStored: Boolean;
   _RefScopeInner: Integer;
   _RefScopedCount: Integer;
   _RefScoped: array[0..255] of TwbMainRecord;
@@ -18436,8 +18437,15 @@ begin
       if aRemove then begin
         Exclude(cntStates, csRefsBuild);
         cntRefsBuildAt := 0;
-      end else
-        inherited BuildRef;
+      end else begin
+        var lPrevAsStored := _RefsAsStored;
+        _RefsAsStored := (_RefBuildRec = Self) and (_FileRefsBuilding or _FileRefsOwning) and not (esModified in eStates) and not ContextObj.Settings.AllowInternalEdit and not wbReportMode;
+        try
+          inherited BuildRef;
+        finally
+          _RefsAsStored := lPrevAsStored;
+        end;
+      end;
 
       if Assigned(mrTmpRefFormIDs) then
         lTmpRefFormIDs := mrTmpRefFormIDs.Keys.ToArray;
@@ -27158,9 +27166,12 @@ procedure TwbSubRecord.BuildRef;
 var
   SelfRef: IwbElement;
 begin
-  var lDef := GetDef;
-  if Assigned(lDef) and (dfExcludeFromBuildRef in lDef.DefFlags) then
-    Exit;
+  if Assigned(srDef) then begin
+    if dfExcludeFromBuildRef in srDef.DefFlags then
+      Exit;
+    if _RefsAsStored and not (esModified in eStates) and srDef.BuildStoredRefs(GetDataBasePtr, dcDataEndPtr, Self) then
+      Exit;
+  end;
 
   var lValueDef := GetValueDef;
   if Assigned(lValueDef) and (dfExcludeFromBuildRef in lValueDef.DefFlags) then
@@ -38379,12 +38390,9 @@ procedure TwbValueBase.BuildRef;
 var
   SelfRef: IwbElement;
 begin
-  var lDef := GetDef;
-  if Assigned(lDef) and (dfExcludeFromBuildRef in lDef.DefFlags) then
+  if dfExcludeFromBuildRef in vbValueDef.DefFlags then
     Exit;
-
-  var lValueDef := GetValueDef;
-  if Assigned(lValueDef) and (dfExcludeFromBuildRef in lValueDef.DefFlags) then
+  if _RefsAsStored and not (esModified in eStates) and vbValueDef.BuildStoredRefs(GetDataBasePtr, dcDataEndPtr, Self) then
     Exit;
 
   SelfRef := IwbContainerElementRef(Self);

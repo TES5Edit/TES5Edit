@@ -3157,6 +3157,9 @@ type
     function GetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): IwbElement;
     procedure SetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: IwbElement);
     procedure BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+    function GetFlatSize: Integer;
+    procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement);
     function GetIsVariableSize: Boolean;
     function GetCanBeZeroSize: Boolean;
     function ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
@@ -3197,6 +3200,8 @@ type
       read GetDefaultSize;
     property IsVariableSize: Boolean
       read GetIsVariableSize;
+    property FlatSize: Integer
+      read GetFlatSize;
     property CanBeZeroSize: Boolean
       read GetCanBeZeroSize;
     property IsEditable[aBasePtr, aEndPtr: Pointer; const aElement: IwbElement]: Boolean
@@ -3258,6 +3263,7 @@ type
     ['{D848E426-8768-45F4-B192-4DEFBE34D40A}']
     function GetValue: IwbValueDef;
     procedure HasUnusedData;
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
 
     function IncludeFlagOnValue(aFlag: TwbDefFlag; aOnlyWhenTrue : Boolean = True): IwbSubRecordDef{Self};
 
@@ -10107,6 +10113,7 @@ type
     {---IwbSubRecordDef---}
     function GetValue: IwbValueDef;
     procedure HasUnusedData;
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
     function CanHandle(const aContainer     : IwbContainerElementRef;
                        const aSignature     : TwbSignature;
                        const aDataContainer : IwbDataContainer)
@@ -10501,6 +10508,7 @@ type
     vdLinksToCallback        : TwbLinksToCallback;
     vdEditInfo               : PwbStringArray;
     vdSetToDefault           : TwbSetToDefaultCallback;
+    vdFlatSize               : Integer;
     procedure AfterClone(const aSource: TwbDef); override;
 
     {---IwbValueDef---}
@@ -10522,6 +10530,10 @@ type
     function GetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): IwbElement; virtual;
     procedure SetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: IwbElement); virtual;
     procedure BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); virtual;
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; virtual;
+    function GetFlatSize: Integer;
+    function GetFlatSizeInternal: Integer; virtual;
+    procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement); virtual;
     function GetIsVariableSize: Boolean;
     function GetIsVariableSizeInternal: Boolean; virtual;
     function GetCanBeZeroSize: Boolean; virtual;
@@ -10571,6 +10583,7 @@ type
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
     function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     procedure FromEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string); override; final;
@@ -11034,6 +11047,7 @@ type
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function GetIsVariableSizeInternal: Boolean; override; final;
     function ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
@@ -11111,6 +11125,7 @@ type
     function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
     function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function GetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): IwbElement; override; final;
     procedure SetLinksTo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: IwbElement); override; final;
@@ -11170,6 +11185,7 @@ type
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
     function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     procedure FromEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string); override; final;
@@ -11256,6 +11272,9 @@ type
 
     {---IwbValueDef---}
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
+    procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement); override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
@@ -11340,6 +11359,8 @@ type
 
     {---IwbValueDef---}
     function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetFlatSizeInternal: Integer; override; final;
+    procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement); override; final;
     function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
@@ -15808,6 +15829,11 @@ begin
   Result := srValue;
 end;
 
+function TwbSubRecordDef.BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  Result := not Assigned(ndAfterLoad) and Assigned(srValue) and srValue.BuildStoredRefs(aBasePtr, aEndPtr, aElement);
+end;
+
 procedure TwbSubRecordDef.HasUnusedData;
 begin
   srHasUnusedData := True;
@@ -17758,6 +17784,14 @@ begin
   end;
 end;
 
+function TwbIntegerDef.GetFlatSizeInternal: Integer;
+begin
+  if (inType in [it0, itU6to30]) or Assigned(inOverlayCallback) or ((dfCanContainFormID in defFlags) and not (inFormater as TObject is TwbFormIDDefFormater)) then
+    Result := 0
+  else
+    Result := GetExpectedLength;
+end;
+
 function TwbIntegerDef.GetFormater(const aElement: IwbElement): IwbIntegerDefFormater;
 var
   Union: IwbIntegerDefFormaterUnion;
@@ -18522,6 +18556,56 @@ begin
     Inc(Result);
 end;
 
+function TwbArrayDef.GetFlatSizeInternal: Integer;
+begin
+  Result := 0;
+  if (arCount <= 0) or arTerminated or (arWronglyAssumedFixedSizePerElement > 0) then
+    Exit;
+
+  var lSize: Int64 := arElement.FlatSize;
+  if (lSize > 0) and (lSize * arCount < High(Integer)) then
+    Result := lSize * arCount;
+end;
+
+procedure TwbArrayDef.BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement);
+begin
+  var lSize := arElement.FlatSize;
+  for var i := 1 to arCount do begin
+    arElement.BuildFlatRefs(aBasePtr, aElement);
+    Inc(PByte(aBasePtr), lSize);
+  end;
+end;
+
+function TwbArrayDef.BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  if (arCount > 0) or (dfArrayStaticSize in defFlags) or arTerminated or Assigned(ndAfterLoad) or Assigned(arCountCallback) or Assigned(arShouldInclude) or (arWronglyAssumedFixedSizePerElement > 0) then
+    Exit(inherited BuildStoredRefs(aBasePtr, aEndPtr, aElement));
+
+  Result := False;
+  var lSize: Int64 := arElement.FlatSize;
+  if (lSize <= 0) or (arCount < -4) or (arCount = -3) or not Assigned(aBasePtr) then
+    Exit;
+
+  var lPrefix := GetPrefixSize(aBasePtr);
+  var lBytes := Int64(NativeUInt(aEndPtr)) - Int64(NativeUInt(aBasePtr)) - lPrefix;
+  if lBytes < 0 then
+    Exit;
+
+  var lCount := lBytes div lSize;
+  if arCount < 0 then
+    lCount := GetPrefixCount(aBasePtr);
+  if lCount * lSize <> lBytes then
+    Exit;
+
+  Inc(PByte(aBasePtr), lPrefix);
+  while lCount > 0 do begin
+    arElement.BuildFlatRefs(aBasePtr, aElement);
+    Inc(PByte(aBasePtr), lSize);
+    Dec(lCount);
+  end;
+  Result := True;
+end;
+
 function TwbArrayDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
   Prefix           : Integer;
@@ -19232,6 +19316,32 @@ begin
   Result := Length(stSortKey);
   if aExtended then
     Inc(Result, Length(stExSortKey));
+end;
+
+function TwbStructDef.GetFlatSizeInternal: Integer;
+begin
+  Result := 0;
+  if (GetDefType <> dtStruct) or Assigned(stSizeCallback) then
+    Exit;
+
+  var lSize: Int64 := 0;
+  for var i := Low(stMembers) to High(stMembers) do begin
+    var lMemberSize := stMembers[i].FlatSize;
+    if lMemberSize <= 0 then
+      Exit;
+    Inc(lSize, lMemberSize);
+  end;
+  if lSize < High(Integer) then
+    Result := lSize;
+end;
+
+procedure TwbStructDef.BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement);
+begin
+  for var i := Low(stMembers) to High(stMembers) do begin
+    if dfCanContainFormID in stMembers[i].DefFlags then
+      stMembers[i].BuildFlatRefs(aBasePtr, aElement);
+    Inc(PByte(aBasePtr), stMembers[i].FlatSize);
+  end;
 end;
 
 function TwbStructDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -21677,6 +21787,11 @@ begin
   Result := fdKind;
 end;
 
+function TwbFloatDef.GetFlatSizeInternal: Integer;
+begin
+  Result := GetDefaultSize(nil, nil, nil);
+end;
+
 function TwbFloatDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   if Assigned(aBasePtr) and Assigned(aEndPtr) and (NativeUInt(aBasePtr) >= NativeUInt(aEndPtr)) then
@@ -23551,6 +23666,14 @@ begin
   Result := badSize <= 0;
 end;
 
+function TwbByteArrayDef.GetFlatSizeInternal: Integer;
+begin
+  if (badSize > 0) and (badSize < High(Integer)) then
+    Result := GetDefaultSize(nil, nil, nil)
+  else
+    Result := 0;
+end;
+
 function TwbByteArrayDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   if Assigned(aBasePtr) and Assigned(aEndPtr) and (NativeUInt(aBasePtr) >= NativeUInt(aEndPtr)) then
@@ -24434,6 +24557,36 @@ begin
     Self.vdEditInfo := vdEditInfo;
     Self.vdSetToDefault := vdSetToDefault;
   end;
+end;
+
+function TwbValueDef.GetFlatSizeInternal: Integer;
+begin
+  Result := 0;
+end;
+
+function TwbValueDef.GetFlatSize: Integer;
+begin
+  Result := vdFlatSize;
+  if Result <> 0 then
+    Exit;
+
+  if not Assigned(ndAfterLoad) then
+    Result := GetFlatSizeInternal;
+  if Result <= 0 then
+    Result := -1;
+  vdFlatSize := Result;
+end;
+
+procedure TwbValueDef.BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement);
+begin
+  BuildRef(aBasePtr, PByte(aBasePtr) + GetFlatSize, aElement);
+end;
+
+function TwbValueDef.BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  Result := Assigned(aBasePtr) and (GetFlatSize > 0) and (Int64(NativeUInt(aEndPtr)) - Int64(NativeUInt(aBasePtr)) = GetFlatSize);
+  if Result then
+    BuildFlatRefs(aBasePtr, aElement);
 end;
 
 procedure TwbValueDef.BuildRef;
@@ -30333,6 +30486,11 @@ begin
   if defInternalEditOnly then
     if not wbIsInternalEdit then
       Result := False;
+end;
+
+function TwbGuidDef.GetFlatSizeInternal: Integer;
+begin
+  Result := GetDefaultSize(nil, nil, nil);
 end;
 
 function TwbGuidDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
