@@ -36547,6 +36547,8 @@ begin
   if Settings.DontSave then
     Exit;
 
+  var lDiscard := Settings.DontBackup;
+
   EnsureBackupPath;
 
   lFrom := Settings.DataPath + aSave.psSaveName;
@@ -36565,27 +36567,23 @@ begin
       except
         SaveFailed('Could not get last modified time of "' + lTo + '".', aAlert);
       end;
-    lBackup := Settings.BackupPath + ExtractFileName(aSave.psTargetName) + '.backup.' + FormatDateTime('yyyy_mm_dd_hh_nn_ss', Now);
+    if lDiscard then
+      lBackup := lTo + '.old.'
+    else
+      lBackup := Settings.BackupPath + ExtractFileName(aSave.psTargetName) + '.backup.';
+    lBackup := lBackup + FormatDateTime('yyyy_mm_dd_hh_nn_ss', Now);
     var lBackupBase := lBackup;
     var lIdx := 1;
     while FileExists(lBackup) and (lIdx < 1000) do begin
       lBackup := lBackupBase + '_' + lIdx.ToString;
       Inc(lIdx);
     end;
-    if not Settings.DontBackup then begin
-      wbProgress('Renaming "' + lTo + '" to "' + lBackup + '".');
-      if not RenameFile(lTo, lBackup) then begin
-        SaveFailed('Could not rename "' + lTo + '" to "' + lBackup + '".', aAlert);
-        Exit;
-      end;
-      lBackedUp := True;
-    end else begin
-      wbProgress('Deleting "' + lTo + '".');
-      if not System.SysUtils.DeleteFile(lTo) then begin
-        SaveFailed('Could not delete "' + lTo + '".', aAlert);
-        Exit;
-      end;
+    wbProgress('Renaming "' + lTo + '" to "' + lBackup + '".');
+    if not RenameFile(lTo, lBackup) then begin
+      SaveFailed('Could not rename "' + lTo + '" to "' + lBackup + '".', aAlert);
+      Exit;
     end;
+    lBackedUp := True;
   end;
 
   lInstalled := False;
@@ -36606,6 +36604,15 @@ begin
   end;
 
   RestoreSavedTime(aSave, aAlert);
+
+  if lBackedUp and lDiscard then
+    try
+      if System.SysUtils.DeleteFile(lBackup) then
+        wbProgress('Deleted "' + lBackup + '".')
+      else
+        SaveFailed('Could not delete "' + lBackup + '".', aAlert);
+    except
+    end;
 
   Result := True;
 end;
