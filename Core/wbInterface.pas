@@ -21664,7 +21664,8 @@ const
 procedure TwbFloatDef.AfterClone(const aSource: TwbDef);
 begin
   inherited;
-  with Self as TwbFloatDef do
+
+  with aSource as TwbFloatDef do
   begin
     Self.fdDefault := fdDefault;
     Self.fdNormalizer := fdNormalizer;
