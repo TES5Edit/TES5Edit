@@ -15,6 +15,7 @@ interface
 {$IFDEF CPUX64}
 function wbSmallBlockBytesInUse: Int64;
 function wbSmallBlockBytesReserved: Int64;
+function wbLargeBlockBytesInUse: Int64;
 {$ENDIF}
 
 implementation
@@ -33,6 +34,9 @@ const
   cChunkSize  = 64 * cSpanSize;
   cBatchBytes = 16384;
   cMaxBatch   = 128;
+  cMaxMedium  = 4 * cSpanSize;
+  cMaxKept    = 16 * cSpanSize;
+  cLargeClass = 255;
   cFreeMark   = NativeUInt($5BADF00D9E3779B9);
 
 type
@@ -41,6 +45,12 @@ type
     fbNext      : PFreeBlock;
     fbMark      : NativeUInt;
     fbNextBatch : PFreeBlock;
+  end;
+
+  PLargeBlock = ^TLargeBlock;
+  TLargeBlock = record
+    lbSize : NativeInt;
+    lbMark : NativeUInt;
   end;
 
   PClassCache = ^TClassCache;
@@ -53,6 +63,7 @@ type
   PThreadCache = ^TThreadCache;
   TThreadCache = record
     tcClasses    : array[1..cClassCount] of TClassCache;
+    tcLarge      : PLargeBlock;
     tcNext       : PThreadCache;
     tcNextUnused : PThreadCache;
   end;
@@ -85,6 +96,7 @@ var
   _ChunkPos     : PByte;
   _ChunkEnd     : PByte;
   _ChunkCount   : NativeInt;
+  _LargeInUse   : Int64;
   _Caches       : PThreadCache;
   _UnusedCaches : PThreadCache;
   _FlsIndex     : Cardinal;
@@ -117,9 +129,22 @@ begin
   AtomicExchange(aLock, 0);
 end;
 
-function NewSpan(aClass: Integer): PByte;
+function SetClassOf(aSpan: Pointer; aClass: Byte): Boolean;
 var
   lClasses : PSpanClasses;
+begin
+  lClasses := _SpanClasses[NativeUInt(aSpan) shr 32];
+  if not Assigned(lClasses) then begin
+    lClasses := VirtualAlloc(nil, SizeOf(TSpanClasses), MEM_RESERVE or MEM_COMMIT, PAGE_READWRITE);
+    if not Assigned(lClasses) then
+      Exit(False);
+    _SpanClasses[NativeUInt(aSpan) shr 32] := lClasses;
+  end;
+  lClasses[(NativeUInt(aSpan) shr 16) and $FFFF] := aClass;
+  Result := True;
+end;
+
+function NewSpan(aClass: Integer): PByte;
 begin
   Result := nil;
   Lock(_SpanLock);
@@ -131,19 +156,42 @@ begin
       Inc(_ChunkCount);
     end;
   end;
-  if _ChunkPos <> _ChunkEnd then begin
-    lClasses := _SpanClasses[NativeUInt(_ChunkPos) shr 32];
-    if not Assigned(lClasses) then begin
-      lClasses := VirtualAlloc(nil, SizeOf(TSpanClasses), MEM_RESERVE or MEM_COMMIT, PAGE_READWRITE);
-      _SpanClasses[NativeUInt(_ChunkPos) shr 32] := lClasses;
-    end;
-    if Assigned(lClasses) then begin
-      Result := _ChunkPos;
-      lClasses[(NativeUInt(Result) shr 16) and $FFFF] := aClass;
-      Inc(_ChunkPos, cSpanSize);
-    end;
+  if (_ChunkPos <> _ChunkEnd) and SetClassOf(_ChunkPos, aClass) then begin
+    Result := _ChunkPos;
+    Inc(_ChunkPos, cSpanSize);
   end;
   Unlock(_SpanLock);
+end;
+
+function NewLargeBlock(aSize: NativeInt): Pointer;
+var
+  lSize    : NativeUInt;
+  lBlock   : PLargeBlock;
+  lIsKnown : Boolean;
+begin
+  lSize := (NativeUInt(aSize) + SizeOf(TLargeBlock) + Pred(cSpanSize)) and not NativeUInt(Pred(cSpanSize));
+  lBlock := VirtualAlloc(nil, lSize, MEM_RESERVE or MEM_COMMIT, PAGE_READWRITE);
+  if not Assigned(lBlock) then
+    Exit(nil);
+  Lock(_SpanLock);
+  lIsKnown := SetClassOf(lBlock, cLargeClass);
+  Unlock(_SpanLock);
+  if not lIsKnown then begin
+    VirtualFree(lBlock, 0, MEM_RELEASE);
+    Exit(nil);
+  end;
+  lBlock.lbSize := lSize - SizeOf(TLargeBlock);
+  AtomicIncrement(_LargeInUse, lBlock.lbSize);
+  Result := PByte(lBlock) + SizeOf(TLargeBlock);
+end;
+
+procedure ReleaseLargeBlock(aBlock: PLargeBlock);
+begin
+  if not Assigned(aBlock) then
+    Exit;
+  // Once it is released, Windows can give its address to another thread.
+  SetClassOf(aBlock, 0);
+  VirtualFree(aBlock, 0, MEM_RELEASE);
 end;
 
 procedure ReturnCache(aCache: PThreadCache);
@@ -230,6 +278,8 @@ begin
       ccFree := nil;
       ccCount := 0;
     end;
+  ReleaseLargeBlock(lCache.tcLarge);
+  lCache.tcLarge := nil;
   ReturnCache(lCache);
 end;
 
@@ -317,6 +367,26 @@ begin
   Result := lFirst;
 end;
 
+function LargeGetMem(aSize: NativeInt): Pointer;
+var
+  lCache : PThreadCache;
+  lBlock : PLargeBlock;
+begin
+  if aSize <= cMaxMedium then
+    Exit(_RtlManager.GetMem(aSize));
+  lCache := _Cache;
+  if Assigned(lCache) then begin
+    lBlock := lCache.tcLarge;
+    if Assigned(lBlock) and (lBlock.lbSize >= aSize) and (lBlock.lbSize div 2 <= aSize) then begin
+      lCache.tcLarge := nil;
+      lBlock.lbMark := 0;
+      AtomicIncrement(_LargeInUse, lBlock.lbSize);
+      Exit(PByte(lBlock) + SizeOf(TLargeBlock));
+    end;
+  end;
+  Result := NewLargeBlock(aSize);
+end;
+
 function SmallGetMem(aSize: NativeInt): Pointer;
 var
   lCache : PThreadCache;
@@ -324,7 +394,7 @@ var
   lIndex : Integer;
 begin
   if NativeUInt(Pred(aSize)) >= cMaxSmall then
-    Exit(_RtlManager.GetMem(aSize));
+    Exit(LargeGetMem(aSize));
   lCache := _Cache;
   if not Assigned(lCache) then begin
     lCache := NewCache;
@@ -351,6 +421,27 @@ begin
     Result := lClasses[(NativeUInt(aBlock) shr 16) and $FFFF];
 end;
 
+function LargeFreeMem(aBlock: Pointer): Integer;
+var
+  lCache    : PThreadCache;
+  lBlock    : PLargeBlock;
+  lReleased : PLargeBlock;
+begin
+  lBlock := Pointer(PByte(aBlock) - SizeOf(TLargeBlock));
+  if lBlock.lbMark = cFreeMark xor NativeUInt(lBlock) then
+    Exit(1);
+  AtomicDecrement(_LargeInUse, lBlock.lbSize);
+  lReleased := lBlock;
+  lCache := _Cache;
+  if Assigned(lCache) and (lBlock.lbSize < cMaxKept) then begin
+    lReleased := lCache.tcLarge;
+    lBlock.lbMark := cFreeMark xor NativeUInt(lBlock);
+    lCache.tcLarge := lBlock;
+  end;
+  ReleaseLargeBlock(lReleased);
+  Result := 0;
+end;
+
 function SmallFreeMem(aBlock: Pointer): Integer;
 var
   lCache : PThreadCache;
@@ -360,6 +451,8 @@ begin
   lIndex := ClassOf(aBlock);
   if lIndex = 0 then
     Exit(_RtlManager.FreeMem(aBlock));
+  if lIndex = cLargeClass then
+    Exit(LargeFreeMem(aBlock));
   if PFreeBlock(aBlock).fbMark = cFreeMark xor NativeUInt(aBlock) then
     Exit(1);
   lCache := _Cache;
@@ -397,7 +490,10 @@ begin
   if lIndex = 0 then
     Exit(_RtlManager.ReallocMem(aBlock, aSize));
 
-  lOld := _ClassSize[lIndex];
+  if lIndex = cLargeClass then
+    lOld := PLargeBlock(PByte(aBlock) - SizeOf(TLargeBlock)).lbSize
+  else
+    lOld := _ClassSize[lIndex];
   lNew := aSize;
   if aSize <= lOld then begin
     if (aSize >= lOld div 2) or (lOld <= 64) then
@@ -421,7 +517,10 @@ end;
 function SmallAllocMem(aSize: NativeInt): Pointer;
 begin
   if NativeUInt(Pred(aSize)) >= cMaxSmall then
-    Exit(_RtlManager.AllocMem(aSize));
+    if aSize > cMaxMedium then
+      Exit(NewLargeBlock(aSize))
+    else
+      Exit(_RtlManager.AllocMem(aSize));
   Result := SmallGetMem(aSize);
   if Assigned(Result) then
     FillChar(Result^, aSize, 0);
@@ -448,6 +547,11 @@ end;
 function wbSmallBlockBytesReserved: Int64;
 begin
   Result := Int64(_ChunkCount) * cChunkSize;
+end;
+
+function wbLargeBlockBytesInUse: Int64;
+begin
+  Result := _LargeInUse;
 end;
 
 procedure InitClasses;

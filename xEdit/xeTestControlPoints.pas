@@ -1955,7 +1955,7 @@ var
       Inc(aBlocks, lState.SmallBlockTypeStates[i].AllocatedBlockCount);
     end;
 {$IFDEF CPUX64}
-    Inc(aBytes, wbSmallBlockBytesInUse);
+    Inc(aBytes, wbSmallBlockBytesInUse + wbLargeBlockBytesInUse);
 {$ENDIF}
   end;
 
@@ -6691,7 +6691,7 @@ var
     for var i := Low(lState.SmallBlockTypeStates) to High(lState.SmallBlockTypeStates) do
       Inc(Result, Int64(lState.SmallBlockTypeStates[i].AllocatedBlockCount) * lState.SmallBlockTypeStates[i].UseableBlockSize);
 {$IFDEF CPUX64}
-    Inc(Result, wbSmallBlockBytesInUse);
+    Inc(Result, wbSmallBlockBytesInUse + wbLargeBlockBytesInUse);
 {$ENDIF}
   end;
 
