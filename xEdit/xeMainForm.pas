@@ -1036,6 +1036,7 @@ type
     ViewRebuilding: Boolean;
     DelayedExpandView: Boolean;
     function ViewRow(aNode: PVirtualNode): TwbConflictTreeNode;
+    function ViewCellLink(aNode: PVirtualNode; aColumn: TColumnIndex): IwbElement;
     procedure SetViewTree(const aFactory: TFunc<TwbConflictTree>);
     procedure ClearViewTree;
     procedure BuildViewTree;
@@ -16588,67 +16589,37 @@ begin
   EraseAction := eaColor;
 end;
 
+function TfrmMain.ViewCellLink(aNode: PVirtualNode; aColumn: TColumnIndex): IwbElement;
+begin
+  Result := nil;
+  Dec(aColumn);
+  if (aColumn < Low(ActiveRecords)) or (aColumn > High(ActiveRecords)) then
+    Exit;
+
+  var lCells := ViewCells(aNode);
+  if not Assigned(lCells) or not Assigned(lCells[aColumn].Element) then
+    Exit;
+
+  Result := lCells[aColumn].Element.LinksTo;
+  if not Assigned(Result) and (not (vsExpanded in aNode.States) or (lCells[aColumn].Element.Value <> '')) then
+    Result := lCells[aColumn].Element.SummaryLinksTo;
+  if Assigned(Result) and Result.Equals(ActiveRecord) then
+    Result := nil;
+end;
+
 procedure TfrmMain.vstViewCheckHotTrack(Sender: TBaseVirtualTree;
   HotNode: PVirtualNode; HotColumn: TColumnIndex; var Allow: Boolean);
-var
-  NodeDatas                   : PViewNodeDatas;
-  Element                     : IwbElement;
 begin
-  Allow := False;
-
-  if HotColumn < 1 then
-    Exit;
-  if GetKeyState(VK_CONTROL) >= 0 then
-    Exit;
-
-  Dec(HotColumn);
-
-  if (HotColumn < Low(ActiveRecords)) or (HotColumn > High(ActiveRecords)) then
-    Exit;
-
-  NodeDatas := ViewCells(HotNode);
-  if not Assigned(NodeDatas) then
-    Exit;
-
-  Element := NodeDatas[HotColumn].Element;
-  if not Assigned(Element) then
-    Exit;
-
-  var lLinksTo := Element.LinksTo;
-  if not Assigned(lLinksTo) then
-    lLinksTo := Element.SummaryLinksTo;
-
-  Allow := Assigned(lLinksTo) and not lLinksTo.Equals(ActiveRecord);
+  Allow := (GetKeyState(VK_CONTROL) < 0) and Assigned(ViewCellLink(HotNode, HotColumn));
 end;
 
 procedure TfrmMain.vstViewClick(Sender: TObject);
-var
-  NodeDatas                   : PViewNodeDatas;
-  Element                     : IwbElement;
 begin
-  if vstView.HotColumn < 1 then
-    Exit;
-  if GetKeyState(VK_CONTROL) >= 0 then
-    Exit;
-  if not vstView.HotTrack then
+  if (GetKeyState(VK_CONTROL) >= 0) or not vstView.HotTrack then
     Exit;
 
-  if (Pred(vstView.HotColumn) < Low(ActiveRecords)) or (Pred(vstView.HotColumn) > High(ActiveRecords)) then
-    Exit;
-
-  NodeDatas := ViewCells(vstView.HotNode);
-  if not Assigned(NodeDatas) then
-    Exit;
-
-  Element := NodeDatas[Pred(vstView.HotColumn)].Element;
-  if not Assigned(Element) then
-    Exit;
-
-  var lLinksTo := Element.LinksTo;
-  if not Assigned(lLinksTo) then
-    lLinksTo := Element.SummaryLinksTo;
-
-  if Assigned(lLinksTo) and not lLinksTo.Equals(ActiveRecord) then begin
+  var lLinksTo := ViewCellLink(vstView.HotNode, vstView.HotColumn);
+  if Assigned(lLinksTo) then begin
     ForwardHistory := nil;
     JumpTo(lLinksTo, False);
   end;

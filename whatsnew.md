@@ -36,6 +36,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The script "Put worldspace references in the right cells" leaves references in interior cells alone when it runs on a whole plugin, and copies a cell that only a master has into the plugin as an override to move a reference there; it skipped such references.
 * Fallout 3, New Vegas, Skyrim, Fallout 4 and Fallout 76: the two ends of a portal (Portal Data on a placed object) are shown as Origin and Destination, and their lists offer the room markers in the portal's cell that have an Editor ID. Check for Errors reports a portal with an empty end, which the game does not use; some of the games' own portals have one.
 * Jump To in the View tab, and going back and forward, scroll the navigation tree to the record also when it is still selected there but out of view.
+* The View tab: Ctrl and a click on an open row no longer jumps to a link the row does not show, such as from an open entry of a container's items to the item. The closed row, which shows the link, and the field below still lead there.
 * Mark Modified on a record whose FormID names no file of the plugin's master list no longer stops the save with an assertion error.
 * Skyrim: Check for Errors no longer asks for the second NEXT marker of a scene, a leftover of Oblivion the game does not need.
 * Fallout 4: a script property may name a material swap (MSWP).
