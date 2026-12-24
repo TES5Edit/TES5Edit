@@ -352,6 +352,9 @@ type
     Save                  : Boolean;
     SaveFile              : string;
     SavePlan              : string;
+    Flow                  : Boolean;
+    FlowFile              : string;
+    FlowPlan              : string;
     Merge                 : Boolean;
     MergeFile             : string;
     MergeSource           : string;
@@ -847,6 +850,15 @@ begin
     xeAutoLoad := True;
   end;
 
+  if wbFindCmdLineParam('testflow', FlowFile) then begin
+    if (FlowFile = '') or not wbFindCmdLineParam('testflowplan', FlowPlan) or (FlowPlan = '') then begin
+      ShowMessage('testflow requires -testflow:<report file> -testflowplan:<plan file>');
+      Exit(False);
+    end;
+    Flow := True;
+    xeAutoLoad := True;
+  end;
+
   if wbFindCmdLineParam('testmerge', MergeFile) then begin
     if (MergeFile = '') or
        not wbFindCmdLineParam('testmergesource', MergeSource) or
@@ -1083,7 +1095,7 @@ end;
 function TxeTestSwitches.Any: Boolean;
 begin
   Result := Conflicts or NavCopy or ViewText or WhatsNew or Memos or ViewTree or Options or CopyIntoGap or NewFile or GameLink or CheckMenus or FormIDSearch or SplitTreeLOD or DropMaster or DeltaPatch or Merge or MergedPatch or CopyInto or
-    Renumber or ChangeFormID or Hide or Filter or SaveContexts or EndSession or Save or (Pump <> '') or (StateManifest <> '');
+    Renumber or ChangeFormID or Hide or Filter or SaveContexts or EndSession or Save or Flow or (Pump <> '') or (StateManifest <> '');
 end;
 
 initialization
