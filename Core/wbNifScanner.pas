@@ -123,6 +123,9 @@ type
   public
     SourceTexture: string;
     GreyScaleTexture: string;
+    EnvMapTexture: string;
+    NormalTexture: string;
+    EnvMaskTexture: string;
     procedure Load(aStream: TStream); override; final;
   end;
 
@@ -479,6 +482,11 @@ begin
   data.ReadInt32; // Texture clamp mode
   data.ReadBytes(SizeOf(Single) * 10); // different falloff and emissive data
   GreyScaleTexture := ReadSizedString;
+  if (NiFile.Header.Version = $14020007) and (NiFile.Header.UserVersion2 = 130) then begin
+    EnvMapTexture := ReadSizedString;
+    NormalTexture := ReadSizedString;
+    EnvMaskTexture := ReadSizedString;
+  end;
 end;
 
 //===========================================================================
@@ -764,6 +772,9 @@ begin
       else if n is TNodeBSEffectShaderProperty then begin
         aTextures.Add(TNodeBSEffectShaderProperty(n).SourceTexture);
         aTextures.Add(TNodeBSEffectShaderProperty(n).GreyScaleTexture);
+        aTextures.Add(TNodeBSEffectShaderProperty(n).EnvMapTexture);
+        aTextures.Add(TNodeBSEffectShaderProperty(n).NormalTexture);
+        aTextures.Add(TNodeBSEffectShaderProperty(n).EnvMaskTexture);
       end;
     end;
     StringsRemoveEmptyAndTrim(aTextures);
