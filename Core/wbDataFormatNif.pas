@@ -2152,7 +2152,10 @@ begin
       // num blocks after reading the header
       if BlockType = 'NiHeader' then begin
         NumBlocks := NumBlocks + Header.NativeValues['Num Blocks'];
-        Capacity := NumBlocks;
+        if Assigned(PData) then
+          Capacity := Min(NumBlocks, PByte(aDataEnd) - PData)
+        else
+          Capacity := NumBlocks;
         elBlockTypes := Header.Elements['Block Type Index'];
       end;
 

@@ -142,7 +142,7 @@ begin
   ]);
 
   dfDDS := dfStruct('DDS', [
-    dfChars('Magic', 4, 'DDS', #0, False, []),
+    dfChars('Magic', 4, 'DDS ', #0, False, []),
     dfStruct('HEADER', [
       dfInteger('dwSize', dtU32),
       dfFlags('dwFlags', dtU32, [

@@ -233,7 +233,7 @@ type
     destructor Destroy; override;
     function GetEnumerator: TdfElementEnumerator; inline;
     procedure DoException(const aMessage: string);
-    function ValidateData(const aDataStart, aDataEnd: Pointer; aSize: Integer): Boolean;
+    function ValidateData(const aDataStart, aDataEnd: Pointer; aSize: Int64): Boolean;
     function UnSerialize(const aDataStart, aDataEnd: Pointer; const aDataSize: Integer): Integer; virtual;
     function Serialize(const aDataStart, aDataEnd: Pointer): Integer; virtual;
     procedure UnSerializeFromJSON(const aJSON: TJSONBaseObject); virtual;
@@ -821,6 +821,37 @@ begin
   Result := HashName(PAnsiChar(AnsiString(s)));
 end;
 
+function MaxPrefixedLength(aPrefix: Integer): Cardinal;
+begin
+  case aPrefix of
+    1: Result := High(Byte);
+    2: Result := High(Word);
+  else
+    Result := High(Integer) - aPrefix;
+  end;
+end;
+
+function PrefixedSize(aData: PByte; aPrefix: Integer): Int64;
+begin
+  Result := aPrefix;
+  case aPrefix of
+    1: Inc(Result, aData^);
+    2: Inc(Result, PWord(aData)^);
+    4: Inc(Result, PCardinal(aData)^);
+  end;
+end;
+
+{ the texts are UTF-8: a character is kept whole or left out }
+function CutLength(const aString: AnsiString; aMaxLength: Cardinal): Cardinal;
+begin
+  Result := Length(aString);
+  if Result > aMaxLength then begin
+    Result := aMaxLength;
+    while (Result > 0) and (Ord(aString[Succ(Result)]) and $C0 = $80) do
+      Dec(Result);
+  end;
+end;
+
 
 { TdfDef }
 
@@ -1135,7 +1166,7 @@ begin
   raise Exception.Create('Error in "' + Self.Path + '": ' + aMessage);
 end;
 
-function TdfElement.ValidateData(const aDataStart, aDataEnd: Pointer; aSize: Integer): Boolean;
+function TdfElement.ValidateData(const aDataStart, aDataEnd: Pointer; aSize: Int64): Boolean;
 var
   i: integer;
 begin
@@ -1143,7 +1174,7 @@ begin
 
   if aDataStart <> nil then begin
     i := PByte(aDataEnd) - PByte(aDataStart);
-    if aSize > i then begin
+    if (aSize < 0) or (aSize > i) then begin
       DoException(Format('Unexpected end of stream: need %d bytes, available %d', [aSize, i]));
       Result := False;
     end;
@@ -2283,8 +2314,10 @@ begin
 end;
 
 function TdfArray.UnSerialize(const aDataStart, aDataEnd: Pointer; const aDataSize: Integer): Integer;
+const
+  cMaxEmptyEntries = 1000000;
 var
-  i, Bytes, Size, StoredSize: integer;
+  i, Bytes, Size, StoredSize, EmptyEntries: integer;
   bEnabled, bAutoExpanding: Boolean;
   Element: TdfElement;
   PData: PByte;
@@ -2324,6 +2357,8 @@ begin
     Result := -Size;
     // new array size
     Size := StoredSize;
+    if Size < 0 then
+      DoException(Format('Too many entries: %u', [Cardinal(Size)]));
   end
   // getting external size
   else if Size = 0 then
@@ -2335,16 +2370,26 @@ begin
 
   // preallocate container capacity if size is known
   if Size > 0 then
-    Capacity := Size;
+    if Assigned(PData) then
+      Capacity := Min(Size, PByte(aDataEnd) - PData)
+    else
+      Capacity := Size;
 
   i := 0;
+  EmptyEntries := 0;
   while (i < Size) or (bAutoExpanding and Assigned(PData) and (PByte(aDataEnd) > PData)) do begin
     Element := FDef.Defs[0].CreateElement(Self);
     Put(High(Integer), Element);
     Bytes := Element.UnSerialize(PData, aDataEnd, 0);
     Result := Result + Bytes;
-    if PData <> nil then
+    if PData <> nil then begin
+      if Bytes = 0 then begin
+        Inc(EmptyEntries);
+        if EmptyEntries > cMaxEmptyEntries then
+          DoException(Format('More than %d entries without data', [cMaxEmptyEntries]));
+      end;
       PData := PData + Bytes;
+    end;
     Inc(i);
   end;
 
@@ -2476,6 +2521,7 @@ function TdfArray.GetExternalCount: Integer;
 var
   CounterElement: TdfElement;
 begin
+  Result := 0;
   if TdfArrayDef(FDef).Counter <> '' then begin
     if Assigned(FParent) then
       CounterElement := FParent.ElementByPath(TdfArrayDef(FDef).Counter, False)
@@ -2486,16 +2532,12 @@ begin
       DoException('Counter element "' + TdfArrayDef(FDef).Counter + '" not found for array');
 
     if CounterElement.Initialized then
-      Result := CounterElement.NativeValue
-    else
-      Result := 0;
+      Result := CounterElement.NativeValue;
   end
   else if Assigned(FDef.OnGetCount) then
     {$IFDEF DFDEBUG} try {$ENDIF}
     FDef.OnGetCount(Self, Result)
-    {$IFDEF DFDEBUG} except raise Exception.Create('Exception in OnGetCount'); end {$ENDIF}
-  else
-    Result := 0;
+    {$IFDEF DFDEBUG} except raise Exception.Create('Exception in OnGetCount'); end {$ENDIF};
 end;
 
 procedure TdfArray.SetExternalCount(NewCount: Integer);
@@ -3528,8 +3570,8 @@ begin
     Bytes := ValueBytes;
 
   // cap at length limited by prefix size
-  if (Prefix > 0) and (Bytes >= Cardinal(1) shl Pred(Prefix*8)) then
-    Bytes := Pred(Cardinal(1) shl Pred(Prefix*8));
+  if (Prefix > 0) and (Bytes > MaxPrefixedLength(Prefix)) then
+    Bytes := MaxPrefixedLength(Prefix);
 
   TdfValue(aElement).AllocateValue(aDataStart, aDataEnd, Bytes + Prefix);
 
@@ -3540,6 +3582,8 @@ begin
   end;
 
   Move(SafeArray.Data^, (aDataStart + Prefix)^, Min(Bytes, ValueBytes));
+  if Bytes > ValueBytes then
+    FillChar((aDataStart + Prefix + ValueBytes)^, Bytes - ValueBytes, 0);
 end;
 
 procedure TdfBytesDef.GetElementEditValue(const aElement: TdfElement; aDataStart, aDataEnd: PByte; var aValue: string);
@@ -3615,15 +3659,13 @@ begin
   Size := Def.Size;
   if Size < 0 then begin
     Size := -Size;
+    Result := Size;
     if Assigned(aDataStart) and Enabled then begin
       ValidateData(aDataStart, aDataEnd, Size);
-      case Size of
-        1: Result := PByte(aDataStart)^;
-        2: Result := PWord(aDataStart)^;
-        4: Result := PCardinal(aDataStart)^;
-      end;
+      var FullSize := PrefixedSize(aDataStart, Size);
+      ValidateData(aDataStart, aDataEnd, FullSize);
+      Result := FullSize;
     end;
-    Result := Result + Size;
   end
   else if Size = 0 then begin
     if Enabled then
@@ -3758,14 +3800,10 @@ begin
     ValidateData(aDataStart, aDataEnd, Size);
 
     PData := aDataStart;
-    case Size of
-      1: StringSize := PByte(PData)^;
-      2: StringSize := PWord(PData)^;
-      4: StringSize := PCardinal(PData)^;
-      else StringSize := 0;
-    end;
-    Result := Size + StringSize;
-    ValidateData(aDataStart, aDataEnd, Result);
+    var FullSize := PrefixedSize(PData, Size);
+    ValidateData(aDataStart, aDataEnd, FullSize);
+    Result := FullSize;
+    StringSize := Result - Size;
 
     // exception if no terminator
     {if (StringSize > 0) and Terminated then begin
@@ -3777,9 +3815,6 @@ begin
     // no exception, but don't omit the last char if it is not a terminator
     if (StringSize > 0) and Terminated and (PAnsiChar(PData + Pred(Result))^ = TdfCharsDef(Def).Terminator) then
       Dec(StringSize);
-
-    if StringSize < 0 then
-      DoException('Prefixed string size is negative');
 
     SetLength(aString, StringSize);
     if StringSize <> 0 then begin
@@ -3802,8 +3837,7 @@ begin
     //SetLength(FValue, Size);
     AllocateValue(Size);
     FillChar(FDataStart^, Size, TdfCharsDef(Def).Terminator);
-    StringSize := Length(aString);
-    if StringSize > Cardinal(Size) then StringSize := Size;
+    StringSize := CutLength(aString, Size - Ord(Terminated));
     if StringSize <> 0 then
       System.Move(aString[1], FDataStart^, StringSize);
     if Terminated then
@@ -3822,12 +3856,11 @@ begin
   // Size < 0, prefixed string
   else begin
     Size := -Size;
-    StringSize := Length(aString);
-    if Terminated then
-      Inc(StringSize);
     // cap at length limited by prefix size
-    if StringSize >= Cardinal(1) shl Pred(Size*8) then
-      StringSize := Pred(Cardinal(1) shl Pred(Size*8));
+    if Terminated then
+      StringSize := Succ(CutLength(aString, Pred(MaxPrefixedLength(Size))))
+    else
+      StringSize := CutLength(aString, MaxPrefixedLength(Size));
 
     //SetLength(FValue, Cardinal(Size) + StringSize);
     AllocateValue(Cardinal(Size) + StringSize);
