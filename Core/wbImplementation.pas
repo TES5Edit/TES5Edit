@@ -154,6 +154,7 @@ const
   EmptyPtr: AnsiChar = #0;
 
 Type
+  EFormIDNotHeld = class(Exception);
   EFileNoSlotExecption = class(Exception);  // helper type, to ignore this exception during debugging sessions.
 
 type
@@ -419,6 +420,7 @@ type
     function GetModified: Boolean;
     function GetElementGeneration: Integer;
     procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); virtual;
+    function AssignRefusal(aIndex: Integer; const aSource: IwbElement): string;
     function ApplyFixups: Integer; virtual;
     function GetIsInjected: Boolean; virtual;
     function GetReferencesInjected: Boolean; virtual;
@@ -911,7 +913,9 @@ type
       const aRules: TwbCopyRules; aOwnersWritten: Boolean = False): string; static;
     function CopyAsNewIdentity(const aSource: IwbMainRecord; const aRules: TwbCopyRules; out aIdentity: string): string;
     function ReferenceMasterRefusal(const aItem: IwbElement): string;
-    function RefusesRecordCopy(const aRecord: IwbMainRecord; out aReason: string): Boolean;
+    function RefusesRecordCopy(const aRecord: IwbMainRecord; aFlags: TwbCopyFlags; out aReason: string): Boolean;
+    function FormIDRefusal(const aFormID: TwbFormID): string;
+    function ContentRefusal(const aSource: IwbElement; aAsOverride: Boolean): string;
     function RemovesNothing(const aSource: IwbElement): Boolean;
     function AddCopyAlongPath(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     class function CurrentIdentityIs(const aRecord: IwbMainRecord; const aLowerValue: string): Boolean; static;
@@ -3097,6 +3101,9 @@ var
   lAnyDelayed : Boolean;
   lSignatures : TStringList;
   lPlanned    : TDictionary<Cardinal, Boolean>;
+  lMakesRoom  : TArray<Boolean>;
+  lFrom800    : Integer;
+  lFirstFrom800: Integer;
   i, j, k     : Integer;
 
   procedure Refuse(aRefusal: TwbFormIDChangeRefusal);
@@ -3170,6 +3177,89 @@ var
     Result := nil;
   end;
 
+  function ReadsLowAsHardcoded(const aFile: IwbFile): Boolean;
+  begin
+    Result := not aFile.AllowHardcodedRangeUse and not IsCompareCopy(aFile);
+  end;
+
+  function UsedByOldHeader(const aRecord: IwbMainRecord; aNote: Boolean): Boolean;
+  var
+    lFound : Boolean;
+
+    procedure Ask(const aFile: IwbFile);
+    begin
+      if not ReadsLowAsHardcoded(aFile) then
+        Exit;
+      lFound := True;
+      if aNote then begin
+        for var lKnown in aPlan.OldHeaderFiles do
+          if lKnown.Equals(aFile) then
+            Exit;
+        aPlan.OldHeaderFiles := aPlan.OldHeaderFiles + [aFile];
+      end;
+    end;
+
+  begin
+    lFound := False;
+    Ask(lSelf);
+    for var lIndex := 0 to Pred(aRecord.OverrideCount) do
+      Ask(aRecord.Overrides[lIndex]._File);
+    for var lIndex := 0 to Pred(aRecord.ReferencedByCount) do
+      Ask(aRecord.ReferencedBy[lIndex]._File);
+    Result := lFound;
+  end;
+
+  function OwnRecordsFrom800: Integer;
+  var
+    lUsed, lOthers : TArray<IwbMainRecord>;
+  begin
+    Result := 0;
+    if (lTarget.ObjectIDFloor >= $800) or (aPlan.Start.ObjectID[lLayout] >= $800) then
+      Exit;
+    var lAny := ReadsLowAsHardcoded(lSelf);
+    for var lLoaded in flContextObj.Files do
+      if Assigned(lLoaded) and ReadsLowAsHardcoded(lLoaded) and lLoaded.HasMaster(GetFileName) then begin
+        lAny := True;
+        if not (fsRefsBuild in lLoaded.FileStates) then
+          lLoaded.BuildOrLoadRef(False);
+      end;
+    if not lAny then
+      Exit;
+    SetLength(lUsed, Length(lOwn));
+    SetLength(lOthers, Length(lOwn));
+    for var lIndex := Low(lOwn) to High(lOwn) do
+      if UsedByOldHeader(lOwn[lIndex], False) then begin
+        lUsed[Result] := lOwn[lIndex];
+        Inc(Result);
+      end else
+        lOthers[lIndex - Result] := lOwn[lIndex];
+    SetLength(lUsed, Result);
+    SetLength(lOthers, Length(lOwn) - Result);
+    lOwn := lUsed + lOthers;
+  end;
+
+  procedure MakeRoomFrom800;
+  begin
+    var lFirst := Max(0, $800 - Integer(lStart.ObjectID[lLayout]));
+    var lShort := lFirst - Succ(lEnd - lStart);
+    for var lIndex := lFirst to High(lTaken) do
+      if lTaken[lIndex] then
+        Inc(lShort);
+    for var lIndex := 0 to Pred(lFrom800) do
+      if lOwn[lIndex].LoadOrderFormID > lEnd then
+        Inc(lShort);
+    for var lIndex := lFrom800 to High(lOwn) do begin
+      if lShort < 1 then
+        Exit;
+      var lStands := lOwn[lIndex].LoadOrderFormID;
+      if (lStands <= lEnd) and (lStands - lStart >= lFirst) then begin
+        lTaken[lStands - lStart] := False;
+        lMakesRoom[lIndex] := True;
+        Dec(lShort);
+      end;
+    end;
+  end;
+
 begin
   lLayout := flContextObj.SlotLayout;
   lSelf := Self;
@@ -3183,6 +3273,7 @@ begin
   aPlan.InUseFormID := TwbFormID.Null;
   aPlan.InUseHolder := nil;
   aPlan.InjectedOutside := nil;
+  aPlan.OldHeaderFiles := nil;
 
   if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or (Assigned(lTarget) and not (gcFormIDInRecordHeader in lTarget.GameDefObj.Capabilities)) then begin
     aPlan.HighFormID := TwbFormID.Null;
@@ -3221,6 +3312,7 @@ begin
   end;
   SetLength(lOwn, j);
   SetLength(lTaken, j);
+  lFrom800 := OwnRecordsFrom800;
 
   lStart := aPlan.Start;
   lStart.FileID[lLayout] := lTarget.LoadOrderFileID;
@@ -3305,6 +3397,7 @@ begin
       for i := Low(aPlan.InjectedOutside) to High(aPlan.InjectedOutside) do
         lMovedInjected[High(lMovedInjected) - i] := aPlan.InjectedOutside[i];
       lOwn := lMovedInjected + lOwn;
+      Inc(lFrom800, Length(lMovedInjected));
     end;
   end;
 
@@ -3330,6 +3423,9 @@ begin
       end;
     end;
   end;
+  SetLength(lMakesRoom, Length(lOwn));
+  if (aPlan.Kind = fckCompact) and (lFrom800 > 0) then
+    MakeRoomFrom800;
 
   lSignatures := TStringList.Create;
   try
@@ -3338,6 +3434,7 @@ begin
     lSignatures.Delimiter := ' ';
 
     lAnyDelayed := False;
+    lFirstFrom800 := High(Integer);
     SetLength(aPlan.Records, Length(lOwn));
     SetLength(aPlan.NewFormIDs, Length(lOwn));
     j := 0;
@@ -3345,21 +3442,31 @@ begin
     for k := High(lOwn) downto Low(lOwn) do begin
       lRecord := lOwn[k];
       lOld := lRecord.LoadOrderFormID;
+      if k = Pred(lFrom800) then
+        lFirstFrom800 := i;
 
       if lTarget.Equals(lSelf) then begin
-        if (lOld >= lStart) and (lOld <= lEnd) then
+        if (lOld >= lStart) and (lOld <= lEnd) and not lMakesRoom[k] then
           Continue;
 
-        if (k < Length(aPlan.InjectedOutside)) and (Int64(lStart.ObjectID[lLayout]) + j < $800) then
+        if (k < lFrom800) and (k >= Length(aPlan.InjectedOutside)) then
+          UsedByOldHeader(lRecord, True);
+        if (k < lFrom800) and (Int64(lStart.ObjectID[lLayout]) + j < $800) then
           j := $800 - Integer(lStart.ObjectID[lLayout]);
-        while (j <= High(lTaken)) and lTaken[j] do
+        repeat
+          while (j <= High(lTaken)) and lTaken[j] do
+            Inc(j);
+          if not OffsetFits(j) then begin
+            Refuse(fcrTooMany);
+            Exit;
+          end;
+          lNew := lStart.Offset(lLayout, j);
           Inc(j);
-        if not OffsetFits(j) then begin
-          Refuse(fcrTooMany);
-          Exit;
-        end;
-        lNew := lStart.Offset(lLayout, j);
-        Inc(j);
+          lHolder := nil;
+          if (aPlan.Kind <> fckCompact) and (lNew > lEnd) then
+            lHolder := GetContainedRecordByLoadOrderFormID(lNew, True);
+        until not Assigned(lHolder) or lHolder.Equals(lRecord);
+        lHolder := nil;
       end else begin
         lNew := TwbFormID.Null;
         lHolder := nil;
@@ -3390,6 +3497,10 @@ begin
                 Break;
               end;
           end else begin
+            if k < lFrom800 then
+              UsedByOldHeader(lRecord, True);
+            if (k < lFrom800) and (Int64(lStart.ObjectID[lLayout]) + j < $800) then
+              j := $800 - Integer(lStart.ObjectID[lLayout]);
             if not OffsetFits(j) then begin
               Refuse(fcrTooMany);
               Exit;
@@ -3402,7 +3513,7 @@ begin
         lHolder := nil;
       end;
 
-      if lNew > lEnd then begin
+      if (lNew > lEnd) and ((aPlan.Kind = fckCompact) or not lTarget.Equals(lSelf)) then begin
         Refuse(fcrTooMany);
         Exit;
       end;
@@ -3437,7 +3548,11 @@ begin
           if not aPlan.NewFormIDs[k].IsNull then
             Continue;
 
+          if k >= lFirstFrom800 then
+            UsedByOldHeader(aPlan.Records[k], True);
           repeat
+            if (k >= lFirstFrom800) and (Int64(lStart.ObjectID[lLayout]) + j < $800) then
+              j := $800 - Integer(lStart.ObjectID[lLayout]);
             if not OffsetFits(j) then begin
               Refuse(fcrTooMany);
               Exit;
@@ -3518,6 +3633,8 @@ begin
         if Length(lUpdate.Items) > 0 then begin
           wbProgress('Record is referenced by '+Length(lUpdate.Items).ToString+' other record(s)');
           lUpdate.Apply(lOld, lNew);
+          if lUpdate.AnyFailed then
+            Result := True;
         end;
       finally
         wbCancelUnlock;
@@ -4401,6 +4518,9 @@ begin
   try
     LoadOrderFormIDtoFileFormID(aLoadOrderFormID, True);
   except
+    on EFormIDNotHeld do
+      raise;
+  else
     lFileID := aLoadOrderFormID.FileID[flContextObj.SlotLayout];
     lMaster := nil;
     for var lFile in flContextObj.Files do
@@ -4751,9 +4871,67 @@ begin
     not Assigned(GetContainedRecordByLoadOrderFormID(lRecord.LoadOrderFormID, False));
 end;
 
-function TwbFile.RefusesRecordCopy(const aRecord: IwbMainRecord; out aReason: string): Boolean;
+function TwbFile.FormIDRefusal(const aFormID: TwbFormID): string;
+begin
+  Result := '';
+  if aFormID.IsNull or (aFormID.ObjectID[flContextObj.SlotLayout] >= $800) or aFormID.IsHardcoded or GetAllowHardcodedRangeUse then
+    Exit;
+  if [fsIsCompareLoad, fsIsDeltaPatch] * flStates = [fsIsCompareLoad] then
+    Exit;
+  var lGameDef := flContextObj.GameDefObj;
+  if not lGameDef.HardcodedRangeAdmitted or (GetVersion >= lGameDef.HardcodedRangeMinVersion) then
+    Exit;
+  Result := Format('"%s" can not hold the FormID [%s]: its header version is %.2f, and below %.2f the game reads every ObjectID below 800 in it as one of its own records. Give the record an ObjectID from 800 up, or use a module with the newer header version',
+    [GetFileName, aFormID.ToDisplayString(flContextObj.SlotLayout), GetVersion, lGameDef.HardcodedRangeMinVersion]);
+end;
+
+function TwbFile.ContentRefusal(const aSource: IwbElement; aAsOverride: Boolean): string;
+
+  function Within(const aElement: IwbElement): string;
+  var
+    lContainer : IwbContainerElementRef;
+    lTarget    : IwbMainRecord;
+  begin
+    Result := '';
+    if not Supports(aElement, IwbMainRecord) then begin
+      if not aElement.CanContainFormIDs then
+        Exit;
+      if Assigned(aElement.Def) and ([dfDontAssign, dfDontSave] * aElement.Def.DefFlags <> []) then
+        Exit;
+      if aAsOverride and Assigned(aElement.Def) and (dfNoCopyAsOverride in aElement.Def.DefFlags) then
+        Exit;
+    end;
+    if Supports(aElement, IwbContainerElementRef, lContainer) and (lContainer.ElementCount > 0) then begin
+      for var lIndex := 0 to Pred(lContainer.ElementCount) do begin
+        Result := Within(lContainer.Elements[lIndex]);
+        if Result <> '' then
+          Exit;
+      end;
+    end else if Supports(aElement.LinksTo, IwbMainRecord, lTarget) then
+      Result := FormIDRefusal(lTarget.LoadOrderFormID);
+  end;
+
+begin
+  Result := '';
+  var lSourceFile := aSource._File;
+  if Assigned(lSourceFile) and not GetAllowHardcodedRangeUse and lSourceFile.AllowHardcodedRangeUse and
+     (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) then
+    Result := Within(aSource);
+end;
+
+function TwbFile.RefusesRecordCopy(const aRecord: IwbMainRecord; aFlags: TwbCopyFlags; out aReason: string): Boolean;
 begin
   aReason := '';
+  if not (cfAsNew in aFlags) and (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) then begin
+    aReason := FormIDRefusal(aRecord.LoadOrderFormID);
+    if aReason <> '' then
+      Exit(True);
+  end;
+  if (cfDeepCopy in aFlags) and not aRecord.IsDeleted and (([cfAsNew, cfAllowOverwrite] * aFlags <> []) or not Assigned(GetContainedRecordByLoadOrderFormID(aRecord.LoadOrderFormID, False))) then begin
+    aReason := ContentRefusal(aRecord, not (cfAsNew in aFlags));
+    if aReason <> '' then
+      Exit(True);
+  end;
   if Assigned(aRecord._File) and (fsDeletionListDamaged in aRecord._File.FileStates) and aRecord.IsDeleted then begin
     aReason := 'The list of kept deletions of "' + aRecord._File.FileName + '" can not be read';
     Exit(True);
@@ -5119,7 +5297,7 @@ begin
     if Supports(aSource, IwbMainRecord, lMainRecord) and Supports(lContainer, IwbGroupRecord, lGroup) and
        Assigned(lGroup.ChildrenOf) then begin
       var lRefusal: string;
-      if RefusesRecordCopy(lMainRecord, lRefusal) then begin
+      if RefusesRecordCopy(lMainRecord, aFlags, lRefusal) then begin
         if lRefusal <> '' then
           wbProgress('Error adding [%s] to [%s]: %s', [aSource.FullPath, GetFullPath, lRefusal]);
         Exit(nil);
@@ -12305,6 +12483,11 @@ begin
   if aFormID.IsHardcoded then
     Exit;
   var lLayout := flContextObj.SlotLayout;
+  if aFormID.FileID[lLayout] <> flLoadOrderFileID then begin
+    var lRefusal := FormIDRefusal(aFormID);
+    if lRefusal <> '' then
+      raise EFormIDNotHeld.Create(lRefusal);
+  end;
   var lFileID := LoadOrderFileIDtoFileFileID(Result.FileID[lLayout], aNew);
   if (fsIsCompareLoad in flStates) and (aFormID.FileID[lLayout] = flLoadOrderFileID) and
      (aFormID.ObjectID[lLayout] > lFileID.ModuleType.MaxObjectID) and (GetMasterCount(aNew) > 0) then
@@ -19473,6 +19656,13 @@ var
       aReport(aLine);
   end;
 
+  procedure AskFile(const aFile: IwbFile);
+  begin
+    var lRefusal := (aFile as TObject as TwbFile).FormIDRefusal(aNewFormID);
+    if lRefusal <> '' then
+      raise EFormIDNotHeld.Create(lRefusal);
+  end;
+
 begin
   lSelfRef := Self;
   Result := 0;
@@ -19497,6 +19687,12 @@ begin
   end;
 
   if lSelfRef.LoadOrderFormID <> aNewFormID then begin
+    if k >= 0 then
+      for var i := k to High(lOverrides) do
+        AskFile(lOverrides[i]._File);
+    if lMaster.Equals(lSelfRef) then
+      for var i := 0 to Pred(lMaster.ReferencedByCount) do
+        AskFile(lMaster.ReferencedBy[i]._File);
     lSelfRef.LoadOrderFormID := aNewFormID;
     Report('Renumbered ' + lSelfRef.FullPath);
 
@@ -25323,6 +25519,9 @@ begin
   if (aFormID.ObjectID[lLayout] < $800) and not aFormID.IsHardcoded then begin
     if _File.MasterCount[GetMastersUpdated] < 1 then
       raise Exception.Create('Using FormID [' + aFormID.ToDisplayString(lLayout) + '] requires "' + _File.Name + '" to have at least 1 master' );
+    var lRefusal := (_File as TObject as TwbFile).FormIDRefusal(aFormID);
+    if lRefusal <> '' then
+      raise EFormIDNotHeld.Create(lRefusal);
   end;
 
   FileFormID := _File.LoadOrderFormIDtoFileFormID(aFormID, True);
@@ -28768,6 +28967,9 @@ begin
   else begin
     FormID := ContextObj.FormIDOf(Self);
     FormID.CheckObjectID(ContextObj.SlotLayout);
+    var lRefusal := (_File as TObject as TwbFile).FormIDRefusal(FormID);
+    if lRefusal <> '' then
+      raise EFormIDNotHeld.Create(lRefusal);
     FormID := _File.LoadOrderFormIDtoFileFormID(FormID, True);
   end;
   if FormID.IsNull then
@@ -28871,7 +29073,7 @@ var
     Result := nil;
 
     var lRefusal: string;
-    if (_File as TObject as TwbFile).RefusesRecordCopy(aSource, lRefusal) then begin
+    if (_File as TObject as TwbFile).RefusesRecordCopy(aSource, aFlags, lRefusal) then begin
       if lRefusal <> '' then
         wbProgress('Error adding [%s] to [%s]: %s', [aElement.FullPath, GetFullPath, lRefusal]);
       Exit;
@@ -31088,6 +31290,36 @@ Skip:
   Include(eStates, esConstructionComplete);
 end;
 
+threadvar
+  _AssignDepth : Integer;
+
+function TwbElement.AssignRefusal(aIndex: Integer; const aSource: IwbElement): string;
+var
+  lSources   : IwbMultipleElements;
+  lRecord    : IwbMainRecord;
+  lOurRecord : IwbMainRecord;
+begin
+  Result := '';
+  if Supports(aSource, IwbMultipleElements, lSources) then begin
+    for var lIndex := 0 to Pred(lSources.ElementCount) do begin
+      Result := AssignRefusal(aIndex, lSources.Elements[lIndex]);
+      if Result <> '' then
+        Exit;
+    end;
+    Exit;
+  end;
+  var lFile := GetFile;
+  if not Assigned(lFile) or lFile.Equals(aSource._File) then
+    Exit;
+  var lOurs := lFile as TObject as TwbFile;
+  if Supports(aSource, IwbMainRecord, lRecord) then begin
+    if (aIndex <> wbAssignThis) or not Supports(IInterface(IwbElement(Self)), IwbMainRecord, lOurRecord) then
+      Exit(lOurs.FormIDRefusal(lRecord.LoadOrderFormID));
+    Exit(lOurs.ContentRefusal(aSource, lOurRecord.MasterOrSelf.Equals(lRecord.MasterOrSelf)));
+  end;
+  Result := lOurs.ContentRefusal(aSource, False);
+end;
+
 function TwbElement.Assign(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 {$IFDEF USE_CODESITE}
 var
@@ -31119,11 +31351,18 @@ begin
   end;
   {$ENDIF}
   BeginUpdate;
+  Inc(_AssignDepth);
   try
     try
       if Assigned(aElement) and aElement.ContainsReflection then
         if not Supports(aElement, IwbMainRecord) or Supports(Self, IwbMainRecord) then
           raise Exception.Create(aElement.Name + ' contains Reflection and can not be assigned');
+
+      if Assigned(aElement) and (wbCopyIsRunning < 1) and (_AssignDepth = 1) and not aOnlySK then begin
+        var lRefusal := AssignRefusal(aIndex, aElement);
+        if lRefusal <> '' then
+          raise EFormIDNotHeld.Create(lRefusal);
+      end;
 
       Result := AssignInternal(aIndex, aElement, aOnlySK);
     except
@@ -31137,6 +31376,7 @@ begin
       end;
     end;
   finally
+    Dec(_AssignDepth);
     EndUpdate;
   {$IFDEF USE_CODESITE}
     if Log then begin

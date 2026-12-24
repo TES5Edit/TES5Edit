@@ -12203,6 +12203,12 @@ var
     end;
 
     SourceFile.PlanFormIDChange(lPlan);
+    var lOldHeader := '';
+    for var lOldFile in lPlan.OldHeaderFiles do
+      lOldHeader := lOldHeader + CRLF + '    ' + lOldFile.FileName;
+    if lOldHeader <> '' then
+      lOldHeader := CRLF + CRLF + 'Records used by these files need ObjectIDs from 800 up: the header version of the files has no extended ' +
+        'FormID range, so the game reads every ObjectID below 800 in them as one of its own records.' + CRLF + lOldHeader;
     var lInjected := '';
     var lInjectedInMemory := False;
     if Length(lPlan.InjectedOutside) > 0 then begin
@@ -12256,13 +12262,13 @@ var
             if SourceFile.InjectedRecords[i].LoadOrderFormID.ObjectID[lLayout] >= LowestFormID then
               lInjectedCounted := True;
         if not lInjectedCounted then
-          ShowMessage('The file contains too many new records for this operation.')
+          ShowMessage('The file contains too many new records for this operation.' + lOldHeader)
         else if (Length(lPlan.InjectedOutside) < 1) or (LowestFormID >= $800) then
           ShowMessage('The records to compact do not fit the FormID range of this operation: records other files inject into "' +
-            SourceFile.FileName + '" count against it.')
+            SourceFile.FileName + '" count against it.' + lOldHeader)
         else
           ShowMessage('The records to compact do not fit the FormID range of this operation: records other files inject into "' +
-            SourceFile.FileName + '" count against it. An injected record that is renumbered never takes an ObjectID below 800.');
+            SourceFile.FileName + '" count against it. An injected record that is renumbered never takes an ObjectID below 800.' + lOldHeader);
         Exit;
       end;
       fcrCompactHasInjectdRecords: begin
@@ -12322,6 +12328,8 @@ var
           s := ' ' + lPlan.PreservedCount.ToString + ' ObjectIDs could be preserved.';
       end;
     end;
+    if lOldHeader <> '' then
+      s := s + lOldHeader + CRLF;
     if Length(lPlan.InjectedOutside) > 0 then begin
       if (Length(lPlan.InjectedOutside) = 1) and (Length(lPlan.Records) = 1) then
         s := s + CRLF + CRLF + 'It is a record another file injects into "' + SourceFile.FileName + '" past the ' +

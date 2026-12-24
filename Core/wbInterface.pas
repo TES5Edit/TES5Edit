@@ -1746,6 +1746,7 @@ type
     InUseFormID    : TwbFormID;
     InUseHolder    : IwbMainRecord;
     InjectedOutside: TArray<IwbMainRecord>;
+    OldHeaderFiles : TArray<IwbFile>;
   end;
 
   TwbReferenceUpdateOutcome = (ruoNotTried, ruoUnchanged, ruoUpdated, ruoFailed);
