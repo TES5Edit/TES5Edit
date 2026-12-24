@@ -50,6 +50,8 @@ type
     function ReadSizedString: string;
     // read string or string by index
     function ReadString: string;
+    // read 4 byte number of entries of at least aEntrySize bytes each
+    function ReadCount(aEntrySize: Integer): Integer;
   public
     Index: Integer;
     Name: string;
@@ -233,7 +235,7 @@ var
   i: integer;
 begin
   i := data.ReadInt32;
-  if i > 4000 then
+  if (i < 0) or (i > 4000) then
     raise Exception.Create('Probably invalid Nif file, SizedString length > 4000');
 
   Result := TEncoding.ASCII.GetString(data.ReadBytes(i));
@@ -256,6 +258,17 @@ begin
     end;
   end else
     Result := ReadSizedString;
+end;
+
+//===========================================================================
+function TBaseNiNode.ReadCount(aEntrySize: Integer): Integer;
+var
+  n: Cardinal;
+begin
+  n := data.ReadUInt32;
+  if Int64(n) * aEntrySize > data.BaseStream.Size - data.BaseStream.Position then
+    raise Exception.Create('Invalid Nif file, ' + UIntToStr(n) + ' entries are more than it holds');
+  Result := n;
 end;
 
 //===========================================================================
@@ -317,7 +330,7 @@ begin
 
   // Number of nodes
   NodeCount := data.ReadInt32;
-  if NodeCount > 5000 then
+  if (NodeCount < 0) or (NodeCount > 5000) then
     raise Exception.Create('Probably invalid Nif file, NifNumBlocks > 5000');
 
   // User version 2
@@ -367,7 +380,7 @@ begin
 
   // strings in header
   if Version >= $14010003 then begin
-    n := data.ReadUInt32;
+    n := ReadCount(4);
     data.ReadUInt32; // skip max string length
     if n > 0 then begin
       SetLength(NodeStrings, n);
@@ -375,7 +388,7 @@ begin
         NodeStrings[i] := ReadSizedString;
     end;
   end;
-  n := data.ReadUInt32;
+  n := ReadCount(4);
   for i := 1 to n do
     data.ReadUInt32;
 
@@ -431,7 +444,7 @@ var
   n: Cardinal;
 begin
   inherited;
-  n := data.ReadUInt32;
+  n := ReadCount(4);
   SetLength(Textures, n);
   for i := Low(Textures) to High(Textures) do
     Textures[i] := ReadSizedString;
@@ -446,7 +459,7 @@ begin
   inherited;
   SkyrimShaderType := data.ReadUInt32;
   Name := ReadString;
-  n := data.ReadUInt32; // Num Extra Data List
+  n := ReadCount(4); // Num Extra Data List
   if n > 0 then begin
     SetLength(ExtraData, n);
     for i := Low(ExtraData) to High(ExtraData) do
@@ -471,7 +484,7 @@ var
 begin
   inherited;
   Name := ReadString;
-  n := data.ReadUInt32; // Num Extra Data List
+  n := ReadCount(4); // Num Extra Data List
   data.ReadBytes(SizeOf(Integer) * n); // Extra Data List
   data.ReadInt32; // Controller
   data.ReadInt32; // Shader Flags 1
@@ -497,7 +510,7 @@ var
 begin
   inherited;
   Name := ReadString;
-  n := data.ReadUInt32; // Num Extra Data List
+  n := ReadCount(4); // Num Extra Data List
   if n > 0 then begin
     SetLength(ExtraData, n);
     for i := Low(ExtraData) to High(ExtraData) do
@@ -511,7 +524,7 @@ begin
   aStream.Read(Rotation, SizeOf(Rotation));
   Scale := data.ReadSingle;
   if (NiFile.Header.Version < $14020007) or (NiFile.Header.UserVersion <= 11) then begin
-    n := data.ReadUInt32; // Num Properties
+    n := ReadCount(4); // Num Properties
     if n > 0 then begin
       SetLength(Properties, n);
       for i := Low(Properties) to High(Properties) do
@@ -522,7 +535,7 @@ begin
   ShapeData := data.ReadInt32;
   SkinInstance := data.ReadInt32;
   if NiFile.Header.Version >= $14020007 then begin
-    n := data.ReadUInt32; // Num Materials
+    n := ReadCount(8); // Num Materials
     if n > 0 then begin
       SetLength(MaterialName, n);
       for i := Low(MaterialName) to High(MaterialName) do
@@ -651,6 +664,8 @@ begin
 
   SetLength(Nodes, Header.NodeCount);
   for i := Low(Nodes) to High(Nodes) do begin
+    if Header.NodeTypeIndex[i] >= Length(Header.NodeTypes) then
+      raise Exception.Create('Invalid Nif file, a block of an unknown type');
     NodeType := Header.NodeTypes[Header.NodeTypeIndex[i]];
     aStream.Position := Header.NodeOffsets[i];
     if NodeType = 'NiNode' then
@@ -821,9 +836,10 @@ begin
 
       if n is TNodeNiTriShape then begin
         TriShape := TNodeNiTriShape(n);
-        TriShapeData := TNodeNiTriShapeData(nif.GetNode(TriShape.ShapeData));
-        if not Assigned(TriShapeData) then
+        n := nif.GetNode(TriShape.ShapeData);
+        if not (n is TNodeNiTriShapeData) then
           Continue;
+        TriShapeData := TNodeNiTriShapeData(n);
         if Length(TriShape.BSProperties) = 0 then
           Continue;
         // check UVs
