@@ -112,6 +112,10 @@ type
   private
     bfFileName: string;
     bfArchive: TwbBSArchive;
+    bfQuestions: Integer;
+    bfEntries: TDictionary<TwbLookupHash, TwbBSFileEntry>;
+    procedure IndexEntries;
+    function EntryOf(const aFileName: string): TwbBSFileEntry;
   protected
     {---IwbResourceContainer---}
     function GetName: string;
@@ -186,6 +190,9 @@ type
     destructor Destroy; override; final;
   end;
 
+
+const
+  cQuestionsBeforeIndex = 16;
 
 function wbCreateContainerHandler(aGameDef: TwbGameDef): IwbContainerHandler;
 begin
@@ -505,8 +512,45 @@ end;
 
 destructor TwbBSAFile.Destroy;
 begin
+  FreeAndNil(bfEntries);
   FreeAndNil(bfArchive);
   inherited;
+end;
+
+procedure TwbBSAFile.IndexEntries;
+begin
+  TMonitor.Enter(bfArchive);
+  try
+    if Assigned(bfEntries) then
+      Exit;
+    var lEntries := TDictionary<TwbLookupHash, TwbBSFileEntry>.Create(bfArchive.Count);
+    try
+      for var lEntry in bfArchive do
+        lEntries.TryAdd(lEntry.LookupHash, lEntry);
+    except
+      lEntries.Free;
+      raise;
+    end;
+    bfEntries := lEntries;
+  finally
+    TMonitor.Exit(bfArchive);
+  end;
+end;
+
+function TwbBSAFile.EntryOf(const aFileName: string): TwbBSFileEntry;
+begin
+  if not Assigned(bfEntries) then begin
+    if AtomicIncrement(bfQuestions) <= cQuestionsBeforeIndex then
+      Exit(bfArchive.FileByName(aFileName));
+    try
+      IndexEntries;
+    except
+      on EOutOfMemory do
+        Exit(bfArchive.FileByName(aFileName));
+    end;
+  end;
+  if not bfEntries.TryGetValue(TwbHash.LookupHash(aFileName, True), Result) then
+    Result := nil;
 end;
 
 function TwbBSAFile.GetData(aFileEntry: TwbBSFileEntry): TBytes;
@@ -533,13 +577,11 @@ begin
 end;
 
 function TwbBSAFile.OpenResource(const aFileName: string): IwbResource;
-var
-  FileRecord: Pointer;
 begin
   Result := nil;
-  FileRecord := bfArchive.FileByName(aFileName);
-  if Assigned(FileRecord) then
-    Result := TwbBSAResource.Create(Self, FileRecord);
+  var lEntry := EntryOf(aFileName);
+  if Assigned(lEntry) then
+    Result := TwbBSAResource.Create(Self, lEntry);
 end;
 
 procedure TwbBSAFile.ResourceDict(const aDict: TwbResourceDict; aFolder: string);
@@ -551,7 +593,7 @@ end;
 
 function TwbBSAFile.ResourceExists(const aFileName: string): Boolean;
 begin
-  Result := Assigned(bfArchive.FileByName(aFileName));
+  Result := Assigned(EntryOf(aFileName));
 end;
 
 procedure TwbBSAFile.ResourceList(const aList: TStrings; aFolder: string = '');
