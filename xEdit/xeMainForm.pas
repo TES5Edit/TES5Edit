@@ -3618,6 +3618,10 @@ begin
     try
       var lResult := lSource.MergeIntoMaster(lTarget);
       AddMessage(Format('Merged %d records of "%s" into "%s"', [Length(lResult.Copied), lSource.FileName, lTarget.FileName]));
+      if lResult.ApplyErrors then begin
+        pgMain.ActivePage := tbsMessages;
+        AddMessage('!!! Errors have occured. It is highly recommended to exit without saving as partial changes might have occured !!!');
+      end;
     except
       on E: EAbort do
         raise Exception.Create(E.Message);
