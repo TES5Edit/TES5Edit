@@ -1046,6 +1046,7 @@ type
     FilterPreset: Boolean; // new: flag to skip filter window
     FilterScripted: Boolean; // new: flag to use scripted filtering function
     FilterApplied: Boolean;
+    FilterForCleaning: Boolean;
     FilterNoGameMaster: Boolean;
     FilterConflictOnly: Boolean;
     FilterOnlyOne: Boolean;
@@ -11244,28 +11245,10 @@ begin
     Exit;
 
   if not FilterApplied or
-    FilterConflictAll or
-    FilterConflictThis or
-    FilterByInjectStatus or
-    FilterByPersistent or
-    FilterByVWD or
-    (FilterByNotReachableStatus and ReachableBuild) or
-    FilterByReferencesInjectedStatus or
-    FilterByEditorID or
-    FilterByName or
-    FilterByElementValue or
-    FilterBySignature or
-    FilterByBaseEditorID or
-    FilterByBaseName or
-    FilterScaledActors or
-    FilterByBaseSignature or
-    FlattenBlocks or
-    FlattenCellChilds or
-    AssignPersWrldChild or
+    not FilterForCleaning or
     ConflictView.ModGroupsEnabled or
     ConflictView.OnlyMasterAndLeafs or
-    xeQuickShowConflicts or
-    not InheritConflictByParent then begin
+    xeQuickShowConflicts then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
     Exit;
@@ -13393,6 +13376,18 @@ begin
                 [Files[i].FileName, Min(Files[i].RecordCount, FileFiltered[i]) + 0.0, Files[i].RecordCount + 0.0]));
 
           FilterApplied := True;
+          FilterForCleaning := InheritConflictByParent and not (
+            FilterConflictAll or
+            FilterConflictThis or
+            FilterConflictOnly or
+            FilterOnlyOne or
+            FilterByInjectStatus or
+            FilterByReferencesInjectedStatus or
+            (FilterByNotReachableStatus and ReachableBuild) or
+            FilterRequiresMainRecord or
+            FlattenBlocks or
+            FlattenCellChilds or
+            AssignPersWrldChild);
           lblFilterHint.Visible := True;
         finally
           vstNav.EndUpdate;

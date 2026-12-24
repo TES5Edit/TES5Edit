@@ -1843,6 +1843,28 @@ end;
 function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean): TwbCleanAction;
 var
   lRecord : IwbMainRecord;
+
+  function HoldsRecords(const aGroup: IwbGroupRecord): Boolean;
+  var
+    lGroup : IwbGroupRecord;
+  begin
+    Result := False;
+    if Assigned(aGroup) then
+      for var i := 0 to Pred(aGroup.ElementCount) do
+        if not Supports(aGroup.Elements[i], IwbGroupRecord, lGroup) or HoldsRecords(lGroup) then
+          Exit(True);
+  end;
+
+  function HoldsRecordsBelow: Boolean;
+  var
+    lGroup : IwbGroupRecord;
+  begin
+    if not Supports(aElement, IwbGroupRecord, lGroup) then
+      if Supports(aElement, IwbMainRecord, lRecord) then
+        lGroup := lRecord.ChildGroup;
+    Result := HoldsRecords(lGroup);
+  end;
+
 begin
   Result := qcKeep;
   if not Assigned(aElement) or Supports(aElement, IwbMainRecord, lRecord) and lRecord.IsRemoval then
@@ -1887,7 +1909,7 @@ begin
     Result := qcCantRemove
   else if aLiveChildren > 0 then
     Result := qcMakePartial
-  else
+  else if not HoldsRecordsBelow then
     Result := qcRemove;
 end;
 
