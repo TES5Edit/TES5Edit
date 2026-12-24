@@ -202,6 +202,7 @@ type
     procedure DoTestFilterArms;
     procedure TestFilterImages(aLines: TStrings);
     procedure TestFilterEdits(aLines: TStrings);
+    procedure TestFilterRemove(aLines: TStrings);
     procedure TestFilterRefold(aLines: TStrings);
     procedure DoTestSaveContextsCompare;
     procedure DoTestEndSession;
@@ -13348,50 +13349,8 @@ begin
       lLines.Add('# records left: ' + IntToStr(lCount));
       if xeTestSwitches.FilterImages > 0 then
         TestFilterImages(lLines);
-      if xeTestSwitches.FilterRemove <> '' then begin
-        xeContext.Settings.DontSave := True;
-        EditWarnOk := True;
-        var lFile : IwbFile := nil;
-        for var i := Low(Files) to High(Files) do
-          if SameText(Files[i].FileName, xeTestSwitches.FilterRemove) then
-            lFile := Files[i];
-        if not Assigned(lFile) then
-          raise Exception.Create('no module ' + xeTestSwitches.FilterRemove);
-        lNode := FindNodeForElement(lFile);
-        if not Assigned(lNode) then
-          raise Exception.Create('no nav node for ' + lFile.FileName);
-        var lBefore := lFile.RecordCount;
-        vstNav.ClearSelection;
-        vstNav.Selected[lNode] := True;
-        vstNav.FocusedNode := lNode;
-        if not xeTestSwitches.FilterBaseline then begin
-          TestHost.TestFilterAnswered := '';
-          TestHost.TestFilterAnswer := TTimer.Create(Self);
-          TestHost.TestFilterAnswer.Interval := 100;
-          TestHost.TestFilterAnswer.OnTimer := TestFilterAnswerTimer;
-          TestHost.TestFilterAnswer.Enabled := True;
-          try
-            mniNavRemoveIdenticalToMasterClick(nil);
-          finally
-            TestHost.TestFilterAnswer.Enabled := False;
-          end;
-          if TestHost.TestFilterAnswered <> '' then
-            lLines.Add('# remove: a dialog was answered: ' + TestHost.TestFilterAnswered);
-        end;
-        lLines.Add('# remove: ' + lFile.FileName + ' records before ' + IntToStr(lBefore) + ', after ' + IntToStr(lFile.RecordCount));
-        if xeTestSwitches.FilterSaveTo <> '' then begin
-          var lPartial := xeTestSwitches.FilterSaveTo + '.partial';
-          var lStream := TFileStream.Create(lPartial, fmCreate);
-          try
-            lFile.WriteToStream(lStream, rmNo);
-          finally
-            lStream.Free;
-          end;
-          if not MoveFileEx(PChar(lPartial), PChar(xeTestSwitches.FilterSaveTo), MOVEFILE_REPLACE_EXISTING) then
-            RaiseLastOSError;
-          lLines.Add('# remove: written to ' + xeTestSwitches.FilterSaveTo);
-        end;
-      end;
+      if xeTestSwitches.FilterRemove <> '' then
+        TestFilterRemove(lLines);
       CheckResult := 0;
     except
       on E: Exception do begin
@@ -13496,6 +13455,38 @@ begin
             FilterPersistentPosChanged := True
           else if lPart = 'deleted' then
             FilterDeleted := True
+          else if lPart = 'flat' then
+            FlattenBlocks := True
+          else if lPart = 'nested' then begin
+            FlattenBlocks := False;
+            FlattenCellChilds := False;
+            AssignPersWrldChild := False;
+          end else if lPart = 'regex' then
+            FilterByRegexComparison := True
+          else if lPart.StartsWith('value=') then begin
+            FilterByElementValue := True;
+            FilterElementValue := lPart.Substring(6);
+          end else if lPart.StartsWith('editorid=') then begin
+            FilterByEditorID := True;
+            FilterEditorID := lPart.Substring(9);
+          end else if lPart.StartsWith('name=') then begin
+            FilterByName := True;
+            FilterName := lPart.Substring(5);
+          end else if lPart.StartsWith('base=') then begin
+            FilterByBaseEditorID := True;
+            FilterBaseEditorID := lPart.Substring(5);
+          end else if lPart.StartsWith('hide=') then begin
+            var lHid := False;
+            for var lHideFile in Files do
+              for var i := 0 to Pred(lHideFile.RecordCount) do
+                if lHideFile.Records[i].LoadOrderFormID.ToString + '@' + lHideFile.FileName = lPart.Substring(5) then begin
+                  ConflictView.Hidden.Hide(lHideFile.Records[i]);
+                  lHid := True;
+                end;
+            if not lHid then
+              raise Exception.Create('no record to hide: ' + lPart);
+          end else if lPart = 'onlyone' then
+            FilterOnlyOne := True
           else if lPart = 'scaled' then
             FilterScaledActors := True
           else if lPart.StartsWith('basesig=') then begin
@@ -13512,6 +13503,7 @@ begin
           mniNavFilterApplyClick(nil);
         finally
           FilterPreset := False;
+          FilterOnlyOne := False;
         end;
         lLines.Add('# arm ' + lArm);
         if xeTestSwitches.FilterRefold then
@@ -13532,6 +13524,8 @@ begin
         TestFilterEdits(lLines)
       else if xeTestSwitches.FilterRefold then
         TestFilterRefold(lLines);
+      if xeTestSwitches.FilterRemove <> '' then
+        TestFilterRemove(lLines);
       CheckResult := 0;
     except
       on E: Exception do begin
@@ -13694,6 +13688,55 @@ begin
     if lNode = vstNav.RootNode then
       Break;
   end;
+end;
+
+procedure TxeTestFormHelper.TestFilterRemove(aLines: TStrings);
+begin
+  xeContext.Settings.DontSave := True;
+  EditWarnOk := True;
+  var lFile : IwbFile := nil;
+  for var i := Low(Files) to High(Files) do
+    if SameText(Files[i].FileName, xeTestSwitches.FilterRemove) then
+      lFile := Files[i];
+  if not Assigned(lFile) then
+    raise Exception.Create('no module ' + xeTestSwitches.FilterRemove);
+  var lNode := FindNodeForElement(lFile);
+  if not Assigned(lNode) then
+    raise Exception.Create('no nav node for ' + lFile.FileName);
+  var lBefore := lFile.RecordCount;
+  vstNav.ClearSelection;
+  vstNav.Selected[lNode] := True;
+  vstNav.FocusedNode := lNode;
+  if not xeTestSwitches.FilterBaseline then begin
+    TestHost.TestFilterAnswered := '';
+    TestHost.TestFilterAnswer := TTimer.Create(Self);
+    TestHost.TestFilterAnswer.Interval := 100;
+    TestHost.TestFilterAnswer.OnTimer := TestFilterAnswerTimer;
+    TestHost.TestFilterAnswer.Enabled := True;
+    try
+      mniNavRemoveIdenticalToMasterClick(nil);
+    finally
+      TestHost.TestFilterAnswer.Enabled := False;
+    end;
+    if TestHost.TestFilterAnswered <> '' then
+      aLines.Add('# remove: a dialog was answered: ' + TestHost.TestFilterAnswered);
+  end;
+  aLines.Add('# remove: ' + lFile.FileName + ' records before ' + IntToStr(lBefore) + ', after ' + IntToStr(lFile.RecordCount));
+  if xeTestSwitches.FilterSaveTo <> '' then begin
+    var lPartial := xeTestSwitches.FilterSaveTo + '.partial';
+    var lStream := TFileStream.Create(lPartial, fmCreate);
+    try
+      lFile.WriteToStream(lStream, rmNo);
+    finally
+      lStream.Free;
+    end;
+    if not MoveFileEx(PChar(lPartial), PChar(xeTestSwitches.FilterSaveTo), MOVEFILE_REPLACE_EXISTING) then
+      RaiseLastOSError;
+    aLines.Add('# remove: written to ' + xeTestSwitches.FilterSaveTo);
+  end;
+  if lFile.RecordCount <= 200 then
+    for var i := 0 to Pred(lFile.RecordCount) do
+      aLines.Add('# still in the plugin: ' + lFile.Records[i].Name);
 end;
 
 procedure TxeTestFormHelper.TestFilterEdits(aLines: TStrings);
