@@ -309,7 +309,7 @@ var
   MainRecord: IwbMainRecord;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then
-    Value := frmMain.IsPositionChanged(MainRecord)
+    Value := frmMain.ConflictView.IsPositionChanged(MainRecord)
   else
     JvInterpreterError(ieDirectInvalidArgument, 0);
 end;

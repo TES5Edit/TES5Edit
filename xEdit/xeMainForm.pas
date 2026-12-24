@@ -54,6 +54,7 @@ uses
   wbHash,
   wbInterface,
   wbConflict,
+  wbRecordFilter,
   wbLoadOrder,
   wbModGroups,
 
@@ -664,7 +665,6 @@ type
     procedure mniMainLocalizationLanguageClick(Sender: TObject);
     procedure mniNavFilterForCleaningClick(Sender: TObject);
     procedure mniNavCleaningObsoleteClick(Sender: TObject);
-    procedure mniNavFilterForOnlyOneClick(Sender: TObject);
     procedure mniNavCreateSEQFileClick(Sender: TObject);
     procedure mniNavApplyScriptClick(Sender: TObject);
     procedure mniNavOptionsClick(Sender: TObject);
@@ -880,7 +880,6 @@ type
     procedure UpdatePnlCancelVisible;
   public
     procedure ConflictLevelForMainRecord(const aMainRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
-    function IsPositionChanged(const aMainRecord: IwbMainRecord): Boolean;
     function ConflictLevelForChildNodeDatas(const aNodeDatas: TDynViewNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TFieldConflictProc = nil): TConflictAll;
     function ConflictLevelForNodeDatas(const aNodeDatas: PViewNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
 
@@ -913,6 +912,9 @@ type
     procedure InvalidateElementsTreeView; overload;
     procedure ResetAllConflict;
     procedure DisableConflictViewModes;
+    procedure ApplyFilterPreset(Sender: TObject; aFlat: Boolean);
+    procedure RequireNoFilterRunning;
+    procedure FilterDone;
     procedure ResetConflictOfAllFiles;
     procedure ResetActiveTree;
     procedure ExpandView;
@@ -1044,69 +1046,12 @@ type
 
   public
     FilterPreset: Boolean; // new: flag to skip filter window
-    FilterScripted: Boolean; // new: flag to use scripted filtering function
     FilterApplied: Boolean;
     FilterForCleaning: Boolean;
     FilterNoGameMaster: Boolean;
-    FilterConflictOnly: Boolean;
-    FilterOnlyOne: Boolean;
-
-    FilterConflictAll: Boolean;
-    FilterConflictAllSet: TConflictAllSet;
-
-    FilterConflictThis: Boolean;
-    FilterConflictThisSet: TConflictThisSet;
-
-    FilterByInjectStatus: Boolean;
-    FilterInjectStatus: Boolean;
-
-    FilterByNotReachableStatus: Boolean;
-    FilterNotReachableStatus: Boolean;
-
-    FilterByReferencesInjectedStatus: Boolean;
-    FilterReferencesInjectedStatus: Boolean;
-
-    FilterByEditorID: Boolean;
-    FilterEditorID: string;
-
-    FilterByElementValue: Boolean;
-    FilterElementValue: string;
-
-    FilterByRegexComparison: Boolean;
-
-    FilterByName: Boolean;
-    FilterName: string;
-
-    FilterByBaseEditorID: Boolean;
-    FilterBaseEditorID: string;
-
-    FilterByBaseName: Boolean;
-    FilterBaseName: string;
-
-    FilterScaledActors: Boolean;
-
-    FilterBySignature: Boolean;
-    FilterSignatures: string;
-
-    FilterByBaseSignature: Boolean;
-    FilterBaseSignatures: string;
-
-    FilterByPersistent: Boolean;
-    FilterPersistent: Boolean;
-    FilterUnnecessaryPersistent: Boolean;
-    FilterMasterIsTemporary: Boolean;
-    FilterIsMaster: Boolean;
-    FilterPersistentPosChanged: Boolean;
-    FilterDeleted: Boolean;
-
-    FilterByVWD: Boolean;
-    FilterVWD: Boolean;
-
-    FilterByHasVWDMesh: Boolean;
-    FilterHasVWDMesh: Boolean;
-
-    FilterByHasPrecombinedMesh: Boolean;
-    FilterHasPrecombinedMesh: Boolean;
+    FilterCriteria: TwbRecordCriteria;
+    RecordFilter: TwbRecordFilter;
+    FilterRun: TwbRecordFilterRun;
 
     FlattenBlocks: Boolean;
     FlattenCellChilds: Boolean;
@@ -4317,6 +4262,7 @@ procedure TfrmMain.AfterConstruction;
 begin
   ConflictView := TwbConflictView.Create(xeContext);
   ConflictView.QuickShowConflicts := xeQuickShowConflicts;
+  RecordFilter := TwbRecordFilter.Create;
   inherited;
 end;
 
@@ -4328,6 +4274,7 @@ begin
     lHook.Free;
   MessageScopeHooks := nil;
   ClearViewTree;
+  FreeAndNil(RecordFilter);
   FreeAndNil(ConflictView);
   FreeAndNil(ReferencedByAllItems);
   FreeAndNil(ReferencedByFilteredItems);
@@ -11002,21 +10949,7 @@ begin
     Exit;
 
   if not FilterApplied or
-    FilterConflictAll or
-    FilterConflictThis or
-    FilterByInjectStatus or
-    FilterByPersistent or
-    FilterByVWD or
-    (FilterByNotReachableStatus and ReachableBuild) or
-    FilterByReferencesInjectedStatus or
-    FilterByEditorID or
-    FilterByName or
-    FilterByElementValue or
-    FilterBySignature or
-    FilterByBaseEditorID or
-    FilterByBaseName or
-    FilterScaledActors or
-    FilterByBaseSignature or
+    (FilterCriteria - [rcDeleted, rcBaseFormID, rcHasVWDMesh, rcHasPrecombinedMesh, rcCanConflict, rcScript] <> []) or
     FlattenBlocks or
     FlattenCellChilds or
     AssignPersWrldChild or
@@ -11608,6 +11541,7 @@ end;
 
 procedure TfrmMain.mniNavFilterRemoveClick(Sender: TObject);
 begin
+  RequireNoFilterRunning;
   vstNav.BeginUpdate;
   try
     ReInitTree(False, nil);
@@ -12360,119 +12294,6 @@ begin
   end;
 end;
 
-function IsMasterTemporary(MainRecord: IwbMainRecord): Boolean;
-begin
-  Result :=
-    not MainRecord.IsMaster and
-    not MainRecord.Master.IsPersistent;
-end;
-
-function TfrmMain.IsPositionChanged(const aMainRecord: IwbMainRecord): Boolean;
-var
-  Master       : IwbMainRecord;
-  MasterPos    : IwbRecord;
-  ThisPos      : IwbRecord;
-  ConflictAll  : TConflictAll;
-  ConflictThis : TConflictThis;
-begin
-  Result := False;
-  ConflictView.Peek(aMainRecord, ConflictAll, ConflictThis);
-  if ConflictThis in [ctMaster, ctIdenticalToMaster] then
-    Exit;
-  if aMainRecord.IsMaster then
-    Exit;
-  if aMainRecord.IsDeleted then
-    Exit;
-  Master := aMainRecord.Master;
-  if not Assigned(Master) then
-    Exit;
-  MasterPos := Master.RecordBySignature['DATA'];
-  ThisPos := aMainRecord.RecordBySignature['DATA'];
-
-  if Assigned(MasterPos) <> Assigned(ThisPos) then begin
-    Result := True;
-    Exit;
-  end;
-
-  if not Assigned(MasterPos) then
-    Exit;
-
-  Result := MasterPos.DisplaySortKey[True] <> ThisPos.DisplaySortKey[True];
-end;
-
-function IsUnnecessaryPersistent(MainRecord: IwbMainRecord): Boolean;
-begin
-  var lGameDef := xeContext.GameDefObj;
-  if MainRecord.IsDeleted then begin
-    Result := IsMasterTemporary(MainRecord);
-    Exit;
-  end;
-
-  Result := False;
-  if (MainRecord.Signature <> 'ACHR') and (MainRecord.Signature <> 'REFR') then
-    Exit;
-
-  if gcReferencesEmbeddedInCell in lGameDef.Capabilities then begin
-    var lBase := MainRecord.BaseRecord;
-    var lTeleport : IwbContainerElementRef;
-    Result := Assigned(lBase) and
-      MainRecord.Def.IsValidBaseSignature(lBase.Signature) and
-      (lBase.Flags._Flags and $400 = 0) and
-      (lBase.Signature <> 'NPC_') and
-      (lBase.Signature <> 'CREA') and
-      not (Supports(MainRecord.ElementByName['Teleport Data'], IwbContainerElementRef, lTeleport) and
-        Assigned(lTeleport.ElementBySignature['DODT']));
-    Exit;
-  end;
-
-  if lGameDef.IsSkyrim or lGameDef.IsFallout4 or lGameDef.IsFallout76 or lGameDef.IsStarfield then
-    if MainRecord.Flags._Flags and $10000 <> 0 then
-      Exit;
-
-  var lRefCount := MainRecord.ReferencedByCount;
-  if (lRefCount > 0) and (lGameDef.IsSkyrim or lGameDef.IsFallout4 or lGameDef.IsFallout76 or lGameDef.IsStarfield) then
-    for var i := 0 to Pred(lRefCount) do begin
-      var lRefRecord : IwbMainRecord;
-      if Supports(MainRecord.ReferencedBy[i].LinksTo, IwbMainRecord, lRefRecord) then
-        if lRefRecord.Signature = 'LCTN' then
-          lRefCount := lRefCount - 1;
-    end;
-
-  if lRefCount > 0 then
-    Exit;
-
-  if Assigned(MainRecord.RecordBySignature['XTEL']) then
-    Exit;
-
-  var lNAME := MainRecord.RecordBySignature['NAME'];
-  if not Assigned(lNAME) then
-    Exit;
-
-  case lNAME.NativeValue of
-    $4,$5,$6,$10,$12,$15,$1F,$34,$3B,$138C0,$3DF55: Exit;
-  end;
-
-  var lBaseRecord : IwbMainRecord;
-  if not Supports(lNAME.LinksTo, IwbMainRecord, lBaseRecord) then
-    Exit;
-
-  if Assigned(lBaseRecord.RecordBySignature['SCRI']) then
-    Exit;
-
-  if not lGameDef.IsMorrowind or not lGameDef.IsOblivion then
-    if lBaseRecord.Signature = 'ACTI' then
-      if Assigned(lBaseRecord.RecordBySignature['WNAM']) then
-        Exit;
-
-  if lBaseRecord.Signature = 'SBSP' then
-    Exit;
-
-  if lBaseRecord.Signature = 'TXST' then
-    Exit;
-
-  Result := True;
-end;
-
 procedure TfrmMain.mniNavFilterApplyClick(Sender: TObject);
 type
   TCheckFilterNode = reference to function(aCheckConflict: Boolean): Boolean;
@@ -12481,23 +12302,10 @@ var
   FileNode, NextFileNode      : PVirtualNode;
   NodeData                    : PNavNodeData;
   MainRecord                  : IwbMainRecord;
-  BaseRecord                  : IwbMainRecord;
   _File                       : IwbFile;
   MainRecordCount             : Cardinal;
-  Signatures                  : TStringList;
-  SignaturesCreated           : Boolean;
-  BaseSignatures              : TStringList;
-  ReferencesInCells           : Boolean;
-
-  TopLevelGroups              : TStringList;
-
-  FilterByBaseFormID          : Boolean;
-  FilterBaseFormID            : TwbFormID;
-
-  Dummy                       : Integer;
-  Rec                         : IwbRecord;
   GroupRecord                 : IwbGroupRecord;
-  i, j                        : Integer;
+  i                           : Integer;
 
   PersCellChecked             : Boolean;
   PersCellNode                : PVirtualNode;
@@ -12512,31 +12320,18 @@ var
   Cells                       : array of array of array of PVirtualNode;
   FileFiltered                : array of Integer;
 
-  PotentiallyUnfilteredRefs : Boolean;
-
-  FilterRequiresMainRecord    : Boolean;
-  FilterRequiresBaseRecord    : Boolean;
-  FilterRequiresReference     : Boolean;
-  FilterByStatus              : Boolean;
-  FilterByAnythingNotConflict : Boolean;
-
   CheckFilterNode             : TCheckFilterNode;
-
-  MainRecordDef: PwbMainRecordDef;
-  HasACHR, HasACRE, HasREFR: Boolean;
 
   FilterFiles : TwbFiles;
 begin
-  Signatures := nil;
-  BaseSignatures := nil;
-  TopLevelGroups := nil;
+  RequireNoFilterRunning;
+
   FilterFiles := nil;
 
   PersCellNode := nil;
   PersCellChecked := False;
 
-  if not FilterPreset then begin
-
+  if not FilterPreset then
     with TfrmFilterOptions.Create(nil) do try
       SetSettings(Settings);
 
@@ -12545,70 +12340,7 @@ begin
       if ShowModal <> mrOk then
         Exit;
 
-      FilterConflictAll := cbConflictAll.Checked;
-      FilterConflictThis := cbConflictThis.Checked;
-
-      FilterByInjectStatus := cbByInjectionStatus.Checked;
-      FilterInjectStatus := cbInjected.Checked;
-
-      FilterByNotReachableStatus := cbByNotReachableStatus.Checked;
-      FilterNotReachableStatus := cbNotReachable.Checked;
-
-      FilterByReferencesInjectedStatus := cbByReferencesInjectedStatus.Checked;
-      FilterReferencesInjectedStatus := cbReferencesInjected.Checked;
-
-      FilterByEditorID := cbByEditorID.Checked;
-      FilterEditorID := edEditorID.Text;
-
-      FilterByElementValue := cbByElementValue.Checked;
-      FilterElementValue := edElementValue.Text;
-
-      FilterByRegexComparison := cbRegexComparison.Checked;
-
-      FilterByName := cbByName.Checked;
-      FilterName := edName.Text;
-
-      FilterByBaseEditorID := cbByBaseEditorID.Checked;
-      FilterBaseEditorID := edBaseEditorID.Text;
-
-      FilterByBaseName := cbByBaseName.Checked;
-      FilterBaseName := edBaseName.Text;
-
-      FilterScaledActors := cbScaledActors.Checked;
-
-      FilterByPersistent := cbByPersistent.Checked;
-      FilterPersistent := cbPersistent.Checked;
-      FilterUnnecessaryPersistent := cbUnnecessaryPersistent.Checked;
-      FilterMasterIsTemporary := cbMasterIsTemporary.Checked;
-      FilterIsMaster := cbIsMaster.Checked;
-      FilterPersistentPosChanged := cbPersistentPosChanged.Checked;
-
-      FilterDeleted := cbDeleted.Checked;
-
-      FilterByVWD := cbByVWD.Checked;
-      FilterVWD := cbVWD.Checked;
-
-      FilterByHasVWDMesh := cbByHasVWDMesh.Checked;
-      FilterHasVWDMesh := cbHasVWDMesh.Checked;
-
-      FilterByHasPrecombinedMesh := cbByHasPrecombinedMesh.Checked;
-      FilterHasPrecombinedMesh := cbHasPrecombinedMesh.Checked;
-
-      FilterBySignature := cbRecordSignature.Checked;
-      FilterSignatures := RecordSignatures;
-
-      FilterByBaseSignature := cbBaseRecordSignature.Checked;
-      FilterBaseSignatures := BaseRecordSignatures;
-
-      FilterConflictAllSet := [];
-      for i := 0 to Pred(clbConflictAll.Items.Count) do
-        if clbConflictAll.Checked[i] then
-          Include(FilterConflictAllSet, TConflictAll(Succ(i)));
-
-      FilterConflictThisSet := [];
-      for i := 0 to Pred(clbConflictThis.Items.Count) do
-        if clbConflictThis.Checked[i] then
-          Include(FilterConflictThisSet, TConflictThis(i + 2));
+      GetFilter(RecordFilter);
 
       FlattenBlocks := cbFlattenBlocks.Checked;
       FlattenCellChilds := cbFlattenCellChilds.Checked;
@@ -12618,391 +12350,39 @@ begin
       Free;
     end;
 
-  end;
-
-  if FilterConflictAll then
-    if FilterConflictAllSet = [Low(TConflictAll)..High(TConflictAll)] then
-      FilterConflictAll := False;
-
-  if FilterConflictThis then
-    if FilterConflictThisSet = [Low(TConflictThis)..High(TConflictThis)] then
-      FilterConflictThis := False;
-
   SetLength(FileFiltered, Length(Files));
 
-  ReferencesInCells := gcReferencesEmbeddedInCell in xeContext.GameDefObj.Capabilities;
-
-  if FilterByPersistent and FilterPersistent and FilterUnnecessaryPersistent and not ReferencesInCells then
-    BuildAllRef;
-
-  if FilterBySignature then begin
-    Signatures := TStringList.Create;
-    Signatures.CommaText := FilterSignatures;
-    Signatures.Sorted := True;
-    Signatures.Duplicates := dupIgnore;
-  end;
-
-  if FilterByBaseSignature then begin
-    BaseSignatures := TStringList.Create;
-    BaseSignatures.CommaText := FilterBaseSignatures;
-    BaseSignatures.Sorted := True;
-    BaseSignatures.Duplicates := dupIgnore;
-  end;
-
-  FilterByBaseFormID := False;
-  if FilterByBaseEditorID  then begin
-    FilterBaseFormID := TwbFormID.Null;
-    if Length(FilterBaseEditorID) in [8,9] then try
-      FilterBaseFormID := TwbFormID.FromStr(FilterBaseEditorID);
-      // passed conversion, filter by base FormID
-      FilterByBaseFormID := True;
-      FilterByBaseEditorID := False;
-    except
-      // suppress conversion error
-    end;
-  end;
-
-  if FilterScaledActors then
-    if ReferencesInCells then begin
-      if Assigned(Signatures) then begin
-        HasREFR := Signatures.Find('REFR', Dummy);
-        Signatures.Clear;
-        if HasREFR then
-          Signatures.Add('REFR');
-      end else begin
-        Signatures := TStringList.Create;
-        Signatures.Add('REFR');
-        Signatures.Sorted := True;
-        Signatures.Duplicates := dupIgnore;
-      end;
-    end else if Assigned(Signatures) then begin
-      HasACHR := Signatures.Find('ACHR', Dummy);
-      HasACRE := Signatures.Find('ACRE', Dummy);
-      Signatures.Clear;
-      if HasACHR then
-        Signatures.Add('ACHR');
-      if HasACRE then
-        Signatures.Add('ACRE');
-    end else begin
-      Signatures := TStringList.Create;
-      Signatures.Add('ACHR');
-      Signatures.Add('ACRE');
-      Signatures.Sorted := True;
-      Signatures.Duplicates := dupIgnore;
-    end;
-
-  if FilterByHasVWDMesh then
-    if Assigned(Signatures) then begin
-      HasREFR := Signatures.Find('REFR', Dummy);
-      Signatures.Clear;
-      if HasREFR then
-        Signatures.Add('REFR');
-    end else begin
-      Signatures := TStringList.Create;
-      Signatures.Add('REFR');
-      Signatures.Sorted := True;
-      Signatures.Duplicates := dupIgnore;
-    end;
-
-  if Assigned(Signatures) or Assigned(BaseSignatures) then begin
-    PotentiallyUnfilteredRefs := False;
-    TopLevelGroups := TStringList.Create;
-    TopLevelGroups.Sorted := True;
-    TopLevelGroups.Duplicates := dupIgnore;
-
-    if Assigned(BaseSignatures) then begin
-      SignaturesCreated := not Assigned(Signatures);
-      if SignaturesCreated then begin
-        Signatures := TStringList.Create;
-        Signatures.Sorted := True;
-        Signatures.Duplicates := dupIgnore;
-        for i := Pred(BaseSignatures.Count) downto 0 do
-          {$WARN IMPLICIT_STRING_CAST_LOSS OFF}
-          if xeContext.GameDefObj.FindRecordDef(BaseSignatures[i], MainRecordDef) then
-          {$WARN IMPLICIT_STRING_CAST_LOSS ON}
-            for j := 0 to Pred(MainRecordDef^.ReferenceSignatureCount) do
-              Signatures.Add(MainRecordDef^.ReferenceSignatures[j]);
-      end else
-        for i := Pred(Signatures.Count) downto 0 do begin
-          FoundAny := False;
-          {$WARN IMPLICIT_STRING_CAST_LOSS OFF}
-          if xeContext.GameDefObj.FindRecordDef(Signatures[i], MainRecordDef) then
-          {$WARN IMPLICIT_STRING_CAST_LOSS ON}
-            for j := 0 to Pred(MainRecordDef^.BaseSignatureCount) do
-              if BaseSignatures.Find(MainRecordDef^.BaseSignatures[j], Dummy) then begin
-                FoundAny := True;
-                Break;
-              end;
-          if not FoundAny then
-            Signatures.Delete(i);
-        end;
-
-      if Signatures.Count > 0 then begin
-        PotentiallyUnfilteredRefs := True;
-        TopLevelGroups.AddStrings(Signatures);
-        TopLevelGroups.Add('CELL');
-        TopLevelGroups.Add('WRLD');
-      end;
-    end else {Signatures must be assigned} begin
-      TopLevelGroups.Assign(Signatures);
-
-      //this could be done nicer if information about what groups contain which records is added to the definitions
-      if not TopLevelGroups.Find('CELL', Dummy) then
-        if TopLevelGroups.Find('LAND', Dummy) or
-           TopLevelGroups.Find('PGRD', Dummy) or
-           TopLevelGroups.Find('NAVM', Dummy) or
-           TopLevelGroups.Find('REFR', Dummy) or
-           TopLevelGroups.Find('PGRE', Dummy) or
-           TopLevelGroups.Find('PMIS', Dummy) or
-           TopLevelGroups.Find('ACRE', Dummy) or
-           TopLevelGroups.Find('ACHR', Dummy) or
-           TopLevelGroups.Find('PHZD', Dummy) or
-           TopLevelGroups.Find('PARW', Dummy) or
-           TopLevelGroups.Find('PBAR', Dummy) or
-           TopLevelGroups.Find('PBEA', Dummy) or
-           TopLevelGroups.Find('PCON', Dummy) or
-           TopLevelGroups.Find('PFLA', Dummy) then
-          TopLevelGroups.Add('CELL');
-
-      if not TopLevelGroups.Find('WRLD', Dummy) then
-        if TopLevelGroups.Find('ROAD', Dummy) or
-           TopLevelGroups.Find('CELL', Dummy) then
-          TopLevelGroups.Add('WRLD');
-
-      if not TopLevelGroups.Find('DIAL', Dummy) then
-        if TopLevelGroups.Find('INFO', Dummy) then
-          TopLevelGroups.Add('DIAL');
-
-      if (gcVWDAsQuestChildren in xeContext.GameDefObj.Capabilities) and not TopLevelGroups.Find('QUST', Dummy) then
-        if TopLevelGroups.Find('DIAL', Dummy) or
-           TopLevelGroups.Find('DLBR', Dummy) or
-           TopLevelGroups.Find('SCEN', Dummy) then
-          TopLevelGroups.Add('QUST');
-    end;
-
-    for i := Pred(TopLevelGroups.Count) downto 0 do
-      {$WARN IMPLICIT_STRING_CAST_LOSS OFF}
-      if xeContext.GameDefObj.FindRecordDef(TopLevelGroups[i], MainRecordDef) then begin
-      {$WARN IMPLICIT_STRING_CAST_LOSS ON}
-        if MainRecordDef^.IsReference then
-          PotentiallyUnfilteredRefs := True;
-        //remove entries here that don't occur in top level groups, will require definitions update to have that information
-      end;
-  end else
-    PotentiallyUnfilteredRefs := True;
-
-  if not PotentiallyUnfilteredRefs then
-    AssignPersWrldChild := False;
-
-  FilterRequiresBaseRecord :=
-    FilterByBaseEditorID or
-    FilterByBaseName or
-    FilterByHasVWDMesh;
-
-  FilterRequiresReference :=
-    FilterByBaseFormID or
-    FilterRequiresBaseRecord or
-    FilterScaledActors or
-    FilterByPersistent or
-    FilterByVWD or
-    FilterByHasPrecombinedMesh or
-    Assigned(BaseSignatures);
-
-  FilterRequiresMainRecord :=
-    FilterRequiresReference or
-    FilterByEditorID or
-    FilterByName or
-    FilterByElementValue or
-    Assigned(Signatures) or
-    FilterDeleted or
-    FilterScripted;
-
-  FilterByStatus :=
-    FilterByInjectStatus or
-    FilterByReferencesInjectedStatus or
-    FilterByNotReachableStatus;
-
-  FilterByAnythingNotConflict :=
-    FilterByStatus or
-    FilterRequiresMainRecord;
-
-  CheckFilterNode := function(aCheckConflict: Boolean): Boolean
-
-    function IsActorBase(const aMainRecord: IwbMainRecord): Boolean;
-    var
-      lSignature : TwbSignature;
-    begin
-      lSignature := aMainRecord.BaseRecordSignature;
-      Result := (lSignature = 'NPC_') or (lSignature = 'CREA') or (lSignature = 'LEVC');
-    end;
-
-    function CustomScriptFilter(MainRecord: IwbMainRecord): Boolean;
+  try
+    FilterRun := TwbRecordFilterRun.Create(RecordFilter, ConflictView, ReachableBuild, function(const aMainRecord: IwbMainRecord): Boolean
     begin
       Result :=
         Assigned(Script) and
         Script.FunctionExists('Filter') and
-        Boolean(CallScriptForElement('Filter', MainRecord));
-    end;
+        Boolean(CallScriptForElement('Filter', aMainRecord));
+    end);
 
-    function CheckValueRegex(const aRegex: string; const aComparisonText: string): Boolean;
-    begin
-      with TPerlRegEx.Create do try
-        Subject := aComparisonText;
-        RegEx := aRegex;
-        Options := [preCaseLess, preMultiLine];
-        Result := MatchAgain;
-      finally
-        Free;
-      end;
-    end;
+    if FilterRun.NeedsReferencedBy then
+      BuildAllRef;
+    if not FilterRun.KeepsReferences then
+      AssignPersWrldChild := False;
 
-    function CheckContainerForElementValue(const aElement: IwbElement; const aValue: string; const abRegExCheck: boolean): Boolean;
-    var
-      Container: IwbContainerElementRef;
-      i: integer;
+    CheckFilterNode := function(aCheckConflict: Boolean): Boolean
     begin
       Result := False;
-      if not Assigned(aElement) then Exit;
-
-      if not Supports(aElement, IwbContainerElementRef, Container) then Exit;
-
-      if Container.ElementCount = 0 then
-      begin
-        if abRegExCheck then
-          Result := CheckValueRegex(aValue, aElement.Value)
-        else if Pos(aValue, UpperCase(aElement.Value)) > 0 then
-          Result := True;
-      end
-      else
-        for i := 0 to Pred(Container.ElementCount) do
-        begin
-          Result := CheckContainerForElementValue(Container.Elements[i], aValue, abRegExCheck);
-          if Result then Break;
-        end;
-    end;
-
-  begin
-    Result := False;
-    if Node.ChildCount = 0 then begin
-      if nnfFilterChecked in NodeData.Flags then
+      if (Node.ChildCount > 0) or (nnfFilterChecked in NodeData.Flags) then
         Exit;
       Include(NodeData.Flags, nnfFilterChecked);
-      if
-        (aCheckConflict and
-          (
-            (FilterConflictAll and not (NodeData.ConflictAll in FilterConflictAllSet)) or
-            (FilterConflictThis and not (NodeData.ConflictThis in FilterConflictThisSet))
-          )
-        ) or
-        (FilterByAnythingNotConflict and
-          (
-            (FilterByStatus and
-              (
-                (FilterByInjectStatus and ((nnfInjected in NodeData.Flags) <> FilterInjectStatus)) or
-                (FilterByReferencesInjectedStatus and ((nnfReferencesInjected in NodeData.Flags) <> FilterReferencesInjectedStatus)) or
-                (FilterByNotReachableStatus and ReachableBuild and ((nnfNotReachable in NodeData.Flags) <> FilterNotReachableStatus))
-              )
-            ) or
-
-            (FilterRequiresMainRecord and
-              (
-                not Supports(NodeData.Element, IwbMainRecord, MainRecord) or
-                (FilterRequiresReference and not (Assigned(MainRecord.Def) and MainRecord.Def.IsReference)) or
-                (FilterRequiresBaseRecord and not Supports(MainRecord.BaseRecord, IwbMainRecord, BaseRecord)) or
-
-                (FilterDeleted and not MainRecord.IsDeleted) or
-                (Assigned(Signatures) and not Signatures.Find(MainRecord.Signature, Dummy)) or
-                (FilterByEditorID and
-                  (
-                  (FilterByRegexComparison and not CheckValueRegex(FilterEditorID, MainRecord.EditorID)) or
-                  (not FilterByRegexComparison and (Pos(AnsiUpperCase(FilterEditorID), AnsiUpperCase(MainRecord.EditorID)) < 1))
-                  )
-                ) or
-                (FilterByName and
-                  (
-                  (FilterByRegexComparison and not CheckValueRegex(FilterName, MainRecord.DisplayName[True])) or
-                  (not FilterByRegexComparison and (Pos(AnsiUpperCase(FilterName), AnsiUpperCase(MainRecord.DisplayName[True])) < 1))
-                  )
-                ) or
-                (FilterByElementValue and not CheckContainerForElementValue(MainRecord, IfThen(FilterByRegexComparison, FilterElementValue, UpperCase(FilterElementValue)), FilterByRegexComparison)) or
-
-                (FilterRequiresReference and
-                  (
-                    (FilterByVWD and (MainRecord.IsVisibleWhenDistant <> FilterVWD)) or
-                    (FilterByBaseFormID and (MainRecord.BaseRecordID <> FilterBaseFormID)) or
-                    (Assigned(BaseSignatures) and not BaseSignatures.Find(MainRecord.BaseRecordSignature, Dummy)) or
-                    (FilterScaledActors and
-                      (
-                        not Supports(MainRecord.RecordBySignature['XSCL'], IwbRecord, Rec) or
-                        SameValue(Rec.NativeValue, 1) or
-                        (ReferencesInCells and not IsActorBase(MainRecord))
-                      )
-                    ) or
-
-                    (FilterRequiresBaseRecord and
-                      (
-                        (FilterByBaseEditorID and
-                          (
-                          (FilterByRegexComparison and not CheckValueRegex(FilterBaseEditorID, BaseRecord.EditorID)) or
-                          (not FilterByRegexComparison and (Pos(AnsiUpperCase(FilterBaseEditorID), AnsiUpperCase(BaseRecord.EditorID)) < 1))
-                          )
-                        ) or
-                        (FilterByBaseName and
-                          (
-                          (FilterByRegexComparison and not CheckValueRegex(FilterBaseName, BaseRecord.DisplayName[True])) or
-                          (not FilterByRegexComparison and (Pos(AnsiUpperCase(FilterBaseName), AnsiUpperCase(BaseRecord.DisplayName[True])) < 1))
-                          )
-                        ) or
-                        (FilterByHasVWDMesh and (BaseRecord.HasVisibleWhenDistantMesh <> FilterHasVWDMesh))
-                      )
-                    ) or
-
-                    (FilterByPersistent and
-                      (
-                        (MainRecord.IsPersistent <> FilterPersistent) or
-                        (
-                          FilterUnnecessaryPersistent and
-                          (
-                            not IsUnnecessaryPersistent(MainRecord) or
-                            (
-                              FilterMasterIsTemporary and
-                              (
-                                not IsMasterTemporary(MainRecord) and
-                                not (FilterIsMaster and MainRecord.IsMaster)
-                              )
-                            )
-                          )
-                        ) or
-                        (
-                          FilterPersistentPosChanged and
-                          not IsPositionChanged(MainRecord)
-                        )
-                      )
-                    ) or
-                    (FilterByHasPrecombinedMesh and (MainRecord.HasPrecombinedMesh <> FilterHasPrecombinedMesh))
-                  )
-                ) or
-                (FilterScripted and not CustomScriptFilter(MainRecord))
-              )
-            )
-          )
-        )
-        then begin
+      if (aCheckConflict and not FilterRun.AcceptsVerdict(NodeData.ConflictAll, NodeData.ConflictThis)) or
+         not FilterRun.Accepts(NodeData.Element) then begin
         vstNav.DeleteNode(Node);
         Result := True;
       end;
     end;
-  end;
 
-  vstNav.Visible:= False;
-  try
-    if (FilterConflictAll and (FilterConflictAllSet = [])) or
-       (FilterConflictThis and (FilterConflictThisSet = [])) or
-       (FilterRequiresBaseRecord and not PotentiallyUnfilteredRefs) or
-       (Assigned(Signatures) and (Signatures.Count < 1)) or
-       (Assigned(BaseSignatures) and (BaseSignatures.Count < 1)) or
-       (Assigned(TopLevelGroups) and (TopLevelGroups.Count < 1)) then begin
-      vstNav.Clear
+    vstNav.Visible := False;
+    if FilterRun.AcceptsNothing then begin
+      vstNav.Clear;
+      FilterDone;
     end else begin
       if (Sender = mniNavFilterApplySelected) or
          (Sender = mniNavFilterForCleaningSelected) or
@@ -13047,11 +12427,10 @@ begin
       end;
       PerformLongAction('Applying Filter', '[Pass 1] Processed Records: 0', procedure
       var
-        i, j   : Integer;
+        i      : Integer;
         Count  : Cardinal;
         Count2 : Cardinal;
         CountUnfiltered : Cardinal;
-        Master : IwbMainRecord;
       begin
         vstNav.BeginUpdate;
         try
@@ -13060,7 +12439,7 @@ begin
           Count := 0;
           vstNav.TreeOptions.AutoOptions := vstNav.TreeOptions.AutoOptions - [toAutoFreeOnCollapse];
 
-          if Assigned(TopLevelGroups) then begin
+          if FilterRun.LimitsTopGroups then begin
             FileNode := vstNav.GetLastChild(nil);
             while Assigned(FileNode) do begin
               NextFileNode := vstNav.GetPreviousSibling(FileNode);
@@ -13073,7 +12452,7 @@ begin
                   if Assigned(NodeData) and Assigned(NodeData.Element) and (NodeData.Element.ElementType = etGroupRecord) then begin
                     GroupRecord := NodeData.Element as IwbGroupRecord;
                     if GroupRecord.GroupType = 0 then begin
-                      if not TopLevelGroups.Find(GroupRecord.GroupLabelSignature, Dummy) then
+                      if not FilterRun.AcceptsTopGroup(TwbSignature(GroupRecord.GroupLabel)) then
                         vstNav.DeleteNode(Node);
                     end;
                   end;
@@ -13099,33 +12478,11 @@ begin
               if NodeData.Element.ElementType = etMainRecord then begin
                 MainRecord := NodeData.Element as IwbMainRecord;
 
-                if FilterConflictOnly then
-                  if (MainRecord.MasterOrSelf.OverrideCount < 2) and (Node.ChildCount = 0) then begin
-                    //filter early, can't possibly have a conflict
-                    vstNav.DeleteNode(Node);
-                    Node := NextNode;
-                    Continue;
-                  end;
-
-                if FilterOnlyOne and (Node.ChildCount = 0) then begin
-                  Master := MainRecord.MasterOrSelf;
-                  if Master.OverrideCount > 0 then begin
-                    j := 0;
-                    if not ConflictView.Hidden.IsHidden(Master) then
-                      Inc(j);
-                    for i := 0 to Pred(Master.OverrideCount) do
-                      if not ConflictView.Hidden.IsHidden(Master.Overrides[i]) then begin
-                        Inc(j);
-                        if j > 1 then
-                          Break;
-                      end;
-                    if j > 1 then begin
-                      //filter early, can't possibly have a conflict
-                      vstNav.DeleteNode(Node);
-                      Node := NextNode;
-                      Continue;
-                    end;
-                  end;
+                if (Node.ChildCount = 0) and not FilterRun.AcceptsChain(MainRecord) then begin
+                  //filter early, can't possibly have a conflict
+                  vstNav.DeleteNode(Node);
+                  Node := NextNode;
+                  Continue;
                 end;
 
                 if MainRecord.IsInjected then
@@ -13144,21 +12501,19 @@ begin
                     Continue;
                   end;
 
-                if FilterConflictAll or FilterConflictThis or InheritConflictByParent then begin
+                if InheritConflictByParent or (FilterRun.Criteria * [rcConflictAll, rcConflictThis] <> []) then begin
                   ConflictLevelForMainRecord(MainRecord, NodeData.ConflictAll, NodeData.ConflictThis);
                   with NodeData^ do begin
                     OrgConflictAll  := ConflictAll;
                     OrgConflictThis := ConflictThis;
                   end;
                   if not (FlattenCellChilds and AssignPersWrldChild and (MainRecord.Signature = 'CELL')) then
-                    if Node.ChildCount = 0 then
-                      if (FilterConflictAll and not (NodeData.ConflictAll in FilterConflictAllSet)) or
-                         (FilterConflictThis and not (NodeData.ConflictThis in FilterConflictThisSet)) then begin
-                        //filter early
-                        vstNav.DeleteNode(Node);
-                        Node := NextNode;
-                        Continue;
-                      end;
+                    if (Node.ChildCount = 0) and not FilterRun.AcceptsVerdict(NodeData.ConflictAll, NodeData.ConflictThis) then begin
+                      //filter early
+                      vstNav.DeleteNode(Node);
+                      Node := NextNode;
+                      Continue;
+                    end;
                 end;
 
                 if FlattenCellChilds and AssignPersWrldChild then
@@ -13375,255 +12730,70 @@ begin
               wbProgress(Format('[%s] Filtered %.0n of %.0n records',
                 [Files[i].FileName, Min(Files[i].RecordCount, FileFiltered[i]) + 0.0, Files[i].RecordCount + 0.0]));
 
-          FilterApplied := True;
-          FilterForCleaning := InheritConflictByParent and not (
-            FilterConflictAll or
-            FilterConflictThis or
-            FilterConflictOnly or
-            FilterOnlyOne or
-            FilterByInjectStatus or
-            FilterByReferencesInjectedStatus or
-            (FilterByNotReachableStatus and ReachableBuild) or
-            FilterRequiresMainRecord or
-            FlattenBlocks or
-            FlattenCellChilds or
-            AssignPersWrldChild);
-          lblFilterHint.Visible := True;
+          FilterDone;
         finally
           vstNav.EndUpdate;
         end;
       end, True);
     end;
   finally
-    Signatures.Free;
-    BaseSignatures.Free;
-    TopLevelGroups.Free;
-    vstNav.Visible:= True;
-    FilterScripted := False;
+    CheckFilterNode := nil;
+    FreeAndNil(FilterRun);
+    RecordFilter.Criteria := RecordFilter.Criteria - rcsOneRun;
+    vstNav.Visible := True;
+  end;
+end;
+
+procedure TfrmMain.FilterDone;
+begin
+  FilterApplied := True;
+  FilterCriteria := FilterRun.Criteria;
+  FilterForCleaning := InheritConflictByParent and (FilterCriteria = []) and
+    not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild);
+  lblFilterHint.Visible := True;
+end;
+
+procedure TfrmMain.RequireNoFilterRunning;
+begin
+  if Assigned(FilterRun) then
+    raise Exception.Create('The filter can not be changed while one is being applied.');
+end;
+
+procedure TfrmMain.ApplyFilterPreset(Sender: TObject; aFlat: Boolean);
+begin
+  FlattenBlocks := aFlat;
+  FlattenCellChilds := aFlat;
+  AssignPersWrldChild := aFlat;
+  InheritConflictByParent := True;
+
+  FilterPreset := True;
+  try
+    mniNavFilterApplyClick(Sender);
+  finally
+    FilterPreset := False;
   end;
 end;
 
 procedure TfrmMain.mniNavFilterConflictsClick(Sender: TObject);
 begin
-  FilterConflictAll := False;
-  FilterConflictThis := True;
+  RecordFilter.Clear;
+  RecordFilter.Ask(rcConflictThis);
+  RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
+  RecordFilter.Ask(rcCanConflict, xeVeryQuickShowConflicts);
 
-  FilterByInjectStatus := False;
-  FilterInjectStatus := False;
-
-  FilterByNotReachableStatus := False;
-  FilterNotReachableStatus := False;
-
-  FilterByReferencesInjectedStatus := False;
-  FilterReferencesInjectedStatus := False;
-
-  FilterByEditorID := False;
-  FilterEditorID := '';
-
-  FilterByName := False;
-  FilterName := '';
-
-  FilterByBaseEditorID := False;
-  FilterBaseEditorID := '';
-
-  FilterByBaseName := False;
-  FilterBaseName := '';
-
-  FilterByElementValue := False;
-  FilterElementValue := '';
-
-  FilterScaledActors := False;
-
-  FilterByPersistent := False;
-  FilterPersistent := False;
-  FilterUnnecessaryPersistent := False;
-  FilterMasterIsTemporary := False;
-  FilterIsMaster := False;
-  FilterPersistentPosChanged := False;
-
-  FilterDeleted := False;
-
-  FilterByVWD := False;
-  FilterVWD := False;
-
-  FilterByHasVWDMesh := False;
-  FilterHasVWDMesh := False;
-
-  FilterByHasPrecombinedMesh := False;
-  FilterHasPrecombinedMesh := False;
-
-  FilterBySignature := False;
-  FilterSignatures := '';
-
-  FilterByBaseSignature := False;
-  FilterBaseSignatures := '';
-
-  FilterConflictAllSet := [];
-  FilterConflictThisSet := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
-
-  FlattenBlocks := True;
-  FlattenCellChilds := True;
-  AssignPersWrldChild := True;
-  InheritConflictByParent := True;
-
-  FilterPreset := True;
   FilterNoGameMaster := xeVeryQuickShowConflicts;
-  FilterConflictOnly := xeVeryQuickShowConflicts;
   try
-    mniNavFilterApplyClick(Sender);
+    ApplyFilterPreset(Sender, True);
   finally
     FilterNoGameMaster := False;
-    FilterConflictOnly := False;
-    FilterPreset := False;
   end;
 end;
 
 procedure TfrmMain.mniNavFilterForCleaningClick(Sender: TObject);
 begin
-  FilterConflictAll := False;
-  FilterConflictThis := False;
-
-  FilterByInjectStatus := False;
-  FilterInjectStatus := False;
-
-  FilterByNotReachableStatus := False;
-  FilterNotReachableStatus := False;
-
-  FilterByReferencesInjectedStatus := False;
-  FilterReferencesInjectedStatus := False;
-
-  FilterByEditorID := False;
-  FilterEditorID := '';
-
-  FilterByName := False;
-  FilterName := '';
-
-  FilterByBaseEditorID := False;
-  FilterBaseEditorID := '';
-
-  FilterByBaseName := False;
-  FilterBaseName := '';
-
-  FilterByElementValue := False;
-  FilterElementValue := '';
-
-  FilterScaledActors := False;
-
-  FilterByPersistent := False;
-  FilterPersistent := False;
-  FilterUnnecessaryPersistent := False;
-  FilterMasterIsTemporary := False;
-  FilterIsMaster := False;
-  FilterPersistentPosChanged := False;
-
-  FilterDeleted := False;
-
-  FilterByVWD := False;
-  FilterVWD := False;
-
-  FilterByHasVWDMesh := False;
-  FilterHasVWDMesh := False;
-
-  FilterByHasPrecombinedMesh := False;
-  FilterHasPrecombinedMesh := False;
-
-  FilterBySignature := False;
-  FilterSignatures := '';
-
-  FilterByBaseSignature := False;
-  FilterBaseSignatures := '';
-
-  FilterConflictAllSet := [];
-  FilterConflictThisSet := [];
-
-  FlattenBlocks := False;
-  FlattenCellChilds := False;
-  AssignPersWrldChild := False;
-  InheritConflictByParent := True;
-
+  RecordFilter.Clear;
   DisableConflictViewModes;
-
-  FilterPreset := True;
-  try
-    mniNavFilterApplyClick(Sender);
-  finally
-    FilterPreset := False;
-  end;
-end;
-
-procedure TfrmMain.mniNavFilterForOnlyOneClick(Sender: TObject);
-begin
-  FilterConflictAll := False;
-  FilterConflictThis := False;
-
-  FilterByInjectStatus := False;
-  FilterInjectStatus := False;
-
-  FilterByNotReachableStatus := False;
-  FilterNotReachableStatus := False;
-
-  FilterByReferencesInjectedStatus := False;
-  FilterReferencesInjectedStatus := False;
-
-  FilterByEditorID := False;
-  FilterEditorID := '';
-
-  FilterByName := False;
-  FilterName := '';
-
-  FilterByBaseEditorID := False;
-  FilterBaseEditorID := '';
-
-  FilterByBaseName := False;
-  FilterBaseName := '';
-
-  FilterByElementValue := False;
-  FilterElementValue := '';
-
-  FilterScaledActors := False;
-
-  FilterByPersistent := False;
-  FilterPersistent := False;
-  FilterUnnecessaryPersistent := False;
-  FilterMasterIsTemporary := False;
-  FilterIsMaster := False;
-  FilterPersistentPosChanged := False;
-
-  FilterDeleted := False;
-
-  FilterByVWD := False;
-  FilterVWD := False;
-
-  FilterByHasVWDMesh := False;
-  FilterHasVWDMesh := False;
-
-  FilterByHasPrecombinedMesh := False;
-  FilterHasPrecombinedMesh := False;
-
-  FilterBySignature := False;
-  FilterSignatures := '';
-
-  FilterByBaseSignature := False;
-  FilterBaseSignatures := '';
-
-  FilterConflictAllSet := [];
-  FilterConflictThisSet := [];
-
-  FlattenBlocks := False;
-  FlattenCellChilds := False;
-  AssignPersWrldChild := False;
-  InheritConflictByParent := True;
-
-  DisableConflictViewModes;
-
-  FilterPreset := True;
-  FilterOnlyOne := True;
-  try
-    mniNavFilterApplyClick(Sender);
-  finally
-    FilterOnlyOne := False;
-    FilterPreset := False;
-  end;
+  ApplyFilterPreset(Sender, False);
 end;
 
 procedure TfrmMain.mniNavOptionsClick(Sender: TObject);

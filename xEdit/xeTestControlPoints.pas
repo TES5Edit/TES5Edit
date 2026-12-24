@@ -53,6 +53,7 @@ uses
   wbHash,
   wbInterface,
   wbConflict,
+  wbRecordFilter,
   wbLoadOrder,
   wbModGroups,
 
@@ -13260,73 +13261,28 @@ begin
     lLines.Add('# Columns, tab separated: record left in the tree / file');
     CheckResult := 2;
     try
-      if xeTestSwitches.FilterByValue <> '' then begin
-        FilterByElementValue := True;
-        FilterElementValue := xeTestSwitches.FilterByValue;
-      end;
+      if xeTestSwitches.FilterByValue <> '' then
+        RecordFilter.Ask(rcElementValue, True, xeTestSwitches.FilterByValue);
       if SameText(xeTestSwitches.FilterPreset, 'cleaning') then
         mniNavFilterForCleaningClick(nil)
-      else if SameText(xeTestSwitches.FilterPreset, 'onlyone') then
-        mniNavFilterForOnlyOneClick(nil)
       else if SameText(xeTestSwitches.FilterPreset, 'conflicts') then
         mniNavFilterConflictsClick(nil)
       else begin
-        FilterConflictAll := False;
-        FilterConflictThis := False;
-        FilterByInjectStatus := False;
-        FilterInjectStatus := False;
-        FilterByNotReachableStatus := False;
-        FilterNotReachableStatus := False;
-        FilterByReferencesInjectedStatus := False;
-        FilterReferencesInjectedStatus := False;
-        FilterByEditorID := False;
-        FilterEditorID := '';
-        FilterByName := False;
-        FilterName := '';
-        FilterByBaseEditorID := False;
-        FilterBaseEditorID := '';
-        FilterByBaseName := False;
-        FilterBaseName := '';
-        FilterScaledActors := False;
-        FilterByPersistent := True;
-        FilterPersistent := True;
-        FilterUnnecessaryPersistent := False;
-        FilterMasterIsTemporary := False;
-        FilterIsMaster := False;
-        FilterPersistentPosChanged := False;
-        FilterDeleted := False;
-        FilterByVWD := False;
-        FilterVWD := False;
-        FilterByHasVWDMesh := False;
-        FilterHasVWDMesh := False;
-        FilterByHasPrecombinedMesh := False;
-        FilterHasPrecombinedMesh := False;
-        FilterBySignature := False;
-        FilterSignatures := '';
-        FilterByBaseSignature := False;
-        FilterBaseSignatures := '';
-        FilterConflictAllSet := [];
-        FilterConflictThisSet := [];
+        RecordFilter.Clear;
         FlattenBlocks := True;
         FlattenCellChilds := True;
         AssignPersWrldChild := True;
         InheritConflictByParent := True;
-        FilterByRegexComparison := False;
         if (xeTestSwitches.FilterBaseEditorID <> '') or (xeTestSwitches.FilterBaseName <> '') then begin
-          FilterByPersistent := False;
-          FilterByRegexComparison := True;
-          FilterByBaseEditorID := xeTestSwitches.FilterBaseEditorID <> '';
-          FilterBaseEditorID := xeTestSwitches.FilterBaseEditorID;
-          FilterByBaseName := xeTestSwitches.FilterBaseName <> '';
-          FilterBaseName := xeTestSwitches.FilterBaseName;
-        end else if xeTestSwitches.FilterHasVWDMesh <> '' then begin
-          FilterByPersistent := False;
-          FilterByHasVWDMesh := True;
-          FilterHasVWDMesh := SameText(xeTestSwitches.FilterHasVWDMesh, 'true');
-        end else if xeTestSwitches.FilterScaledActors then begin
-          FilterByPersistent := False;
-          FilterScaledActors := True;
-        end;
+          RecordFilter.UseRegex := True;
+          RecordFilter.Ask(rcBaseEditorID, xeTestSwitches.FilterBaseEditorID <> '', xeTestSwitches.FilterBaseEditorID);
+          RecordFilter.Ask(rcBaseName, xeTestSwitches.FilterBaseName <> '', xeTestSwitches.FilterBaseName);
+        end else if xeTestSwitches.FilterHasVWDMesh <> '' then
+          RecordFilter.Ask(rcHasVWDMesh, True, SameText(xeTestSwitches.FilterHasVWDMesh, 'true'))
+        else if xeTestSwitches.FilterScaledActors then
+          RecordFilter.Ask(rcScaledActor)
+        else
+          RecordFilter.Ask(rcPersistent, True, True);
         FilterPreset := True;
         try
           mniNavFilterApplyClick(nil);
@@ -13334,7 +13290,7 @@ begin
           FilterPreset := False;
         end;
       end;
-      lLines.Add('# after the filter: FilterByElementValue = ' + BoolToStr(FilterByElementValue, True));
+      lLines.Add('# after the filter: FilterByElementValue = ' + BoolToStr(rcElementValue in RecordFilter.Criteria, True));
       lCount := 0;
       lNode := vstNav.GetFirst;
       while Assigned(lNode) do begin
@@ -13395,87 +13351,44 @@ begin
       lParts.Delimiter := '+';
       lParts.StrictDelimiter := True;
       for var lArm in lArms do begin
-        FilterConflictAll := False;
-        FilterConflictThis := False;
-        FilterByInjectStatus := False;
-        FilterInjectStatus := False;
-        FilterByNotReachableStatus := False;
-        FilterNotReachableStatus := False;
-        FilterByReferencesInjectedStatus := False;
-        FilterReferencesInjectedStatus := False;
-        FilterByEditorID := False;
-        FilterEditorID := '';
-        FilterByName := False;
-        FilterName := '';
-        FilterByBaseEditorID := False;
-        FilterBaseEditorID := '';
-        FilterByBaseName := False;
-        FilterBaseName := '';
-        FilterScaledActors := False;
-        FilterByPersistent := False;
-        FilterPersistent := False;
-        FilterUnnecessaryPersistent := False;
-        FilterMasterIsTemporary := False;
-        FilterIsMaster := False;
-        FilterPersistentPosChanged := False;
-        FilterDeleted := False;
-        FilterByVWD := False;
-        FilterVWD := False;
-        FilterByHasVWDMesh := False;
-        FilterHasVWDMesh := False;
-        FilterByHasPrecombinedMesh := False;
-        FilterHasPrecombinedMesh := False;
-        FilterBySignature := False;
-        FilterSignatures := '';
-        FilterByBaseSignature := False;
-        FilterBaseSignatures := '';
-        FilterConflictAllSet := [];
-        FilterConflictThisSet := [];
+        RecordFilter.Clear;
         FlattenBlocks := True;
         FlattenCellChilds := True;
         AssignPersWrldChild := True;
         InheritConflictByParent := True;
-        FilterByRegexComparison := False;
-        FilterByElementValue := False;
         lParts.DelimitedText := lArm;
         for var lPart in lParts do
-          if lPart = 'persistent' then begin
-            FilterByPersistent := True;
-            FilterPersistent := True;
-          end else if lPart = 'temporary' then begin
-            FilterByPersistent := True;
-            FilterPersistent := False;
-          end else if lPart = 'unnecessary' then
-            FilterUnnecessaryPersistent := True
+          if lPart = 'persistent' then
+            RecordFilter.Ask(rcPersistent, True, True)
+          else if lPart = 'temporary' then
+            RecordFilter.Ask(rcPersistent, True, False)
+          else if lPart = 'unnecessary' then
+            RecordFilter.Ask(rcUnnecessaryPersistent)
           else if lPart = 'mastertemporary' then
-            FilterMasterIsTemporary := True
+            RecordFilter.Ask(rcMasterIsTemporary)
           else if lPart = 'ismaster' then
-            FilterIsMaster := True
+            RecordFilter.Ask(rcOrIsMaster)
           else if lPart = 'poschanged' then
-            FilterPersistentPosChanged := True
+            RecordFilter.Ask(rcPositionChanged)
           else if lPart = 'deleted' then
-            FilterDeleted := True
-          else if lPart = 'flat' then
-            FlattenBlocks := True
+            RecordFilter.Ask(rcDeleted)
           else if lPart = 'nested' then begin
             FlattenBlocks := False;
             FlattenCellChilds := False;
             AssignPersWrldChild := False;
           end else if lPart = 'regex' then
-            FilterByRegexComparison := True
-          else if lPart.StartsWith('value=') then begin
-            FilterByElementValue := True;
-            FilterElementValue := lPart.Substring(6);
-          end else if lPart.StartsWith('editorid=') then begin
-            FilterByEditorID := True;
-            FilterEditorID := lPart.Substring(9);
-          end else if lPart.StartsWith('name=') then begin
-            FilterByName := True;
-            FilterName := lPart.Substring(5);
-          end else if lPart.StartsWith('base=') then begin
-            FilterByBaseEditorID := True;
-            FilterBaseEditorID := lPart.Substring(5);
-          end else if lPart.StartsWith('hide=') then begin
+            RecordFilter.UseRegex := True
+          else if lPart.StartsWith('value=') then
+            RecordFilter.Ask(rcElementValue, True, lPart.Substring(6))
+          else if lPart.StartsWith('editorid=') then
+            RecordFilter.Ask(rcEditorID, True, lPart.Substring(9))
+          else if lPart.StartsWith('name=') then
+            RecordFilter.Ask(rcName, True, lPart.Substring(5))
+          else if lPart.StartsWith('base=') then
+            RecordFilter.Ask(rcBaseEditorID, True, lPart.Substring(5))
+          else if lPart.StartsWith('basename=') then
+            RecordFilter.Ask(rcBaseName, True, lPart.Substring(9))
+          else if lPart.StartsWith('hide=') then begin
             var lHid := False;
             for var lHideFile in Files do
               for var i := 0 to Pred(lHideFile.RecordCount) do
@@ -13485,17 +13398,27 @@ begin
                 end;
             if not lHid then
               raise Exception.Create('no record to hide: ' + lPart);
-          end else if lPart = 'onlyone' then
-            FilterOnlyOne := True
-          else if lPart = 'scaled' then
-            FilterScaledActors := True
-          else if lPart.StartsWith('basesig=') then begin
-            FilterByBaseSignature := True;
-            FilterBaseSignatures := lPart.Substring(8).Replace('/', ',');
-          end else if lPart.StartsWith('sig=') then begin
-            FilterBySignature := True;
-            FilterSignatures := lPart.Substring(4).Replace('/', ',');
-          end else
+          end else if lPart = 'scaled' then
+            RecordFilter.Ask(rcScaledActor)
+          else if (lPart = 'injected') or (lPart = 'notinjected') then
+            RecordFilter.Ask(rcInjected, True, lPart = 'injected')
+          else if (lPart = 'refinjected') or (lPart = 'notrefinjected') then
+            RecordFilter.Ask(rcReferencesInjected, True, lPart = 'refinjected')
+          else if (lPart = 'vwd') or (lPart = 'notvwd') then
+            RecordFilter.Ask(rcVisibleWhenDistant, True, lPart = 'vwd')
+          else if (lPart = 'vwdmesh') or (lPart = 'notvwdmesh') then
+            RecordFilter.Ask(rcHasVWDMesh, True, lPart = 'vwdmesh')
+          else if lPart = 'conflicts' then begin
+            RecordFilter.Ask(rcConflictThis);
+            RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
+          end else if lPart = 'overrides' then begin
+            RecordFilter.Ask(rcConflictAll);
+            RecordFilter.ConflictAll := [caOverride, caConflict, caConflictCritical];
+          end else if lPart.StartsWith('basesig=') then
+            RecordFilter.Ask(rcBaseSignature, True, lPart.Substring(8).Replace('/', ','))
+          else if lPart.StartsWith('sig=') then
+            RecordFilter.Ask(rcSignature, True, lPart.Substring(4).Replace('/', ','))
+          else
             raise Exception.Create('unknown filter arm part: ' + lPart);
         FilterPreset := True;
         var lApplyWatch := TStopwatch.StartNew;
@@ -13503,7 +13426,6 @@ begin
           mniNavFilterApplyClick(nil);
         finally
           FilterPreset := False;
-          FilterOnlyOne := False;
         end;
         lLines.Add('# arm ' + lArm);
         if xeTestSwitches.FilterRefold then

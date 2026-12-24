@@ -50,6 +50,7 @@ type
     destructor Destroy; override; final;
     procedure RulesChanged;
     procedure Peek(const aRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
+    function IsPositionChanged(const aRecord: IwbMainRecord): Boolean;
     function NodeDatasForMainRecord(const aMainRecord: IwbMainRecord; const aFiles: TwbFiles): TwbDynConflictNodeDatas;
     procedure LevelForMainRecord(const aMainRecord: IwbMainRecord; const aFiles: TwbFiles; const aOnMessage: TwbConflictMessageProc; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
     function ModGroupTargets(aModule: PwbModuleInfo): TwbModuleInfos;
@@ -415,6 +416,27 @@ end;
 procedure TwbConflictView.Peek(const aRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
 begin
   Lookup(aRecord, aConflictAll, aConflictThis);
+end;
+
+function TwbConflictView.IsPositionChanged(const aRecord: IwbMainRecord): Boolean;
+var
+  lConflictAll  : TConflictAll;
+  lConflictThis : TConflictThis;
+begin
+  Result := False;
+  Peek(aRecord, lConflictAll, lConflictThis);
+  if lConflictThis in [ctMaster, ctIdenticalToMaster] then
+    Exit;
+  if aRecord.IsMaster or aRecord.IsDeleted then
+    Exit;
+  var lMaster := aRecord.Master;
+  if not Assigned(lMaster) then
+    Exit;
+  var lMasterPosition := lMaster.RecordBySignature['DATA'];
+  var lPosition := aRecord.RecordBySignature['DATA'];
+  if Assigned(lMasterPosition) <> Assigned(lPosition) then
+    Exit(True);
+  Result := Assigned(lPosition) and (lMasterPosition.DisplaySortKey[True] <> lPosition.DisplaySortKey[True]);
 end;
 
 function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells): TConflictAll;

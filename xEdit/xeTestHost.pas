@@ -1032,10 +1032,10 @@ begin
     if wbFindCmdLineParam('testfilterimages', s) then
       FilterImages := StrToIntDef(s, 0);
     if (FilterFile = '') or
-       not ((FilterPreset = '') or SameText(FilterPreset, 'cleaning') or SameText(FilterPreset, 'onlyone') or
+       not ((FilterPreset = '') or SameText(FilterPreset, 'cleaning') or
             SameText(FilterPreset, 'conflicts')) or
        not ((FilterHasVWDMesh = '') or SameText(FilterHasVWDMesh, 'true') or SameText(FilterHasVWDMesh, 'false')) then begin
-      ShowMessage('testfilter requires -testfilter:<filename> [-testfilterpreset:<cleaning|onlyone|conflicts>] ' +
+      ShowMessage('testfilter requires -testfilter:<filename> [-testfilterpreset:<cleaning|conflicts>] ' +
         '[-testfilterbyvalue:<text>] [-testfilterremove:<module>] [-testfilterbaseeditorid:<regex>] [-testfilterbasename:<regex>] ' +
         '[-testfilterhasvwdmesh:<true|false>] [-testfilterscaledactors] [-testfilterarms:<arm;arm;...>]');
       Exit(False);

@@ -21,12 +21,21 @@ uses
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Menus,
-  Vcl.StdCtrls;
+  Vcl.StdCtrls,
+
+  wbInterface,
+  wbRecordFilter;
 
 const
   sFilterSection = 'Filter';
 
 type
+  TPresetUse = (
+    puLoad,
+    puSave,
+    puCompare
+  );
+
   TfrmFilterOptions = class(TForm)
     clbConflictAll: TCheckListBox;
     clbConflictThis: TCheckListBox;
@@ -101,9 +110,15 @@ type
     procedure SetRecordSignatures(const Value: string);
     function GetBaseRecordSignatures: string;
     procedure SetBaseRecordSignatures(const Value: string);
+    function UsePreset(aUse: TPresetUse; const aPresetName: string): Boolean;
+    function GetConflictAll: TConflictAllSet;
+    procedure SetConflictAll(aValue: TConflictAllSet);
+    function GetConflictThis: TConflictThisSet;
+    procedure SetConflictThis(aValue: TConflictThisSet);
     { Private declarations }
   public
     procedure SetSettings(aIni: TMemIniFile);
+    procedure GetFilter(aFilter: TwbRecordFilter);
 
     procedure FilterListPresets(aStrings: TStrings);
     procedure FilterLoadPreset(const aPresetName: string = '');
@@ -116,6 +131,12 @@ type
     property BaseRecordSignatures: string
       read GetBaseRecordSignatures
       write SetBaseRecordSignatures;
+    property ConflictAll: TConflictAllSet
+      read GetConflictAll
+      write SetConflictAll;
+    property ConflictThis: TConflictThisSet
+      read GetConflictThis
+      write SetConflictThis;
   end;
 
 implementation
@@ -131,7 +152,6 @@ uses
 
   Winapi.Windows,
 
-  wbInterface,
   xeInit,
 
   xeMainForm;
@@ -287,96 +307,211 @@ begin
   Settings := aIni;
 end;
 
-function TfrmFilterOptions.FilterHasPresetChanged(const aPresetName: string): Boolean;
-var
-  i                    : integer;
-  Section              : string;
-  ConflictAll          : TConflictAll;
-  ConflictThis         : TConflictThis;
-  FilterConflictAllSet : TConflictAllSet;
-  FilterConflictThisSet: TConflictThisSet;
+procedure TfrmFilterOptions.GetFilter(aFilter: TwbRecordFilter);
 begin
-  Result := True;
-  Section := Trim(sFilterSection + ' ' + aPresetName);
+  aFilter.Clear;
+  aFilter.Ask(rcConflictAll, cbConflictAll.Checked);
+  aFilter.Ask(rcConflictThis, cbConflictThis.Checked);
+  aFilter.Ask(rcInjected, cbByInjectionStatus.Checked, cbInjected.Checked);
+  aFilter.Ask(rcReferencesInjected, cbByReferencesInjectedStatus.Checked, cbReferencesInjected.Checked);
+  aFilter.Ask(rcNotReachable, cbByNotReachableStatus.Checked, cbNotReachable.Checked);
+  aFilter.Ask(rcDeleted, cbDeleted.Checked);
+  aFilter.Ask(rcSignature, cbRecordSignature.Checked, RecordSignatures);
+  aFilter.Ask(rcEditorID, cbByEditorID.Checked, edEditorID.Text);
+  aFilter.Ask(rcName, cbByName.Checked, edName.Text);
+  aFilter.Ask(rcElementValue, cbByElementValue.Checked, edElementValue.Text);
+  aFilter.Ask(rcVisibleWhenDistant, cbByVWD.Checked, cbVWD.Checked);
+  aFilter.Ask(rcBaseSignature, cbBaseRecordSignature.Checked, BaseRecordSignatures);
+  aFilter.Ask(rcScaledActor, cbScaledActors.Checked);
+  aFilter.Ask(rcBaseEditorID, cbByBaseEditorID.Checked, edBaseEditorID.Text);
+  aFilter.Ask(rcBaseName, cbByBaseName.Checked, edBaseName.Text);
+  aFilter.Ask(rcHasVWDMesh, cbByHasVWDMesh.Checked, cbHasVWDMesh.Checked);
+  aFilter.Ask(rcPersistent, cbByPersistent.Checked, cbPersistent.Checked);
+  aFilter.Ask(rcUnnecessaryPersistent, cbUnnecessaryPersistent.Checked);
+  aFilter.Ask(rcMasterIsTemporary, cbMasterIsTemporary.Checked);
+  aFilter.Ask(rcOrIsMaster, cbIsMaster.Checked);
+  aFilter.Ask(rcPositionChanged, cbPersistentPosChanged.Checked);
+  aFilter.Ask(rcHasPrecombinedMesh, cbByHasPrecombinedMesh.Checked, cbHasPrecombinedMesh.Checked);
+  aFilter.UseRegex := cbRegexComparison.Checked;
+  aFilter.ConflictAll := ConflictAll;
+  aFilter.ConflictThis := ConflictThis;
+end;
 
-  if cbConflictAll.Checked <> Settings.ReadBool(Section, 'ConflictAll', True) then Exit;
-  if cbConflictThis.Checked <> Settings.ReadBool(Section, 'ConflictThis', True) then Exit;
+procedure TfrmFilterOptions.SetConflictAll(aValue: TConflictAllSet);
+begin
+  for var i := 0 to Pred(clbConflictAll.Items.Count) do
+    clbConflictAll.Checked[i] := TConflictAll(Succ(i)) in aValue;
+end;
 
-  if cbByInjectionStatus.Checked <> Settings.ReadBool(Section, 'byInjectStatus', False) then Exit;
-  if cbInjected.Checked <> Settings.ReadBool(Section, 'InjectStatus', True) then Exit;
+function TfrmFilterOptions.GetConflictAll: TConflictAllSet;
+begin
+  Result := [];
+  for var i := 0 to Pred(clbConflictAll.Items.Count) do
+    if clbConflictAll.Checked[i] then
+      Include(Result, TConflictAll(Succ(i)));
+end;
+
+procedure TfrmFilterOptions.SetConflictThis(aValue: TConflictThisSet);
+begin
+  for var i := 0 to Pred(clbConflictThis.Items.Count) do
+    clbConflictThis.Checked[i] := TConflictThis(i + 2) in aValue;
+end;
+
+function TfrmFilterOptions.GetConflictThis: TConflictThisSet;
+begin
+  Result := [];
+  for var i := 0 to Pred(clbConflictThis.Items.Count) do
+    if clbConflictThis.Checked[i] then
+      Include(Result, TConflictThis(i + 2));
+end;
+
+function TfrmFilterOptions.UsePreset(aUse: TPresetUse; const aPresetName: string): Boolean;
+var
+  lSection : string;
+  lSame    : Boolean;
+
+  procedure UseBool(const aKey: string; var aValue: Boolean; aDefault: Boolean);
+  begin
+    case aUse of
+      puLoad:
+        aValue := Settings.ReadBool(lSection, aKey, aDefault);
+      puSave:
+        Settings.WriteBool(lSection, aKey, aValue);
+      puCompare:
+        lSame := lSame and (aValue = Settings.ReadBool(lSection, aKey, aDefault));
+    end;
+  end;
+
+  procedure UseBox(const aKey: string; aBox: TCheckBox; aDefault: Boolean = False);
+  begin
+    var lValue := aBox.Checked;
+    UseBool(aKey, lValue, aDefault);
+    if aUse = puLoad then
+      aBox.Checked := lValue;
+  end;
+
+  procedure UseText(const aKey: string; var aValue: string);
+  begin
+    case aUse of
+      puLoad:
+        aValue := Settings.ReadString(lSection, aKey, '');
+      puSave:
+        Settings.WriteString(lSection, aKey, aValue);
+      puCompare:
+        lSame := lSame and (aValue = Settings.ReadString(lSection, aKey, ''));
+    end;
+  end;
+
+  procedure UseEdit(const aKey: string; aEdit: TEdit);
+  begin
+    var lValue: string := aEdit.Text;
+    UseText(aKey, lValue);
+    if aUse = puLoad then
+      aEdit.Text := lValue;
+  end;
+
+begin
+  lSection := Trim(sFilterSection + ' ' + aPresetName);
+  lSame := Settings.SectionExists(lSection);
+
+  UseBox('ConflictAll', cbConflictAll, True);
+  UseBox('ConflictThis', cbConflictThis, True);
+
+  UseBox('ByInjectStatus', cbByInjectionStatus);
+  UseBox('InjectStatus', cbInjected, True);
 
   if cbByNotReachableStatus.Enabled then
-    if cbByNotReachableStatus.Checked <> Settings.ReadBool(Section, 'byNotReachableStatus', False) then Exit;
-  if cbNotReachable.Checked <> Settings.ReadBool(Section, 'NotReachableStatus', True) then Exit;
+    UseBox('ByNotReachableStatus', cbByNotReachableStatus)
+  else if aUse = puLoad then
+    cbByNotReachableStatus.Checked := False;
+  UseBox('NotReachableStatus', cbNotReachable, True);
 
-  if cbByReferencesInjectedStatus.Checked <> Settings.ReadBool(Section, 'byReferencesInjectedStatus', False) then Exit;
-  if cbReferencesInjected.Checked <> Settings.ReadBool(Section, 'ReferencesInjectedStatus', True) then Exit;
+  UseBox('ByReferencesInjectedStatus', cbByReferencesInjectedStatus);
+  UseBox('ReferencesInjectedStatus', cbReferencesInjected, True);
 
-  if cbByEditorID.Checked <> Settings.ReadBool(Section, 'ByEditorID', False) then Exit;
-  if edEditorID.Text <> Settings.ReadString(Section, 'EditorID', '') then Exit;
+  UseBox('ByEditorID', cbByEditorID);
+  UseEdit('EditorID', edEditorID);
 
-  if cbByName.Checked <> Settings.ReadBool(Section, 'ByName', False) then Exit;
-  if edName.Text <> Settings.ReadString(Section, 'Name', '') then Exit;
+  UseBox('ByName', cbByName);
+  UseEdit('Name', edName);
 
-  if cbByBaseEditorID.Checked <> Settings.ReadBool(Section, 'ByBaseEditorID', False) then Exit;
-  if edBaseEditorID.Text <> Settings.ReadString(Section, 'BaseEditorID', '') then Exit;
+  UseBox('ByBaseEditorID', cbByBaseEditorID);
+  UseEdit('BaseEditorID', edBaseEditorID);
 
-  if cbByElementValue.Checked <> Settings.ReadBool(Section, 'ByElementValue', False) then Exit;
-  if edElementValue.Text <> Settings.ReadString(Section, 'ElementValue', '') then Exit;
+  UseBox('ByBaseName', cbByBaseName);
+  UseEdit('BaseName', edBaseName);
 
-  if cbRegexComparison.Checked <> Settings.ReadBool(Section, 'RegexComparison', False) then Exit;
+  UseBox('ByElementValue', cbByElementValue);
+  UseEdit('ElementValue', edElementValue);
 
-  if cbByBaseName.Checked <> Settings.ReadBool(Section, 'ByBaseName', False) then Exit;
-  if edBaseName.Text <> Settings.ReadString(Section, 'BaseName', '') then Exit;
+  UseBox('RegexComparison', cbRegexComparison);
 
-  if cbScaledActors.Checked <> Settings.ReadBool(Section, 'ScaledActors', False) then Exit;
+  UseBox('ScaledActors', cbScaledActors);
 
-  if cbRecordSignature.Checked <> Settings.ReadBool(Section, 'BySignature', False) then Exit;
-  if RecordSignatures <> Settings.ReadString(Section, 'Signatures', '') then Exit;
+  UseBox('BySignature', cbRecordSignature);
+  var lSignatures := RecordSignatures;
+  UseText('Signatures', lSignatures);
+  if aUse = puLoad then
+    RecordSignatures := lSignatures;
 
-  if cbBaseRecordSignature.Checked <> Settings.ReadBool(Section, 'ByBaseSignature', False) then Exit;
-  if BaseRecordSignatures <> Settings.ReadString(Section, 'BaseSignatures', '') then Exit;
+  UseBox('ByBaseSignature', cbBaseRecordSignature);
+  lSignatures := BaseRecordSignatures;
+  UseText('BaseSignatures', lSignatures);
+  if aUse = puLoad then
+    BaseRecordSignatures := lSignatures;
 
-  if cbByPersistent.Checked <> Settings.ReadBool(Section, 'ByPersistent', False) then Exit;
-  if cbPersistent.Checked <> Settings.ReadBool(Section, 'Persistent', True) then Exit;
-  if cbUnnecessaryPersistent.Checked <> Settings.ReadBool(Section, 'UnnecessaryPersistent', False) then Exit;
-  if cbMasterIsTemporary.Checked <> Settings.ReadBool(Section, 'MasterIsTemporary', False) then Exit;
-  if cbIsMaster.Checked <> Settings.ReadBool(Section, 'IsMaster', False) then Exit;
-  if cbPersistentPosChanged.Checked <> Settings.ReadBool(Section, 'PersistentPosChanged', False) then Exit;
+  UseBox('ByPersistent', cbByPersistent);
+  UseBox('Persistent', cbPersistent, True);
+  UseBox('UnnecessaryPersistent', cbUnnecessaryPersistent);
+  UseBox('MasterIsTemporary', cbMasterIsTemporary);
+  UseBox('IsMaster', cbIsMaster);
+  UseBox('PersistentPosChanged', cbPersistentPosChanged);
 
-  if cbDeleted.Checked <> Settings.ReadBool(Section, 'Deleted', False) then Exit;
+  UseBox('Deleted', cbDeleted);
 
-  if cbByVWD.Checked <> Settings.ReadBool(Section, 'ByVWD', False) then Exit;
-  if cbVWD.Checked <> Settings.ReadBool(Section, 'VWD', True) then Exit;
+  UseBox('ByVWD', cbByVWD);
+  UseBox('VWD', cbVWD, True);
 
-  if cbByHasVWDMesh.Checked <> Settings.ReadBool(Section, 'ByHasVWDMesh', False) then Exit;
-  if cbHasVWDMesh.Checked <> Settings.ReadBool(Section, 'HasVWDMesh', True) then Exit;
+  UseBox('ByHasVWDMesh', cbByHasVWDMesh);
+  UseBox('HasVWDMesh', cbHasVWDMesh, True);
 
-  if cbByHasPrecombinedMesh.Checked <> Settings.ReadBool(Section, 'ByHasPrecombinedMesh', False) then Exit;
-  if cbHasPrecombinedMesh.Checked <> Settings.ReadBool(Section, 'HasPrecombinedMesh', True) then Exit;
+  UseBox('ByHasPrecombinedMesh', cbByHasPrecombinedMesh);
+  UseBox('HasPrecombinedMesh', cbHasPrecombinedMesh, True);
 
-  if cbFlattenBlocks.Checked <> Settings.ReadBool(Section, 'FlattenBlocks', False) then Exit;
-  if cbFlattenCellChilds.Checked <> Settings.ReadBool(Section, 'FlattenCellChilds', False) then Exit;
-  if cbAssignPersWrldChild.Checked <> Settings.ReadBool(Section, 'AssignPersWrldChild', False) then Exit;
-  if cbInherit.Checked <> Settings.ReadBool(Section, 'InheritConflictByParent', True) then Exit;
+  UseBox('FlattenBlocks', cbFlattenBlocks);
+  UseBox('FlattenCellChilds', cbFlattenCellChilds);
+  UseBox('AssignPersWrldChild', cbAssignPersWrldChild);
+  UseBox('InheritConflictByParent', cbInherit, True);
 
-  FilterConflictAllSet := [];
-  for i := 0 to Pred(clbConflictAll.Items.Count) do
-    if clbConflictAll.Checked[i] then
-      Include(FilterConflictAllSet, TConflictAll(Succ(i)));
+  var lConflictAll := ConflictAll;
+  for var lValue := Low(TConflictAll) to High(TConflictAll) do begin
+    var lChecked := lValue in lConflictAll;
+    UseBool(GetEnumName(TypeInfo(TConflictAll), Ord(lValue)), lChecked, True);
+    if lChecked then
+      Include(lConflictAll, lValue)
+    else
+      Exclude(lConflictAll, lValue);
+  end;
+  var lConflictThis := ConflictThis;
+  for var lValue := Low(TConflictThis) to High(TConflictThis) do begin
+    var lChecked := lValue in lConflictThis;
+    UseBool(GetEnumName(TypeInfo(TConflictThis), Ord(lValue)), lChecked, True);
+    if lChecked then
+      Include(lConflictThis, lValue)
+    else
+      Exclude(lConflictThis, lValue);
+  end;
+  if aUse = puLoad then begin
+    ConflictAll := lConflictAll;
+    ConflictThis := lConflictThis;
+  end;
 
-  FilterConflictThisSet := [];
-  for i := 0 to Pred(clbConflictThis.Items.Count) do
-    if clbConflictThis.Checked[i] then
-      Include(FilterConflictThisSet, TConflictThis(i + 2));
+  Result := lSame;
+end;
 
-  for ConflictAll := Low(ConflictAll) to High(ConflictAll) do
-    if Settings.ReadBool(Section, GetEnumName(TypeInfo(TConflictAll), Ord(ConflictAll)), True) <> (ConflictAll in FilterConflictAllSet) then Exit;
-
-  for ConflictThis := Low(ConflictThis) to High(ConflictThis) do
-    if Settings.ReadBool(Section, GetEnumName(TypeInfo(TConflictThis), Ord(ConflictThis)), True) <> (ConflictThis in FilterConflictThisSet) then Exit;
-
-  Result := False;
+function TfrmFilterOptions.FilterHasPresetChanged(const aPresetName: string): Boolean;
+begin
+  Result := not UsePreset(puCompare, aPresetName);
 end;
 
 procedure TfrmFilterOptions.FilterListPresets(aStrings: TStrings);
@@ -454,179 +589,13 @@ begin
 end;
 
 procedure TfrmFilterOptions.FilterLoadPreset(const aPresetName: string = '');
-var
-  i                    : integer;
-  Section              : string;
-  ConflictAll          : TConflictAll;
-  ConflictThis         : TConflictThis;
-  FilterConflictAllSet : TConflictAllSet;
-  FilterConflictThisSet: TConflictThisSet;
 begin
-  Section := Trim(sFilterSection + ' ' + aPresetName);
-
-  cbConflictAll.Checked := Settings.ReadBool(Section, 'ConflictAll', True);
-  cbConflictThis.Checked := Settings.ReadBool(Section, 'ConflictThis', True);
-
-  cbByInjectionStatus.Checked := Settings.ReadBool(Section, 'byInjectStatus', False);
-  cbInjected.Checked := Settings.ReadBool(Section, 'InjectStatus', True);
-
-  cbByNotReachableStatus.Checked := cbByNotReachableStatus.Enabled and Settings.ReadBool(Section, 'byNotReachableStatus', False);
-  cbNotReachable.Checked := Settings.ReadBool(Section, 'NotReachableStatus', True);
-
-  cbByReferencesInjectedStatus.Checked := Settings.ReadBool(Section, 'byReferencesInjectedStatus', False);
-  cbReferencesInjected.Checked := Settings.ReadBool(Section, 'ReferencesInjectedStatus', True);
-
-  cbByEditorID.Checked := Settings.ReadBool(Section, 'ByEditorID', False);
-  edEditorID.Text := Settings.ReadString(Section, 'EditorID', '');
-
-  cbByName.Checked := Settings.ReadBool(Section, 'ByName', False);
-  edName.Text := Settings.ReadString(Section, 'Name', '');
-
-  cbByBaseEditorID.Checked := Settings.ReadBool(Section, 'ByBaseEditorID', False);
-  edBaseEditorID.Text := Settings.ReadString(Section, 'BaseEditorID', '');
-
-  cbByBaseName.Checked := Settings.ReadBool(Section, 'ByBaseName', False);
-  edBaseName.Text := Settings.ReadString(Section, 'BaseName', '');
-
-  cbByElementValue.Checked := Settings.ReadBool(Section, 'ByElementValue', False);
-  edElementvalue.Text := Settings.ReadString(Section, 'ElementValue', '');
-
-  cbRegexComparison.Checked := Settings.ReadBool(Section, 'RegexComparison', False);
-
-  cbScaledActors.Checked := Settings.ReadBool(Section, 'ScaledActors', False);
-
-  cbRecordSignature.Checked := Settings.ReadBool(Section, 'BySignature', False);
-  RecordSignatures := Settings.ReadString(Section, 'Signatures', '');
-
-  cbBaseRecordSignature.Checked := Settings.ReadBool(Section, 'ByBaseSignature', False);
-  BaseRecordSignatures := Settings.ReadString(Section, 'BaseSignatures', '');
-
-  cbByPersistent.Checked := Settings.ReadBool(Section, 'ByPersistent', False);
-  cbPersistent.Checked := Settings.ReadBool(Section, 'Persistent', True);
-  cbUnnecessaryPersistent.Checked := Settings.ReadBool(Section, 'UnnecessaryPersistent', False);
-  cbMasterIsTemporary.Checked := Settings.ReadBool(Section, 'MasterIsTemporary', False);
-  cbIsMaster.Checked := Settings.ReadBool(Section, 'IsMaster', False);
-  cbPersistentPosChanged.Checked := Settings.ReadBool(Section, 'PersistentPosChanged', False);
-
-  cbDeleted.Checked := Settings.ReadBool(Section, 'Deleted', False);
-
-  cbByVWD.Checked := Settings.ReadBool(Section, 'ByVWD', False);
-  cbVWD.Checked := Settings.ReadBool(Section, 'VWD', True);
-
-  cbByHasVWDMesh.Checked := Settings.ReadBool(Section, 'ByHasVWDMesh', False);
-  cbHasVWDMesh.Checked := Settings.ReadBool(Section, 'HasVWDMesh', True);
-
-  cbByHasPrecombinedMesh.Checked := Settings.ReadBool(Section, 'ByHasPrecombinedMesh', False);
-  cbHasPrecombinedMesh.Checked := Settings.ReadBool(Section, 'HasPrecombinedMesh', True);
-
-  cbFlattenBlocks.Checked := Settings.ReadBool(Section, 'FlattenBlocks', False);
-  cbFlattenCellChilds.Checked := Settings.ReadBool(Section, 'FlattenCellChilds', False);
-  cbAssignPersWrldChild.Checked := Settings.ReadBool(Section, 'AssignPersWrldChild', False);
-  cbInherit.Checked := Settings.ReadBool(Section, 'InheritConflictByParent', True);
-
-  FilterConflictAllSet := [];
-  for ConflictAll := Low(ConflictAll) to High(ConflictAll) do
-    if Settings.ReadBool(Section, GetEnumName(TypeInfo(TConflictAll), Ord(ConflictAll)), True) then
-      Include(FilterConflictAllSet, ConflictAll);
-
-  FilterConflictThisSet := [];
-  for ConflictThis := Low(ConflictThis) to High(ConflictThis) do
-    if Settings.ReadBool(Section, GetEnumName(TypeInfo(TConflictThis), Ord(ConflictThis)), True) then
-      Include(FilterConflictThisSet, ConflictThis);
-
-  for i := 0 to Pred(clbConflictAll.Items.Count) do
-    clbConflictAll.Checked[i] := TConflictAll(Succ(i)) in FilterConflictAllSet;
-  for i := 0 to Pred(clbConflictThis.Items.Count) do
-    clbConflictThis.Checked[i] := TConflictThis(i + 2) in FilterConflictThisSet;
+  UsePreset(puLoad, aPresetName);
 end;
 
 procedure TfrmFilterOptions.FilterSavePreset(const aPresetName: string = '');
-var
-  i                    : integer;
-  Section              : string;
-  ConflictAll          : TConflictAll;
-  ConflictThis         : TConflictThis;
-  FilterConflictAllSet : TConflictAllSet;
-  FilterConflictThisSet: TConflictThisSet;
 begin
-  Section := Trim(sFilterSection + ' ' + aPresetName);
-
-  Settings.WriteBool(Section, 'ConflictAll', cbConflictAll.Checked);
-  Settings.WriteBool(Section, 'ConflictThis', cbConflictThis.Checked);
-
-  Settings.WriteBool(Section, 'ByInjectStatus', cbByInjectionStatus.Checked);
-  Settings.WriteBool(Section, 'InjectStatus', cbInjected.Checked);
-
-  if cbByNotReachableStatus.Enabled then
-    Settings.WriteBool(Section, 'ByNotReachableStatus', cbByNotReachableStatus.Checked);
-  Settings.WriteBool(Section, 'NotReachableStatus', cbNotReachable.Checked);
-
-  Settings.WriteBool(Section, 'ByReferencesInjectedStatus', cbByReferencesInjectedStatus.Checked);
-  Settings.WriteBool(Section, 'ReferencesInjectedStatus', cbReferencesInjected.Checked);
-
-  Settings.WriteBool(Section, 'ByEditorID', cbByEditorID.Checked);
-  Settings.WriteString(Section, 'EditorID', edEditorID.Text);
-
-  Settings.WriteBool(Section, 'ByName', cbByName.Checked);
-  Settings.WriteString(Section, 'Name', edName.Text);
-
-  Settings.WriteBool(Section, 'ByBaseEditorID', cbByBaseEditorID.Checked);
-  Settings.WriteString(Section, 'BaseEditorID', edBaseEditorID.Text);
-
-  Settings.WriteBool(Section, 'ByBaseName', cbByBaseName.Checked);
-  Settings.WriteString(Section, 'BaseName', edBaseName.Text);
-
-  Settings.WriteBool(Section, 'ByElementValue', cbByElementValue.Checked);
-  Settings.WriteString(Section, 'ElementValue', edElementValue.Text);
-
-  Settings.WriteBool(Section, 'RegexComparison', cbRegexComparison.Checked);
-
-  Settings.WriteBool(Section, 'ScaledActors', cbScaledActors.Checked);
-
-  Settings.WriteBool(Section, 'BySignature', cbRecordSignature.Checked);
-  Settings.WriteString(Section, 'Signatures', RecordSignatures);
-
-  Settings.WriteBool(Section, 'ByBaseSignature', cbBaseRecordSignature.Checked);
-  Settings.WriteString(Section, 'BaseSignatures', BaseRecordSignatures);
-
-  Settings.WriteBool(Section, 'ByPersistent', cbByPersistent.Checked);
-  Settings.WriteBool(Section, 'Persistent', cbPersistent.Checked);
-  Settings.WriteBool(Section, 'UnnecessaryPersistent', cbUnnecessaryPersistent.Checked);
-  Settings.WriteBool(Section, 'MasterIsTemporary', cbMasterIsTemporary.Checked);
-  Settings.WriteBool(Section, 'PersistentPosChanged', cbPersistentPosChanged.Checked);
-
-  Settings.WriteBool(Section, 'Deleted', cbDeleted.Checked);
-
-  Settings.WriteBool(Section, 'ByVWD', cbByVWD.Checked);
-  Settings.WriteBool(Section, 'VWD', cbVWD.Checked);
-
-  Settings.WriteBool(Section, 'ByHasVWDMesh', cbByHasVWDMesh.Checked);
-  Settings.WriteBool(Section, 'HasVWDMesh', cbHasVWDMesh.Checked);
-
-  Settings.WriteBool(Section, 'ByHasPrecombinedMesh', cbByHasPrecombinedMesh.Checked);
-  Settings.WriteBool(Section, 'HasPrecombinedMesh', cbHasPrecombinedMesh.Checked);
-
-  Settings.WriteBool(Section, 'FlattenBlocks', cbFlattenBlocks.Checked);
-  Settings.WriteBool(Section, 'FlattenCellChilds', cbFlattenCellChilds.Checked);
-  Settings.WriteBool(Section, 'AssignPersWrldChild', cbAssignPersWrldChild.Checked);
-  Settings.WriteBool(Section, 'InheritConflictByParent', cbInherit.Checked);
-
-  FilterConflictAllSet := [];
-  for i := 0 to Pred(clbConflictAll.Items.Count) do
-    if clbConflictAll.Checked[i] then
-      Include(FilterConflictAllSet, TConflictAll(Succ(i)));
-
-  FilterConflictThisSet := [];
-  for i := 0 to Pred(clbConflictThis.Items.Count) do
-    if clbConflictThis.Checked[i] then
-      Include(FilterConflictThisSet, TConflictThis(i + 2));
-
-  for ConflictAll := Low(ConflictAll) to High(ConflictAll) do
-    Settings.WriteBool(Section, GetEnumName(TypeInfo(TConflictAll), Ord(ConflictAll)), ConflictAll in FilterConflictAllSet);
-
-  for ConflictThis := Low(ConflictThis) to High(ConflictThis) do
-    Settings.WriteBool(Section, GetEnumName(TypeInfo(TConflictThis), Ord(ConflictThis)), ConflictThis in FilterConflictThisSet);
-
+  UsePreset(puSave, aPresetName);
   Settings.UpdateFile;
 end;
 

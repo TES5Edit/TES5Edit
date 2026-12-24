@@ -24,6 +24,7 @@ uses
   wbDataFormat,
   xeInit,
   wbInterface,
+  wbRecordFilter,
 
   xeMainForm,
   xeScriptHost;
@@ -57,6 +58,69 @@ type
   public
     constructor Create; override; final;
   end;
+
+type
+  TFilterVariable = record
+    Name      : string;
+    Criterion : TwbRecordCriterion;
+    IsValue   : Boolean;
+  end;
+
+const
+  FilterVariables : array[0..36] of TFilterVariable = (
+    (Name: 'FilterScripted'; Criterion: rcScript),
+    (Name: 'FilterConflictAll'; Criterion: rcConflictAll),
+    (Name: 'FilterConflictThis'; Criterion: rcConflictThis),
+    (Name: 'FilterByInjectStatus'; Criterion: rcInjected),
+    (Name: 'FilterInjectStatus'; Criterion: rcInjected; IsValue: True),
+    (Name: 'FilterByReferencesInjectedStatus'; Criterion: rcReferencesInjected),
+    (Name: 'FilterReferencesInjectedStatus'; Criterion: rcReferencesInjected; IsValue: True),
+    (Name: 'FilterByNotReachableStatus'; Criterion: rcNotReachable),
+    (Name: 'FilterNotReachableStatus'; Criterion: rcNotReachable; IsValue: True),
+    (Name: 'FilterDeleted'; Criterion: rcDeleted),
+    (Name: 'FilterBySignature'; Criterion: rcSignature),
+    (Name: 'FilterSignatures'; Criterion: rcSignature; IsValue: True),
+    (Name: 'FilterByEditorID'; Criterion: rcEditorID),
+    (Name: 'FilterEditorID'; Criterion: rcEditorID; IsValue: True),
+    (Name: 'FilterByName'; Criterion: rcName),
+    (Name: 'FilterName'; Criterion: rcName; IsValue: True),
+    (Name: 'FilterByElementValue'; Criterion: rcElementValue),
+    (Name: 'FilterElementValue'; Criterion: rcElementValue; IsValue: True),
+    (Name: 'FilterByVWD'; Criterion: rcVisibleWhenDistant),
+    (Name: 'FilterVWD'; Criterion: rcVisibleWhenDistant; IsValue: True),
+    (Name: 'FilterByBaseSignature'; Criterion: rcBaseSignature),
+    (Name: 'FilterBaseSignatures'; Criterion: rcBaseSignature; IsValue: True),
+    (Name: 'FilterScaledActors'; Criterion: rcScaledActor),
+    (Name: 'FilterByBaseEditorID'; Criterion: rcBaseEditorID),
+    (Name: 'FilterBaseEditorID'; Criterion: rcBaseEditorID; IsValue: True),
+    (Name: 'FilterByBaseName'; Criterion: rcBaseName),
+    (Name: 'FilterBaseName'; Criterion: rcBaseName; IsValue: True),
+    (Name: 'FilterByHasVWDMesh'; Criterion: rcHasVWDMesh),
+    (Name: 'FilterHasVWDMesh'; Criterion: rcHasVWDMesh; IsValue: True),
+    (Name: 'FilterByPersistent'; Criterion: rcPersistent),
+    (Name: 'FilterPersistent'; Criterion: rcPersistent; IsValue: True),
+    (Name: 'FilterUnnecessaryPersistent'; Criterion: rcUnnecessaryPersistent),
+    (Name: 'FilterMasterIsTemporary'; Criterion: rcMasterIsTemporary),
+    (Name: 'FilterIsMaster'; Criterion: rcOrIsMaster),
+    (Name: 'FilterPersistentPosChanged'; Criterion: rcPositionChanged),
+    (Name: 'FilterByHasPrecombinedMesh'; Criterion: rcHasPrecombinedMesh),
+    (Name: 'FilterHasPrecombinedMesh'; Criterion: rcHasPrecombinedMesh; IsValue: True)
+  );
+
+function SetFilterVariable(aFilter: TwbRecordFilter; const aName: string; const aValue: Variant): Boolean;
+begin
+  for var lVariable in FilterVariables do
+    if SameText(aName, lVariable.Name) then begin
+      if not lVariable.IsValue then
+        aFilter.Ask(lVariable.Criterion, Boolean(aValue))
+      else if lVariable.Criterion in rcsText then
+        aFilter.Texts[lVariable.Criterion] := aValue
+      else
+        aFilter.Want(lVariable.Criterion, aValue);
+      Exit(True);
+    end;
+  Result := False;
+end;
 
 procedure TxejviScript.JvInterpreterProgramSetValue(Sender: TObject;
   Identifier: string; const Value: Variant; Args: TJvInterpreterArgs;
@@ -95,174 +159,29 @@ begin
     xeContext.Settings.OutputPath := Value;
     Done := True;
   end else
-  if SameText(Identifier, 'FilterScripted') then begin
-    FilterScripted := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterConflictAll') then begin
-    FilterConflictAll := Value;
-    Done := True;
-  end else
   if SameText(Identifier, 'FilterConflictAllSet') then begin
-    FilterConflictAllSet := [];
+    RecordFilter.ConflictAll := [];
     v := V2S(Value);
     for i := Integer(Low(TConflictAll)) to Integer(High(TConflictAll)) do
       if (v and (1 shl i)) > 0 then
-        Include(FilterConflictAllSet, TConflictAll(i));
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterConflictThis') then begin
-    FilterConflictThis := Value;
+        Include(RecordFilter.ConflictAll, TConflictAll(i));
     Done := True;
   end else
   if SameText(Identifier, 'FilterConflictThisSet') then begin
-    FilterConflictThisSet := [];
+    RecordFilter.ConflictThis := [];
     v := V2S(Value);
     for i := Integer(Low(TConflictThis)) to Integer(High(TConflictThis)) do
       if (v and (1 shl i)) > 0 then
-        Include(FilterConflictThisSet, TConflictThis(i));
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByInjectStatus') then begin
-    FilterByInjectStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterInjectStatus') then begin
-    FilterInjectStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByNotReachableStatus') then begin
-    FilterByNotReachableStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterNotReachableStatus') then begin
-    FilterNotReachableStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByReferencesInjectedStatus') then begin
-    FilterByReferencesInjectedStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterReferencesInjectedStatus') then begin
-    FilterReferencesInjectedStatus := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByEditorID') then begin
-    FilterByEditorID := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterEditorID') then begin
-    FilterEditorID := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByName') then begin
-    FilterByName := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterName') then begin
-    FilterName := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByElementValue') then begin
-    FilterByElementValue := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterElementValue') then begin
-    FilterElementValue := Value;
+        Include(RecordFilter.ConflictThis, TConflictThis(i));
     Done := True;
   end else
   if SameText(Identifier, 'FilterByRegexComparison') then begin
-    FilterByRegexComparison := Value;
-	Done := True;
-  end else
-  if SameText(Identifier, 'FilterByBaseEditorID') then begin
-    FilterByBaseEditorID := Value;
+    RecordFilter.UseRegex := Value;
     Done := True;
   end else
-  if SameText(Identifier, 'FilterBaseEditorID') then begin
-    FilterBaseEditorID := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByBaseName') then begin
-    FilterByBaseName := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterBaseName') then begin
-    FilterBaseName := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterScaledActors') then begin
-    FilterScaledActors := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterBySignature') then begin
-    FilterBySignature := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterSignatures') then begin
-    FilterSignatures := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByBaseSignature') then begin
-    FilterByBaseSignature := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterBaseSignatures') then begin
-    FilterBaseSignatures := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByPersistent') then begin
-    FilterByPersistent := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterPersistent') then begin
-    FilterPersistent := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterUnnecessaryPersistent') then begin
-    FilterUnnecessaryPersistent := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterMasterIsTemporary') then begin
-    FilterMasterIsTemporary := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterIsMaster') then begin
-    FilterIsMaster := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterPersistentPosChanged') then begin
-    FilterPersistentPosChanged := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterDeleted') then begin
-    FilterDeleted := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByVWD') then begin
-    FilterByVWD := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterVWD') then begin
-    FilterVWD := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByHasVWDMesh') then begin
-    FilterByHasVWDMesh := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterHasVWDMesh') then begin
-    FilterHasVWDMesh := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterByHasPrecombinedMesh') then begin
-    FilterByHasPrecombinedMesh := Value;
-    Done := True;
-  end else
-  if SameText(Identifier, 'FilterHasPrecombinedMesh') then begin
-    FilterHasPrecombinedMesh := Value;
-    Done := True;
-  end else
+  if SetFilterVariable(RecordFilter, Identifier, Value) then
+    Done := True
+  else
   if SameText(Identifier, 'FlattenBlocks') then begin
     FlattenBlocks := Value;
     Done := True;

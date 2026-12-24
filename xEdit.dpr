@@ -50,6 +50,7 @@ uses
   wbBSA in 'Core\wbBSA.pas',
   wbCommandLine in 'Core\wbCommandLine.pas',
   wbConflict in 'Core\wbConflict.pas',
+  wbRecordFilter in 'Core\wbRecordFilter.pas',
   wbDataFormat in 'Core\wbDataFormat.pas',
   wbDataFormatMaterial in 'Core\wbDataFormatMaterial.pas',
   wbDataFormatMisc in 'Core\wbDataFormatMisc.pas',
