@@ -37,6 +37,7 @@ const
   cMaxMedium  = 4 * cSpanSize;
   cMaxKept    = 16 * cSpanSize;
   cLargeClass = 255;
+  cKeptSizes  = 8;
   cFreeMark   = NativeUInt($5BADF00D9E3779B9);
 
 type
@@ -63,7 +64,7 @@ type
   PThreadCache = ^TThreadCache;
   TThreadCache = record
     tcClasses    : array[1..cClassCount] of TClassCache;
-    tcLarge      : PLargeBlock;
+    tcLarge      : array[0..Pred(cKeptSizes)] of PLargeBlock;
     tcNext       : PThreadCache;
     tcNextUnused : PThreadCache;
   end;
@@ -163,13 +164,33 @@ begin
   Unlock(_SpanLock);
 end;
 
+function KeptSizeIndex(aBytes: NativeInt): Integer; inline;
+begin
+  if aBytes <= 8 * cSpanSize then
+    Result := (aBytes - cMaxMedium - 1) div cSpanSize
+  else
+    Result := 4 + (aBytes - 8 * cSpanSize - 1) div (2 * cSpanSize);
+end;
+
+function KeptSize(aIndex: Integer): NativeInt; inline;
+begin
+  if aIndex < 4 then
+    Result := cMaxMedium + Succ(aIndex) * cSpanSize
+  else
+    Result := 8 * cSpanSize + (aIndex - 3) * 2 * cSpanSize;
+end;
+
 function NewLargeBlock(aSize: NativeInt): Pointer;
 var
   lSize    : NativeUInt;
   lBlock   : PLargeBlock;
   lIsKnown : Boolean;
 begin
-  lSize := (NativeUInt(aSize) + SizeOf(TLargeBlock) + Pred(cSpanSize)) and not NativeUInt(Pred(cSpanSize));
+  lSize := NativeUInt(aSize) + SizeOf(TLargeBlock);
+  if lSize <= cMaxKept then
+    lSize := KeptSize(KeptSizeIndex(lSize))
+  else
+    lSize := (lSize + Pred(cSpanSize)) and not NativeUInt(Pred(cSpanSize));
   lBlock := VirtualAlloc(nil, lSize, MEM_RESERVE or MEM_COMMIT, PAGE_READWRITE);
   if not Assigned(lBlock) then
     Exit(nil);
@@ -278,8 +299,10 @@ begin
       ccFree := nil;
       ccCount := 0;
     end;
-  ReleaseLargeBlock(lCache.tcLarge);
-  lCache.tcLarge := nil;
+  for var lIndex := 0 to Pred(cKeptSizes) do begin
+    ReleaseLargeBlock(lCache.tcLarge[lIndex]);
+    lCache.tcLarge[lIndex] := nil;
+  end;
   ReturnCache(lCache);
 end;
 
@@ -371,14 +394,16 @@ function LargeGetMem(aSize: NativeInt): Pointer;
 var
   lCache : PThreadCache;
   lBlock : PLargeBlock;
+  lIndex : Integer;
 begin
   if aSize <= cMaxMedium then
     Exit(_RtlManager.GetMem(aSize));
   lCache := _Cache;
-  if Assigned(lCache) then begin
-    lBlock := lCache.tcLarge;
-    if Assigned(lBlock) and (lBlock.lbSize >= aSize) and (lBlock.lbSize div 2 <= aSize) then begin
-      lCache.tcLarge := nil;
+  if Assigned(lCache) and (aSize <= cMaxKept - SizeOf(TLargeBlock)) then begin
+    lIndex := KeptSizeIndex(aSize + SizeOf(TLargeBlock));
+    lBlock := lCache.tcLarge[lIndex];
+    if Assigned(lBlock) then begin
+      lCache.tcLarge[lIndex] := nil;
       lBlock.lbMark := 0;
       AtomicIncrement(_LargeInUse, lBlock.lbSize);
       Exit(PByte(lBlock) + SizeOf(TLargeBlock));
@@ -434,9 +459,10 @@ begin
   lReleased := lBlock;
   lCache := _Cache;
   if Assigned(lCache) and (lBlock.lbSize < cMaxKept) then begin
-    lReleased := lCache.tcLarge;
+    var lIndex := KeptSizeIndex(lBlock.lbSize + SizeOf(TLargeBlock));
+    lReleased := lCache.tcLarge[lIndex];
     lBlock.lbMark := cFreeMark xor NativeUInt(lBlock);
-    lCache.tcLarge := lBlock;
+    lCache.tcLarge[lIndex] := lBlock;
   end;
   ReleaseLargeBlock(lReleased);
   Result := 0;
