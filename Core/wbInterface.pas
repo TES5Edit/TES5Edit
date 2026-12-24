@@ -21665,7 +21665,8 @@ const
 procedure TwbFloatDef.AfterClone(const aSource: TwbDef);
 begin
   inherited;
-  with Self as TwbFloatDef do
+
+  with aSource as TwbFloatDef do
   begin
     Self.fdDefault := fdDefault;
     Self.fdNormalizer := fdNormalizer;
@@ -26596,12 +26597,28 @@ begin
   end;
 end;
 
-function TwbLenStringDef.SetToDefault(aBasePtr, aEndPtr: Pointer;
-  const aElement: IwbElement): Boolean;
+function TwbLenStringDef.SetToDefault(aBasePtr, aEndPtr : Pointer;
+                                const aElement          : IwbElement)
+                                                        : Boolean;
 begin
-  Result := not Assigned(aBasePtr) or (ToString(aBasePtr, aEndPtr, aElement) <> '');
+  Result := Assigned(vdSetToDefault) and vdSetToDefault(aBasePtr, aEndPtr, aElement);
   if Result then
-    FromEditValue(aBasePtr, aEndPtr, aElement, '');
+    Exit;
+
+  if vdsHasDefaultNativeValue in vdStates then begin
+    Result := not Assigned(aBasePtr) or (ToNativeValue(aBasePtr, aEndPtr, aElement) <> vdDefaultNativeValue);
+
+    if Result then
+      FromNativeValue(aBasePtr, aEndPtr, aElement, vdDefaultNativeValue);
+  end else begin
+    Result := not Assigned(aBasePtr) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue);
+
+    if not Result and (dfHasZeroTerminator in defFlags) then
+      Result := NativeUInt(aEndPtr) - NativeUInt(aBasePtr) <= NativeUInt(GetPrefixOffset);
+
+    if Result then
+      FromEditValue(aBasePtr, aEndPtr, aElement, vdDefaultEditValue);
+  end;
 end;
 
 function TwbLenStringDef.ToEditValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;

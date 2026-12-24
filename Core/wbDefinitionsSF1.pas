@@ -9591,7 +9591,6 @@ begin
     wbEDID,
     wbObjectBounds,
     wbODTYReq,
-    wbODTYReq,
     wbOPDS,
     wbPTT2,
     wbSNTP,

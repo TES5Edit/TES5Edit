@@ -3670,7 +3670,7 @@ begin
   ]));
 
   var wbScriptObjectSignatures : TwbSignatures := [
-    AACT,ACHR,ACTI,ALCH,AMMO,ARMO,AVIF,BOOK,CAMS,CELL,CMPO,COBJ,CONT,CSTY,DIAL,DOOR,ECZN,EFSH,EXPL,FACT,FLST,FURN,GLOB,HAZD,IDLE,IDLM,IMAD,INNR,IPDS,KEYM,KYWD,LCRT,LCTN,LIGH,LVLI,LVLN,MESG,MGEF,MISC,MSTT,MUSC,NOTE,NPC_,OMOD,OTFT,PACK,PERK,PGRE,PHZD,PLYR,PROJ,QUST,RACE,REFR,RFCT,RFGP,SCEN,SCSN,SNCT,SNCT,SNDR,SOPM,SPEL,STAT,TACT,TERM,VTYP,WEAP,WRLD,WTHR,NULL
+    AACT,ACHR,ACTI,ALCH,AMMO,ARMO,AVIF,BOOK,CAMS,CELL,CMPO,COBJ,CONT,CSTY,DIAL,DOOR,ECZN,EFSH,EXPL,FACT,FLST,FURN,GLOB,HAZD,IDLE,IDLM,IMAD,INNR,IPDS,KEYM,KYWD,LCRT,LCTN,LIGH,LVLI,LVLN,MESG,MGEF,MISC,MSTT,MSWP,MUSC,NOTE,NPC_,OMOD,OTFT,PACK,PERK,PGRE,PHZD,PLYR,PROJ,QUST,RACE,REFR,RFCT,RFGP,SCEN,SCSN,SNCT,SNCT,SNDR,SOPM,SPEL,STAT,TACT,TERM,VTYP,WEAP,WRLD,WTHR,NULL
   ];
 
   wbScriptPropertyObject := wbUnion('Object Union', wbScriptObjFormatDecider, [
@@ -11439,10 +11439,10 @@ begin
         ]))
     ]),
 
-    wbArray(XPOD, 'Portal Data', wbStruct('References', [
-      wbFormIDCk('Origin', [REFR, NULL]),
-      wbFormIDCk('Destination', [REFR, NULL])
-    ])),
+    wbStruct(XPOD, 'Portal Data', [
+      wbFormIDCk('Origin', [REFR]).SetFormIDFilter(wbREFRPortalFilter),
+      wbFormIDCk('Destination', [REFR]).SetFormIDFilter(wbREFRPortalFilter)
+    ]),
 
     // not seen in FO4 vanilla files, but can be added in CK
     wbSizePosRot(XPTL, 'Room Portal'),

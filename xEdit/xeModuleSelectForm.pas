@@ -13,8 +13,6 @@ unit xeModuleSelectForm;
 interface
 
 uses
-  VirtualTrees.BaseTree,
-  VirtualTrees.Types,
   System.Actions,
   System.Classes,
 
@@ -27,6 +25,10 @@ uses
   Vcl.StdCtrls,
 
   VirtualTrees,
+  VirtualTrees.AncestorVCL,
+  VirtualTrees.BaseAncestorVCL,
+  VirtualTrees.BaseTree,
+  VirtualTrees.Types,
 
   wbInterface,
   wbLoadOrder;
@@ -679,9 +681,22 @@ end;
 
 procedure TfrmModuleSelect.btnOKClick(Sender: TObject);
 begin
-  if Length(SelectedModules)=0 then
-    DoSingleModuleLoad;
-  if not btnOK.Enabled then
+  if (Length(SelectedModules) = 0) and
+     (SelectFlag = mfActive) and
+     xeContext.Settings.AlwaysLoadGameMaster
+  then
+  begin
+    for var lModuleIdx := Low(AllModules) to High(AllModules) do
+    begin
+      var lModule := AllModules[lModuleIdx];
+      if mfIsGameMaster in lModule.miFlags then
+        Include(lModule.miFlags, SelectFlag);
+    end;
+
+    SimulateLoad;
+  end;
+
+  if (Length(SelectedModules) = 0) or not btnOK.Enabled then
     ModalResult := mrNone;
 end;
 

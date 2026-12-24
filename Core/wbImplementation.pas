@@ -2163,6 +2163,9 @@ type
 
   TwbRecordHeaderStruct = class(TwbStruct, IwbRecordHeaderStruct)
   protected
+    {---IwbElement---}
+    procedure MarkModifiedRecursive(const aElementTypes: TwbElementTypes); override; final;
+
     function CanContainFormIDs: Boolean; override; final;
     procedure BuildRef; override; final;
     function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
@@ -22602,13 +22605,15 @@ begin
     if DataRec.ElementCount <> 2 then
       Exit;
 
-    with aPosition, (DataRec.Elements[0] as IwbContainerElementRef) do begin
-      if ElementCount <> 3 then
-        Exit;
+    var lVector: IwbContainerElementRef;
+    if not Supports(DataRec.Elements[0], IwbContainerElementRef, lVector) or (lVector.ElementCount <> 3) then
+      Exit;
 
-      X := Elements[0].NativeValue;
-      Y := Elements[1].NativeValue;
-      Z := Elements[2].NativeValue;
+    for var i := 0 to 2 do begin
+      var lCoord: IwbDataContainer;
+      if not Supports(lVector.Elements[i], IwbDataContainer, lCoord) or (lCoord.DataSize < SizeOf(Single)) then
+        Exit;
+      Move(lCoord.DataBasePtr^, (PByte(@aPosition) + i * SizeOf(Single))^, SizeOf(Single));
     end;
   except
     on E: Exception do begin
@@ -27035,7 +27040,7 @@ begin
             RefuseEntryAtMaxCount;
             ValueDef := ArrayDef.Element;
             if ValueDef.DefType = dtResolvable then
-              ValueDef := Resolve(ValueDef, nil, nil, aElement);
+              ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
             if dfUnionStaticResolve in ValueDef.DefFlags then
               ValueDef := Resolve(ValueDef, nil, nil, aElement);
             case ValueDef.DefType of
@@ -27295,7 +27300,7 @@ begin
                 if not Supports(aElement, IwbStringListTerminator) then begin
                   ValueDef := ArrayDef.Element;
                   if ValueDef.DefType = dtResolvable then
-                    ValueDef := Resolve(ValueDef, nil, nil, aElement);
+                    ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
                   if dfUnionStaticResolve in ValueDef.DefFlags then
                     ValueDef := Resolve(ValueDef, nil, nil, aElement);
                   case ValueDef.DefType of
@@ -34900,7 +34905,7 @@ begin
 
   ValueDef := ArrayDef.Element;
   if ValueDef.DefType = dtResolvable then
-    ValueDef := Resolve(ValueDef, nil, nil, aContainer);
+    ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aContainer);
   if dfUnionStaticResolve in ValueDef.DefFlags then
     ValueDef := Resolve(ValueDef, nil, nil, aContainer);
 
@@ -35077,7 +35082,7 @@ begin
   if not Supports(aElement, IwbStringListTerminator) then
     ValueDef := ArrayDef.Element;
     if ValueDef.DefType = dtResolvable then
-      ValueDef := Resolve(ValueDef, nil, nil, aElement);
+      ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
     if dfUnionStaticResolve in ValueDef.DefFlags then
       ValueDef := Resolve(ValueDef, nil, nil, aElement);
     case ValueDef.DefType of
@@ -35174,7 +35179,7 @@ begin
       if not Supports(aElement, IwbStringListTerminator) then
         ValueDef := ArrayDef.Element;
         if ValueDef.DefType = dtResolvable then
-          ValueDef := Resolve(ValueDef, nil, nil, aElement);
+          ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
         if dfUnionStaticResolve in ValueDef.DefFlags then
           ValueDef := Resolve(ValueDef, nil, nil, aElement);
         case ValueDef.DefType of
@@ -35583,7 +35588,7 @@ begin
   for i := 0 to Pred(StructDef.MemberCount) do begin
     ValueDef := StructDef.Members[i];
     if ValueDef.DefType = dtResolvable then
-      ValueDef := Resolve(ValueDef, nil, nil, aContainer);
+      ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aContainer);
     if dfUnionStaticResolve in ValueDef.DefFlags then
       ValueDef := Resolve(ValueDef, nil, nil, aContainer);
 
@@ -39187,6 +39192,12 @@ begin
     SameText(aElement.ValueDef.Name, 'Record Flags');
   if Result and Assigned(eContainer) then
     Result := IwbContainer(eContainer).IsElementEditable(Self);
+end;
+
+procedure TwbRecordHeaderStruct.MarkModifiedRecursive(
+  const aElementTypes: TwbElementTypes);
+begin
+  // Intentionally empty override
 end;
 
 { TwbStringListTerminator }

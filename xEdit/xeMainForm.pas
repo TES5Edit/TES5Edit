@@ -21382,17 +21382,28 @@ begin
 end;
 
 procedure TCompareRecordsHistoryEntry.Show;
-var
-  i                           : Integer;
 begin
   with frmMain do begin
     LockOutPinned;
     try
       vstNav.ClearSelection;
-      for i := Low(crRecords) to High(crRecords) do begin
-        vstNav.FocusedNode := FindNodeForElement(crRecords[i]);
-        vstNav.Selected[vstNav.FocusedNode] := True;
+      var lLastNode: PVirtualNode := nil;
+
+      for var lIndex := Low(crRecords) to High(crRecords) do begin
+        var lNode := FindNodeForElement(crRecords[lIndex]);
+        if not Assigned(lNode) then
+          Continue;
+
+        vstNav.FullyVisible[lNode] := True;
+        vstNav.FocusedNode := lNode;
+        vstNav.Selected[lNode] := True;
+
+        lLastNode := lNode;
       end;
+
+      if Assigned(lLastNode) then
+        vstNav.ScrollIntoView(lLastNode, True);
+
       DoSetActiveRecord(crRecords);
       pgMain.ActivePage := tbsView;
       pgMainChange(pgMain);
@@ -21542,8 +21553,17 @@ begin
     LockOutPinned;
     try
       vstNav.ClearSelection;
-      vstNav.FocusedNode := FindNodeForElement(mrRecord);
-      vstNav.Selected[vstNav.FocusedNode] := True;
+
+      var lNode := FindNodeForElement(mrRecord);
+      vstNav.FocusedNode := lNode;
+
+      if Assigned(lNode) then
+      begin
+        vstNav.Selected[lNode] := True;
+        vstNav.FullyVisible[lNode] := True;
+        vstNav.ScrollIntoView(lNode, True);
+      end;
+
       DoSetActiveRecord(mrRecord);
       pgMain.ActivePage := GetTabSheet;
       pgMainChange(pgMain);

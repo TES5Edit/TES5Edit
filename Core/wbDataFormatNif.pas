@@ -2738,6 +2738,7 @@ begin
     if b.IsNiObject('bhkConstraint') then Inc(constraints) else
     if b.IsNiObject('bhkBallSocketConstraintChain') then Inc(constraints) else
     if b.IsNiObject('NiTimeController') then Inc(controllers) else
+    if b.IsNiObject('BSBehaviorGraphExtraData') then Inc(controllers) else
     if b.IsNiObject('BSBound') then Inc(bounds) else
     if b.IsNiObject('BSValueNode') then Inc(addons) else
     if b.IsNiObject('BSShaderProperty') and b.NativeValues['Shader Flags 1\External_Emittance'] then Inc(emitters) else
