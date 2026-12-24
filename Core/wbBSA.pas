@@ -25,6 +25,7 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.IOUtils,
+  System.SyncObjs,
   System.SysUtils,
 
   wbBSArchive,
@@ -64,6 +65,7 @@ type
   TwbContainerHandler = class(TInterfacedObject, IwbContainerHandler)
   private
     chContainers   : TArray<IwbResourceContainer>;
+    chLock         : TLightweightMREW;
     chCache        : TwbContainerCache;
     chCacheBuilder : TwbContainerCacheBuilder;
     chGameDef      : TwbGameDef;
@@ -72,6 +74,7 @@ type
     destructor Destroy; override;
   protected
     function AddContainer(aContainer: IwbResourceContainer): IwbResourceContainer;
+    function Containers: TArray<IwbResourceContainer>;
 
     procedure InvalidateCache;
 
@@ -206,12 +209,22 @@ end;
 function TwbContainerHandler.AddContainer(aContainer: IwbResourceContainer): IwbResourceContainer;
 begin
   Result := aContainer;
-  TMonitor.Enter(Self);
+  chLock.BeginWrite;
   try
     SetLength(chContainers, Succ(Length(chContainers)));
     chContainers[High(chContainers)] := aContainer;
   finally
-    TMonitor.Exit(Self);
+    chLock.EndWrite;
+  end;
+end;
+
+function TwbContainerHandler.Containers: TArray<IwbResourceContainer>;
+begin
+  chLock.BeginRead;
+  try
+    Result := chContainers;
+  finally
+    chLock.EndRead;
   end;
 end;
 
@@ -219,9 +232,10 @@ function TwbContainerHandler.ContainerExists(const aContainerName: string): Bool
 var
   i: Integer;
 begin
+  var lContainers := Containers;
   Result := True;
-  for i := Low(chContainers) to High(chContainers) do
-    if SameText(chContainers[i].Name, aContainerName) then
+  for i := Low(lContainers) to High(lContainers) do
+    if SameText(lContainers[i].Name, aContainerName) then
       Exit;
   Result := False;
 end;
@@ -230,10 +244,11 @@ function TwbContainerHandler.ContainerExists(const aContainerName: string; out a
 var
   i: Integer;
 begin
+  var lContainers := Containers;
   aContainer := nil;
-  for i := Low(chContainers) to High(chContainers) do
-    if SameText(chContainers[i].Name, aContainerName) then begin
-      aContainer := chContainers[i];
+  for i := Low(lContainers) to High(lContainers) do
+    if SameText(lContainers[i].Name, aContainerName) then begin
+      aContainer := lContainers[i];
       Exit(True);
     end;
   Result := False;
@@ -266,7 +281,7 @@ begin
   TMonitor.Enter(Self);
   try
     if not Assigned(chCache) and not Assigned(chCacheBuilder) then
-      chCacheBuilder := TwbContainerCacheBuilder.Create(Copy(chContainers), chGameDef.Capabilities, chGameDef.GameName);
+      chCacheBuilder := TwbContainerCacheBuilder.Create(Containers, chGameDef.Capabilities, chGameDef.GameName);
   finally
     TMonitor.Exit(Self);
   end;
@@ -276,10 +291,11 @@ function TwbContainerHandler.OpenResource(const aFileName: string): TDynResource
 var
   i, j: Integer;
 begin
-  SetLength(Result, Length(chContainers));
+  var lContainers := Containers;
+  SetLength(Result, Length(lContainers));
   j := 0;
-  for i := Low(chContainers) to High(chContainers) do begin
-    Result[j] := chContainers[i].OpenResource(aFileName);
+  for i := Low(lContainers) to High(lContainers) do begin
+    Result[j] := lContainers[i].OpenResource(aFileName);
     if Assigned(Result[j]) then
       Inc(j);
   end;
@@ -308,18 +324,20 @@ procedure TwbContainerHandler.ContainerList(const aList: TStrings);
 var
   i: Integer;
 begin
+  var lContainers := Containers;
   if not Assigned(aList) then
     Exit;
 
-  for i := Low(chContainers) to High(chContainers) do
-    aList.Add(chContainers[i].Name);
+  for i := Low(lContainers) to High(lContainers) do
+    aList.Add(lContainers[i].Name);
 end;
 
 procedure TwbContainerHandler.ContainerResourceDict(const aContainerName: string; const aDict: TwbResourceDict; const aFolder: string);
 begin
-  for var i := Low(chContainers) to High(chContainers) do
-    if (aContainerName = '') or SameText(chContainers[i].Name, aContainerName) then begin
-      chContainers[i].ResourceDict(aDict, aFolder);
+  var lContainers := Containers;
+  for var i := Low(lContainers) to High(lContainers) do
+    if (aContainerName = '') or SameText(lContainers[i].Name, aContainerName) then begin
+      lContainers[i].ResourceDict(aDict, aFolder);
       if aContainerName <> '' then
         Break;
     end;
@@ -327,9 +345,10 @@ end;
 
 procedure TwbContainerHandler.ContainerResourceList(const aContainerName: string; const aList: TStrings; const aFolder: string = '');
 begin
-  for var i := Low(chContainers) to High(chContainers) do
-    if (aContainerName = '') or SameText(chContainers[i].Name, aContainerName) then begin
-      chContainers[i].ResourceList(aList, aFolder);
+  var lContainers := Containers;
+  for var i := Low(lContainers) to High(lContainers) do
+    if (aContainerName = '') or SameText(lContainers[i].Name, aContainerName) then begin
+      lContainers[i].ResourceList(aList, aFolder);
       if aContainerName <> '' then
         Break;
     end;
@@ -357,7 +376,7 @@ begin
     end else begin
       var lCache := TwbContainerCache.Create;
       try
-        lCache.Build(chContainers, chGameDef.Capabilities, chGameDef.GameName);
+        lCache.Build(Containers, chGameDef.Capabilities, chGameDef.GameName);
       finally
         chCache := lCache;
       end;
@@ -385,9 +404,10 @@ function TwbContainerHandler.ResourceExists(const aFileName: string): Boolean;
 var
   i: Integer;
 begin
+  var lContainers := Containers;
   Result := False;
-  for i := Low(chContainers) to High(chContainers) do
-    if chContainers[i].ResourceExists(aFileName) then begin
+  for i := Low(lContainers) to High(lContainers) do
+    if lContainers[i].ResourceExists(aFileName) then begin
       Result := True;
       Exit;
     end;
@@ -397,12 +417,13 @@ function TwbContainerHandler.ResourceCount(const aFileName: string; aContainers:
 var
   i: Integer;
 begin
+  var lContainers := Containers;
   Result := 0;
-  for i := Low(chContainers) to High(chContainers) do
-    if chContainers[i].ResourceExists(aFileName) then begin
+  for i := Low(lContainers) to High(lContainers) do
+    if lContainers[i].ResourceExists(aFileName) then begin
       Inc(Result);
       if Assigned(aContainers) then
-        aContainers.Add(chContainers[i].Name);
+        aContainers.Add(lContainers[i].Name);
     end;
 end;
 
@@ -491,8 +512,14 @@ end;
 function TwbBSAFile.GetData(aFileEntry: TwbBSFileEntry): TBytes;
 begin
   Result := nil;
-  if Assigned(aFileEntry) then
-    Result := bfArchive.Unpack(aFileEntry);
+  if Assigned(aFileEntry) then begin
+    TMonitor.Enter(bfArchive);
+    try
+      Result := bfArchive.Unpack(aFileEntry);
+    finally
+      TMonitor.Exit(bfArchive);
+    end;
+  end;
 end;
 
 function TwbBSAFile.GetFileName: string;
