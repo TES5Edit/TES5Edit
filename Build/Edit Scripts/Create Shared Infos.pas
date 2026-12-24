@@ -2,7 +2,7 @@
   Find duplicate dialogue responses and create shared INFOs for them.
   Quest and Topic to collect created shared INFOs can be selected from existing shared Topics, or a new Topic can be created.
   
-  Apply to a whole plugin or selected topics.
+  Apply to a whole plugin or selected topics, one plugin at a time.
   Use Del key to remove lines you don't want to be shared in the list.
   
   Supported games: Skyrim
@@ -111,11 +111,44 @@ begin
 end;
 
 //===========================================================================
-procedure CreateSharedForm;
+procedure AddQuest(quest: IInterface; sl, known: TStringList);
+begin
+  if known.IndexOf(IntToStr(GetLoadOrderFormID(quest))) < 0 then begin
+    known.Add(IntToStr(GetLoadOrderFormID(quest)));
+    sl.AddObject(ShortName(quest), quest);
+  end;
+end;
+
+//===========================================================================
+procedure CollectQuests(sl: TStringList);
 var
   quests, quest: IInterface;
-  i: integer;
-  sl: TStringList;
+  i, j: integer;
+  list: TList;
+  known: TStringList;
+begin
+  known := TStringList.Create;
+  try
+    quests := GroupBySignature(Plugin, 'QUST');
+    for i := 0 to Pred(ElementCount(quests)) do
+      AddQuest(ElementByIndex(quests, i), sl, known);
+    // the quests of the found responses, which can be a master's
+    for i := 0 to Pred(slINFOs.Count) do begin
+      list := TList(slINFOs.Objects[i]);
+      for j := 0 to Pred(list.Count) do begin
+        quest := LinksTo(ElementBySignature(LinksTo(ElementByName(ObjectToElement(list[j]), 'Topic')), 'QNAM'));
+        if Assigned(quest) then
+          AddQuest(quest, sl, known);
+      end;
+    end;
+  finally
+    known.Free;
+  end;
+  sl.Sort;
+end;
+
+//===========================================================================
+procedure CreateSharedForm(sl: TStringList);
 begin
   frm := TForm.Create(nil);
   try
@@ -137,15 +170,7 @@ begin
     cmbQuest.Style := csDropDownList;
     cmbQuest.DropDownCount := 20;
     cmbQuest.OnChange := cmbQuestOnChange;
-    quests := GroupBySignature(Plugin, 'QUST');
-    sl := TStringList.Create;
-    for i := 0 to Pred(ElementCount(quests)) do begin
-      quest := ElementByIndex(quests, i);
-      sl.AddObject(EditorID(quest), quest);
-    end;
-    sl.Sort;
     cmbQuest.Items.Assign(sl);
-    sl.Free;
     cmbQuest.ItemIndex := 0;
 
     lbl := TLabel.Create(frm); lbl.Parent := frm;
@@ -252,7 +277,7 @@ begin
     
   // iterate over responses
   line := '';
-  key := '';
+  key := GetFileName(GetFile(e));
   for i := 0 to Pred(ElementCount(responses)) do begin
     response := ElementByIndex(responses, i);
     // create a line with emotion value and response text
@@ -276,16 +301,16 @@ begin
     list.Add(e);
     slINFOs.AddObject(line, list);
   end;
-
-  Plugin := GetFile(e);
 end;
 
 //===========================================================================
 function Finalize: Integer;
 var
-  i: integer;
+  i, others: integer;
   list: TList;
+  sl: TStringList;
 begin
+  others := 0;
   // remove single responses
   for i := Pred(slINFOs.Count) downto 0 do begin
     list := TList(slINFOs.Objects[i]);
@@ -294,10 +319,35 @@ begin
       slINFOs.Delete(i);
     end;
   end;
+
+  // one plugin at a time: the first that has duplicate responses
+  if slINFOs.Count > 0 then begin
+    list := TList(slINFOs.Objects[0]);
+    Plugin := GetFile(ObjectToElement(list[0]));
+  end;
+  for i := Pred(slINFOs.Count) downto 1 do begin
+    list := TList(slINFOs.Objects[i]);
+    if GetFileName(GetFile(ObjectToElement(list[0]))) <> GetFileName(Plugin) then begin
+      others := others + 1;
+      list.Free;
+      slINFOs.Delete(i);
+    end;
+  end;
+  if others > 0 then
+    AddMessage('Duplicate responses of other plugins are left alone, only those of ' + GetFileName(Plugin) + ' are used. Apply the script to each plugin on its own.');
   
-  if slINFOs.Count > 0 then
-    CreateSharedForm
-  else
+  if slINFOs.Count > 0 then begin
+    sl := TStringList.Create;
+    try
+      CollectQuests(sl);
+      if sl.Count > 0 then
+        CreateSharedForm(sl)
+      else
+        MessageDlg('The duplicate responses belong to no quest.', mtInformation, [mbOk], 0);
+    finally
+      sl.Free;
+    end;
+  end else
     MessageDlg('No duplicate responses found.', mtInformation, [mbOk], 0);
   
   for i := 0 to Pred(slINFOs.Count) do
