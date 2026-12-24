@@ -333,15 +333,15 @@ begin
   aSettings.ModGroupFileName := wbProgramPath + lIdentity.AppName + xeToolName + '.modgroups';
   isEpicNV := false;
 
-  if not wbFindCmdLineParam('S', s) then
+  if not wbFindCmdLineParam('S', s) or (s = '') then
     s := wbProgramPath + 'Edit Scripts\';
-  aSettings.ScriptsPath := s;
+  aSettings.ScriptsPath := IncludeTrailingPathDelimiter(s);
 
-  if not wbFindCmdLineParam('T', s) then
-    s := IncludeTrailingPathDelimiter(TPath.GetTempPath + lIdentity.AppName + 'Edit')
+  if not wbFindCmdLineParam('T', s) or (s = '') then
+    s := TPath.GetTempPath + lIdentity.AppName + 'Edit'
   else
     xeRemoveTempPath := not DirectoryExists(s);
-  aSettings.TempPath := s;
+  aSettings.TempPath := IncludeTrailingPathDelimiter(s);
 
   if not wbFindCmdLineParam('D', lDataPath) then begin
     case aSettings.FindDataPath(xeGameMode, lRegistryName) of

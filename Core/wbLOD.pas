@@ -448,27 +448,30 @@ begin
   if not ForceDirectories(aContext.Settings.TempPath) then
     Exit;
 
-  // write image to temp file
-  with TFileStream.Create(s, fmCreate) do try
-    WriteBuffer(Data^, aSize);
+  try
+    // write image to temp file
+    with TFileStream.Create(s, fmCreate) do try
+      WriteBuffer(Data^, aSize);
+    finally
+      Free;
+    end;
+
+    // command line
+    c := '"' + aContext.Settings.ScriptsPath + sTexconv + '" -nologo -y -f R32G32B32A32_FLOAT -o "' + aContext.Settings.TempPath + '." "' + s + '"';
+    // execute command
+    ErrCode := ExecuteCaptureConsoleOutput(c);
+
+    // load the converted image from temp file if no error reported
+    if (ErrCode = 0) and FileExists(s) then begin
+      b := TFile.ReadAllBytes(s);
+      Result := LoadImageFromMemory(Pointer(b), Length(b), Image);
+    end;
+
   finally
-    Free;
+    // remove temp file
+    if FileExists(s) then
+      System.SysUtils.DeleteFile(s);
   end;
-
-  // command line
-  c := '"' + aContext.Settings.ScriptsPath + sTexconv + '" -nologo -y -f R32G32B32A32_FLOAT -o "' + ExcludeTrailingPathDelimiter(aContext.Settings.TempPath) + '" "' + s + '"';
-  // execute command
-  ErrCode := ExecuteCaptureConsoleOutput(c);
-
-  // load the converted image from temp file if no error reported
-  if (ErrCode = 0) and FileExists(s) then begin
-    b := TFile.ReadAllBytes(s);
-    Result := wbLoadImageFromMemory(aContext, @b[0], Length(b), Image);
-  end;
-
-  // remove temp file
-  if FileExists(s) then
-    System.SysUtils.DeleteFile(s);
 end;
 
 { TwbLodSettings }
