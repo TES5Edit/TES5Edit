@@ -2746,6 +2746,10 @@ begin
   if not (Assigned(aElement) and Assigned(aMainRecord)) then
     Exit;
 
+  var lBaseRecord := aMainRecord.BaseRecord;
+  if not Assigned(lBaseRecord) or (lBaseRecord.EditorID <> 'RoomMarker') then
+    Exit;
+
   var lElementRec := aElement.ContainingMainRecord;
   if not Assigned(lElementRec) then
     Exit;
@@ -2758,11 +2762,7 @@ begin
   if not Assigned(lMainRecCell) then
     Exit;
 
-  if lElementCell.MasterOrSelf <> lMainRecCell.MasterOrSelf then
-    Exit;
-
-  if aMainRecord.BaseRecord.EditorID = 'RoomMarker' then
-    Result := True;
+  Result := lElementCell.MasterOrSelf.Equals(lMainRecCell.MasterOrSelf);
 end;
 
 function wbREFRTeleportFilter(const aElement: IwbElement; const aMainRecord: IwbMainRecord): Boolean;
