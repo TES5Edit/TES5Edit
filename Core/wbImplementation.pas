@@ -19077,11 +19077,13 @@ begin
   if not GetIsEditable then
     Exit(False);
 
-  mrBaseRecordID := TwbFormID.Null;
-  Exclude(mrStates, mrsBaseRecordChecked);
-
   try
-    Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+    try
+      Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+    finally
+      mrBaseRecordID := TwbFormID.Null;
+      Exclude(mrStates, mrsBaseRecordChecked);
+    end;
     if Result then
       ResetConflict;
     if {Result and} (csRefsBuild in cntStates) then // if you changed to an already existing FormID
