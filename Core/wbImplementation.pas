@@ -17194,12 +17194,9 @@ begin
     if lNextName = '' then
       Exit(Self);
 
-    var lSigPtr    : PwbSignature := nil;
-    var lSignature : TwbSignature := #0#0#0#0;
-    if (Length(aName) = 4) then begin
-      lSignature := StrToSignature(aName);
-      lSigPtr := @lSigPtr;
-    end;
+    var lSignature: TwbSignature := #0#0#0#0;
+    if Length(lNextName) = 4 then
+      lSignature := StrToSignature(lNextName);
 
     var lContainer: IwbContainerInternal := Self;
     while Assigned(lContainer) do begin
@@ -17215,9 +17212,9 @@ begin
       if SameText(lContainer.Name, lNextName) or
          SameText(lContainer.DisplayName[True], lNextName) or
          (
-           Assigned(lSigPtr) and
+           (Length(lNextName) = 4) and
            Supports(lContainer, IwbHasSignature, lHasSignature) and
-           (lHasSignature.Signature = lSigPtr^)
+           (lHasSignature.Signature = lSignature)
          )
       then begin
         aRemainingName := lNextRemainingName;
