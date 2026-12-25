@@ -49,7 +49,7 @@ var
   dfBGSM: TdfStructDef;
   dfBGEM: TdfStructDef;
 
-  jsBaseMap: array [1..44] of string = (
+  jsBaseMap: array [1..46] of string = (
     'fUOffset', 'UOffset',
     'fVOffset', 'VOffset',
     'fUScale', 'UScale',
@@ -68,6 +68,7 @@ var
     'bNonOccluder', 'NonOccluder',
     'bRefraction', 'Refraction',
     'bRefractionFalloff', 'RefractionFalloff',
+    'fRefractionFalloff', 'RefractionFalloff', // the Material Editor's name for it
     'fRefractionPower', 'RefractionPower',
     'bEnvironmentMapping', 'EnvironmentMapping',
     'fEnvironmentMappingMaskScale', 'EnvironmentMappingMaskScale',
@@ -80,14 +81,14 @@ var
     'sGreyscaleTexture', 'Textures\Grayscale', // yes, "grEyscale" for some reason
     'sEnvmapTexture', 'Textures\Envmap',
     'sGlowTexture', 'Textures\Glow',
-    'sInnerLayerTexture', 'Textures\InnerLayer',
-    'sWrinklesTexture', 'Textures\Wrinkles',
+    'sInnerLayerTexture', 'Textures\Inner Layer',
+    'sWrinklesTexture', 'Textures\Wrinkes',
     'sDisplacementTexture', 'Textures\Displacement',
     'bEnableEditorAlphaRef', 'EnableEditorAlphaRef',
     'bRimLighting', 'RimLighting',
     'fRimPower', 'RimPower',
     'fBackLightPower', 'BackLightPower',
-    'bSubsurfaceLighting', 'SubsurfaceLighting',
+    'bSubsurfaceLighting', 'SurfaceLighting',
     'fSubsurfaceLightingRolloff', 'SubsurfaceLightingRolloff',
     'bSpecularEnabled', 'SpecularEnabled',
     'cSpecularColor', 'SpecularColor',
@@ -130,9 +131,10 @@ var
     'fGrayscaleToPaletteScale', 'GrayscaleToPaletteScale',
     'bSkewSpecularAlpha', 'SkewSpecularAlpha'
   );
-  jsEffectMap: array [1..40] of string = (
+  jsEffectMap: array [1..42] of string = (
     'sBaseTexture', 'Textures\Base',
-    'sGrayscaleTexture', 'Textures\Grayscale',
+    'sGreyscaleTexture', 'Textures\Grayscale',
+    'sGrayscaleTexture', 'Textures\Grayscale', // the Material Editor's name for it
     'sEnvmapTexture', 'Textures\Envmap',
     'sNormalTexture', 'Textures\Normal',
     'sEnvmapMaskTexture', 'Textures\EnvmapMask',
