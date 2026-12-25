@@ -14597,7 +14597,7 @@ begin
   if Result.EndsWith('ies') then begin
     SetLength(Result, Length(Result) - 3);
     Result := Result + 'y';
-  end else if Result.EndsWith('s') then
+  end else if Result.EndsWith('s') and not Result.EndsWith('us') and not Result.EndsWith('ss') then
     SetLength(Result, Length(Result) - 1);
 end;
 
@@ -19129,6 +19129,7 @@ begin
       if lElementCount > 0 then begin
         if Supports(CER.Elements[Pred(lElementCount)], IwbStringListTerminator) then
           Dec(lElementCount);
+        var lTotalCount := lElementCount;
 
         var MaxCount := arSummaryPassthroughMaxCount;
         var MaxLength := arSummaryPassthroughMaxLength;
@@ -19154,7 +19155,8 @@ begin
           var DC: IwbDataContainer;
           var MemberCER: IwbContainerElementRef;
           if Supports(Element, IwbContainerElementRef, MemberCER) and Supports(Element, IwbDataContainer, DC) and (Element.ConflictPriority > cpIgnore) then begin
-            var s := DC.ValueDef.ToSummary(Succ(aDepth), DC.DataBasePtr, DC.DataEndPtr, DC, aLinksTo).Trim;
+            var lLinksTo := aLinksTo;
+            var s := DC.ValueDef.ToSummary(Succ(aDepth), DC.DataBasePtr, DC.DataEndPtr, DC, lLinksTo).Trim;
             if s <> '' then begin
 
               var NeedDelimiter := Length(Result) > 0;
@@ -19164,6 +19166,7 @@ begin
 
               if (MaxLength > 0) and (Len > MaxLength) then
                 Break;
+              aLinksTo := lLinksTo;
 
               if NeedDelimiter then
                 Result := Result + arSummaryDelimiter;
@@ -19174,6 +19177,8 @@ begin
           Inc(CurrentCount);
           Dec(lElementCount);
         end;
+        if Result = '' then
+          lElementCount := lTotalCount;
 
         if lElementCount > 0 then begin
           var Glue := ' more ';
@@ -25089,12 +25094,19 @@ end;
 
 function TwbSubRecordStructSKDef.ToSummaryInternal(aDepth: Integer; const aElement: IwbElement; var aLinksTo: IwbElement): string;
 begin
+  if dfSummaryNoSortKey in defFlags then
+    Exit(inherited ToSummaryInternal(aDepth, aElement, aLinksTo));
+
   Result := '';
-  if not (dfSummaryNoSortKey in defFlags) then begin
-    StructKeysToSummary(aDepth, Result, aElement, srsMembers, srsSortKey, srsSummaryPrefix, srsSummarySuffix, srsSummaryMaxDepth, srsSummaryDelimiter, aLinksTo);
-    StructKeysToSummary(aDepth, Result, aElement, srsMembers, srsExSortKey, srsSummaryPrefix, srsSummarySuffix, srsSummaryMaxDepth, srsSummaryDelimiter, aLinksTo);
-  end;
-  var s := inherited ToSummaryInternal(aDepth, aElement, aLinksTo);
+  StructKeysToSummary(aDepth, Result, aElement, srsMembers, srsSortKey, srsSummaryPrefix, srsSummarySuffix, srsSummaryMaxDepth, srsSummaryDelimiter, aLinksTo);
+  StructKeysToSummary(aDepth, Result, aElement, srsMembers, srsExSortKey, srsSummaryPrefix, srsSummarySuffix, srsSummaryMaxDepth, srsSummaryDelimiter, aLinksTo);
+
+  var lKeys: TArray<Integer> := nil;
+  for var lKey in srsSummaryKey do
+    if not (TArray.Contains<Integer>(srsSortKey, lKey) or TArray.Contains<Integer>(srsExSortKey, lKey)) then
+      lKeys := lKeys + [lKey];
+  var s := '';
+  StructKeysToSummary(aDepth, s, aElement, srsMembers, lKeys, srsSummaryPrefix, srsSummarySuffix, srsSummaryMaxDepth, srsSummaryDelimiter, aLinksTo);
   if s <> '' then begin
     if Result <> '' then
       Result := Result + ' ';

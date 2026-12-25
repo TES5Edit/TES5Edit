@@ -149,6 +149,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Building Starfield's reference information takes about a quarter less time still in the 64-bit version: memory for large blocks, such as the data of a large compressed record, no longer goes through one lock that all threads waited for.
 * Starfield: the FormIDs inside Reflection data (layered material swaps, effect sequences, weather settings, the references of navmesh splines and more) are known to xEdit. They follow when masters are added, sorted or cleaned and when a FormID is changed, a master only they need stays, they are listed under Referenced By, and Check for Errors looks at them. Before, a plugin made in the Creation Kit could come out of these operations with such FormIDs naming the wrong record.
 * With "Backup plugins" switched off, a save that can not take the plugin's place (for example because another program holds the new file open) no longer leaves the Data folder without the plugin. The old file is moved aside first, put back if the save fails, and deleted once the new one is in place.
+* The View tab: a closed row no longer says one of its members twice, such as the model of a destruction stage. A closed list whose only entry has no text gives the number of its entries, where it said nothing. Ctrl+click on a closed list no longer leads to the record of an entry whose text was too long to show. One of a name like Blur Radius is no longer called a "blur radiu".
 
 # What's New in xEdit 4.1.5t?
 
