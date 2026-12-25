@@ -6855,10 +6855,14 @@ var
   TwoPi : Extended;
 
 function RoundToEx(const AValue: Extended; const ADigit: TRoundToRange): Extended;
+const
+  cDoubleIsWholeFrom = 9007199254740992.0; // 2^53
 var
   LFactor: Extended;
 begin
   LFactor := IntPower(10, ADigit);
+  if Abs(AValue) >= cDoubleIsWholeFrom * LFactor then
+    Exit(AValue);
   Result := Round(AValue / LFactor) * LFactor;
 end;
 
@@ -22264,7 +22268,7 @@ end;
 function TwbFloatDef.ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string;
 begin
   Result := ToStringInternal(aBasePtr, aEndPtr, aElement, False);
-  if Pos('.', Result) > 0 then begin
+  if (Pos('.', Result) > 0) and (Pos('E', Result) < 1) then begin
     var l := Length(Result);
     while l > 1 do
       if AnsiChar(Result[l]) in ['0','.'] then begin
