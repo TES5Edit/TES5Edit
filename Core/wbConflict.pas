@@ -140,6 +140,8 @@ type
       const aOnMessage: TwbConflictMessageProc);
     constructor CreateForElement(aView: TwbConflictView; const aElement: IwbElement;
       const aOnMessage: TwbConflictMessageProc);
+    constructor CreateForVersions(aView: TwbConflictView; const aVersions: TDynElements;
+      const aOnMessage: TwbConflictMessageProc);
     constructor CreateForContainer(aView: TwbConflictView; const aContainer: IwbDataContainer; const aFiles: TwbFiles;
       const aOnMessage: TwbConflictMessageProc);
     destructor Destroy; override; final;
@@ -2553,13 +2555,16 @@ begin
   inherited;
 end;
 
+const
+  cRootCountFromChildren = -1;
+
 function TwbConflictTreeNode.GetChildCount: Integer;
 begin
   if not tnCounted then begin
     var lCount: Cardinal := 0;
-    if not Assigned(tnParent) then
+    if not Assigned(tnParent) and (tnTree.ctRootCount <> cRootCountFromChildren) then
       lCount := tnTree.ctRootCount
-    else if cnsHasChildren in tnStates then begin
+    else if not Assigned(tnParent) or (cnsHasChildren in tnStates) then begin
       if not Assigned(tnTree.ctView) then
         raise Exception.Create('The conflict view of this conflict tree has been freed');
       wbConflictInitChildren(@tnDatas[0], Length(tnDatas), lCount, tnTree.ctView, tnTree.ctOnMessage);
@@ -2711,6 +2716,22 @@ begin
       lCount, aOnMessage);
   end else
     Setup(aView, lDatas, False, False, ContainerRootCount(aElement as IwbContainer), aOnMessage);
+end;
+
+constructor TwbConflictTree.CreateForVersions(aView: TwbConflictView; const aVersions: TDynElements;
+  const aOnMessage: TwbConflictMessageProc);
+var
+  lDatas : TwbDynConflictNodeDatas;
+begin
+  inherited Create;
+  if Length(aVersions) < 1 then
+    raise Exception.Create('A conflict tree needs at least one version');
+  SetLength(lDatas, Length(aVersions));
+  for var i := Low(aVersions) to High(aVersions) do begin
+    lDatas[i].Element := aVersions[i];
+    lDatas[i].Container := aVersions[i] as IwbContainerElementRef;
+  end;
+  Setup(aView, lDatas, False, False, cRootCountFromChildren, aOnMessage);
 end;
 
 constructor TwbConflictTree.CreateForContainer(aView: TwbConflictView; const aContainer: IwbDataContainer; const aFiles: TwbFiles;

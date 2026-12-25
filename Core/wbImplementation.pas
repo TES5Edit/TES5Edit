@@ -114,6 +114,7 @@ function wbEndKeepAlive: Integer;
 
 
 function wbMultipleElements(const aElements: IwbElements): IwbMultipleElements;
+function wbCreateSourcedElement(aContext: TwbGameContext; aSource: TwbElementSource): IwbElement;
 
 var
   wbParallelRefBuilds: Integer;
@@ -40115,6 +40116,132 @@ end;
 function wbMultipleElements(const aElements: IwbElements): IwbMultipleElements;
 begin
   Result := TwbMultipleElements.Create(aElements);
+end;
+
+{ TwbSourcedElement }
+
+type
+  TwbSourcedElement = class(TwbContainer, IwbSortableContainer)
+  protected
+    seSource : TwbElementSource;
+
+    procedure Init; override; final;
+    procedure Reset; override; final;
+
+    function GetName: string; override; final;
+    function GetValue: string; override; final;
+    function GetEditValue: string; override; final;
+    function GetSortKeyInternal(aExtended: Boolean): string; override; final;
+    function GetRawDataAsString: string; override; final;
+    function GetElementType: TwbElementType; override; final;
+    function GetConflictPriority: TwbConflictPriority; override; final;
+    function GetDontShow: Boolean; override; final;
+    function GetIsEditable: Boolean; override; final;
+    function GetIsRemovable: Boolean; override; final;
+
+    {--- IwbSortableContainer ---}
+    function GetSorted: Boolean;
+    function GetAlignable: Boolean;
+  public
+    constructor Create(const aContainer: IwbContainer; aSource: TwbElementSource);
+    destructor Destroy; override; final;
+  end;
+
+function wbCreateSourcedElement(aContext: TwbGameContext; aSource: TwbElementSource): IwbElement;
+begin
+  var lElement := TwbSourcedElement.Create(nil, aSource);
+  lElement.eContextObj := aContext;
+  Result := lElement;
+end;
+
+constructor TwbSourcedElement.Create(const aContainer: IwbContainer; aSource: TwbElementSource);
+begin
+  seSource := aSource;
+  inherited Create(aContainer);
+end;
+
+destructor TwbSourcedElement.Destroy;
+begin
+  inherited;
+  seSource.Free;
+end;
+
+procedure TwbSourcedElement.Init;
+begin
+  inherited;
+  var lSelf := Self as IwbContainer;
+  for var lSource in seSource.Members do
+    TwbSourcedElement.Create(lSelf, lSource);
+end;
+
+procedure TwbSourcedElement.Reset;
+begin
+  ReleaseElements;
+  inherited;
+end;
+
+function TwbSourcedElement.GetName: string;
+begin
+  Result := seSource.Name;
+end;
+
+function TwbSourcedElement.GetValue: string;
+begin
+  Result := seSource.Value;
+end;
+
+function TwbSourcedElement.GetEditValue: string;
+begin
+  Result := seSource.Value;
+end;
+
+function TwbSourcedElement.GetSortKeyInternal(aExtended: Boolean): string;
+begin
+  Result := seSource.SortKey(aExtended);
+  if Result = '' then
+    Result := #1 + IntToHex64(Int64(TwbHash.LookupHash(inherited GetSortKeyInternal(aExtended))), 16);
+end;
+
+function TwbSourcedElement.GetRawDataAsString: string;
+begin
+  Result := seSource.RawData;
+  if Result = '' then
+    Result := GetSortKey(True);
+end;
+
+function TwbSourcedElement.GetElementType: TwbElementType;
+begin
+  Result := seSource.ElementType;
+end;
+
+function TwbSourcedElement.GetConflictPriority: TwbConflictPriority;
+begin
+  Result := cpNormal;
+end;
+
+function TwbSourcedElement.GetDontShow: Boolean;
+begin
+  Result := not seSource.IsShown;
+end;
+
+function TwbSourcedElement.GetIsEditable: Boolean;
+begin
+  Result := False;
+end;
+
+function TwbSourcedElement.GetIsRemovable: Boolean;
+begin
+  Result := False;
+end;
+
+function TwbSourcedElement.GetSorted: Boolean;
+begin
+  Result := False;
+end;
+
+function TwbSourcedElement.GetAlignable: Boolean;
+begin
+  Result := seSource.IsAlignable;
 end;
 
 initialization

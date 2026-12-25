@@ -3894,6 +3894,19 @@ type
 
   TwbResourceDict = TDictionary<string, TwbNothing>;
 
+  { what an element that is no part of a plugin says of itself; Members makes new sources, each owned by the element made for it }
+  TwbElementSource = class abstract
+  public
+    function Name: string; virtual; abstract;
+    function Value: string; virtual;
+    function SortKey(aExtended: Boolean): string; virtual;
+    function RawData: string; virtual;
+    function ElementType: TwbElementType; virtual; abstract;
+    function IsAlignable: Boolean; virtual;
+    function IsShown: Boolean; virtual;
+    function Members: TArray<TwbElementSource>; virtual;
+  end;
+
   TwbResourceFolder = record
     Folders : TArray<string>;
     Files   : TArray<string>;
@@ -28966,6 +28979,38 @@ end;
 function TwbSlotCounts.Total: SmallInt;
 begin
   Result := Full + Medium + Light;
+end;
+
+{ TwbElementSource }
+
+function TwbElementSource.Value: string;
+begin
+  Result := '';
+end;
+
+function TwbElementSource.SortKey(aExtended: Boolean): string;
+begin
+  Result := '';
+end;
+
+function TwbElementSource.RawData: string;
+begin
+  Result := '';
+end;
+
+function TwbElementSource.IsAlignable: Boolean;
+begin
+  Result := False;
+end;
+
+function TwbElementSource.IsShown: Boolean;
+begin
+  Result := True;
+end;
+
+function TwbElementSource.Members: TArray<TwbElementSource>;
+begin
+  Result := nil;
 end;
 
 { TwbCRC32Helper }
