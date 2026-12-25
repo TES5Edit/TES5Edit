@@ -14868,7 +14868,7 @@ begin
   end;
 
   bnPinned.Enabled := True;
-  if ViewShowsRecords(aMainRecords) then
+  if (ViewShows = vsComparison) and ViewShowsRecords(aMainRecords) then
     Exit;
 
   vstReferencedBy.BeginUpdate;
