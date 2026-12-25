@@ -4796,7 +4796,7 @@ begin
             end;
         end else begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
-          if xeTestSwitches.SaveContexts then
+          if xeTestSwitches.SaveContextsSave <> '' then
             sl.Add(xeTestSwitches.SaveContextsSave)
           else
 {$ENDIF}

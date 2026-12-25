@@ -29,6 +29,7 @@ uses
   Vcl.Controls,
   Vcl.ExtCtrls,
   Vcl.Forms,
+  Vcl.Graphics,
   Vcl.Menus,
 
   VirtualTrees,
@@ -75,6 +76,7 @@ type
     function FlowViewNode(const aPath: string): PVirtualNode;
     function FlowViewPath(aNode: PVirtualNode): string;
     function FlowNavText(aNode: PVirtualNode): string;
+    function FlowNavNode(const aPath: TArray<string>): PVirtualNode;
     function FlowViewColumn(const aText: string): Integer;
     function FlowQuiet: Boolean;
     procedure FlowSelect(const aNodes: TArray<PVirtualNode>);
@@ -83,6 +85,7 @@ type
     procedure FlowStep(aFlow: TxeTestFlow; const aStep: TArray<string>);
     procedure FlowReport(aFlow: TxeTestFlow);
     procedure FlowRows(aFlow: TxeTestFlow);
+    procedure FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
   end;
 
 const
@@ -247,6 +250,19 @@ begin
   end;
 end;
 
+function TxeTestFlowHelper.FlowNavNode(const aPath: TArray<string>): PVirtualNode;
+begin
+  Result := nil;
+  for var lName in aPath do begin
+    var lNode := vstNav.GetFirstChild(Result);
+    while Assigned(lNode) and not FlowNavText(lNode).Contains(lName) do
+      lNode := vstNav.GetNextSibling(lNode);
+    if not Assigned(lNode) then
+      raise Exception.Create('no node ' + lName + ' in the navigation tree');
+    Result := lNode;
+  end;
+end;
+
 function TxeTestFlowHelper.FlowViewColumn(const aText: string): Integer;
 begin
   for var i := 1 to Pred(vstView.Header.Columns.Count) do
@@ -334,7 +350,9 @@ begin
     for var lFile in Files do
       if SameText(lFile.FileName, aStep[1]) then
         FlowSelect([FindNodeForElement(lFile.GroupBySignature[StrToSignature(aStep[2])])]);
-  end else if lVerb = 'jump' then
+  end else if lVerb = 'selectpath' then
+    FlowSelect([FlowNavNode(Copy(aStep, 1))])
+  else if lVerb = 'jump' then
     JumpTo(FlowRecord(aStep[1]), False)
   else if lVerb = 'back' then
     acBack.Execute
@@ -405,6 +423,9 @@ begin
     FlowHot(lNode, StrToInt(aStep[2]), lHot);
     vstView.OnClick(vstView);
     FlowHot(nil, NoColumn, False);
+  end else if lVerb = 'dblclick' then begin
+    FocusCell(aStep[1], StrToInt(aStep[2]));
+    vstViewDblClick(vstView);
   end else if (lVerb = 'collapse') or (lVerb = 'expand') then
     vstView.Expanded[FlowViewNode(aStep[1])] := lVerb = 'expand'
   else if lVerb = 'viewfilter' then
@@ -461,6 +482,19 @@ begin
     SendMessage(lFocus, IfThen(lAlt, IntToStr(WM_SYSKEYDOWN), IntToStr(WM_KEYDOWN)).ToInteger, Byte(lKey), IfThen(lAlt, '536870912', '0').ToInteger);
   end else if lVerb = 'rows' then
     FlowRows(aFlow)
+  else if lVerb = 'navrows' then
+    FlowNavRows(aFlow, nil, 0, StrToInt(aStep[1]))
+  else if lVerb = 'widen' then begin
+    for var i := 0 to Pred(vstView.Header.Columns.Count) do
+      vstView.Header.Columns[i].Width := StrToInt(aStep[1]);
+  end else if lVerb = 'scroll' then
+    vstView.OffsetXY := Point(-StrToInt(aStep[1]), 0)
+  else if lVerb = 'metrics' then
+    aFlow.Add(['metrics', Format('row %d header %d font %s %d %d indent %d margin %d', [vstView.DefaultNodeHeight, vstView.Header.Height, vstView.Font.Name, vstView.Font.Height, vstView.Font.Color, vstView.Indent, vstView.TextMargin]),
+      Format('panel %d pin %d x %d name %d %d %d %d keep %d %d %d legend %d', [pnlViewTop.Height, bnPinned.Width, bnPinned.Height, edViewFilterName.Left, edViewFilterName.Top, edViewFilterName.Width,
+      edViewFilterName.Height, fpnlViewFilterKeep.Left, fpnlViewFilterKeep.Width, fpnlViewFilterKeep.Height, bnLegend.Width]),
+      Format('tree %d %d %d %d client %d %d page %d %d', [vstView.Left, vstView.Top, vstView.Width, vstView.Height, vstView.ClientWidth, vstView.ClientHeight, tbsView.Width, tbsView.Height]),
+      Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(vstView.DoubleBuffered, True), Ord(vstView.HintMode), vstView.Color, vstView.Colors.TreeLineColor, CurrentPPI])])
   else if lVerb <> 'report' then
     raise Exception.Create('unknown verb ' + aStep[0]);
 end;
@@ -472,6 +506,19 @@ begin
     for var i := 0 to Pred(vstView.Header.Columns.Count) do
       lLine := lLine + vstView.Text[lNode, i, False] + ' | ';
     aFlow.Add(['row', lLine]);
+  end;
+end;
+
+procedure TxeTestFlowHelper.FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
+begin
+  var lNode := vstNav.GetFirstChild(aParent);
+  var lCount := 0;
+  while Assigned(lNode) and (lCount < 40) do begin
+    aFlow.Add(['nav', StringOfChar(' ', 2 * aLevel) + FlowNavText(lNode)]);
+    if aLevel + 1 < aLevels then
+      FlowNavRows(aFlow, lNode, aLevel + 1, aLevels);
+    lNode := vstNav.GetNextSibling(lNode);
+    Inc(lCount);
   end;
 end;
 
@@ -521,7 +568,7 @@ begin
   end;
   aFlow.Add(['  cell', FlowViewPath(vstViewFocusedNode), 'column=' + IntToStr(vstView.FocusedColumn), 'top=' + FlowViewPath(vstView.TopNode),
     'editing=' + BoolToStr(vstView.IsEditing, True), 'pin=' + IfThen(bnPinned.Enabled, IfThen(bnPinned.Down, 'down', 'up'), 'disabled'),
-    'filter=' + edViewFilterName.Text]);
+    'filter=' + edViewFilterName.Text, 'across=' + IntToStr(vstView.OffsetXY.X)]);
 
   var lSelected := '';
   for var lNode in vstNav.GetSortedSelection(False) do

@@ -852,9 +852,10 @@ begin
 
   if wbFindCmdLineParam('testflow', FlowFile) then begin
     if (FlowFile = '') or not wbFindCmdLineParam('testflowplan', FlowPlan) or (FlowPlan = '') then begin
-      ShowMessage('testflow requires -testflow:<report file> -testflowplan:<plan file>');
+      ShowMessage('testflow requires -testflow:<report file> -testflowplan:<plan file>, and in saves mode -testflowsave:<save>');
       Exit(False);
     end;
+    wbFindCmdLineParam('testflowsave', SaveContextsSave);
     Flow := True;
     xeAutoLoad := True;
   end;
