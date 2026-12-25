@@ -69,7 +69,7 @@ const
   ScriptSelfTerminated        = 'Script terminated itself, Result=';
 
 type
-  TDynBooleans = array of Boolean;
+  TDynBooleans = TArray<Boolean>;
 
   TNavNodeFlag = (
     nnfInjected,
@@ -116,7 +116,7 @@ type
   TSpreadSheetNodeDatas = array[Word] of TSpreadSheetNodeData;
   PSpreadSheetNodeDatas = ^TSpreadSheetNodeDatas;
 
-  TDynSpreadSheetNodeDatas = array of TSpreadSheetNodeData;
+  TDynSpreadSheetNodeDatas = TArray<TSpreadSheetNodeData>;
 
   TwbPluggyLinkState = (
     plsNone,
@@ -1214,7 +1214,7 @@ type
     ltDataPath: string;
     ltMaster: string;
     ltMasterFile: IwbFile;
-    ltFiles: array of IwbFile;
+    ltFiles: TArray<IwbFile>;
     ltStates: TwbFileStates;
 
     procedure Execute; override; final;
@@ -1290,7 +1290,7 @@ type
     crpFocusNode: PVirtualNode;                             {only use for if Assigned check!}
     crpFocusRect: TRect;
     crpFocusColumn: TColumnIndex;
-    crpColumnWidths: array of Integer;
+    crpColumnWidths: TArray<Integer>;
   protected
     {--- IHistoryEntry ---}
     procedure Show; override; final;
@@ -1333,7 +1333,7 @@ type
     mrpFocusNode: PVirtualNode;                             {only use for if Assigned check!}
     mrpFocusRect: TRect;
     mrpFocusColumn: TColumnIndex;
-    mrpColumnWidths: array of Integer;
+    mrpColumnWidths: TArray<Integer>;
   protected
     {--- IHistoryEntry ---}
     procedure Show; override; final;
@@ -2533,7 +2533,7 @@ var
   LeveledListEntry   : IwbContainerElementRef;
   EntryData          : IwbContainerElementRef;
   ListDef            : IwbSubRecordArrayDef;
-  Entries            : array of IwbContainerElementRef;
+  Entries            : TArray<IwbContainerElementRef>;
   i, j               : Integer;
 const
   Counts : array [0..8] of Integer = (1,1,2,2,2,2,2,3,3);
@@ -7238,8 +7238,8 @@ var
   SourceColumn     : Integer;
   SourceElement    : IwbElement;
   i, j             : Integer;
-  TargetColumns    : array of Integer;
-  Targets          : array of TDropTarget;
+  TargetColumns    : TArray<Integer>;
+  Targets          : TArray<TDropTarget>;
 begin
   if not xeContext.Settings.EditAllowed then
     Exit;
@@ -7900,7 +7900,7 @@ end;
 procedure TfrmMain.ApplyViewFilter;
 var
   Node         : PVirtualNode;
-  Unfiltered   : array of PVirtualNode;
+  Unfiltered   : TArray<PVirtualNode>;
   i            : Integer;
 begin
   with vstView do begin
@@ -8841,7 +8841,7 @@ var
   CellNodes                   : TNodeArray;
   Node                        : PVirtualNode;
   NodeData                    : PNavNodeData;
-  MainRecords                 : array of IwbMainRecord;
+  MainRecords                 : TArray<IwbMainRecord>;
   MainRecord                  : IwbMainRecord;
   i, j ,k                     : Integer;
   FoundIt                     : Boolean;
@@ -10156,10 +10156,10 @@ var
   Container   : IwbContainerElementRef;
   Container2  : IwbContainerElementRef;
   Race        : string;
-  FormIDs     : array of record
-                           FormID    : TwbFormID;
-                           LoadOrder : Integer;
-                         end;
+  FormIDs     : TArray<record
+                         FormID    : TwbFormID;
+                         LoadOrder : Integer;
+                       end>;
 begin
   LVLIs := TStringList.Create;
   LVLIs.Sorted := True;
@@ -10548,7 +10548,7 @@ end;
 procedure TfrmMain.mniNavTestClick(Sender: TObject);
 var
   _File   : IwbFile;
-  Records : array of IwbMainRecord;
+  Records : TArray<IwbMainRecord>;
   i {, j} : Integer;
   s       : string;
   Allowed : TStringList;
@@ -12191,8 +12191,8 @@ var
   GridCell                    : TwbGridCell;
   Position                    : TwbVector;
 
-  Cells                       : array of array of array of PVirtualNode;
-  FileFiltered                : array of Integer;
+  Cells                       : TArray<TArray<TArray<PVirtualNode>>>;
+  FileFiltered                : TArray<Integer>;
 
   CheckFilterNode             : TCheckFilterNode;
 
@@ -14254,7 +14254,7 @@ var
   Node                        : PVirtualNode;
   NodeDatas                   : PViewNodeDatas;
   r                           : TRect;
-  ColumnWidths                : array of Integer;
+  ColumnWidths                : TArray<Integer>;
   i                           : Integer;
   sw                          : TStopwatch;
   Containers                  : TwbContainerElementRefs;
@@ -14459,7 +14459,7 @@ end;
 function TfrmMain.SaveChanged(aSilent: Boolean = False; aShowMessageIfNothing: Boolean = False): TwbSaveResult;
 var
   i                           : Integer;
-  FileType                    : array of Byte;
+  FileType                    : TArray<Byte>;
   t                           : string;
   SavedAny                    : Boolean;
   AnyErrors                   : Boolean;
