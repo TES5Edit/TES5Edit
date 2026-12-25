@@ -209,7 +209,7 @@ type
     TestPumpWalkStack        : TArray<IwbContainer>;
     TestPumpWalkPos          : TArray<Integer>;
     TestViewModalAnswer      : TTimer;
-    TestViewModalFactory     : TFunc<TwbConflictTree>;
+    TestViewModalGeneration : Cardinal;
     TestViewModalSeen        : string;
     TestViewModalMemo        : string;
     TestViewModalPages       : Boolean;

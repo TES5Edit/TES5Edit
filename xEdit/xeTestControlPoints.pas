@@ -2452,7 +2452,7 @@ var
       vstViewFocusedNode := aRow;
       vstView.FocusedColumn := aColumn;
       EditWarnOk := False;
-      TestHost.TestViewModalFactory := ViewTreeFactory;
+      TestHost.TestViewModalGeneration := ViewTreeGeneration;
       TestHost.TestViewModalSeen := '';
       aDelay := tmrPendingSetActive.Interval;
       if aSwitch then begin
@@ -2466,7 +2466,6 @@ var
     procedure EndGesture(const aName, aResult: string; aDelay, aFocused: Integer);
     begin
       TestHost.TestViewModalAnswer.Enabled := False;
-      TestHost.TestViewModalFactory := nil;
       tmrPendingSetActive.Enabled := False;
       tmrPendingSetActive.Interval := aDelay;
       EditWarnOk := True;
@@ -4135,7 +4134,7 @@ begin
   for var i := 0 to Pred(Screen.CustomFormCount) do
     if (Screen.CustomForms[i] <> Self) and Screen.CustomForms[i].Visible and
        (fsModal in Screen.CustomForms[i].FormState) and (Screen.CustomForms[i].ModalResult = mrNone) then begin
-      var lReplaced := PPointer(@ViewTreeFactory)^ <> PPointer(@TestHost.TestViewModalFactory)^;
+      var lReplaced := ViewTreeGeneration <> TestHost.TestViewModalGeneration;
       TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + ' ' + Screen.CustomForms[i].ClassName + IfThen(lReplaced, ':replaced', ':kept') +
         IfThen(IsWindowEnabled(Handle), ':main-enabled', ':main-disabled');
       if TestHost.TestViewModalPages and (Screen.CustomForms[i] is TfrmViewElements) then begin
@@ -4171,7 +4170,7 @@ begin
     lWnd := FindWindowEx(0, lWnd, '#32770', nil);
     if (lWnd <> 0) and IsWindowVisible(lWnd) and IsWindowEnabled(lWnd) and
        (GetWindowThreadProcessId(lWnd, nil) = MainThreadID) then begin
-      var lReplaced := PPointer(@ViewTreeFactory)^ <> PPointer(@TestHost.TestViewModalFactory)^;
+      var lReplaced := ViewTreeGeneration <> TestHost.TestViewModalGeneration;
       var lCaption: array[0..255] of Char;
       GetWindowText(lWnd, lCaption, Length(lCaption));
       TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + ' "' + string(lCaption) + '"' + IfThen(lReplaced, ':replaced', ':kept') +
