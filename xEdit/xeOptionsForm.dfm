@@ -195,10 +195,16 @@ object frmOptions: TfrmOptions
     object tsViewSettings: TTabSheet
       Caption = 'View'
       object lblFieldsToCollapse: TLabel
+        AlignWithMargins = True
         Left = 16
         Top = 15
-        Width = 261
+        Width = 426
         Height = 13
+        Margins.Left = 16
+        Margins.Top = 15
+        Margins.Right = 16
+        Margins.Bottom = 8
+        Align = alTop
         Caption = 'Collapse by Default (requires restart)'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
@@ -208,10 +214,16 @@ object frmOptions: TfrmOptions
         ParentFont = False
       end
       object cbCollapseBenignArray: TCheckBox
+        AlignWithMargins = True
         Left = 16
         Top = 344
-        Width = 420
+        Width = 426
         Height = 17
+        Margins.Left = 16
+        Margins.Top = 8
+        Margins.Right = 16
+        Margins.Bottom = 8
+        Align = alBottom
         Caption = 'Arrays with Benign Conflict Priority'
         TabOrder = 1
       end

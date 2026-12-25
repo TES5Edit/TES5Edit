@@ -190,6 +190,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The first edit in a record updates the values that depend on it, such as counters. They were only updated from the second edit on (contributed by robertgk2017)
 * BSArch and BSArchPro never compress Starfield's terrain files (.btd), which the game needs uncompressed. One that is compressed in a source archive is stored uncompressed when it is packed again (contributed by robertgk2017)
 * Fallout 76: conditions added to a faction that has Entry Checks are saved before them, next to their count. They were saved after them (contributed by robertgk2017)
+* The list of what to collapse on the View tab of the Options has the right size when Windows display scaling is above 100% (contributed by wxMichael)
 
 # What's New in xEdit 4.1.5t?
 
