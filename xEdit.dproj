@@ -156,6 +156,8 @@
         <DCCReference Include="Core\wbCommandLine.pas"/>
         <DCCReference Include="Core\wbConflict.pas"/>
         <DCCReference Include="Core\wbRecordFilter.pas"/>
+        <DCCReference Include="Core\wbModOrganizer.pas"/>
+        <DCCReference Include="Core\wbResourceTree.pas"/>
         <DCCReference Include="Core\wbDataFormat.pas"/>
         <DCCReference Include="Core\wbDataFormatMaterial.pas"/>
         <DCCReference Include="Core\wbDataFormatMisc.pas"/>

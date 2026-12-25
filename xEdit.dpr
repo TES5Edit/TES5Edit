@@ -51,6 +51,8 @@ uses
   wbCommandLine in 'Core\wbCommandLine.pas',
   wbConflict in 'Core\wbConflict.pas',
   wbRecordFilter in 'Core\wbRecordFilter.pas',
+  wbModOrganizer in 'Core\wbModOrganizer.pas',
+  wbResourceTree in 'Core\wbResourceTree.pas',
   wbDataFormat in 'Core\wbDataFormat.pas',
   wbDataFormatMaterial in 'Core\wbDataFormatMaterial.pas',
   wbDataFormatMisc in 'Core\wbDataFormatMisc.pas',

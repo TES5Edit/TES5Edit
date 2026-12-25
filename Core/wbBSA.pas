@@ -16,6 +16,7 @@ uses
   wbInterface;
 
 function wbCreateContainerHandler(aGameDef: TwbGameDef): IwbContainerHandler;
+function wbCreateFolderContainer(const aPath: string): IwbResourceContainer;
 
 implementation
 
@@ -24,6 +25,7 @@ uses
 
   System.Classes,
   System.Generics.Collections,
+  System.Generics.Defaults,
   System.IOUtils,
   System.SyncObjs,
   System.SysUtils,
@@ -114,8 +116,13 @@ type
     bfArchive: TwbBSArchive;
     bfQuestions: Integer;
     bfEntries: TDictionary<TwbLookupHash, TwbBSFileEntry>;
+    bfSorted: TArray<string>;
     procedure IndexEntries;
     function EntryOf(const aFileName: string): TwbBSFileEntry;
+    function FindFile(const aFileName: string): TwbBSFileEntry;
+    procedure SortNames;
+    function FirstNotBefore(const aText: string; aFrom: Integer): Integer;
+    function FirstBehind(const aPrefix: string; aFrom: Integer): Integer;
   protected
     {---IwbResourceContainer---}
     function GetName: string;
@@ -123,6 +130,7 @@ type
     function ResourceExists(const aFileName: string): Boolean;
     procedure ResourceList(const aList: TStrings; aFolder: string = '');
     procedure ResourceDict(const aDict: TwbResourceDict; aFolder: string = '');
+    function ReadFolder(const aFolder: string): TwbResourceFolder;
 
     {---IwbBSAFile---}
     function GetFileName: string;
@@ -148,6 +156,8 @@ type
     {---IwbResource---}
     function GetContainer: IwbResourceContainer;
     function GetData: TBytes;
+    function GetStoredSize: Int64;
+    function GetModified: TDateTime;
   public
     constructor Create(aFile: TwbBSAFile; aFileRecord: Pointer);
   end;
@@ -168,6 +178,7 @@ type
     function ResourceExists(const aFileName: string): Boolean;
     procedure ResourceList(const aList: TStrings; aFolder: string = '');
     procedure ResourceDict(const aDict: TwbResourceDict; aFolder: string = '');
+    function ReadFolder(const aFolder: string): TwbResourceFolder;
     procedure ResolveHash(const aHash: Int64; var Results: TDynStrings);
 
     {---IwbFolder---}
@@ -185,6 +196,8 @@ type
     {---IwbResource---}
     function GetContainer: IwbResourceContainer;
     function GetData: TBytes;
+    function GetStoredSize: Int64;
+    function GetModified: TDateTime;
   public
     constructor Create(aFolder: IwbFolderInternal; const aFileName: string);
     destructor Destroy; override; final;
@@ -193,10 +206,62 @@ type
 
 const
   cQuestionsBeforeIndex = 16;
+  cSkippedFolder = '.git';
 
 function wbCreateContainerHandler(aGameDef: TwbGameDef): IwbContainerHandler;
 begin
   Result := TwbContainerHandler.Create(aGameDef);
+end;
+
+function wbCreateFolderContainer(const aPath: string): IwbResourceContainer;
+begin
+  Result := TwbFolder.Create(aPath);
+end;
+
+function CompareNames(const aLeft, aRight: string): Integer;
+begin
+  Result := CompareStringOrdinal(PChar(aLeft), Length(aLeft), PChar(aRight), Length(aRight), 1) - CSTR_EQUAL;
+end;
+
+procedure SortByName(var aNames: TArray<string>);
+begin
+  TArray.Sort<string>(aNames, TComparer<string>.Construct(
+    function(const aLeft, aRight: string): Integer
+    begin
+      Result := CompareNames(aLeft, aRight);
+    end));
+end;
+
+type
+  TwbNameBuffer = record
+  private
+    nbNames : TArray<string>;
+    nbCount : Integer;
+  public
+    procedure Add(const aName: string);
+    function ToSorted: TArray<string>;
+  end;
+
+procedure TwbNameBuffer.Add(const aName: string);
+begin
+  if nbCount = Length(nbNames) then
+    SetLength(nbNames, 2 * nbCount + 16);
+  nbNames[nbCount] := aName;
+  Inc(nbCount);
+end;
+
+function TwbNameBuffer.ToSorted: TArray<string>;
+begin
+  SetLength(nbNames, nbCount);
+  SortByName(nbNames);
+  Result := nbNames;
+end;
+
+function FolderPrefix(const aFolder: string): string;
+begin
+  Result := aFolder.Replace('/', '\').Trim(['\']);
+  if Result <> '' then
+    Result := Result + '\';
 end;
 
 { TwbContainerHandler }
@@ -553,6 +618,14 @@ begin
     Result := nil;
 end;
 
+{ a file in no folder is stored with a delimiter in front of its name }
+function TwbBSAFile.FindFile(const aFileName: string): TwbBSFileEntry;
+begin
+  Result := EntryOf(aFileName);
+  if not Assigned(Result) and (Pos('\', aFileName) = 0) then
+    Result := EntryOf('\' + aFileName);
+end;
+
 function TwbBSAFile.GetData(aFileEntry: TwbBSFileEntry): TBytes;
 begin
   Result := nil;
@@ -564,6 +637,71 @@ begin
       TMonitor.Exit(bfArchive);
     end;
   end;
+end;
+
+procedure TwbBSAFile.SortNames;
+begin
+  if Assigned(bfSorted) then
+    Exit;
+  var lNames: TArray<string>;
+  SetLength(lNames, bfArchive.Count);
+  for var i := Low(lNames) to High(lNames) do
+    lNames[i] := bfArchive[i].Name.TrimLeft(['\']);
+  SortByName(lNames);
+  bfSorted := lNames;
+end;
+
+function TwbBSAFile.FirstNotBefore(const aText: string; aFrom: Integer): Integer;
+begin
+  Result := aFrom;
+  var lEnd := Length(bfSorted);
+  while Result < lEnd do begin
+    var lMiddle := Result + (lEnd - Result) div 2;
+    if CompareNames(bfSorted[lMiddle], aText) < 0 then
+      Result := Succ(lMiddle)
+    else
+      lEnd := lMiddle;
+  end;
+end;
+
+function TwbBSAFile.FirstBehind(const aPrefix: string; aFrom: Integer): Integer;
+begin
+  Result := aFrom;
+  var lEnd := Length(bfSorted);
+  while Result < lEnd do begin
+    var lMiddle := Result + (lEnd - Result) div 2;
+    if CompareNames(Copy(bfSorted[lMiddle], 1, Length(aPrefix)), aPrefix) <= 0 then
+      Result := Succ(lMiddle)
+    else
+      lEnd := lMiddle;
+  end;
+end;
+
+function TwbBSAFile.ReadFolder(const aFolder: string): TwbResourceFolder;
+var
+  lFolders : TwbNameBuffer;
+  lFiles   : TwbNameBuffer;
+begin
+  lFolders := Default(TwbNameBuffer);
+  lFiles := Default(TwbNameBuffer);
+  SortNames;
+  var lPrefix := FolderPrefix(aFolder);
+  var lIdx := FirstNotBefore(lPrefix, 0);
+  var lEnd := FirstBehind(lPrefix, lIdx);
+  while lIdx < lEnd do begin
+    var lName := Copy(bfSorted[lIdx], Succ(Length(lPrefix)));
+    var lDelimiter := Pos('\', lName);
+    if lDelimiter > 0 then begin
+      SetLength(lName, Pred(lDelimiter));
+      lFolders.Add(lName);
+      lIdx := FirstBehind(lPrefix + lName + '\', lIdx);
+    end else begin
+      lFiles.Add(lName);
+      Inc(lIdx);
+    end;
+  end;
+  Result.Folders := lFolders.ToSorted;
+  Result.Files := lFiles.ToSorted;
 end;
 
 function TwbBSAFile.GetFileName: string;
@@ -579,7 +717,7 @@ end;
 function TwbBSAFile.OpenResource(const aFileName: string): IwbResource;
 begin
   Result := nil;
-  var lEntry := EntryOf(aFileName);
+  var lEntry := FindFile(aFileName);
   if Assigned(lEntry) then
     Result := TwbBSAResource.Create(Self, lEntry);
 end;
@@ -593,7 +731,7 @@ end;
 
 function TwbBSAFile.ResourceExists(const aFileName: string): Boolean;
 begin
-  Result := Assigned(EntryOf(aFileName));
+  Result := Assigned(FindFile(aFileName));
 end;
 
 procedure TwbBSAFile.ResourceList(const aList: TStrings; aFolder: string = '');
@@ -619,6 +757,30 @@ end;
 function TwbBSAResource.GetData: TBytes;
 begin
   Result := brFile.GetData(brFileRecord);
+end;
+
+function TwbBSAResource.GetStoredSize: Int64;
+
+  function Stored(aChunk: TwbBSFileChunk): Int64;
+  begin
+    if aChunk.PackedSize > 0 then
+      Result := aChunk.PackedSize
+    else
+      Result := aChunk.Size;
+  end;
+
+begin
+  var lEntry := TwbBSFileEntry(brFileRecord);
+  if Length(lEntry.TexChunks) = 0 then
+    Exit(Stored(lEntry));
+  Result := 0;
+  for var lChunk in lEntry.TexChunks do
+    Inc(Result, Stored(lChunk));
+end;
+
+function TwbBSAResource.GetModified: TDateTime;
+begin
+  Result := 0;
 end;
 
 { TwbFolder }
@@ -656,7 +818,6 @@ end;
 
 const
   FIND_FIRST_EX_LARGE_FETCH = 2;
-  cSkippedFolder = '.git';
 
 procedure TwbFolder.AddFiles(const aRelPath: string; aList: TStrings; aDict: TwbResourceDict);
 var
@@ -713,6 +874,34 @@ begin
     ListFiles(aFolder, aList, nil);
 end;
 
+function TwbFolder.ReadFolder(const aFolder: string): TwbResourceFolder;
+var
+  lData    : TWin32FindData;
+  lFolders : TwbNameBuffer;
+  lFiles   : TwbNameBuffer;
+begin
+  Result := Default(TwbResourceFolder);
+  lFolders := Default(TwbNameBuffer);
+  lFiles := Default(TwbNameBuffer);
+  var lHandle := FindFirstFileEx(PChar(fPath + FolderPrefix(aFolder) + '*'), FindExInfoBasic, @lData, FindExSearchNameMatch, nil,
+    FIND_FIRST_EX_LARGE_FETCH);
+  if lHandle = INVALID_HANDLE_VALUE then
+    Exit;
+  try
+    repeat
+      var lName := string(PChar(@lData.cFileName[0]));
+      if lData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY = 0 then
+        lFiles.Add(lName)
+      else if (lName <> '.') and (lName <> '..') and not SameText(lName, cSkippedFolder) then
+        lFolders.Add(lName);
+    until not FindNextFile(lHandle, lData);
+  finally
+    Winapi.Windows.FindClose(lHandle);
+  end;
+  Result.Folders := lFolders.ToSorted;
+  Result.Files := lFiles.ToSorted;
+end;
+
 procedure TwbFolder.ResolveHash(const aHash: Int64; var Results: TDynStrings);
 begin
   //...
@@ -735,6 +924,17 @@ end;
 function TwbFolderResource.GetContainer: IwbResourceContainer;
 begin
   Result := frFolder;
+end;
+
+function TwbFolderResource.GetStoredSize: Int64;
+begin
+  Result := TFile.GetSize(frFileName);
+end;
+
+function TwbFolderResource.GetModified: TDateTime;
+begin
+  if not FileAge(frFileName, Result) then
+    Result := 0;
 end;
 
 function TwbFolderResource.GetData: TBytes;

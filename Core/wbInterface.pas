@@ -3881,12 +3881,23 @@ type
     ['{B626E8BF-D2E3-40D1-8F3A-E6001D76B97B}']
     function GetContainer: IwbResourceContainer;
     function GetData: TBytes;
+    function GetStoredSize: Int64;
+    function GetModified: TDateTime;
 
     property Container: IwbResourceContainer
       read GetContainer;
+    property StoredSize: Int64
+      read GetStoredSize;
+    property Modified: TDateTime
+      read GetModified;
   end;
 
   TwbResourceDict = TDictionary<string, TwbNothing>;
+
+  TwbResourceFolder = record
+    Folders : TArray<string>;
+    Files   : TArray<string>;
+  end;
 
   IwbResourceContainer = interface(IwbInterface)
     ['{023EA9C4-19B5-4587-B298-559EEF8F224E}']
@@ -3895,6 +3906,7 @@ type
     function ResourceExists(const aFileName: string): Boolean;
     procedure ResourceList(const aList: TStrings; aFolder: string = '');
     procedure ResourceDict(const aDict: TwbResourceDict; aFolder: string = '');
+    function ReadFolder(const aFolder: string): TwbResourceFolder;
 
     property Name: string
       read GetName;
