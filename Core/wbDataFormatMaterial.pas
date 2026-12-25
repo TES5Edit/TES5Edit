@@ -49,7 +49,7 @@ var
   dfBGSM: TdfStructDef;
   dfBGEM: TdfStructDef;
 
-  jsBaseMap: array [1..46] of string = (
+  jsBaseMap: array [1..60] of string = (
     'fUOffset', 'UOffset',
     'fVOffset', 'VOffset',
     'fUScale', 'UScale',
@@ -72,9 +72,16 @@ var
     'fRefractionPower', 'RefractionPower',
     'bEnvironmentMapping', 'EnvironmentMapping',
     'fEnvironmentMappingMaskScale', 'EnvironmentMappingMaskScale',
-    'bGrayscaleToPaletteColor', 'GrayscaleToPaletteColor'
+    'bGrayscaleToPaletteColor', 'GrayscaleToPaletteColor',
+    'bDepthBias', 'DepthBias',
+    'bWriteMaskAlbedo', 'MaskWrites\Albedo',
+    'bWriteMaskNormal', 'MaskWrites\Normal',
+    'bWriteMaskSpecular', 'MaskWrites\Specular',
+    'bWriteMaskAmbientOcclusion', 'MaskWrites\AmbientOcclusion',
+    'bWriteMaskEmissive', 'MaskWrites\Emissive',
+    'bWriteMaskGloss', 'MaskWrites\Gloss'
   );
-  jsShaderMap: array [1..110] of string = (
+  jsShaderMap: array [1..154] of string = (
     'sDiffuseTexture', 'Textures\Diffuse',
     'sNormalTexture', 'Textures\Normal',
     'sSmoothSpecTexture', 'Textures\SmoothSpec',
@@ -129,7 +136,29 @@ var
     'fTessellationBaseFactor', 'TessellationBaseFactor',
     'fTessellationFadeDistance', 'TessellationFadeDistance',
     'fGrayscaleToPaletteScale', 'GrayscaleToPaletteScale',
-    'bSkewSpecularAlpha', 'SkewSpecularAlpha'
+    'bSkewSpecularAlpha', 'SkewSpecularAlpha',
+    'sSpecularTexture', 'Textures\Specular',
+    'sLightingTexture', 'Textures\Lighting',
+    'sFlowTexture', 'Textures\Flow',
+    'sDistanceFieldAlphaTexture', 'Textures\DistanceFieldAlpha',
+    'bTranslucency', 'Translucency',
+    'bTranslucencyThickObject', 'TranslucencyThickObject',
+    'bTranslucencyMixAlbedoWithSubsurfaceColor', 'TranslucencyMixAlbedoWithSubsurfaceColor',
+    'cTranslucencySubsurfaceColor', 'TranslucencySubsurfaceColor',
+    'fTranslucencyTransmissiveScale', 'TranslucencyTransmissiveScale',
+    'fTranslucencyTurbulence', 'TranslucencyTurbulence',
+    'bPBR', 'PBR',
+    'bCustomPorosity', 'CustomPorosity',
+    'fPorosityValue', 'PorosityValue',
+    'fLumEmittance', 'LumEmittance',
+    'bUseAdaptativeEmissive', 'UseAdaptativeEmissive',
+    'fAdaptativeEmissive_ExposureOffset', 'AdaptativeEmissiveExposureOffset',
+    'fAdaptativeEmissive_FinalExposureMin', 'AdaptativeEmissiveFinalExposureMin',
+    'fAdaptativeEmissive_FinalExposureMax', 'AdaptativeEmissiveFinalExposureMax',
+    'bTerrain', 'Terrain',
+    'fTerrainThresholdFalloff', 'TerrainThresholdFalloff',
+    'fTerrainTilingDistance', 'TerrainTilingDistance',
+    'fTerrainRotationAngle', 'TerrainRotationAngle'
   );
   jsEffectMap: array [1..42] of string = (
     'sBaseTexture', 'Textures\Base',
@@ -220,10 +249,29 @@ begin
   Result := aElement.NativeValues['..\EmitEnabled'] <> 0;
 end;
 
-function BGSMSkewAlphaEnabled(const aElement: TdfElement): Boolean;
-begin
-  Result := aElement.NativeValues['.\Version'] >= 1;
-end;
+function MaterialVersion(const e: TdfElement): Cardinal; begin Result := e.NativeValues['.\Version']; end;
+function EnSince1(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 1; end;
+function EnBefore3(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) < 3; end;
+function EnSince3(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 3; end;
+function EnSince6(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 6; end;
+function EnBefore7(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) < 7; end;
+function EnBefore8(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) < 8; end;
+function EnSince8(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 8; end;
+function EnSince9(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 9; end;
+function EnBefore10(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) < 10; end;
+function EnSince10(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 10; end;
+function EnSince11(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 11; end;
+function EnSince12(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 12; end;
+function EnSince13(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 13; end;
+function EnSince15(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 15; end;
+function EnSince16(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 16; end;
+function EnSince17(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 17; end;
+function EnSince20(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 20; end;
+function EnSince21(const e: TdfElement): Boolean; begin Result := MaterialVersion(e) >= 21; end;
+function EnTerrain(const e: TdfElement): Boolean; begin Result := e.NativeValues['.\Terrain'] <> 0; end;
+function EnTerrain3(const e: TdfElement): Boolean; begin Result := EnTerrain(e) and (MaterialVersion(e) = 3); end;
+function EnGlass(const e: TdfElement): Boolean; begin Result := e.NativeValues['.\GlassEnabled'] <> 0; end;
+function EnGlassSince22(const e: TdfElement): Boolean; begin Result := EnGlass(e) and (MaterialVersion(e) >= 22); end;
 
 procedure wbDefineMaterial;
 var
@@ -268,9 +316,18 @@ begin
     dfBool('Refraction', dtU8),
     dfBool('RefractionFalloff', dtU8),
     dfFloat('RefractionPower'),
-    dfBool('EnvironmentMapping', dtU8),
-    dfFloat('EnvironmentMappingMaskScale', '1.0'),
-    dfBool('GrayscaleToPaletteColor', dtU8)
+    dfBool('EnvironmentMapping', dtU8, [DF_OnGetEnabled, @EnBefore10]),
+    dfFloat('EnvironmentMappingMaskScale', '1.0', [DF_OnGetEnabled, @EnBefore10]),
+    dfBool('DepthBias', dtU8, [DF_OnGetEnabled, @EnSince10]),
+    dfBool('GrayscaleToPaletteColor', dtU8),
+    dfFlags('MaskWrites', dtU8, [
+      0, 'Albedo',
+      1, 'Normal',
+      2, 'Specular',
+      3, 'AmbientOcclusion',
+      4, 'Emissive',
+      5, 'Gloss'
+    ], 'Albedo|Normal|Specular|AmbientOcclusion|Emissive|Gloss', [DF_OnGetEnabled, @EnSince6])
   ]);
 
   dfBGSM := dfStruct('BGSM', [
@@ -282,18 +339,28 @@ begin
       wbLenStringZ('Normal'),
       wbLenStringZ('SmoothSpec'),
       wbLenStringZ('Grayscale'),
-      wbLenStringZ('Envmap'),
+      wbLenStringZ('Envmap').SetOnEnabled(@EnBefore3),
       wbLenStringZ('Glow'),
-      wbLenStringZ('Inner Layer'),
+      wbLenStringZ('Inner Layer').SetOnEnabled(@EnBefore3),
       wbLenStringZ('Wrinkes'),
-      wbLenStringZ('Displacement')
+      wbLenStringZ('Displacement').SetOnEnabled(@EnBefore3),
+      wbLenStringZ('Specular').SetOnEnabled(@EnSince3),
+      wbLenStringZ('Lighting').SetOnEnabled(@EnSince3),
+      wbLenStringZ('Flow').SetOnEnabled(@EnSince3),
+      wbLenStringZ('DistanceFieldAlpha').SetOnEnabled(@EnSince17)
     ]),
     dfBool('EnableEditorAlphaRef', dtU8),
-    dfBool('RimLighting', dtU8),
-    dfFloat('RimPower'),
-    dfFloat('BackLightPower'),
-    dfBool('SurfaceLighting', dtU8),
-    dfFloat('SubsurfaceLightingRolloff'),
+    dfBool('Translucency', dtU8, [DF_OnGetEnabled, @EnSince8]),
+    dfBool('TranslucencyThickObject', dtU8, [DF_OnGetEnabled, @EnSince8]),
+    dfBool('TranslucencyMixAlbedoWithSubsurfaceColor', dtU8, 'yes', [DF_OnGetEnabled, @EnSince8]),
+    wbColor3('TranslucencySubsurfaceColor', [DF_OnGetEnabled, @EnSince8]),
+    dfFloat('TranslucencyTransmissiveScale', '1.0', [DF_OnGetEnabled, @EnSince8]),
+    dfFloat('TranslucencyTurbulence', '0.5', [DF_OnGetEnabled, @EnSince8]),
+    dfBool('RimLighting', dtU8, [DF_OnGetEnabled, @EnBefore8]),
+    dfFloat('RimPower', [DF_OnGetEnabled, @EnBefore8]),
+    dfFloat('BackLightPower', [DF_OnGetEnabled, @EnBefore8]),
+    dfBool('SurfaceLighting', dtU8, [DF_OnGetEnabled, @EnBefore8]),
+    dfFloat('SubsurfaceLightingRolloff', [DF_OnGetEnabled, @EnBefore8]),
     dfBool('SpecularEnabled', dtU8),
     wbColor3('SpecularColor'),
     dfFloat('SpecularMult'),
@@ -302,9 +369,12 @@ begin
     dfFloat('WetnessControlSpecScale', '-1.0'),
     dfFloat('WetnessControlSpecPowerScale', '-1.0'),
     dfFloat('WetnessControlSpecMinvar', '-1.0'),
-    dfFloat('WetnessControlEnvMapScale', '-1.0'),
+    dfFloat('WetnessControlEnvMapScale', '-1.0', [DF_OnGetEnabled, @EnBefore10]),
     dfFloat('WetnessControlFresnelPower', '-1.0'),
     dfFloat('WetnessControlMetalness', '-1.0'),
+    dfBool('PBR', dtU8, [DF_OnGetEnabled, @EnSince3]),
+    dfBool('CustomPorosity', dtU8, [DF_OnGetEnabled, @EnSince9]),
+    dfFloat('PorosityValue', [DF_OnGetEnabled, @EnSince9]),
     wbLenStringZ('RootMaterialPath'),
     dfBool('AnisoLighting', dtU8),
     dfBool('EmitEnabled', dtU8),
@@ -312,28 +382,38 @@ begin
     dfFloat('EmittanceMult', '1.0'),
     dfBool('ModelSpaceNormals', dtU8),
     dfBool('ExternalEmittance', dtU8),
-    dfBool('BackLighting', dtU8),
+    dfFloat('LumEmittance', '100.0', [DF_OnGetEnabled, @EnSince12]),
+    dfBool('UseAdaptativeEmissive', dtU8, [DF_OnGetEnabled, @EnSince13]),
+    dfFloat('AdaptativeEmissiveExposureOffset', '13.5', [DF_OnGetEnabled, @EnSince13]),
+    dfFloat('AdaptativeEmissiveFinalExposureMin', '2.0', [DF_OnGetEnabled, @EnSince13]),
+    dfFloat('AdaptativeEmissiveFinalExposureMax', '3.0', [DF_OnGetEnabled, @EnSince13]),
+    dfBool('BackLighting', dtU8, [DF_OnGetEnabled, @EnBefore8]),
     dfBool('ReceiveShadows', dtU8),
     dfBool('HideSecret', dtU8),
     dfBool('CastShadows', dtU8),
     dfBool('DissolveFade', dtU8),
     dfBool('AssumeShadowmask', dtU8),
     dfBool('Glowmap', dtU8),
-    dfBool('EnvironmentMappingWindow', dtU8),
-    dfBool('EnvironmentMappingEye', dtU8),
+    dfBool('EnvironmentMappingWindow', dtU8, [DF_OnGetEnabled, @EnBefore7]),
+    dfBool('EnvironmentMappingEye', dtU8, [DF_OnGetEnabled, @EnBefore7]),
     dfBool('Hair', dtU8),
     wbColor3('HairTintColor', '#808080', []),
     dfBool('Tree', dtU8),
     dfBool('Facegen', dtU8),
     dfBool('SkinTint', dtU8),
     dfBool('Tessellate', dtU8),
-    dfFloat('DisplacementTextureBias'),
-    dfFloat('DisplacementTextureScale'),
-    dfFloat('TessellationPNScale'),
-    dfFloat('TessellationBaseFactor'),
-    dfFloat('TessellationFadeDistance'),
+    dfFloat('DisplacementTextureBias', [DF_OnGetEnabled, @EnBefore3]),
+    dfFloat('DisplacementTextureScale', [DF_OnGetEnabled, @EnBefore3]),
+    dfFloat('TessellationPNScale', [DF_OnGetEnabled, @EnBefore3]),
+    dfFloat('TessellationBaseFactor', [DF_OnGetEnabled, @EnBefore3]),
+    dfFloat('TessellationFadeDistance', [DF_OnGetEnabled, @EnBefore3]),
     dfFloat('GrayscaleToPaletteScale', '1.0'),
-    dfBool('SkewSpecularAlpha', dtU8, [DF_OnGetEnabled, @BGSMSkewAlphaEnabled])
+    dfBool('SkewSpecularAlpha', dtU8, [DF_OnGetEnabled, @EnSince1]),
+    dfBool('Terrain', dtU8, [DF_OnGetEnabled, @EnSince3]),
+    dfInteger('Unknown', dtU32, [DF_OnGetEnabled, @EnTerrain3]),
+    dfFloat('TerrainThresholdFalloff', '0.1', [DF_OnGetEnabled, @EnTerrain]),
+    dfFloat('TerrainTilingDistance', '341.333344', [DF_OnGetEnabled, @EnTerrain]),
+    dfFloat('TerrainRotationAngle', [DF_OnGetEnabled, @EnTerrain])
   ]);
 
   dfBGEM := dfStruct('BGEM', [
@@ -345,8 +425,20 @@ begin
       wbLenStringZ('Grayscale'),
       wbLenStringZ('Envmap'),
       wbLenStringZ('Normal'),
-      wbLenStringZ('EnvmapMask')
+      wbLenStringZ('EnvmapMask'),
+      wbLenStringZ('Specular').SetOnEnabled(@EnSince11),
+      wbLenStringZ('Lighting').SetOnEnabled(@EnSince11),
+      wbLenStringZ('Glow').SetOnEnabled(@EnSince11),
+      wbLenStringZ('GlassRoughnessScratch').SetOnEnabled(@EnSince21),
+      wbLenStringZ('GlassDirtOverlay').SetOnEnabled(@EnSince21)
     ]),
+    dfBool('GlassEnabled', dtU8, [DF_OnGetEnabled, @EnSince21]),
+    wbColor3('GlassFresnelColor', [DF_OnGetEnabled, @EnGlass]),
+    dfFloat('GlassBlurScaleBase', '0.05', [DF_OnGetEnabled, @EnGlass]),
+    dfFloat('GlassBlurScaleFactor', '1.0', [DF_OnGetEnabled, @EnGlassSince22]),
+    dfFloat('GlassRefractionScaleBase', '0.4', [DF_OnGetEnabled, @EnGlass]),
+    dfBool('EnvironmentMapping', dtU8, [DF_OnGetEnabled, @EnSince10]),
+    dfFloat('EnvironmentMappingMaskScale', '1.0', [DF_OnGetEnabled, @EnSince10]),
     dfBool('BloodEnabled', dtU8),
     dfBool('EffectLightingEnabled', dtU8),
     dfBool('FalloffEnabled', dtU8),
@@ -361,7 +453,13 @@ begin
     dfFloat('FalloffStopOpacity'),
     dfFloat('LightingInfluence', '1.0'),
     dfInteger('EnvmapMinLOD', dtU8),
-    dfFloat('SoftDepth', '100.0')
+    dfFloat('SoftDepth', '100.0'),
+    wbColor3('EmittanceColor', [DF_OnGetEnabled, @EnSince11]),
+    dfFloat('AdaptativeEmissiveExposureOffset', '13.5', [DF_OnGetEnabled, @EnSince15]),
+    dfFloat('AdaptativeEmissiveFinalExposureMin', '2.0', [DF_OnGetEnabled, @EnSince15]),
+    dfFloat('AdaptativeEmissiveFinalExposureMax', '3.0', [DF_OnGetEnabled, @EnSince15]),
+    dfBool('Glowmap', dtU8, [DF_OnGetEnabled, @EnSince16]),
+    dfBool('EffectPbrSpecular', dtU8, [DF_OnGetEnabled, @EnSince20])
   ]);
 
   dfBGSM.InsertDefsFrom(dfBaseMaterial, 2);
@@ -390,6 +488,9 @@ procedure BaseMaterialFromJSON(e: TdfElement; json: TJSONObject);
 var
   i: integer;
 begin
+  // the text does not name its version: Fallout 76's has PBR, and only the Material Editor writes the inner layer beside it
+  if json.Contains('bPBR') and not json.Contains('sInnerLayerTexture') then
+    e.NativeValues['Version'] := 22;
   if json.Contains('bTileU') then e.Elements['TileFlags'].NativeValues['U'] := b2i(json.B['bTileU']);
   if json.Contains('bTileV') then e.Elements['TileFlags'].NativeValues['V'] := b2i(json.B['bTileV']);
   for i := 1 to Length(jsBaseMap) div 2 do

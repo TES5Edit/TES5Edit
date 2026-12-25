@@ -4130,7 +4130,7 @@ end;
 
 function dfBool(const aName: string; aDataType: TdfDataType; const aEvents: array of const): TdfEnumDef;
 begin
-  Result := dfBool(aName, aDataType, '', [])
+  Result := dfBool(aName, aDataType, '', aEvents);
 end;
 
 function dfBool(const aName: string; aDataType: TdfDataType): TdfEnumDef;
