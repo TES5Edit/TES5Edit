@@ -3156,6 +3156,7 @@ begin
       wbInteger('Type', itU32, wbEffectTypeEnum),
       wbActorValue
     ]).SetAfterLoad(wbEFITAfterLoad)
+      .SetToStr(wbEFITToStr)
       .SetRequired;
 
   var wbEffect :=
@@ -3163,7 +3164,11 @@ begin
       wbEFID,
       wbEFIT,
       wbConditions
-    ]);
+    ]).SetSummaryKey([0, 1, 2])
+      .SetSummaryMemberPrefixSuffix(2, 'if ', '')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpEffects in DefineOptions.Collapse);
 
   wbEffects :=
     wbRArray('Effects', wbEffect);
@@ -3191,12 +3196,20 @@ begin
   wbICON := wbRStruct('Icon', [
     wbString(ICON, 'Large Icon FileName'),
     wbString(MICO, 'Small Icon FileName')
-  ]);
+  ]).SetSummaryKey([0, 1])
+    .SetSummaryMemberPrefixSuffix(1, 'small: ', '')
+    .SetSummaryDelimiter(' ')
+    .IncludeFlag(dfSummaryMembersNoName)
+    .IncludeFlag(dfCollapsed, clpIcon in DefineOptions.Collapse);
 
   wbICONReq := wbRStruct('Icon', [
     wbString(ICON, 'Large Icon FileName'),
     wbString(MICO, 'Small Icon FileName')
-  ]).SetRequired;
+  ]).SetSummaryKey([0, 1])
+    .SetSummaryMemberPrefixSuffix(1, 'small: ', '')
+    .SetSummaryDelimiter(' ')
+    .IncludeFlag(dfSummaryMembersNoName)
+    .IncludeFlag(dfCollapsed, clpIcon in DefineOptions.Collapse).SetRequired;
 
   var wbBodyParts :=
     wbRArrayS('Parts',
@@ -3270,6 +3283,7 @@ begin
       wbSCROs
     ]).SetAfterLoad(wbEmbeddedScriptAfterLoad)
       .SetToStr(wbScriptToStr)
+      .IncludeFlag(dfSummaryExcludeEmpty)
       .SetRequired;
 
   wbSPLOs :=
@@ -3286,7 +3300,11 @@ begin
           {1} 'Pop In'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]);
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpEnableParent in DefineOptions.Collapse);
 
 
   RegisterRefRecordDef(ACHR, 'Placed NPC',
@@ -3309,7 +3327,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Leveled Actor ----}
     wbXLCM,
@@ -3386,7 +3406,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Leveled Actor ----}
     wbXLCM,
@@ -4825,7 +4847,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Ownership ---}
     wbOwnership([XCMT, XCMO]),
@@ -4904,7 +4928,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Ownership ---}
     wbOwnership([XCMT, XCMO]),
@@ -4983,7 +5009,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Ownership ---}
     wbOwnership([XCMT, XCMO]),
@@ -6458,6 +6486,8 @@ begin
       ]),
       wbUnused(2)
     ]).SetOptionalFrom(2)
+      .SetSummaryKeyOnValue([1])
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
       .SetRequired,
     wbRStruct('Locations', [
       wbStruct(PLDT, 'Location 1', [
@@ -6482,8 +6512,12 @@ begin
           wbUnused(4),
           wbUnused(4)
         ]),
-        wbInteger('Radius', itS32)
-      ]),
+        wbInteger('Radius', itS32).IncludeFlag(dfSummaryExcludeEmpty)
+      ]).SetSummaryKeyOnValue([0, 1, 2])
+        .SetSummaryPrefixSuffixOnValue(2, '(radius ', ')')
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
       wbStruct(PLD2, 'Location 2', [
         wbInteger('Type', itU32,
           wbEnum([
@@ -6506,9 +6540,15 @@ begin
           wbUnused(4),
           wbUnused(4)
         ]),
-        wbInteger('Radius', itS32)
-      ])
-    ]).SetUnordered,
+        wbInteger('Radius', itS32).IncludeFlag(dfSummaryExcludeEmpty)
+      ]).SetSummaryKeyOnValue([0, 1, 2])
+        .SetSummaryPrefixSuffixOnValue(2, '(radius ', ')')
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse)
+    ]).SetSummaryKey([0, 1])
+      .SetUnordered
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbStruct(PSDT, 'Schedule', [
       wbInteger('Month', itS8,
         wbPackagePSDTMonthValueToStr,
@@ -6520,7 +6560,9 @@ begin
         .SetAfterSet(wbPACKDateAfterSet),
       wbInteger('Time', itS8, wbPackageScheduleHoursEnum).SetDefaultNativeValue(-1),
       wbInteger('Duration (Hours)', itU32)
-    ], cpNormal, True),
+    ], cpNormal, True)
+      .SetToStr(wbPACKScheduleToStr)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbStruct(PTDT, 'Target 1', [
       wbInteger('Type', itU32,
         wbEnum([
@@ -6535,9 +6577,14 @@ begin
         wbInteger('Object Type', itU32, wbObjectTypeEnum),
         wbUnused(4)
       ]),
-      wbInteger('Count / Distance', itS32),
+      wbInteger('Count / Distance', itS32).IncludeFlag(dfSummaryExcludeEmpty),
       wbFloat('Unknown')
-    ]).SetOptionalFrom(3),
+    ]).SetOptionalFrom(3)
+      .SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '(count / distance ', ')')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbConditions,
     wbIdleAnimation,
     wbFormIDCk(CNAM, 'Combat Style', [CSTY]),
@@ -6592,9 +6639,14 @@ begin
         wbInteger('Object Type', itU32, wbObjectTypeEnum),
         wbUnused(4)
       ]),
-      wbInteger('Count / Distance', itS32),
+      wbInteger('Count / Distance', itS32).IncludeFlag(dfSummaryExcludeEmpty),
       wbFloat('Unknown')
-    ]).SetOptionalFrom(3),
+    ]).SetOptionalFrom(3)
+      .SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '(count / distance ', ')')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbEmpty(PUID, 'Use Item Marker'),
     wbEmpty(PKAM, 'Ambush Marker'),
     wbStruct(PKDD, 'Dialogue Data', [
@@ -6636,26 +6688,36 @@ begin
         wbUnused(4),
         wbUnused(4)
       ]),
-      wbInteger('Radius', itS32)
-    ]),
+      wbInteger('Radius', itS32).IncludeFlag(dfSummaryExcludeEmpty)
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '(radius ', ')')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbRStruct('OnBegin', [
       wbEmpty(POBA, 'OnBegin Marker').SetRequired,
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]).SetRequired,
+    ]).SetRequired
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbRStruct('OnEnd', [
       wbEmpty(POEA, 'OnEnd Marker').SetRequired,
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]).SetRequired,
+    ]).SetRequired
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbRStruct('OnChange', [
       wbEmpty(POCA, 'OnChange Marker').SetRequired,
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
     ]).SetRequired
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse)
   ]).SetAfterLoad(wbPACKAfterLoad);
 
   RegisterRecordDef(QUST, 'Quest', [
@@ -6690,20 +6752,40 @@ begin
         wbStringKC(CNAM, 'Log Entry', 0, cpTranslate),
         wbEmbeddedScriptReq,
         wbFormIDCk(NAM0, 'Next Quest', [QUST])
-      ]))
-    ])),
+      ]).SetSummaryKey([2, 0, 3, 1, 4])
+        .SetSummaryMemberPrefixSuffix(0, 'Flags: {', '}')
+        .SetSummaryMemberPrefixSuffix(3, 'Script: ', '')
+        .SetSummaryMemberPrefixSuffix(1, 'Conditions: [', ']')
+        .SetSummaryMemberPrefixSuffix(4, 'Next: ', '')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName))
+    ]).SetSummaryKey([1])
+      .SetSummaryMemberPrefixSuffix(0, '[', ']')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)),
     wbRArray('Objectives', wbRStruct('Objective', [
       wbInteger(QOBJ, 'Objective Index', itS32),
       wbStringKC(NNAM, 'Description').SetRequired,
       wbRArray('Targets', wbRStruct('Target', [
         wbStruct(QSTA, 'Target', [
           wbFormIDCkNoReach('Target', [REFR, PGRE, PMIS, PBEA, ACRE, ACHR], True),
-          wbInteger('Compass Marker Ignores Locks', itU8, wbBoolEnum),
+          wbInteger('Compass Marker Ignores Locks', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
           wbUnused(3)
-        ]),
+        ]).SetSummaryKeyOnValue([0, 1])
+          .SetSummaryPrefixSuffixOnValue(1, '{Compass Marker Ignores Locks: ', '}')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
         wbConditions
-      ]))
-    ]))
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, 'Conditions: [', ']')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpQuestObjectiveTarget in DefineOptions.Collapse))
+    ]).SetSummaryKey([0, 1, 2])
+      .SetSummaryMemberPrefixSuffix(0, '[', ']')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpQuestObjective in DefineOptions.Collapse))
   ]);
 
   RegisterRecordDef(RACE, 'Race', [
@@ -6925,7 +7007,9 @@ begin
         .SetToStr(wbREFRTeleportToStr),
       wbVec3PosRot,
       wbInteger('No Alarm', itU32, wbBoolEnum)
-    ]),
+    ]).SetSummaryKeyOnValue([0])
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpTeleport in DefineOptions.Collapse),
 
     {--- Map Data ---}
     wbRStruct('Map Marker', [
@@ -6958,8 +7042,15 @@ begin
             {13} 'Vault'
           ])),
         wbUnused(1)
-      ]).SetRequired
-    ]),
+      ]).SetSummaryKeyOnValue([0])
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .SetRequired
+    ]).SetSummaryKey([2, 3, 1])
+      .SetSummaryMemberPrefixSuffix(3, '(', ')')
+      .SetSummaryMemberPrefixSuffix(1, '{', '}')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpMapMarker in DefineOptions.Collapse),
 
     wbInteger(XSRF, 'Special Rendering Flags', itU32,
       wbFlags(wbSparseFlags([
@@ -6982,7 +7073,9 @@ begin
       wbFormIDCk(INAM, 'Idle', [IDLE, NULL]).SetRequired,
       wbEmbeddedScriptReq,
       wbFormIDCk(TNAM, 'Topic', [DIAL, NULL]).SetRequired
-    ]),
+    ])
+      .SetToStr(wbIdleScriptTopicToStr)
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse),
 
     {--- Radio ---}
     wbStruct(XRDO, 'Radio Data', [
@@ -7006,7 +7099,7 @@ begin
     wbStruct(XLOC, 'Lock Data', [
       wbInteger('Level', itU8),
       wbUnused(3),
-      wbFormIDCkNoReach('Key', [KEYM, NULL]),
+      wbFormIDCkNoReach('Key', [KEYM, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbInteger('Flags', itU8,
         wbFlags(wbSparseFlags([
           2, 'Leveled Lock'
@@ -7014,7 +7107,14 @@ begin
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3),
       wbByteArray('Unknown', 8)
-    ]).SetOptionalFrom(5),
+    ]).SetOptionalFrom(5)
+      .SetSummaryKeyOnValue([0, 2, 3])
+      .SetSummaryPrefixSuffixOnValue(0, 'Level ', '')
+      .SetSummaryPrefixSuffixOnValue(2, 'key ', '')
+      .SetSummaryPrefixSuffixOnValue(3, '{', '}')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpLock in DefineOptions.Collapse),
 
     {--- Extra ---}
     wbInteger(XCNT, 'Count', itS32),

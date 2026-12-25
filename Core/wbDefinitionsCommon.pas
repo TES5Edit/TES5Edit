@@ -567,7 +567,9 @@ procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEnd
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCrowdPropertyToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbDIALQuestToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbEFITToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbFactionRelationToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbIdleScriptTopicToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbItemToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbINFOResponseFileNameToStr        (var aValue: string; aBasePtr, aEndptr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbLCTNUniqueNPCToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -575,6 +577,7 @@ procedure wbNPCCrimeFactionToStr             (var aValue: string; aBasePtr, aEnd
 procedure wbNPCPackageToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNPCTemplateToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPACKDataInputIndexToStr          (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbPACKScheduleToStr                (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPERKRankToStr                    (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbObjectPropertyToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTAliasToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5274,6 +5277,38 @@ begin
   end;
 end;
 
+function MemberSummary(const aContainer: IwbContainerElementRef; const aPath, aExcept: string): string;
+begin
+  var lMember := aContainer.ElementByPath[aPath];
+  if not Assigned(lMember) then
+    Exit('');
+  Result := lMember.Summary;
+  if Result = aExcept then
+    Result := '';
+end;
+
+procedure wbEFITToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+
+  procedure Add(const aText, aFormat: string);
+  begin
+    if aText <> '' then
+      aValue := Trim(aValue + ' ' + Format(aFormat, [aText]));
+  end;
+
+begin
+  if not wbTrySetContainer(aElement, aType, Container) then
+    Exit;
+
+  aValue := '';
+  Add(MemberSummary(Container, 'Actor Value', 'None'), '%s');
+  Add(MemberSummary(Container, 'Magnitude', '0'), '%s');
+  Add(MemberSummary(Container, 'Duration', '0'), 'for %s s');
+  Add(MemberSummary(Container, 'Area', '0'), '(area %s)');
+  Add(MemberSummary(Container, 'Type', IfThen(aValue <> '', 'Self')), 'on %s');
+end;
+
 procedure wbFactionRelationToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 var
   Container: IwbContainerElementRef;
@@ -5301,6 +5336,32 @@ begin
   end;
 
   aValue := Container.Elements[2].Value + ' ' + aValue;
+end;
+
+procedure wbIdleScriptTopicToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+
+  procedure Add(const aPrefix, aText: string);
+  begin
+    if aText = '' then
+      Exit;
+    if aValue <> '' then
+      aValue := aValue + ', ';
+    aValue := aValue + aPrefix + aText;
+  end;
+
+begin
+  if not wbTrySetContainer(aElement, aType, Container) then
+    Exit;
+
+  aValue := '';
+  Add('Idle Time ', MemberSummary(Container, 'XPRD', '0'));
+  Add('Idle ', MemberSummary(Container, 'INAM', 'NULL'));
+  Add('Topic ', MemberSummary(Container, 'TNAM', 'NULL'));
+  Add('Script: ', MemberSummary(Container, 'Embedded Script', wbSummaryEmpty));
+  if aValue = '' then
+    aValue := wbSummaryEmpty;
 end;
 
 procedure wbItemToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5610,6 +5671,38 @@ begin
         aValue := aValue + ' <Warning: Data Input not found>';
     end;
   end;
+end;
+
+procedure wbPACKScheduleToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+begin
+  if not wbTrySetContainer(aElement, aType, Container) then
+    Exit;
+
+  var Hour := MemberSummary(Container, 'Time', 'Any');
+  if Hour = '' then
+    Hour := MemberSummary(Container, 'Hour', 'Any');
+  aValue := Hour;
+  if Hour = '' then
+    aValue := 'Any time'
+  else if StrToIntDef(Hour, -1) >= 0 then
+    aValue := aValue + ':' + MemberSummary(Container, 'Minute', '').PadLeft(2, '0');
+
+  var Duration := MemberSummary(Container, 'Duration (Hours)', '0');
+  if Duration <> '' then
+    aValue := aValue + ' for ' + Duration + IfThen(Duration = '1', ' hour', ' hours');
+
+  var Month := MemberSummary(Container, 'Month', 'Any');
+  var Day := MemberSummary(Container, 'Date', 'Any');
+  if (Day <> '') and (Month = '') then
+    Day := 'day ' + Day;
+  Day := Trim(Day + ' ' + Month);
+  if Day <> '' then
+    aValue := aValue + ', ' + Day;
+  Day := MemberSummary(Container, 'Day Of Week', 'Any');
+  if Day <> '' then
+    aValue := aValue + ', ' + Day;
 end;
 
 procedure wbPERKRankToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5969,17 +6062,28 @@ end;
 
 procedure wbREFRTeleportToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  if not (Assigned(aElement) and (aType in [ctCheck, ctToStr])) then
+  if not (Assigned(aElement) and (aType in [ctCheck, ctToStr, ctToSummary])) then
     Exit;
 
   var lLinksTo := aElement.LinksTo as IwbMainRecord;
   if not Assigned(lLinksTo) then
     Exit;
 
+  if aType = ctToSummary then begin
+    aValue := lLinksTo.ShortName;
+    var lCell, lWorldspace: IwbMainRecord;
+    if Supports(lLinksTo.ElementLinksTo['Cell'], IwbMainRecord, lCell) then begin
+      if lCell.IsPersistent and Supports(lCell.ElementLinksTo['Worldspace'], IwbMainRecord, lWorldspace) then
+        lCell := lWorldspace;
+      aValue := 'To ' + lCell.ShortName + ', ' + aValue;
+    end;
+  end;
+
   if lLinksTo.BaseRecordSignature <> 'DOOR' then
     case aType of
       ctCheck: aValue := '<Warning: ' + aElement.EditValue + ' is not a Door Reference>';
       ctToStr: aValue := aElement.EditValue + '<Warning: is not a Door Reference>';
+      ctToSummary: aValue := aValue + ' <Warning: is not a Door Reference>';
     end;
 end;
 
@@ -6027,7 +6131,7 @@ begin
   var SCTX := CER.ElementBySignature[SCTX];
 
   if not Assigned(SCDA) then begin
-    aValue := IfThen(Assigned(SCTX), '<Source not compiled>', '<Empty>');
+    aValue := IfThen(Assigned(SCTX), '<Source not compiled>', wbSummaryEmpty);
     Exit;
   end;
 

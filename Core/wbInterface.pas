@@ -535,6 +535,7 @@ type
     dfSkipImplicitEdit,
     dfStringTrim,
     dfStructFirstNotRequired,
+    dfSummaryExcludeEmpty,
     dfSummaryExcludeNULL,
     dfSummaryMembersNoName,
     dfSummaryMembersShowIgnore,
@@ -566,6 +567,8 @@ type
   TwbDefFlags = set of TwbDefFlag;
 
 const
+  wbSummaryEmpty = '<Empty>';
+
   _DefFlagsInheritUp:TwbDefFlags   = [dfNoReport, dfExcludeFromBuildRef, dfDontSave, dfDontAssign, dfSummaryExcludeNULL, dfInternalEditOnly, dfUnmappedFormID, dfUseLoadOrder, dfIsRecordFlags];
   _DefFlagsInheritDown:TwbDefFlags = [dfCanContainFormID, dfCanContainReflection, dfCanContainUnmappedFormID, dfCanContainNameReference];
   _DefFlagsDontClone:TwbDefFlags   = [dfTemplate];
@@ -715,7 +718,7 @@ type
     clpObjectPaletteDefaults, clpTraversal, clpBaseFormComponent, clpVehicleConfig, clpWeatherTimeOfDay,
     clpWeatherCloudTextures, clpWeatherCloudSpeed, clpWeatherCloudAlphas, clpRagdoll, clpDirectionRotation,
     clpMaxHeightData, clpAliases, clpQuestStage, clpQuestLog, clpQuestObjective, clpQuestObjectiveTarget,
-    clpScriptEntry
+    clpScriptEntry, clpPackage, clpPatrol, clpEffects, clpEnableParent, clpTeleport, clpLock, clpMapMarker, clpIcon
   );
   TwbCollapseOptions = set of TwbCollapseOption;
 
@@ -803,7 +806,15 @@ const
     {clpQuestLog}                 (Parent: clpGroupQuests;     Caption: 'Quest Log Entries'; Flags: []),
     {clpQuestObjective}           (Parent: clpGroupQuests;     Caption: 'Quest Objectives'; Flags: []),
     {clpQuestObjectiveTarget}     (Parent: clpGroupQuests;     Caption: 'Quest Objective Targets'; Flags: []),
-    {clpScriptEntry}              (Parent: clpGroupScripts;    Caption: 'Script Entries'; Flags: [])
+    {clpScriptEntry}              (Parent: clpGroupScripts;    Caption: 'Script Entries'; Flags: []),
+    {clpPackage}                  (Parent: clpGroupActors;     Caption: 'Package Data (FO3 and FNV)'; Flags: []),
+    {clpPatrol}                   (Parent: clpGroupPlacement;  Caption: 'Patrol Data (FO3 and FNV)'; Flags: []),
+    {clpEffects}                  (Parent: clpGroupItems;      Caption: 'Effects (FO3 and FNV)'; Flags: []),
+    {clpEnableParent}             (Parent: clpGroupPlacement;  Caption: 'Enable Parent (FO3 and FNV)'; Flags: []),
+    {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (FO3 and FNV)'; Flags: []),
+    {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (FO3 and FNV)'; Flags: []),
+    {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (FO3 and FNV)'; Flags: []),
+    {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3 and FNV)'; Flags: [])
   );
 
 type
@@ -15386,6 +15397,8 @@ begin
                (MembersShowIgnore or (dfSummaryShowIgnore in RMD.DefFlags) or (Member.ConflictPriority > cpIgnore))
             then begin
               var lMemberSummary := RMD.ToSummary(Succ(aDepth), Member, aLinksTo).Trim;
+              if (dfSummaryExcludeEmpty in RMD.DefFlags) and (lMemberSummary = wbSummaryEmpty) then
+                lMemberSummary := '';
               if lMemberSummary <> '' then begin
                 var Prefix := TFromArray<string>.Get(aPrefix, SortOrder);
                 var Suffix := TFromArray<string>.Get(aSuffix, SortOrder);
@@ -18308,6 +18321,9 @@ begin
 
       if Assigned(inOverlayCallback) then
         Value := inOverlayCallback(Value, aElement, ctToSummary);
+
+      if (Value = 0) and (dfSummaryExcludeEmpty in defFlags) then
+        Exit;
 
       if Assigned(inFormater) then
         Result := inFormater.ToString(Value, aElement, True)
