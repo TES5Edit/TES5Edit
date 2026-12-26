@@ -17305,18 +17305,7 @@ function TwbSubRecordUnionDef.CanHandle(const aContainer     : IwbContainerEleme
                                         const aDataContainer : IwbDataContainer)
                                                              : Boolean;
 begin
-  if Assigned(sruDecider) then begin
-    var lDecidedMemberIdx := sruDecider(aContainer);
-    if (lDecidedMemberIdx >= Low(sruMembers)) and
-       (lDecidedMemberIdx <= High(sruMembers)) and
-       sruMembers[lDecidedMemberIdx].CanHandle(aContainer, aSignature, aDataContainer)
-    then
-      Exit(True);
-  end else
-    for var lMemberIndx := Low(sruMembers) to High(sruMembers) do
-      if sruMembers[lMemberIndx].CanHandle(aContainer, aSignature, aDataContainer) then
-        Exit(True);
-  Result := False;
+  Result := GetMemberIndexFor(aContainer, aSignature, aDataContainer) >= 0;
 end;
 
 constructor TwbSubRecordUnionDef.Clone(const aSource: TwbDef);
@@ -17445,18 +17434,12 @@ function TwbSubRecordUnionDef.GetMemberFor(const aContainer     : IwbContainerEl
                                            const aDataContainer : IwbDataContainer)
                                                                 : IwbRecordMemberDef;
 begin
-  if Assigned(sruDecider) then begin
-    var lDecidedMemberIdx := sruDecider(aContainer);
-    if (lDecidedMemberIdx >= Low(sruMembers)) and
-       (lDecidedMemberIdx <= High(sruMembers)) and
-       sruMembers[lDecidedMemberIdx].CanHandle(aContainer, aSignature, aDataContainer)
-    then
-      Exit(sruMembers[lDecidedMemberIdx]);
-  end else
-    for var lMemberIndx := Low(sruMembers) to High(sruMembers) do
-      if sruMembers[lMemberIndx].CanHandle(aContainer, aSignature, aDataContainer) then
-        Exit(sruMembers[lMemberIndx]);
-  Result := nil;
+  var lMemberIdx := GetMemberIndexFor(aContainer, aSignature, aDataContainer);
+  Result :=
+  if lMemberIdx >= 0 then
+    sruMembers[lMemberIdx]
+  else
+    nil;
 end;
 
 function TwbSubRecordUnionDef.GetDecidedMember(const aContainer: IwbContainerElementRef): IwbRecordMemberDef;
@@ -17513,10 +17496,15 @@ begin
        sruMembers[lDecidedMemberIdx].CanHandle(aContainer, aSignature, aDataContainer)
     then
       Exit(lDecidedMemberIdx);
-  end else
-    for var lMemberIndx := Low(sruMembers) to High(sruMembers) do
-      if sruMembers[lMemberIndx].CanHandle(aContainer, aSignature, aDataContainer) then
-        Exit(lMemberIndx);
+
+    if not Assigned(aDataContainer) then
+      Exit(-1);
+  end;
+
+  for var lMemberIdx := Low(sruMembers) to High(sruMembers) do
+    if sruMembers[lMemberIdx].CanHandle(aContainer, aSignature, aDataContainer) then
+      Exit(lMemberIdx);
+
   Result := -1;
 end;
 

@@ -12795,7 +12795,7 @@ begin
         raise Exception.Create('Saving blueprint modules is not currently supported.');
 
       if HasBlueprintMaster then
-        raise Exception.CreateFmt('%s modules must never have any blueprint masters.', [flContextObj.GameDefObj.GameName]);
+        raise Exception.CreateFmt('%s modules must never have any blueprint masters.  Use Clean Masters to remove the ones this module does not use.', [flContextObj.GameDefObj.GameName]);
     end;
 
     inherited;

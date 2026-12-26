@@ -1307,29 +1307,71 @@ begin
 end;
 
 procedure wbTMLMTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
-var
-  lContainer: IwbContainerElementRef;
-  lTemplate: TwbTemplateElements;
-  lElement: IwbElement;
 begin
   if not (VarIsOrdinal(aOldValue) and VarIsOrdinal(aNewValue)) then
     Exit;
+
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
+
+  var lContainer: IwbContainerElementRef;
   if not Assigned(aElement) or not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
     Exit;
+
   if not Assigned(lContainer.Container)  then
     Exit;
-  var lSettingData := lContainer.Container.ElementBySortOrder[5];
-  if Assigned(lSettingData) then
-    lSettingData.Remove;
 
-  if (aElement.NativeValue = 0) or (aElement.NativeValue = 1) or (aElement.NativeValue = 5) then
-  begin
-    lTemplate := lContainer.Container.GetAssignTemplates(5);
-    Supports(IInterface(lTemplate[0]), IwbElement, lElement);
-    lContainer.Container.Assign(5, lElement, False);
+  var lElement: IwbElement;
+
+  var lType := aElement.NativeValue;
+
+  case lType of
+    0,1,5: begin
+      var lTemplate := lContainer.Container.GetAssignTemplates(5);
+      Supports(IInterface(lTemplate[0]), IwbElement, lElement);
+    end;
   end;
+
+  var lSettingData := lContainer.Container.ElementBySortOrder[5];
+  if Assigned(lSettingData) then begin
+    if Assigned(lElement) and lSettingData.Def.Equals(lElement.Def) then
+      Exit;
+    lSettingData.Remove;
+  end;
+
+  if Assigned(lElement) then
+    lContainer.Container.Assign(5, lElement, False);
+end;
+
+procedure wbTMLMTypeToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType = ctCheck)) then
+    Exit;
+
+  var lType := aElement.NativeValue;
+  if not VarIsOrdinal(lType) then
+    Exit;
+
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
+
+  if not Assigned(lContainer.Container) then
+    Exit;
+
+  var lSettingData: IwbHasSignature;
+  if not Supports(lContainer.Container.ElementBySortOrder[5], IwbHasSignature, lSettingData) then
+    Exit;
+
+  var lMatches := False;
+  case lType of
+    0: lMatches := lSettingData.Signature = UNAM;
+    1: lMatches := lSettingData.Signature = TNAM;
+    5: lMatches := lSettingData.Signature = BNAM;
+  end;
+
+  if not lMatches then
+    aValue := '<Warning: Type does not match the ' + lSettingData.Name + ' of this item>';
 end;
 
 procedure wbGPOFTypeAfterSetCallback(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -18403,6 +18445,7 @@ begin
             {5} 'DataSlate - BOOK'
             ])
           ).SetAfterSet(wbTMLMTypeAfterSet)
+           .SetToStr(wbTMLMTypeToStr)
            .SetDefaultEditValue('Submenu - TerminalMenu'),
           wbUnused(2),
           wbInteger('Flags', itU8,
