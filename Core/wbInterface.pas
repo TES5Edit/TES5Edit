@@ -21869,6 +21869,38 @@ begin
 end;
 
 procedure TwbFloatDef.FromValue(aValue: Extended; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
+
+  function StoreLargest(aItself, aBeyond: Boolean): Boolean;
+  begin
+    Result := False;
+    case fdKind of
+      fkHalf: begin
+        Result := (aItself and SingleSameValue(Abs(aValue), HalfToFloat(HalfMaxValue))) or (aBeyond and (Abs(aValue) > HalfToFloat(HalfMaxValue)));
+        if Result then
+          if aValue > 0 then
+            PHalfFloat(aBasePtr)^ := HalfMaxValue
+          else
+            PHalfFloat(aBasePtr)^ := HalfLowestValue;
+      end;
+      fkSingle: begin
+        Result := (aItself and SingleSameValue(Abs(aValue), MaxSingle)) or (aBeyond and (Abs(aValue) > MaxSingle));
+        if Result then
+          if aValue > 0 then
+            PCardinal(aBasePtr)^ := $7F7FFFFF
+          else
+            PCardinal(aBasePtr)^ := $FF7FFFFF;
+      end;
+      fkDouble: begin
+        Result := (aItself and SameValue(Abs(aValue), MaxDouble)) or (aBeyond and (Abs(aValue) > MaxDouble));
+        if Result then
+          if aValue > 0 then
+            PInt64(aBasePtr)^ := $7FEFFFFFFFFFFFFF
+          else
+            PInt64(aBasePtr)^ := -$10000000000001; // $FFEFFFFFFFFFFFFF
+      end;
+    end;
+  end;
+
 begin
   var lSize: Integer;
   case fdKind of
@@ -21901,36 +21933,7 @@ begin
         fkDouble: PDouble(aBasePtr)^ := DoubleNaN;
       end;
     else
-      repeat
-        case fdKind of
-          fkHalf  : begin
-            if (SingleSameValue(aValue, HalfToFloat(HalfMaxValue)) or (aValue > HalfToFloat(HalfMaxValue))) then begin
-              PHalfFloat(aBasePtr)^ := HalfMaxValue;
-              Break;
-            end else if (SingleSameValue(aValue, HalfToFloat(HalfLowestValue)) or (aValue < HalfToFloat(HalfLowestValue))) then begin
-              PHalfFloat(aBasePtr)^ := HalfLowestValue;
-              Break;
-            end;
-          end;
-          fkSingle: begin
-            if (SingleSameValue(aValue, MaxSingle) or (aValue > MaxSingle)) then begin
-              PCardinal(aBasePtr)^ := $7F7FFFFF;
-              Break;
-            end else if (SingleSameValue(aValue, -MaxSingle) or (aValue < -MaxSingle)) then begin
-              PCardinal(aBasePtr)^ := $FF7FFFFF;
-              Break;
-            end;
-          end;
-          fkDouble:
-            if (SameValue(aValue, MaxDouble) or (aValue > MaxDouble)) then begin
-              PInt64(aBasePtr)^ := $7FEFFFFFFFFFFFFF;
-              Break;
-            end else if (SameValue(aValue, -MaxDouble) or (aValue < -MaxDouble)) then begin
-              PInt64(aBasePtr)^ := -$10000000000001; // $FFEFFFFFFFFFFFFF
-              Break;
-            end;
-        end;
-
+      if not StoreLargest(True, (fdScale = 1.0) or Assigned(fdNormalizer)) then begin
         if fdDigits >= 0 then
           aValue := RoundToEx(aValue, -fdDigits);
 
@@ -21940,12 +21943,13 @@ begin
         if Assigned(fdNormalizer) then
           aValue := fdNormalizer(aElement, aValue);
 
-        case fdKind of
-          fkHalf  : PHalfFloat(aBasePtr)^ := FloatToHalf(aValue);
-          fkSingle: PSingle(aBasePtr)^ := aValue;
-          fkDouble: PDouble(aBasePtr)^ := aValue;
-        end;
-      until True;
+        if not StoreLargest(False, True) then
+          case fdKind of
+            fkHalf  : PHalfFloat(aBasePtr)^ := FloatToHalf(aValue);
+            fkSingle: PSingle(aBasePtr)^ := aValue;
+            fkDouble: PDouble(aBasePtr)^ := aValue;
+          end;
+      end;
 
       if ndTerminator then
         PByte(aBasePtr)[Pred(lSize)] := wbTerminator;
