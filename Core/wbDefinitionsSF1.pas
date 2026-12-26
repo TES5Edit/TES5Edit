@@ -6086,6 +6086,7 @@ begin
         'LensFlareAttachmentFormComponent',
         'LightAnimFormComponent',
         'LightAttachmentFormComponent',
+        'ObjectAttachmentFormComponent',
         'ParticleSystem_Component',
         'ReflectionProbes_Component',
         'SurfaceTreePatternSwapInfo_Component',
@@ -6871,6 +6872,7 @@ begin
         //BGSSpacePhysicsComponent
         //LensFlareAttachmentFormComponent
         //LightAttachmentFormComponent
+        //ObjectAttachmentFormComponent
         //ReflectionProbes_Component
         wbRStruct('Component Data - REFL', [
           wbReflection(REFL, wbReflectionBaseForms)
@@ -9920,9 +9922,10 @@ begin
     wbEDID,
     wbBaseFormComponents,
     wbReflection(REFL, wbReflectionATMO),
-    wbFormIDCk(RFDP, 'Reflection Parent', [ATMO]),
+    wbFormIDCk(RFDP, 'Reflection Parent', [ATMO])
+      .SetAfterSet(wbREFLParentAfterSet),
     wbReflection(RDIF, wbReflectionATMODiff)
-  ]);
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(AVIF, 'Actor Value Information',
@@ -12763,9 +12766,10 @@ begin
   RegisterRecordDef(IMGS, 'Image Space', [
     wbEDID,
     wbReflection(REFL, wbReflectionIMGS),
-    wbFormIDCk(RFDP, 'Reflection Parent', [IMGS]),
+    wbFormIDCk(RFDP, 'Reflection Parent', [IMGS])
+      .SetAfterSet(wbREFLParentAfterSet),
     wbReflection(RDIF, wbReflectionIMGSDiff)
-  ]);
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   {still exists in game code, but not in Starfield.esm}
   RegisterRecordDef(INGR, 'Ingredient', [
@@ -18147,9 +18151,10 @@ begin
   RegisterRecordDef(SUNP, 'Sun Preset', [
     wbEDID,
     wbReflection(REFL, wbReflectionSUNP),
-    wbFormIDCk(RFDP, 'Reflection Parent', [SUNP]),
+    wbFormIDCk(RFDP, 'Reflection Parent', [SUNP])
+      .SetAfterSet(wbREFLParentAfterSet),
     wbReflection(RDIF, wbReflectionSUNPDiff)
-  ]);
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   RegisterRecordDef(TACT, 'Talking Activator',
     wbFlags(wbFlagsList([
@@ -18232,7 +18237,7 @@ begin
          .SetFlagHasDontShow(29, wbFlagNavmeshIgnoreErosionDontShow)
          .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
-    wbReflection(REFL)
+    wbReflection(REFL, wbReflectionTDED)
   ]);
 
   RegisterRecordDef(TERM, 'Terminal',
@@ -19015,10 +19020,11 @@ begin
     wbEDID,
     wbBaseFormComponents,
     wbReflection(REFL, wbReflectionWTHS),
-    wbFormIDCk(RFDP, 'Reflection Parent', [WTHS]),
+    wbFormIDCk(RFDP, 'Reflection Parent', [WTHS])
+      .SetAfterSet(wbREFLParentAfterSet),
     wbReflection(RDIF, wbReflectionWTHSDiff),
     wbConditions
-  ]);
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   RegisterRecordDef(WRLD, 'Worldspace',
     wbFlags(wbFlagsList([

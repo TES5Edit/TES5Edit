@@ -27295,6 +27295,8 @@ begin
       if CanContainFormIDs and not SameFileFormIDs(aElement) then
         RemapFormIDs(Self as IwbElement, aElement);
 
+      NotifyChanged(eContainer);
+
       Exit(Self);
     finally
       wbEndInternalEdit;
