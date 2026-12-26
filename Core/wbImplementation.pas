@@ -344,6 +344,7 @@ type
     procedure EndResolve;
     function ElementObj: TwbElement;
 
+    procedure MarkContainersModified;
     procedure NotifyChanged(aContainer: Pointer); virtual;
     procedure NotifyChangedInternal(aContainer: Pointer); virtual;
 
@@ -28584,11 +28585,6 @@ begin
     CheckTerminator;
   end;
   inherited;
-
-  if not (esModified in eStates) and ([csInitializing, csReseting] * cntStates = []) and
-     Assigned(srDef) and (dfIsReflection in srDef.DefFlags)
-  then
-    DoAfterSet(Unassigned, Unassigned);
 end;
 
 procedure TwbSubRecord.PrepareSave;
@@ -32809,6 +32805,22 @@ begin
   Result := 0;
 end;
 
+procedure TwbElement.MarkContainersModified;
+begin
+  var lContainer := eContainer;
+  while Assigned(lContainer) do begin
+    var lElement := IwbContainerInternal(lContainer).ContainerObj;
+    if esModified in lElement.eStates then
+      Exit;
+
+    Include(lElement.eStates, esModified);
+    if wbIsInternalEdit or (esInternalModified in eStates) then
+      Include(lElement.eStates, esInternalModified);
+
+    lContainer := lElement.eContainer;
+  end;
+end;
+
 procedure TwbElement.MarkModifiedRecursive(const aElementTypes: TwbElementTypes);
 begin
   if not (GetElementType in aElementTypes) then
@@ -33298,23 +33310,28 @@ procedure TwbElement.UpdateEnded;
 var
   IsInternal: Boolean;
 begin
-  while esChangeNotified in eStates do begin
-    Exclude(eStates, esChangeNotified);
-    NotifyChangedInternal(eContainer);
-  end;
-  if esModifiedUpdated in eStates then begin
-    Exclude(eStates, esModifiedUpdated);
-    if esModified in eStates then begin
-      if esInternalModified in eStates then begin
-        IsInternal := ContextObj.BeginInternalEdit(True);
-        try
+  try
+    while esChangeNotified in eStates do begin
+      Exclude(eStates, esChangeNotified);
+      if [esModified, esModifiedUpdated] * eStates = [esModified, esModifiedUpdated] then
+        MarkContainersModified;
+      NotifyChangedInternal(eContainer);
+    end;
+  finally
+    if esModifiedUpdated in eStates then begin
+      Exclude(eStates, esModifiedUpdated);
+      if esModified in eStates then begin
+        if esInternalModified in eStates then begin
+          IsInternal := ContextObj.BeginInternalEdit(True);
+          try
+            SetParentModified;
+          finally
+            if IsInternal then
+              wbEndInternalEdit;
+          end;
+        end else
           SetParentModified;
-        finally
-          if IsInternal then
-            wbEndInternalEdit;
-        end;
-      end else
-        SetParentModified;
+      end;
     end;
   end;
 end;

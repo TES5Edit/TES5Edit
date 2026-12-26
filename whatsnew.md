@@ -187,7 +187,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: Check for Errors no longer reports NPCs that take their traits from a template, location aliases that are filled from the planet or system of another alias or by a planet content request, and the unused alias of FX actions in scenes. The alias of Create Matching Ref is read with its right size (contributed by robertgk2017)
 * Copying data whose layout depends on another value keeps all of it: values that could not be copied, or that showed the same text already, were missing in the saved plugin, an array with a fixed number of entries of different sizes stopped with an assertion failure, and a decimal number could lose its last digits (contributed by robertgk2017)
 * "Copy as override into" and the other copies of a whole record carry over the values that only xEdit itself changes. They were left at their default without a message (contributed by robertgk2017)
-
+* The first edit in a record updates the values that depend on it, such as counters. They were only updated from the second edit on (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 
