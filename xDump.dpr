@@ -327,8 +327,7 @@ begin
         ExportElement(aFormat, Element, Profile, Pass, aIndent);
         aProfile := aProfile + Profile;
       end;
-    dtStruct,
-    dtStructChapter :
+    dtStruct, dtStructChapter, dtStructChunk :
       with aElement as IwbStructDef do
         for i := 0 to Pred(MemberCount) do begin
           Profile := '';
@@ -451,8 +450,7 @@ begin
         ProfileElement(aFormat, Element, Profile, Pass, aIndent);
         aProfile := aProfile + Profile;
       end;
-    dtStruct,
-    dtStructChapter :
+    dtStruct, dtStructChapter, dtStructChunk :
       with aElement as IwbStructDef do
         for i := 0 to Pred(MemberCount) do begin
           Profile := '';
@@ -489,7 +487,7 @@ var
 
   procedure doFindSharedProfile(aProfile: String);
   begin
-    if (aElement.DefType in [dtStruct, dtSubRecordStruct]) and (FindProfile(aProfile)>0) then begin
+    if (aElement.DefType in [dtStruct, dtStructChunk, dtSubRecordStruct]) and (FindProfile(aProfile)>0) then begin
       MarkProfile(aProfile);
       ExportElement(aFormat, aElement, Profile, Pass, aIndent);
     end;

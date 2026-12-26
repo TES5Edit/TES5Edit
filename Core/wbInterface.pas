@@ -426,6 +426,12 @@ type
   TwbSignature = array[0..3] of AnsiChar;
   TwbSignatures = array of TwbSignature;
 
+  PwbChunkHeader = ^TwbChunkHeader;
+  TwbChunkHeader = packed record
+    chSignature : TwbSignature;
+    chDataSize  : Cardinal;
+  end;
+
   TwbKnownSubRecord = (
     ksrEditorID,
     ksrFullName,
@@ -480,7 +486,8 @@ type
     dtUnion,
     dtResolvable,
     dtEmpty,
-    dtStructChapter
+    dtStructChapter,
+    dtStructChunk
   );
 
   TwbDefTypes = set of TwbDefType;
@@ -585,7 +592,8 @@ var
     dtArray,
     dtStruct,
     dtUnion,
-    dtStructChapter
+    dtStructChapter,
+    dtStructChunk
   ];
 
 const
@@ -2315,6 +2323,10 @@ type
     ['{3FA46212-8B64-41C0-89FC-7B7A6E6EE72D}']
   end;
 
+  IwbChunk = interface(IwbStruct)
+    ['{6A7B133C-2D87-45EB-AE59-541F7608D7A9}']
+  end;
+
   IwbUnion = interface(IwbValueBase)
     ['{CA57AB59-2186-4A5E-9C9D-ECA8581C70B5}']
     procedure RecheckDecider;
@@ -3447,10 +3459,12 @@ type
 
   IwbUnionDef = interface(IwbResolvableDef)
     ['{04D6B7BA-B457-4E43-9910-592395FEA0D6}']
+    function GetHasDecider: Boolean;
     function GetMember(aIndex: Integer): IwbValueDef;
     function GetMemberCount: Integer;
     function GetMemberTypes:TwbDefTypes;
 
+    property HasDecider: Boolean read GetHasDecider;
     property Members[aIndex: Integer]: IwbValueDef read GetMember;
     property MemberCount: Integer read GetMemberCount;
     property MemberTypes: TwbDefTypes
@@ -3693,6 +3707,16 @@ type
 
   IwbStructLZDef = interface(IwbStructZDef) // Compressible structure using LZ4 !!! NOT SAFE FOR EDIT AT THE MOMEMNT !!!
     ['{A5AB100F-83CA-4B53-B3CD-2BF926210900}']
+  end;
+
+  IwbChunkDef = interface(IwbStructDef)
+    ['{286A9BAB-8824-40EE-9F60-1AE119FDBA07}']
+    function CanStartAt(aBasePtr, aEndPtr: Pointer): Boolean;
+
+    function GetChunkSignature: TwbSignature;
+
+    property ChunkSignature: TwbSignature
+      read GetChunkSignature;
   end;
 
   IwbIntegerDefFormater = interface(IwbDef)
@@ -5949,6 +5973,13 @@ function wbStructLZ(const aName                : string;
                           aPriority            : TwbConflictPriority = cpNormal;
                           aRequired            : Boolean = False)
                                                : IwbStructDef; overload;
+
+function wbChunk(const aSignature : TwbSignature;
+                 const aName      : string;
+                 const aMembers   : array of IwbValueDef;
+                       aPriority  : TwbConflictPriority = cpNormal;
+                       aRequired  : Boolean = False)
+                                  : IwbChunkDef;
 
 function wbRStruct(const aName           : string;
                    const aMembers        : array of IwbRecordMemberDef;
@@ -10787,6 +10818,7 @@ type
     function ResolveDefAndElement(aBasePtr: Pointer; aEndPtr: Pointer; var aElement: IwbElement): IwbValueDef; override; final;
 
     {---IwbUnionDef---}
+    function GetHasDecider: Boolean;
     function GetMember(aIndex: Integer): IwbValueDef;
     function GetMemberCount: Integer;
     function GetMemberTypes: TwbDefTypes;
@@ -11448,19 +11480,19 @@ type
     procedure InitFromParentDoChildren; override; final;
 
     {---IwbValueDef---}
-    function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override;
     function GetFlatSizeInternal: Integer; override; final;
     procedure BuildFlatRefs(aBasePtr: Pointer; const aElement: IwbElement); override; final;
     procedure BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override; final;
     function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
-    function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
+    function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override;
     function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean; override; final;
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
     function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
-    function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override; final;
+    function GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer; override;
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
-    function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
+    function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override;
     function GetIsVariableSizeInternal: Boolean; override; final;
     function CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean; override; final;
     function GetElementMap: TDynCardinalArray; override; final;
@@ -11516,6 +11548,46 @@ type
   end;
 
   TwbStructLZDef = class(TwbStructCDef, IwbStructLZDef)
+  end;
+
+  TwbChunkDef = class(TwbStructDef, IwbChunkDef)
+  private
+    chdSignature: TwbSignature;
+
+  protected
+    constructor Clone(const aSource: TwbDef); override; final;
+    constructor Create(aPriority  : TwbConflictPriority;
+                       aRequired  : Boolean;
+                 const aSignature : TwbSignature;
+                 const aName      : string;
+                 const aMembers   : array of IwbValueDef); reintroduce;
+
+    {---IwbDef---}
+    function GetDefType: TwbDefType; override; final;
+    function GetDefTypeName: string; override; final;
+
+    {---IwbValueDef---}
+    function Check(aBasePtr, aEndPtr : Pointer;
+             const aElement          : IwbElement)
+                                     : string; override; final;
+
+    function GetDefaultSize(aBasePtr, aEndPtr : Pointer;
+                      const aElement          : IwbElement)
+                                              : Integer; override; final;
+
+    function GetSize(aBasePtr, aEndPtr : Pointer;
+               const aElement          : IwbElement)
+                                       : Integer; override; final;
+
+    function ToSortKey(aBasePtr, aEndPtr : Pointer;
+                 const aElement          : IwbElement;
+                       aExtended         : Boolean)
+                                         : string; override; final;
+
+    {---IwbChunkDef---}
+    function CanStartAt(aBasePtr, aEndPtr: Pointer): Boolean;
+
+    function GetChunkSignature: TwbSignature;
   end;
 
   TwbIntegerDefFormater = class(TwbNamedDef, IwbIntegerDefFormater)
@@ -13476,6 +13548,16 @@ function wbStructLZ(const aName                : string;
                                                : IwbStructDef; overload;
 begin
   Result := TwbStructLZDef.Create(aPriority, aRequired, aName, aMembers, [], [], aSizing, aGetChapterType, aGetChapterTypeName, agetChapterName);
+end;
+
+function wbChunk(const aSignature : TwbSignature;
+                 const aName      : string;
+                 const aMembers   : array of IwbValueDef;
+                       aPriority  : TwbConflictPriority = cpNormal;
+                       aRequired  : Boolean = False)
+                                  : IwbChunkDef;
+begin
+  Result := TwbChunkDef.Create(aPriority, aRequired, aSignature, aName, aMembers);
 end;
 
 function wbRStruct(const aName           : string;
@@ -19976,6 +20058,110 @@ begin
     aLinksTo := aElement.LinksTo;
 end;
 
+{ TwbChunkDef }
+
+function TwbChunkDef.CanStartAt(aBasePtr, aEndPtr: Pointer): Boolean;
+begin
+  Result := Assigned(aBasePtr) and
+            (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) >= SizeOf(TwbChunkHeader)) and
+            (Cardinal(PwbChunkHeader(aBasePtr).chSignature) = Cardinal(chdSignature));
+end;
+
+function TwbChunkDef.Check(aBasePtr, aEndPtr : Pointer;
+                     const aElement          : IwbElement)
+                                             : string;
+begin
+  if Assigned(aBasePtr) then
+  begin
+    var lAvailable := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
+
+    if lAvailable < SizeOf(TwbChunkHeader) then
+      Exit('Chunk header truncated');
+
+    with PwbChunkHeader(aBasePtr)^ do begin
+      if Cardinal(chSignature) <> Cardinal(chdSignature) then
+        Exit('Expected chunk ' + string(chdSignature) + ', found ' + string(chSignature));
+
+      if chDataSize > lAvailable - SizeOf(TwbChunkHeader) then
+        Exit('Chunk ' + string(chdSignature) + ' size ' + chDataSize.ToSTRING + ' exceeds available data');
+    end;
+  end;
+
+  Result := inherited Check(aBasePtr, aEndPtr, aElement);
+
+end;
+
+constructor TwbChunkDef.Clone(const aSource: TwbDef);
+begin
+  with aSource as TwbChunkDef do
+    Self.Create(defPriority, defRequired, chdSignature, ndName, stMembers).AfterClone(aSource);
+
+end;
+
+constructor TwbChunkDef.Create(aPriority  : TwbConflictPriority;
+                               aRequired  : Boolean;
+                         const aSignature : TwbSignature;
+                         const aName      : string;
+                         const aMembers   : array of IwbValueDef);
+begin
+  chdSignature := aSignature;
+
+  inherited Create(aPriority, aRequired, aName, aMembers, [], [], []);
+end;
+
+function TwbChunkDef.GetChunkSignature: TwbSignature;
+begin
+  Result := chdSignature;
+end;
+
+function TwbChunkDef.GetDefaultSize(aBasePtr, aEndPtr : Pointer;
+                              const aElement          : IwbElement)
+                                                      : Integer;
+begin
+  if Assigned(aBasePtr) then
+    Inc(PByte(aBasePtr), SizeOf(TwbChunkHeader));
+
+  Result := inherited GetDefaultSize(aBasePtr, aEndPtr, aElement);
+
+  if Result <> High(Integer) then
+    Inc(Result, SizeOf(TwbChunkHeader));
+end;
+
+function TwbChunkDef.GetDefType: TwbDefType;
+begin
+  Result := dtStructChunk;
+end;
+
+function TwbChunkDef.GetDefTypeName: string;
+begin
+  Result := 'Chunk';
+end;
+
+function TwbChunkDef.GetSize(aBasePtr, aEndPtr : Pointer;
+                       const aElement          : IwbElement)
+                                               : Integer;
+begin
+  if not Assigned(aBasePtr) or (aBasePtr = aEndPtr) then
+    Exit(GetDefaultSize(nil, nil, aElement));
+
+  var lAvailable := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
+  if lAvailable < SizeOf(TwbChunkHeader) then
+    Exit(lAvailable);
+
+  Result := SizeOf(TwbChunkHeader) + Min(PwbChunkHeader(aBasePtr).chDataSize, lAvailable - SizeOf(TwbChunkHeader));
+end;
+
+function TwbChunkDef.ToSortKey(aBasePtr, aEndPtr : Pointer;
+                         const aElement          : IwbElement;
+                               aExtended         : Boolean)
+                                                 : string;
+begin
+  if Assigned(aBasePtr) then
+    Inc(PByte(aBasePtr), SizeOf(TwbChunkHeader));
+
+  Result := inherited ToSortKey(aBasePtr, aEndPtr, aElement, aExtended);
+end;
+
 { TwbFlagsDef }
 
 procedure TwbFlagsDef.AfterClone(const aSource: TwbDef);
@@ -25742,6 +25928,7 @@ begin
   inherited Create(aPriority, aRequired, aName, False);
   udDecider := aDecider;
   SetLength(udMembers, Length(aMembers));
+
   var l := 0;
   for var i := Low(udMembers) to High(udMembers) do
     if Assigned(aMembers[i]) then begin
@@ -25749,17 +25936,36 @@ begin
       Inc(l);
     end;
   SetLength(udMembers, l);
+
+  if not Assigned(udDecider) then
+    for var lIndex := Low(udMembers) to High(udMembers) do
+      if not Supports(udMembers[lIndex], IwbChunkDef) then
+        raise Exception.Create('wbUnion "' + aName + '": without a decider, every member must be a wbChunk');
 end;
 
 function TwbUnionDef.ResolveDef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): IwbValueDef;
 var
   aMemberIndex : Integer;
 begin
-  aMemberIndex := udDecider(aBasePtr, aEndPtr, aElement);
-  if (aMemberIndex>=0) and (aMemberIndex<Length(udMembers))then
+  if Assigned(udDecider) then
+    aMemberIndex := udDecider(aBasePtr, aEndPtr, aElement)
+  else
+  begin
+    aMemberIndex := 0;
+    if Assigned(aBasePtr) then
+      for var lIndex := Low(udMembers) to High(udMembers) do
+        if (udMembers[lIndex] as IwbChunkDef).CanStartAt(aBasePtr, aEndPtr) then
+        begin
+          aMemberIndex := lIndex;
+          Break;
+        end;
+  end;
+
+  if (aMemberIndex >= 0) and (aMemberIndex < Length(udMembers))then
     Result := udMembers[aMemberIndex]
   else
     Result := nil;
+
   Used(nil, '');
 end;
 
@@ -25825,6 +26031,11 @@ end;
 function TwbUnionDef.GetDefTypeName: string;
 begin
   Result := 'Union';
+end;
+
+function TwbUnionDef.GetHasDecider: Boolean;
+begin
+  Result := Assigned(udDecider);
 end;
 
 function TwbResolvableDef.GetDefType: TwbDefType;

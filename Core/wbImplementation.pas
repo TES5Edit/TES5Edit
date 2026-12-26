@@ -486,9 +486,9 @@ type
 
     function CanCopy: Boolean; virtual;
 
-    function NextMember: IwbElement;
-    function PreviousMember: IwbElement;
-    function CanChangeMember: Boolean;
+    function NextMember: IwbElement; virtual;
+    function PreviousMember: IwbElement; virtual;
+    function CanChangeMember: Boolean; virtual;
 
     procedure Tag;
     procedure ResetTags; virtual;
@@ -1267,6 +1267,8 @@ type
 
     function GetConflictPriority: TwbConflictPriority; override; final;
 
+    procedure WritePrefix(aDest: Pointer; aPayloadSize: Integer); virtual;
+
     {---IwbElement---}
     function GetRawDataAsString: string; override; final;
     procedure Delocalize; override; final;
@@ -1985,8 +1987,13 @@ type
 
     function MergeMultiple(const aElement: IwbElement): Boolean; override; final;
 
+    procedure UpdateReflectionChunkCount;
+
     {---IwbContainerBase---}
     function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
+
+    {--- IwbDataContainerInternal ---}
+    procedure UpdateStorageFromElements; override; final;
 
     {--- IwbSubRecord ---}
     function GetSubRecordHeaderSize: Integer;
@@ -2018,7 +2025,7 @@ type
 
     function GetName: string; override; final;
     function GetBaseName: string; override; final;
-    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+    function GetDisplayName(aUseSuffix: Boolean): string; override;
 
     function GetCheck: string; override; final;
     function CheckIn(const aRun: TwbCheckRun): string; override; final;
@@ -2151,6 +2158,17 @@ type
                        const aNameSuffix : string);  reintroduce; overload;
   end;
 
+  TwbChunk = class(TwbStruct, IwbChunk)
+  protected
+    {---IwbElement---}
+    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+
+    {---TwbDataContainer---}
+    function GetDataPrefixSize: Integer; override; final;
+
+    procedure WritePrefix(aDest: Pointer; aPayloadSize: Integer); override; final;
+  end;
+
   TwbUnion = class(TwbValueBase, IwbUnion)
   protected
     unResolvedDef: IwbValueDef;
@@ -2164,8 +2182,16 @@ type
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
 
+    function ChangeMember(aPrevious: Boolean): IwbElement;
+
     {---IwbElement---}
+    function CanChangeMember: Boolean; override; final;
+
     function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+
+    function NextMember: IwbElement; override; final;
+
+    function PreviousMember: IwbElement; override; final;
 
     {---IwbContainerBase---}
     function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
@@ -26950,7 +26976,7 @@ begin
   if Supports(aValueDef, IwbUnionDef, UnionDef)
     and
     (
-      (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtUnion] <> [])
+      (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtStructChunk, dtUnion] <> [])
       or
       (dfMustBeUnion in UnionDef.DefFlags)
     )
@@ -26969,7 +26995,7 @@ var
   UnionDef: IwbUnionDef;
 begin
   if Supports(aValueDef, IwbUnionDef, UnionDef) and
-    (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtUnion] <> []) then
+    (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtStructChunk, dtUnion] <> []) then
       Exit(TwbUnion.Create(aContainer, aValueDef, aSource, aOnlySK, aNameSuffix));
 
   Result := TwbValue.Create(aContainer, aValueDef, aSource, aOnlySK, aNameSuffix);
@@ -27070,6 +27096,7 @@ begin
               dtArray: Result := TwbArray.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtStruct: Result := TwbStruct.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtStructChapter: Result := TwbChapter.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
+              dtStructChunk: Result := TwbChunk.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtUnion: Result := wbUnionCreate(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
             else
               Result := TwbValue.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
@@ -27330,6 +27357,7 @@ begin
                     dtArray: Element := TwbArray.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtStruct: Element := TwbStruct.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtStructChapter: Element := TwbChapter.Create(Self, ValueDef, aElement, aOnlySK, s);
+                    dtStructChunk: Element := TwbChunk.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtUnion: Element := wbUnionCreate(Self, ValueDef, aElement, aOnlySK, s);
                   else
                     Element := TwbValue.Create(Self, ValueDef, aElement, aOnlySK, s);
@@ -27762,7 +27790,9 @@ begin
   srResolvedDef := nil;
 
   if Assigned(ValueDef) then
-    if (ValueDef.Name = '') or (dfUnionStaticResolve in srDef.Value.DefFlags) then begin
+    if ((ValueDef.Name = '') or (dfUnionStaticResolve in srDef.Value.DefFlags)) and
+       (ValueDef.DefType <> dtStructChunk)
+    then begin
       srValueDef := ValueDef;
       case ValueDef.DefType of
         dtArray: begin
@@ -27800,6 +27830,7 @@ begin
         dtArray: Element := TwbArray.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtStruct: Element := TwbStruct.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtStructChapter: Element := TwbChapter.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
+        dtStructChunk: Element := TwbChunk.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtUnion: Element := wbUnionCreate(Self, BasePtr, dcDataEndPtr, ValueDef, '');
       else
         Element := TwbValue.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
@@ -28745,6 +28776,44 @@ begin
 
     lCounterElement.NativeValue := lElementCount;
   end;
+end;
+
+procedure TwbSubRecord.UpdateReflectionChunkCount;
+begin
+  var lPtr: PByte := dcDataBasePtr;
+  var lEnd: PByte := dcDataEndPtr;
+
+  if not Assigned(lPtr) or (NativeUInt(lEnd) - NativeUInt(lPtr) < SizeOf(TwbChunkHeader) + 8) then
+    Exit;
+
+  var lBeth := PwbChunkHeader(lPtr);
+  if (lBeth.chSignature <> 'BETH') OR (lBeth.chDataSize < 8) then
+    Exit;
+
+  var lCount: Cardinal := 0;
+  while NativeUInt(lEnd) - NativeUInt(lPtr) >= SizeOf(TwbChunkHeader) do
+  begin
+    var lSize := PwbChunkHeader(lPtr).chDataSize;
+    if lSize > NativeUInt(lEnd) - NativeUint(lPtr) - SizeOf(TwbChunkHeader) then
+      Break;
+
+    Inc(lCount);
+    Inc(lPtr, SizeOf(TwbChunkHeader) + lSize);
+  end;
+
+  var lCountPtr := PCardinal(PByte(dcDataBasePtr) + SizeOf(TwbChunkHeader) + 4);
+  if lCountPtr^ <> lCount then
+    lCountPtr^ := lCount;
+end;
+
+procedure TwbSubRecord.UpdateStorageFromElements;
+begin
+  var lWasInvalid := dcfStorageInvalid in dcFlags;
+
+  inherited;
+
+  if lWasInvalid and Assigned(srDef) and (dfIsReflection in srDef.DefFlags) then
+    UpdateReflectionChunkCount;
 end;
 
 procedure TwbSubRecord.WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified);
@@ -35031,6 +35100,7 @@ begin
         dtArray: Element := TwbArray.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
+        dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtString: begin
           if Assigned(aBasePtr) and (PAnsiChar(aBasePtr)^ = #0) and (ValueDef.IsVariableSize) and not (dfNoStringListTerminator in ArrayDef.DefFlags) then begin
@@ -35151,6 +35221,7 @@ begin
       dtArray: Result := TwbArray.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtStruct: Result := TwbStruct.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtStructChapter: Result := TwbChapter.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
+      dtStructChunk: Result := TwbChunk.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtUnion: Result := wbUnionCreate(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
     else
       Result := TwbValue.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
@@ -35247,6 +35318,7 @@ begin
           dtArray: Element := TwbArray.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtStruct: Element := TwbStruct.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtStructChapter: Element := TwbChapter.Create(Self, ValueDef, aElement, aOnlySK, s);
+          dtStructChunk: Element := TwbChunk.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtUnion: Element := wbUnionCreate(Self, ValueDef, aElement, aOnlySK, s);
         else
           Element := TwbValue.Create(Self, ValueDef, aElement, aOnlySK, s);
@@ -35675,6 +35747,7 @@ begin
       dtArray: Element := TwbArray.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
+      dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, ValueDef, '');
     else
       Element := TwbValue.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
@@ -35709,6 +35782,10 @@ begin
   DecompressIfNeeded;
 
   BasePtr := GetDataBasePtr;
+
+  if Assigned(BasePtr) then
+    Inc(PByte(BasePtr), GetDataPrefixSize);
+
   StructDoInit(vbValueDef, Self, BasePtr, dcDataEndPtr);
 end;
 
@@ -35811,6 +35888,7 @@ begin
       end;
       dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
       dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
+      dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
       dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
     else
       Element := nil; // >>> so that simple union behave as they did <<< TwbValue.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
@@ -35823,6 +35901,83 @@ begin
   end;
 
   ResolvableDef.AfterLoad(aContainer);
+end;
+
+function TwbUnion.CanChangeMember: Boolean;
+begin
+  var lUnionDef: IwbUnionDef;
+  if not Supports(vbValueDef, IwbUnionDef, lUnionDef) or lUnionDef.HasDecider then
+    Exit(inherited);
+
+  Result := (lUnionDef.MemberCount > 1) and
+            Assigned(eContainer) and IwbContainer(eContainer).IsElementEditable(Self);
+end;
+
+function TwbUnion.ChangeMember(aPrevious: Boolean): IwbElement;
+begin
+  Result := Self;
+  if not CanChangeMember then
+    Exit;
+
+  var lSelfRef := Self as IwbContainerElementRef;
+  var lUnionDef := vbValueDef as IwbUnionDef;
+  var lCurrent := GetResolvedValueDef;
+
+  var lIndex := -1;
+  for var i := 0 to Pred(lUnionDef.MemberCount) do
+    if lUnionDef.Members[i].Equals(lCurrent) then begin
+      lIndex := i;
+      Break;
+    end;
+
+  if lIndex < 0 then
+    Exit;
+
+  lIndex :=
+  if aPrevious then
+    (lIndex + Pred(lUnionDef.MemberCount)) mod lUnionDef.MemberCount
+  else
+    Succ(lIndex) mod lUnionDef.MemberCount;
+
+  var lNewDef := lUnionDef.Members[lIndex];
+
+  var lBase: Pointer := nil;
+  var lDefault: IwbElement;
+  case lNewDef.DefType of
+    dtStructChunk: lDefault := TwbChunk.CreateDetached(ContextObj, lBase, nil, lNewDef);
+    dtStruct:      lDefault := TwbStruct.CreateDetached(ContextObj, lBase, nil, lNewDef);
+    dtArray:       lDefault := TwbArray.CreateDetached(ContextObj, lBase, nil, lNewDef);
+  else
+    lDefault := TwbValue.CreateDetached(ContextObj, lBase, nil, lNewDef);
+  end;
+
+  lDefault.SetToDefault;
+
+  var lBytes := (lDefault as TObject as TwbDataContainer).GetDataBytes;
+
+  BeginUpdate;
+  try
+    SetModified(True);
+    InvalidateStorage;
+    ReleaseElements;
+    dcDataStorage := nil;
+    dcDataBasePtr := @EmptyPtr;
+    dcDataEndPtr := @EmptyPtr;
+    Exclude(dcFlags, dcfStorageInvalid);
+
+    var p, q: Pointer;
+
+    RequestStorageChange(p, q, Length(lBytes));
+
+    if Length(lBytes) > 0 then
+      Move(lBytes[0], dcDataBasePtr^, Length(lBytes));
+
+    DoReset(True);
+  finally
+    EndUpdate;
+  end;
+
+  Assert(lNewDef.Equals(GetResolvedValueDef), 'Union decider did not follow the member change');
 end;
 
 function TwbUnion.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
@@ -35946,6 +36101,24 @@ begin
   finally
     EndUpdate;
   end;
+end;
+
+function TwbUnion.NextMember: IwbElement;
+begin
+  Result :=
+  if (vbValueDef as IwbUnionDef).HasDecider then
+    inherited NextMember
+  else
+    ChangeMember(False);
+end;
+
+function TwbUnion.PreviousMember: IwbElement;
+begin
+  Result :=
+  if (vbValueDef as IwbUnionDef).HasDecider then
+    inherited PreviousMember
+  else
+    ChangeMember(True);
 end;
 
 procedure TwbUnion.FindUsedMasters(aMasters: PwbUsedMasters);
@@ -38443,7 +38616,7 @@ begin
     BasePtr := aBasePtr;
     PrefixSize := GetDataPrefixSize;
     if (PrefixSize > 0) then begin
-      Move(dcDataBasePtr^, aBasePtr^, PrefixSize);
+      WritePrefix(BasePtr, inherited GetDataSize);
       Inc(PByte(aBasePtr), PrefixSize);
     end;
     inherited;
@@ -38638,7 +38811,7 @@ begin
       EndPtr := PByte(BasePtr) + Length(NewStorage);
       PrefixSize := GetDataPrefixSize;
       if (PrefixSize > 0) then
-        Move(dcDataBasePtr^, BasePtr^, PrefixSize);
+        WritePrefix(BasePtr, inherited GetDataSize);
       Inc(PByte(BasePtr), PrefixSize);
       inherited MergeStorageInternal(BasePtr, EndPtr);
 
@@ -38656,6 +38829,11 @@ begin
   finally
     Exclude(dcFlags, dcfUpdatingStorage);
   end;
+end;
+
+procedure TwbDataContainer.WritePrefix(aDest: Pointer; aPayloadSize: Integer);
+begin
+  Move(dcDataBasePtr^, aDest^, GetDataPrefixSize);
 end;
 
 procedure TwbDataContainer.WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified);
@@ -39930,6 +40108,7 @@ begin
       dtArray: Element := TwbArray.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtStruct: Element := TwbStruct.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtStructChapter: Element := TwbChapter.Create(Self, currentPtr, flEndPtr, ValueDef, '');
+      dtStructChunk: Element := TwbChunk.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtUnion: Element := wbUnionCreate(Self, currentPtr, flEndPtr, ValueDef, '');
     else
       Element := TwbValue.Create(Self, currentPtr, flEndPtr, ValueDef, '');
@@ -40013,6 +40192,35 @@ end;
 function TwbChapter.GetSkipped: Boolean;
 begin
   Result := cChapterSkipped;
+end;
+
+{ TwbChunk }
+
+function TwbChunk.GetDataPrefixSize: Integer;
+begin
+  Result := SizeOf(TwbChunkHeader);
+end;
+
+function TwbChunk.GetDisplayName(aUseSuffix: Boolean): string;
+begin
+  Result := inherited;
+
+  var lSignature: string := (vbValueDef as IwbChunkDef).ChunkSignature;
+
+  Result :=
+  if Result = '' then
+    lSignature
+  else
+    lSignature + ' - ' + Result;
+end;
+
+procedure TwbChunk.WritePrefix(aDest: Pointer; aPayloadSize: Integer);
+begin
+  with PwbChunkHeader(aDest)^ do
+  begin
+    chSignature := (vbValueDef as IwbChunkDef).ChunkSignature;
+    chDataSize  := aPayloadSize;
+  end;
 end;
 
 { TwbKeepAliveRoot }

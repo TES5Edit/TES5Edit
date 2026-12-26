@@ -274,6 +274,7 @@ begin
     AddConst(cUnit, 'dtUnion', ord(dtUnion));
     AddConst(cUnit, 'dtEmpty', ord(dtEmpty));
     AddConst(cUnit, 'dtStructChapter', ord(dtStructChapter));
+    AddConst(cUnit, 'dtStructChunk', Ord(dtStructChunk));
 
     { TConflictThis }
     AddConst(cUnit, 'ctUnknown', ord(ctUnknown));
