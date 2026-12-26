@@ -563,6 +563,7 @@ procedure wbACBSFlagsToStr                   (var aValue: string; aBasePtr, aEnd
 procedure wbACHRToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbBGRAToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+function wbNothingWithout                    (const aMembers: array of string): TwbToStrCallback;
 procedure wbAggroRadiusToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5296,6 +5297,35 @@ begin
   Result := lMember.Summary;
   if Result = aExcept then
     Result := '';
+end;
+
+function wbNothingWithout(const aMembers: array of string): TwbToStrCallback;
+begin
+  var lMembers: TArray<string>;
+  SetLength(lMembers, Length(aMembers));
+  for var i := 0 to High(aMembers) do
+    lMembers[i] := aMembers[i];
+
+  Result := procedure(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+    var
+      Container  : IwbContainerElementRef;
+      IntegerDef : IwbIntegerDef;
+    begin
+      if not (Assigned(aElement) and (aType = ctToSummary) and Supports(aElement.Container, IwbContainerElementRef, Container)) then
+        Exit;
+
+      var lIsSet := False;
+      for var lMember in lMembers do
+        lIsSet := lIsSet or (Container.ElementNativeValues[lMember] <> 0);
+
+      if not lIsSet then
+        aValue := wbSummaryEmpty
+      else if (aValue = '') and Supports(aElement.ValueDef, IwbIntegerDef, IntegerDef) then
+        if Assigned(IntegerDef.Formater[aElement]) then
+          aValue := IntegerDef.Formater[aElement].ToString(aElement.NativeValue, aElement, True)
+        else
+          aValue := aElement.Value;
+    end;
 end;
 
 procedure wbAggroRadiusToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);

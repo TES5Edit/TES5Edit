@@ -31,6 +31,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab shows the structure or list of a union in the row of the union, not in an extra row below it (contributed by robertgk2017)
 * A value that can be of several kinds keeps its exact bits when it is copied between plugins, and a FormID in it follows the masters where one such value holds another, as the weapon of a GetVATSValue condition does. The copy of that weapon named no record or the wrong one.
 * The View tab lines up structures with different fields by the names of the fields. They went by position, so a value could stand in the row of another field (contributed by robertgk2017)
+* Skyrim: the rows of items, enchantments, spells, actors, effects, quests, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed. An effect reads "AlchFortifyAlteration [MGEF:0003EB24] 50 for 60 s", a schedule "8:15 for 12 hours", a faction's crime values "Arrest True, Attack On Sight True, Murder 1000, ...", an attack "attackPowerStartBackward: Damage Mult 2.5, ...".
+* Skyrim: the closed row of a quest's alias says how the alias is filled, "Ref [0] EldergleamAsta = dunEldergleamAstaREF [ACHR:00015CC5]", and its conditions.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

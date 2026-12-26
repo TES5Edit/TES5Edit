@@ -818,16 +818,16 @@ const
     {clpQuestObjective}           (Parent: clpGroupQuests;     Caption: 'Quest Objectives'; Flags: []),
     {clpQuestObjectiveTarget}     (Parent: clpGroupQuests;     Caption: 'Quest Objective Targets'; Flags: []),
     {clpScriptEntry}              (Parent: clpGroupScripts;    Caption: 'Script Entries'; Flags: []),
-    {clpPackage}                  (Parent: clpGroupActors;     Caption: 'Package Data (TES4, FO3 and FNV)'; Flags: []),
-    {clpPatrol}                   (Parent: clpGroupPlacement;  Caption: 'Patrol Data (FO3 and FNV)'; Flags: []),
-    {clpEffects}                  (Parent: clpGroupItems;      Caption: 'Effects (TES4, FO3 and FNV)'; Flags: []),
-    {clpEnableParent}             (Parent: clpGroupPlacement;  Caption: 'Enable Parent (TES4, FO3 and FNV)'; Flags: []),
-    {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (TES4, FO3 and FNV)'; Flags: []),
-    {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (TES4, FO3 and FNV)'; Flags: []),
-    {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (TES4, FO3 and FNV)'; Flags: []),
-    {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3 and FNV)'; Flags: []),
+    {clpPackage}                  (Parent: clpGroupActors;     Caption: 'Package Data (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpPatrol}                   (Parent: clpGroupPlacement;  Caption: 'Patrol Data (FO3, FNV and TES5)'; Flags: []),
+    {clpEffects}                  (Parent: clpGroupItems;      Caption: 'Effects (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpEnableParent}             (Parent: clpGroupPlacement;  Caption: 'Enable Parent (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (TES4, FO3, FNV and TES5)'; Flags: []),
+    {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3, FNV and TES5)'; Flags: []),
     {clpItemData}                 (Parent: clpGroupItems;      Caption: 'Item Data (except TES3)'; Flags: []),
-    {clpActorData}                (Parent: clpGroupActors;     Caption: 'Actor Data (TES4, FO3 and FNV)'; Flags: [])
+    {clpActorData}                (Parent: clpGroupActors;     Caption: 'Actor Data (TES4, FO3, FNV and TES5)'; Flags: [])
   );
 
 type
@@ -20099,6 +20099,8 @@ var
               else
                 Assert(MemberDef.Equals(DC.Def), 'TwbStructDef.ToSummary for ['+Element.FullPath+']: ['+MemberDef.Path+'] is not equal to ['+DC.Def.Path+']');
             var lMemberSummary:= MemberDef.ToSummary(Succ(aDepth), DC.DataBasePtr, DC.DataEndPtr, DC, aLinksTo).Trim;
+            if (dfSummaryExcludeEmpty in MemberDef.DefFlags) and (lMemberSummary = wbSummaryEmpty) then
+              lMemberSummary := '';
             if lMemberSummary <> '' then begin
               var lMemberSummaryName := MemberDef.SummaryName;
               if (MemberCER.ElementType = etArray) and (MemberCER.ElementCount = 1) then
