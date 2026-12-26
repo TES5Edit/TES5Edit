@@ -203,6 +203,14 @@ var
 
 implementation
 
+uses
+  wbDataFormat,
+  wbDataFormatNif;
+
+const
+  // Fallout 76: from here on a shader property starts with its name, and names a material or holds textures of its own
+  cLaterShaders = 155;
+
 //===========================================================================
 function TBaseNiNode.ReadLineString: string;
 var
@@ -684,6 +692,8 @@ begin
       Nodes[i] := TNodeBSFadeNode.Create(Self, i)
     else if NodeType = 'BSShaderTextureSet' then
       Nodes[i] := TNodeBSShaderTextureSet.Create(Self, i)
+    else if (Header.UserVersion2 >= cLaterShaders) and ((NodeType = 'BSLightingShaderProperty') or (NodeType = 'BSEffectShaderProperty')) then
+      Nodes[i] := TNodeNamed.Create(Self, i)
     else if NodeType = 'BSLightingShaderProperty' then
       Nodes[i] := TNodeBSLightingShaderProperty.Create(Self, i)
     else if NodeType = 'BSEffectShaderProperty' then
@@ -691,7 +701,7 @@ begin
     else if NodeType = 'NiAlphaProperty' then
       Nodes[i] := TNodeNiAlphaProperty.Create(Self, i)
     else if (NodeType = 'BSTriShape') or (NodeType = 'BSSubIndexTriShape') or (NodeType = 'BSMeshLODTriShape') or
-      (NodeType = 'BSDynamicTriShape') or (NodeType = 'BSSegmentedTriShape') then
+      (NodeType = 'BSDynamicTriShape') or (NodeType = 'BSSegmentedTriShape') or (NodeType = 'BSGeometry') then
       Nodes[i] := TNodeNamed.Create(Self, i)
     else
       Nodes[i] := TBaseNiNode.Create(Self, i);
@@ -752,6 +762,24 @@ begin
 end;
 
 //===========================================================================
+procedure AddLaterTextures(const aNifData: TBytes; aTextures: TStrings);
+begin
+  var lNif := TwbNifFile.Create;
+  try
+    lNif.LaterGames := True;
+    lNif.LoadFromData(aNifData);
+    for var lAsset in lNif.GetAssets do
+      if lAsset.EditValue.EndsWith('.dds', True) then
+        if lAsset.Parent.Name = 'Textures' then
+          aTextures.AddObject(lAsset.EditValue, Pointer(lAsset.Index))
+        else
+          aTextures.Add(lAsset.EditValue);
+  finally
+    lNif.Free;
+  end;
+end;
+
+//===========================================================================
 // Get the list of all textures from Nif data into aTextures
 // from all nif nodes that can contain texture file names
 function NifTextures(const aNifData: TBytes; aTextures: TStrings): Boolean;
@@ -776,7 +804,9 @@ begin
   try
     if not nif.Load(bs) then
       Exit;
-    for i := Low(nif.Nodes) to High(nif.Nodes) do begin
+    if nif.Header.UserVersion2 >= cLaterShaders then
+      AddLaterTextures(aNifData, aTextures)
+    else for i := Low(nif.Nodes) to High(nif.Nodes) do begin
       n := nif.Nodes[i];
       if not Assigned(n) then
         Continue;
