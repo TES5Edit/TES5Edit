@@ -37,16 +37,14 @@ begin
     end;
   end;
 
-  // skip already copied
-  if GetFileName(e) = GetFileName(plugin) then
-    Exit;
-    
-  // add masters
-  AddRequiredElementMasters(e, plugin, False);
-    
   try
-    // copy cell as override
-    r := wbCopyElementToFile(e, plugin, False, True);
+    // copy cell as override, unless the plugin has it
+    if Equals(GetFile(e), plugin) then
+      r := e
+    else begin
+      AddRequiredElementMasters(e, plugin, False);
+      r := wbCopyElementToFile(e, plugin, False, True);
+    end;
     
     // setting No PreVis flag and removing PreVis data
     SetElementNativeValues(r, 'Record Header\Record Flags', GetElementNativeValues(r, 'Record Header\Record Flags') or $80);

@@ -32,7 +32,7 @@ begin
       Continue;
     s := GetEditValue(model);
     // skip models that already contain sReplaceWith, comment this line out to replace everywhere
-    if Pos(sReplaceWith, s) > 0 then Continue;
+    if Pos(LowerCase(sReplaceWith), LowerCase(s)) > 0 then Continue;
     r := StringReplace(s, sReplaceWhat, sReplaceWith, [rfIgnoreCase]);
     if r <> s then
       SetEditValue(model, r);

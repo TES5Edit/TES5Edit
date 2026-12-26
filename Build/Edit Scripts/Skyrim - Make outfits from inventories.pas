@@ -71,10 +71,13 @@ begin
       RemoveElement(e, 'COCT');
     end;
   
-    // grab existing outfit or make a new one using template
+    // a new outfit: the existing one, which others can wear too, with the armor added, or the template
     outfit := LinksTo(ElementByPath(e, 'DOFT'));
-    if not Assigned(outfit) then
-      outfit := wbCopyElementToFile(baserecord, GetFile(e), True, True);
+    IsArmor := ElementExists(outfit, 'INAM');
+    if not IsArmor then
+      outfit := baserecord;
+    AddRequiredElementMasters(outfit, GetFile(e), False);
+    outfit := wbCopyElementToFile(outfit, GetFile(e), True, True);
     if not Assigned(outfit) then begin
       AddMessage('Can''t copy base record as new');
       Result := 1;
@@ -85,7 +88,8 @@ begin
     SetElementEditValues(outfit, 'EDID', GetElementEditValues(e, 'EDID') + 'Outfit');
     // clear items from template
     items := ElementByPath(outfit, 'INAM');
-    while ElementCount(items) > 0 do RemoveElement(items, 0);
+    if not IsArmor then
+      while ElementCount(items) > 0 do RemoveElement(items, 0);
     // assign new items from list
     for i := 0 to slOutfit.Count - 1 do begin
       item := ElementAssign(items, HighInteger, nil, False);

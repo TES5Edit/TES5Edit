@@ -70,7 +70,7 @@ begin
 
   // compare against master refs from the second (overriding) cell
   refs := FindChildGroup(ChildGroup(cell2), GroupType, cell2);
-  for i := 0 to Pred(ElementCount(refs)) do begin
+  for i := Pred(ElementCount(refs)) downto 0 do begin
     ref := ElementByIndex(refs, i);
     if IsMaster(ref) and IsRef(ref) then begin
       token := GetToken(ref);

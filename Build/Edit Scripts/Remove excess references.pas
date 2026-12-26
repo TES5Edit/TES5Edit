@@ -11,6 +11,7 @@ const
 
 var
   lst: TList;
+  LastCell: string;
 
 function Initialize: Integer;
 begin
@@ -18,28 +19,38 @@ begin
   Randomize;
 end;
 
-function Process(e: IInterface): Integer;
+// remove what the cell visited last has too many of
+procedure RemoveExcess;
 var
   i: Integer;
 begin
+  while lst.Count > iMinRefs do begin
+    i := Random(lst.Count);
+    RemoveNode(ObjectToElement(lst[i]));
+    lst.Delete(i);
+  end;
+  lst.Clear;
+end;
+
+function Process(e: IInterface): Integer;
+var
+  c: string;
+begin
   if Pos(Signature(e), sRefSignatures) > 0 then begin
     //if GetElementEditValues(e, 'NAME') = 'IronArrow "Iron Arrow" [AMMO:0001397D]' then
-    if not GetIsPersistent(e) then
+    if not GetIsPersistent(e) then begin
+      c := GetFileName(GetFile(e)) + IntToHex(GetLoadOrderFormID(LinksTo(ElementByName(e, 'Cell'))), 8);
+      if c <> LastCell then
+        RemoveExcess;
+      LastCell := c;
       lst.Add(e);
-  end 
-  else if Signature(e) = 'CELL' then begin
-    if not GetIsPersistent(e) and (lst.Count > iMinRefs) then
-      while lst.Count > iMinRefs do begin
-        i := Random(lst.Count);
-        RemoveNode(ObjectToElement(lst[i]));
-        lst.Delete(i);
-      end;
-    lst.Clear;
+    end;
   end;
 end;
 
 function Finalize: Integer;
 begin
+  RemoveExcess;
   lst.Free;
 end;
 

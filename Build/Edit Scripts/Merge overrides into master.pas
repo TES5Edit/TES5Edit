@@ -95,11 +95,15 @@ begin
         Inc(i);
       end;
 
+      if frm.ShowModal <> mrOk then begin
+        Result := 1;
+        Exit;
+      end;
+
       // create list of checked files in a string
-      if frm.ShowModal = mrOk then
-        for i := 0 to Pred(clb.Items.Count) do
-          if clb.Checked[i] then
-            sFiles := sFiles + '[' + clb.Items[i] + ']';
+      for i := 0 to Pred(clb.Items.Count) do
+        if clb.Checked[i] then
+          sFiles := sFiles + '|' + clb.Items[i] + '|';
 
       // if nothing is checked, use * to signal for merging into master records only
       if sFiles = '' then
@@ -120,7 +124,7 @@ begin
         ovr := m
       else
         ovr := OverrideByIndex(m, i);
-      if Pos(GetFileName(ovr), sFiles) > 0 then
+      if Pos('|' + GetFileName(ovr) + '|', sFiles) > 0 then
         MergeInto(e, ovr);
     end;
 end;

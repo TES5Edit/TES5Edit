@@ -48,19 +48,28 @@ begin
 
   Result := 0;
  
-  if NewFormID = OldFormID then
-    Exit;
-  
-  // here we shoud check for availability of NewFormID, but it will generate error and abort anyway if that happens
-  // ...
-
   // the record in question might originate from master file
   m := MasterOrSelf(e);
   
   // skip overridden records
   if not Equals(m, e) then
     Exit;
-  
+
+  // it has that number already
+  if NewFormID = OldFormID then begin
+    Inc(NewFormID);
+    Exit;
+  end;
+
+  // RecordByFormID takes the number the record has in the file
+  m := RecordByFormID(GetFile(e), LoadOrderFormIDtoFileFormID(GetFile(e), NewFormID), True);
+  if Assigned(m) then begin
+    AddMessage(Format('FormID [%s] is in use by %s', [IntToHex64(NewFormID, 8), Name(m)]));
+    Result := 1;
+    Exit;
+  end;
+  m := e;
+
   AddMessage(Format('Changing FormID from [%s] to [%s] on %s', [IntToHex64(OldFormID, 8), IntToHex64(NewFormID, 8), Name(e)]));
 
   // first change formid of references

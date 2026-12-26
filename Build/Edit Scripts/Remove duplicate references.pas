@@ -105,7 +105,8 @@ begin
   if id = '' then
     Exit;
    
-  token := Format('%s %s %d %d %d %d %d %d', [
+  token := Format('%s %s %s %d %d %d %d %d %d', [
+    IntToHex(GetLoadOrderFormID(LinksTo(ElementByName(e, 'Cell'))), 8),
     id,
     GetElementEditValues(e, 'XSCL'),
     Round(GetElementNativeValues(e, 'DATA\Position\X')),

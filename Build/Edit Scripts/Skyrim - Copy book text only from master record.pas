@@ -4,16 +4,30 @@
 }
 unit UserScript;
 
+// the version of the record that e changes: the last one loaded before it
+function VersionBefore(e: IInterface): IInterface;
+var
+  m: IInterface;
+  i: integer;
+begin
+  m := Master(e);
+  Result := m;
+  if not Assigned(m) then
+    Exit;
+  for i := 0 to Pred(OverrideCount(m)) do begin
+    if Equals(OverrideByIndex(m, i), e) then
+      Exit;
+    Result := OverrideByIndex(m, i);
+  end;
+end;
+
 function Process(e: IInterface): integer;
 var
   m: IInterface;
 begin
   if Signature(e) <> 'BOOK' then Exit;
-  m := Master(e);
+  m := VersionBefore(e);
   if not Assigned(m) then Exit;
-  // if record overrides several masters, then get the last one
-  if OverrideCount(m) > 1 then
-    m := OverrideByIndex(m, OverrideCount(m) - 2);
   SetElementEditValues(e, 'DESC', GetElementEditValues(m, 'DESC'));
 end;
 

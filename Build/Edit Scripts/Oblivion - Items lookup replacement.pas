@@ -43,12 +43,14 @@ begin
 
     s := Trim(slv[1]); // plugin's file name
     // find plugin by name in load order if it differs from the previous one
-    if (s <> '') and not SameText(s, GetFileName(plugin)) then
+    if (s <> '') and not SameText(s, GetFileName(plugin)) then begin
+      plugin := nil;
       for j := 0 to FileCount - 1 do
         if SameText(s, GetFileName(FileByIndex(j))) then begin
           plugin := FileByIndex(j);
           Break;
         end;
+    end;
     if (s = '') or not Assigned(plugin) then begin
       AddMessage(Format('Plugin "%s" is not loaded (lookup file line %d)', [s, i + 1]));
       Continue;

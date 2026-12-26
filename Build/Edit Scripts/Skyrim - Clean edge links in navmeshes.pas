@@ -150,15 +150,33 @@ end;
 
 
 //===========================================================================
+// the version of the record that e changes: the last one loaded before it
+function VersionBefore(e: IInterface): IInterface;
+var
+  m: IInterface;
+  i: integer;
+begin
+  m := Master(e);
+  Result := m;
+  if not Assigned(m) then
+    Exit;
+  for i := 0 to Pred(OverrideCount(m)) do begin
+    if Equals(OverrideByIndex(m, i), e) then
+      Exit;
+    Result := OverrideByIndex(m, i);
+  end;
+end;
+
+//===========================================================================
 function Process(e: IInterface): integer;
 var
   saveString: String;
-  ore, mos, haveLink: IInterface;
+  ore, haveLink: IInterface;
   oldTs, oldT, oldLinks: IInterface;
   newTs, newT, newLinks: IInterface;
   oldLinkLimit, oldLinkIndex, oldLinkCount, oldLimit, oldFlags, oldFails: integer;
   newLinkLimit, newLinkIndex, newLinkCount, newLimit, newFlags, newFails: integer;
-  saveValue, orc, j, i, hadTriangle, hadEdge, failures, b: integer;
+  saveValue, j, i, hadTriangle, hadEdge, failures, b: integer;
 
 begin
   if Signature(e) <> 'NAVM' then begin
@@ -170,16 +188,9 @@ begin
     AddMessage(GetFileName(OverrideByIndex(MasterOrSelf(e), i)));
   Exit;
 }
-  mos := MasterOrSelf(e);
-  orc := OverrideCount(mos);
-  if orc < 1 then begin
-    //AddMessage(Format('Override Count %d for %s', [orc, Name(e)]));
+  ore := VersionBefore(e);
+  if not Assigned(ore) then
     Exit;
-  end
-  else if orc < 2 then
-    ore := mos
-  else
-    ore := OverrideByIndex(mos, Pred(Pred(orc)));
   //AddMessage('Master/Override ' + GetFileName(ore) + ' for ' + Name(e));
 
   if Signature(ore) <> 'NAVM' then begin

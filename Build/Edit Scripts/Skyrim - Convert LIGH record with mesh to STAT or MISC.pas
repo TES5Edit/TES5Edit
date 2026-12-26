@@ -36,9 +36,29 @@ begin
 end;
 
 //============================================================================
+// the last version of a record in a plugin or its masters
+function VersionSeenBy(f, r: IInterface): IInterface;
+var
+  i: integer;
+  v: IInterface;
+begin
+  Result := nil;
+  r := MasterOrSelf(r);
+  for i := -1 to Pred(OverrideCount(r)) do begin
+    if i = -1 then
+      v := r
+    else
+      v := OverrideByIndex(r, i);
+    if Equals(GetFile(v), f) or HasMaster(f, GetFileName(GetFile(v))) then
+      Result := v;
+  end;
+end;
+
+//============================================================================
 function Process(e: IInterface): integer;
 var
-  r, ref: IInterface;
+  r, ref, lightref: IInterface;
+  slRefs: TStringList;
   oldid, newid: string;
   i, formid: integer;
 begin
@@ -72,13 +92,28 @@ begin
     // remove mesh from LIGH
     RemoveElement(e, 'Model');
     // copy references for STAT
+    // the placed lights, each in the last version this plugin can see
+    slRefs := TStringList.Create;
     for i := 0 to ReferencedByCount(e) - 1 do begin
+      ref := VersionSeenBy(GetFile(e), ReferencedByIndex(e, i));
+      if (Signature(ref) <> 'REFR') or GetIsDeleted(ref) then
+        Continue;
+      if GetLoadOrderFormID(LinksTo(ElementBySignature(ref, 'NAME'))) <> GetLoadOrderFormID(e) then
+        Continue;
+      if slRefs.IndexOf(IntToHex(GetLoadOrderFormID(ref), 8)) = -1 then
+        slRefs.AddObject(IntToHex(GetLoadOrderFormID(ref), 8), ref);
+    end;
+    for i := 0 to slRefs.Count - 1 do begin
+      lightref := ObjectToElement(slRefs.Objects[i]);
       // copy reference and point to STAT
-      ref := wbCopyElementToFile(ReferencedByIndex(e, i), GetFile(e), True, True);
+      AddRequiredElementMasters(lightref, GetFile(e), False);
+      ref := wbCopyElementToFile(lightref, GetFile(e), True, True);
       SetElementEditValues(ref, 'NAME', Name(r));
       // remove scale from LIGH reference since it has no mesh now
-      RemoveElement(ReferencedByIndex(e, i), 'XSCL');
+      if Equals(GetFile(lightref), GetFile(e)) then
+        RemoveElement(lightref, 'XSCL');
     end;
+    slRefs.Free;
   end;
 end;
 
