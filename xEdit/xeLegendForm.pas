@@ -162,7 +162,7 @@ end;
 procedure TfrmLegend.FormHide(Sender: TObject);
 begin
   if Assigned(frmMain) then begin
-    frmMain.bnLegend.Down := False;
+    frmMain.LegendHidden;
 
     if Assigned(Settings) then begin
       if WindowState <> wsMinimized then

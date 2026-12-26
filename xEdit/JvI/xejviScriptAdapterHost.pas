@@ -369,8 +369,7 @@ begin
     if Assigned(Node) then begin
       NodeData := frmMain.vstNav.GetNodeData(Node);
       if Supports(Element, IwbMainRecord, MainRecord) then begin
-        frmMain.CheckHistoryRemove(frmMain.BackHistory, MainRecord);
-        frmMain.CheckHistoryRemove(frmMain.ForwardHistory, MainRecord);
+        frmMain.FrontView.ForgetRecord(MainRecord);
       end;
       frmMain.DoSetActiveRecord(nil);
       if Element.Equals(NodeData.Container) then

@@ -212,8 +212,8 @@ end;
 
 function TxeTestFlowHelper.FlowQuiet: Boolean;
 begin
-  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not tmrPendingSetActive.Enabled and not tmrUpdateColumnWidths.Enabled and
-    not tmrViewFilterApply.Enabled and not tmrReferencedByFilterApply.Enabled;
+  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not FrontView.tmrPendingSetActive.Enabled and not FrontView.tmrUpdateColumnWidths.Enabled and
+    not FrontView.tmrViewFilterApply.Enabled and not tmrReferencedByFilterApply.Enabled;
 end;
 
 function TxeTestFlowHelper.FlowRecord(const aName: string): IwbMainRecord;
@@ -230,15 +230,15 @@ end;
 function TxeTestFlowHelper.FlowViewPath(aNode: PVirtualNode): string;
 begin
   Result := '';
-  while Assigned(aNode) and (aNode <> vstView.RootNode) do begin
-    Result := '\' + vstView.Text[aNode, 0, False] + Result;
+  while Assigned(aNode) and (aNode <> FrontView.vstView.RootNode) do begin
+    Result := '\' + FrontView.vstView.Text[aNode, 0, False] + Result;
     aNode := aNode.Parent;
   end;
 end;
 
 function TxeTestFlowHelper.FlowViewNode(const aPath: string): PVirtualNode;
 begin
-  for var lNode in vstView.Nodes(False) do
+  for var lNode in FrontView.vstView.Nodes(False) do
     if FlowViewPath(lNode).StartsWith(aPath, True) then
       Exit(lNode);
   raise Exception.Create('no View row ' + aPath);
@@ -272,8 +272,8 @@ end;
 
 function TxeTestFlowHelper.FlowViewColumn(const aText: string): Integer;
 begin
-  for var i := 1 to Pred(vstView.Header.Columns.Count) do
-    if vstView.Header.Columns[i].Text.Contains(aText) then
+  for var i := 1 to Pred(FrontView.vstView.Header.Columns.Count) do
+    if FrontView.vstView.Header.Columns[i].Text.Contains(aText) then
       Exit(i);
   raise Exception.Create('no View column ' + aText);
 end;
@@ -295,15 +295,15 @@ var
   lRtti : TRttiContext;
 begin
   var lType := lRtti.GetType(TBaseVirtualTree);
-  lType.GetField('FCurrentHotNode').SetValue(vstView, TValue.From<PVirtualNode>(aNode));
-  lType.GetField('FCurrentHotColumn').SetValue(vstView, TValue.From<TColumnIndex>(aColumn));
-  lType.GetField('FCurrentHotTrack').SetValue(vstView, aHot);
+  lType.GetField('FCurrentHotNode').SetValue(FrontView.vstView, TValue.From<PVirtualNode>(aNode));
+  lType.GetField('FCurrentHotColumn').SetValue(FrontView.vstView, TValue.From<TColumnIndex>(aColumn));
+  lType.GetField('FCurrentHotTrack').SetValue(FrontView.vstView, aHot);
 end;
 
 procedure TxeTestFlowHelper.FlowHeaderMenu(aColumn: Integer);
 begin
   var lRtti := TRttiContext.Create;
-  lRtti.GetType(vstView.Header.Columns.ClassType).GetField('FPopupIndex').SetValue(vstView.Header.Columns, aColumn);
+  lRtti.GetType(FrontView.vstView.Header.Columns.ClassType).GetField('FPopupIndex').SetValue(FrontView.vstView.Header.Columns, aColumn);
   pmuViewHeaderPopup(nil);
 end;
 
@@ -325,12 +325,12 @@ procedure TxeTestFlowHelper.FlowStep(aFlow: TxeTestFlow; const aStep: TArray<str
   procedure FocusCell(const aPath: string; aColumn: Integer);
   begin
     var lNode := FlowViewNode(aPath);
-    vstView.FullyVisible[lNode] := True;
-    vstView.ScrollIntoView(lNode, False);
-    vstViewFocusedNode := lNode;
-    vstView.FocusedColumn := aColumn;
-    vstView.ClearSelection;
-    vstView.Selected[lNode] := True;
+    FrontView.vstView.FullyVisible[lNode] := True;
+    FrontView.vstView.ScrollIntoView(lNode, False);
+    FrontView.vstViewFocusedNode := lNode;
+    FrontView.vstView.FocusedColumn := aColumn;
+    FrontView.vstView.ClearSelection;
+    FrontView.vstView.Selected[lNode] := True;
   end;
 
 var
@@ -339,7 +339,7 @@ var
 begin
   var lVerb := aStep[0].ToLower;
   if lVerb = 'delay' then
-    tmrPendingSetActive.Interval := StrToInt(aStep[1])
+    ViewOptions.ShowDelay := StrToInt(aStep[1])
   else if lVerb = 'answer' then
     aFlow.flAnswer := IfThen(SameText(aStep[1], 'yes'), IntToStr(mrYes), IntToStr(mrNo)).ToInteger
   else if lVerb = 'select' then begin
@@ -375,9 +375,9 @@ begin
       end;
     aFlow.Add(['page', aStep[1], IfThen(lFound, 'shown', 'no such tab')]);
   end else if lVerb = 'pin' then begin
-    if bnPinned.Enabled then begin
-      bnPinned.Down := SameText(aStep[1], 'on');
-      bnPinnedClick(bnPinned);
+    if FrontView.bnPinned.Enabled then begin
+      FrontView.bnPinned.Down := SameText(aStep[1], 'on');
+      FrontView.bnPinnedClick(FrontView.bnPinned);
     end;
   end else if lVerb = 'compare' then begin
     pmuNavPopup(nil);
@@ -421,36 +421,36 @@ begin
     FocusCell(aStep[1], StrToInt(aStep[2]))
   else if lVerb = 'link' then begin
     FocusCell(aStep[1], StrToInt(aStep[2]));
-    vstView.Update;
+    FrontView.vstView.Update;
     var lNode := FlowViewNode(aStep[1]);
     var lHot := False;
     aFlow.KeysDown([VK_CONTROL]);
-    vstView.OnCheckHotTrack(vstView, lNode, StrToInt(aStep[2]), lHot);
-    aFlow.Add(['hot', BoolToStr(lHot, True), 'text=' + vstView.Text[lNode, StrToInt(aStep[2]), False], 'expanded=' + BoolToStr(vstView.Expanded[lNode], True)]);
+    FrontView.vstView.OnCheckHotTrack(FrontView.vstView, lNode, StrToInt(aStep[2]), lHot);
+    aFlow.Add(['hot', BoolToStr(lHot, True), 'text=' + FrontView.vstView.Text[lNode, StrToInt(aStep[2]), False], 'expanded=' + BoolToStr(FrontView.vstView.Expanded[lNode], True)]);
     FlowHot(lNode, StrToInt(aStep[2]), lHot);
-    vstView.OnClick(vstView);
+    FrontView.vstView.OnClick(FrontView.vstView);
     FlowHot(nil, NoColumn, False);
   end else if lVerb = 'dblclick' then begin
     FocusCell(aStep[1], StrToInt(aStep[2]));
-    vstViewDblClick(vstView);
+    FrontView.vstViewDblClick(FrontView.vstView);
   end else if (lVerb = 'collapse') or (lVerb = 'expand') then
-    vstView.Expanded[FlowViewNode(aStep[1])] := lVerb = 'expand'
+    FrontView.vstView.Expanded[FlowViewNode(aStep[1])] := lVerb = 'expand'
   else if lVerb = 'viewfilter' then
-    edViewFilterName.Text := IfThen(Length(aStep) > 1, aStep[High(aStep)])
+    FrontView.edViewFilterName.Text := IfThen(Length(aStep) > 1, aStep[High(aStep)])
   else if (lVerb = 'edit') or (lVerb = 'editopen') then begin
-    aFlow.Add(['editing', BoolToStr(vstView.EditNode(vstViewFocusedNode, vstView.FocusedColumn), True)]);
+    aFlow.Add(['editing', BoolToStr(FrontView.vstView.EditNode(FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn), True)]);
     if lVerb = 'edit' then begin
-      var lLink := TBaseVirtualTree(vstView).EditLink;
+      var lLink := TBaseVirtualTree(FrontView.vstView).EditLink;
       if not Assigned(lLink) or not ((lLink as TObject) is TStringEditLink) then
         raise Exception.Create('no text editor');
       TStringEditLink(lLink as TObject).Edit.Text := aStep[1];
       TStringEditLink(lLink as TObject).Edit.Modified := True;
-      vstView.EndEditNode;
+      FrontView.vstView.EndEditNode;
     end;
   end else if lVerb = 'editend' then
-    vstView.EndEditNode
+    FrontView.vstView.EndEditNode
   else if lVerb = 'editcancel' then
-    vstView.CancelEditNode
+    FrontView.vstView.CancelEditNode
   else if lVerb = 'viewmenu' then begin
     pmuViewPopup(nil);
     var lItem := FindComponent(aStep[1]);
@@ -492,29 +492,29 @@ begin
   else if lVerb = 'navrows' then
     FlowNavRows(aFlow, nil, 0, StrToInt(aStep[1]))
   else if lVerb = 'widen' then begin
-    for var i := 0 to Pred(vstView.Header.Columns.Count) do
-      vstView.Header.Columns[i].Width := StrToInt(aStep[1]);
+    for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
+      FrontView.vstView.Header.Columns[i].Width := StrToInt(aStep[1]);
   end else if lVerb = 'scroll' then
-    vstView.OffsetXY := Point(-StrToInt(aStep[1]), 0)
+    FrontView.vstView.OffsetXY := Point(-StrToInt(aStep[1]), 0)
   else if lVerb = 'metrics' then
-    aFlow.Add(['metrics', Format('row %d header %d font %s %d %d indent %d margin %d', [vstView.DefaultNodeHeight, vstView.Header.Height, vstView.Font.Name, vstView.Font.Height, vstView.Font.Color, vstView.Indent, vstView.TextMargin]),
-      Format('panel %d pin %d x %d name %d %d %d %d keep %d %d %d legend %d', [pnlViewTop.Height, bnPinned.Width, bnPinned.Height, edViewFilterName.Left, edViewFilterName.Top, edViewFilterName.Width,
-      edViewFilterName.Height, fpnlViewFilterKeep.Left, fpnlViewFilterKeep.Width, fpnlViewFilterKeep.Height, bnLegend.Width]),
-      Format('tree %d %d %d %d client %d %d page %d %d', [vstView.Left, vstView.Top, vstView.Width, vstView.Height, vstView.ClientWidth, vstView.ClientHeight, tbsView.Width, tbsView.Height]),
-      Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(vstView.DoubleBuffered, True), Ord(vstView.HintMode), vstView.Color, vstView.Colors.TreeLineColor, CurrentPPI])])
+    aFlow.Add(['metrics', Format('row %d header %d font %s %d %d indent %d margin %d', [FrontView.vstView.DefaultNodeHeight, FrontView.vstView.Header.Height, FrontView.vstView.Font.Name, FrontView.vstView.Font.Height, FrontView.vstView.Font.Color, FrontView.vstView.Indent, FrontView.vstView.TextMargin]),
+      Format('panel %d pin %d x %d name %d %d %d %d keep %d %d %d legend %d', [FrontView.pnlViewTop.Height, FrontView.bnPinned.Width, FrontView.bnPinned.Height, FrontView.edViewFilterName.Left, FrontView.edViewFilterName.Top, FrontView.edViewFilterName.Width,
+      FrontView.edViewFilterName.Height, FrontView.fpnlViewFilterKeep.Left, FrontView.fpnlViewFilterKeep.Width, FrontView.fpnlViewFilterKeep.Height, FrontView.bnLegend.Width]),
+      Format('tree %d %d %d %d client %d %d page %d %d', [FrontView.vstView.Left, FrontView.vstView.Top, FrontView.vstView.Width, FrontView.vstView.Height, FrontView.vstView.ClientWidth, FrontView.vstView.ClientHeight, tbsView.Width, tbsView.Height]),
+      Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(FrontView.vstView.DoubleBuffered, True), Ord(FrontView.vstView.HintMode), FrontView.vstView.Color, FrontView.vstView.Colors.TreeLineColor, CurrentPPI])])
   else if lVerb = 'rebuild' then
     PostResetActiveTree
   else if lVerb = 'ctrlcollapse' then begin
     aFlow.KeysDown([VK_CONTROL]);
-    vstView.Expanded[FlowViewNode(aStep[1])] := False;
+    FrontView.vstView.Expanded[FlowViewNode(aStep[1])] := False;
     aFlow.KeysDown(nil);
   end else if lVerb = 'now' then begin
     Application.ProcessMessages;
     var lShown := '';
-    if Assigned(ActiveRecord) then
-      lShown := ActiveRecord.Name;
-    aFlow.Add(['now', lShown, 'made anew ' + BoolToStr(ViewTreeGeneration <> aFlow.flGeneration, True), 'waiting ' + BoolToStr(tmrPendingSetActive.Enabled, True)]);
-    aFlow.flGeneration := ViewTreeGeneration;
+    if Assigned(FrontView.ActiveRecord) then
+      lShown := FrontView.ActiveRecord.Name;
+    aFlow.Add(['now', lShown, 'made anew ' + BoolToStr(FrontView.ViewTreeGeneration <> aFlow.flGeneration, True), 'waiting ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True)]);
+    aFlow.flGeneration := FrontView.ViewTreeGeneration;
   end
   else if lVerb <> 'report' then
     raise Exception.Create('unknown verb ' + aStep[0]);
@@ -522,10 +522,10 @@ end;
 
 procedure TxeTestFlowHelper.FlowRows(aFlow: TxeTestFlow);
 begin
-  for var lNode in vstView.Nodes(False) do begin
-    var lLine := StringOfChar(' ', 2 * Integer(vstView.GetNodeLevel(lNode))) + IfThen(vstView.Expanded[lNode], '-', IfThen(lNode.ChildCount > 0, '+', ' '));
-    for var i := 0 to Pred(vstView.Header.Columns.Count) do
-      lLine := lLine + vstView.Text[lNode, i, False] + ' | ';
+  for var lNode in FrontView.vstView.Nodes(False) do begin
+    var lLine := StringOfChar(' ', 2 * Integer(FrontView.vstView.GetNodeLevel(lNode))) + IfThen(FrontView.vstView.Expanded[lNode], '-', IfThen(lNode.ChildCount > 0, '+', ' '));
+    for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
+      lLine := lLine + FrontView.vstView.Text[lNode, i, False] + ' | ';
     aFlow.Add(['row', lLine]);
   end;
 end;
@@ -555,23 +555,23 @@ begin
   aFlow.Add(['  page', lActive, 'tabs=' + lPages, 'title=' + Caption]);
 
   var lHeader := '';
-  for var i := 0 to Pred(vstView.Header.Columns.Count) do
-    lHeader := lHeader + '[' + vstView.Header.Columns[i].Text + ']';
+  for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
+    lHeader := lHeader + '[' + FrontView.vstView.Header.Columns[i].Text + ']';
   var lShown := 0;
   var lAll := 0;
   var lText := TStringBuilder.Create;
   try
-    for var lNode in vstView.Nodes(False) do begin
+    for var lNode in FrontView.vstView.Nodes(False) do begin
       Inc(lAll);
-      if vstView.FullyVisible[lNode] and not vstView.IsFiltered[lNode] then
+      if FrontView.vstView.FullyVisible[lNode] and not FrontView.vstView.IsFiltered[lNode] then
         Inc(lShown);
-      lText.Append(vstView.GetNodeLevel(lNode)).Append(Ord(vstView.Expanded[lNode])).Append(Ord(vstView.IsVisible[lNode])).Append(Ord(vstView.IsFiltered[lNode]));
-      for var i := 0 to Pred(vstView.Header.Columns.Count) do
-        lText.Append(vstView.Text[lNode, i, False]).Append(#9);
+      lText.Append(FrontView.vstView.GetNodeLevel(lNode)).Append(Ord(FrontView.vstView.Expanded[lNode])).Append(Ord(FrontView.vstView.IsVisible[lNode])).Append(Ord(FrontView.vstView.IsFiltered[lNode]));
+      for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
+        lText.Append(FrontView.vstView.Text[lNode, i, False]).Append(#9);
       lText.Append(#10);
     end;
     var lRecords := '';
-    for var lData in ActiveRecords do
+    for var lData in FrontView.ActiveRecords do
       if Assigned(lData.Element) then begin
         lRecords := lRecords + IfThen(lRecords <> '', '; ') + lData.Element.Name;
         if Assigned(lData.Element._File) then
@@ -580,16 +580,16 @@ begin
           lRecords := lRecords + ' @ NO FILE';
       end;
     var lOne: string := '-';
-    if Assigned(ActiveRecord) then
-      lOne := ActiveRecord.Name + ' @ ' + IfThen(Assigned(ActiveRecord._File), 'a file', 'NO FILE');
+    if Assigned(FrontView.ActiveRecord) then
+      lOne := FrontView.ActiveRecord.Name + ' @ ' + IfThen(Assigned(FrontView.ActiveRecord._File), 'a file', 'NO FILE');
     aFlow.Add(['  view', 'columns=' + lHeader, 'records=' + lRecords, 'active=' + lOne, 'rows=' + IntToStr(lShown) + '/' + IntToStr(lAll),
       'text=' + THashSHA2.GetHashString(lText.ToString).Substring(0, 12)]);
   finally
     lText.Free;
   end;
-  aFlow.Add(['  cell', FlowViewPath(vstViewFocusedNode), 'column=' + IntToStr(vstView.FocusedColumn), 'top=' + FlowViewPath(vstView.TopNode),
-    'editing=' + BoolToStr(vstView.IsEditing, True), 'pin=' + IfThen(bnPinned.Enabled, IfThen(bnPinned.Down, 'down', 'up'), 'disabled'),
-    'filter=' + edViewFilterName.Text, 'across=' + IntToStr(vstView.OffsetXY.X)]);
+  aFlow.Add(['  cell', FlowViewPath(FrontView.vstViewFocusedNode), 'column=' + IntToStr(FrontView.vstView.FocusedColumn), 'top=' + FlowViewPath(FrontView.vstView.TopNode),
+    'editing=' + BoolToStr(FrontView.vstView.IsEditing, True), 'pin=' + IfThen(FrontView.bnPinned.Enabled, IfThen(FrontView.bnPinned.Down, 'down', 'up'), 'disabled'),
+    'filter=' + FrontView.edViewFilterName.Text, 'across=' + IntToStr(FrontView.vstView.OffsetXY.X)]);
 
   var lSelected := '';
   for var lNode in vstNav.GetSortedSelection(False) do
@@ -603,11 +603,11 @@ begin
   aFlow.Add(['  refby', 'tab=' + BoolToStr(tbsReferencedBy.TabVisible, True), tbsReferencedBy.Caption, 'rows=' + lRows]);
 
   var lBack := 0;
-  if Assigned(BackHistory) then
-    lBack := BackHistory.Count;
+  if Assigned(FrontView.BackHistory) then
+    lBack := FrontView.BackHistory.Count;
   var lForward := 0;
-  if Assigned(ForwardHistory) then
-    lForward := ForwardHistory.Count;
+  if Assigned(FrontView.ForwardHistory) then
+    lForward := FrontView.ForwardHistory.Count;
   aFlow.Add(['  history', 'back=' + IntToStr(lBack), 'forward=' + IntToStr(lForward)]);
 end;
 

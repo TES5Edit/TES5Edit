@@ -1527,7 +1527,7 @@ begin
   try
     lLines.Add('# xEdit view text probe');
     lLines.Add('# ' + xeApplicationTitle);
-    lLines.Add('# showFlagEnumValue = ' + BoolToStr(ShowFlagEnumValue, True));
+    lLines.Add('# showFlagEnumValue = ' + BoolToStr(Cells.ShowFlagEnumValue, True));
     lLines.Add('# record = ' + xeTestSwitches.ViewTextRecord);
     lLines.Add('# Columns, tab separated: indented name / per record column: cell text, edit text');
     if not Assigned(lRecord) then
@@ -1535,13 +1535,13 @@ begin
     else begin
       lLines.Add('# found = ' + lRecord.Name);
       DoSetActiveRecord(lRecord);
-      vstView.FullExpand;
-      for var lNode in vstView.Nodes(False) do begin
-        var lLine := StringOfChar(' ', 2 * Integer(vstView.GetNodeLevel(lNode))) + vstView.Text[lNode, 0, False];
-        for var lColumn := 1 to Pred(vstView.Header.Columns.Count) do begin
+      FrontView.vstView.FullExpand;
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        var lLine := StringOfChar(' ', 2 * Integer(FrontView.vstView.GetNodeLevel(lNode))) + FrontView.vstView.Text[lNode, 0, False];
+        for var lColumn := 1 to Pred(FrontView.vstView.Header.Columns.Count) do begin
           var lEditText := '';
-          vstViewGetEditText(vstView, lNode, lColumn, lEditText);
-          lLine := lLine + #9 + vstView.Text[lNode, lColumn, False] + #9 + lEditText;
+          FrontView.vstViewGetEditText(FrontView.vstView, lNode, lColumn, lEditText);
+          lLine := lLine + #9 + FrontView.vstView.Text[lNode, lColumn, False] + #9 + lEditText;
         end;
         lLines.Add(lLine);
       end;
@@ -1859,7 +1859,7 @@ var
   function Cells(aDatas: PViewNodeDatas): string;
   begin
     Result := '';
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do begin
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do begin
       var lFlags := '';
       for var lFlag := Low(TwbConflictNodeFlag) to High(TwbConflictNodeFlag) do
         if lFlag in aDatas[i].ViewNodeFlags then
@@ -1872,7 +1872,7 @@ var
   function Path(aNode: PVirtualNode): string;
   begin
     Result := '';
-    while Assigned(aNode) and (aNode <> vstView.RootNode) do begin
+    while Assigned(aNode) and (aNode <> FrontView.vstView.RootNode) do begin
       if Result = '' then
         Result := IntToStr(aNode.Index)
       else
@@ -1893,7 +1893,7 @@ var
       else
         DoSetActiveRecord(aRecords);
       if xeTestSwitches.ViewTreeReset then
-        ResetActiveTree;
+        FrontView.ResetActiveTree;
     finally
       xeContext.LoaderDone := lLoaderDone;
     end;
@@ -1906,19 +1906,19 @@ var
     lColumns  : TArray<Integer>;
     lElements : TArray<IwbElement>;
   begin
-    for var lNode in vstView.Nodes(False) do
+    for var lNode in FrontView.vstView.Nodes(False) do
       lNodes := lNodes + [lNode];
     var lStep := Max(1, Length(lNodes) div xeTestSwitches.ViewTreeFocus);
     var lIndex := 0;
     while lIndex <= High(lNodes) do begin
       var lNode := lNodes[lIndex];
-      var lDatas: PViewNodeDatas := ViewCells(lNode);
+      var lDatas: PViewNodeDatas := FrontView.ViewCells(lNode);
       var lParent: PViewNodeDatas;
-      if lNode.Parent = vstView.RootNode then
-        lParent := @ActiveRecords[0]
+      if lNode.Parent = FrontView.vstView.RootNode then
+        lParent := @FrontView.ActiveRecords[0]
       else
-        lParent := ViewCells(lNode.Parent);
-      for var c := Low(ActiveRecords) to High(ActiveRecords) do begin
+        lParent := FrontView.ViewCells(lNode.Parent);
+      for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do begin
         var lElement := lDatas[c].Element;
         if not Assigned(lElement) and Assigned(lParent) then
           lElement := wbConflictCellElement(lParent[c], lNode.Index);
@@ -1931,18 +1931,18 @@ var
       Inc(lIndex, lStep);
     end;
     for var k := Low(lElements) to High(lElements) do begin
-      ViewFocusedElement := lElements[k];
-      NodeForViewFocusedElement := nil;
-      ColumnForViewFocusedElement := NoColumn;
+      FrontView.ViewFocusedElement := lElements[k];
+      FrontView.NodeForViewFocusedElement := nil;
+      FrontView.ColumnForViewFocusedElement := NoColumn;
       Build(aRecords);
       var lFound := 'none';
-      if Assigned(NodeForViewFocusedElement) then
-        lFound := Path(NodeForViewFocusedElement);
-      lLines.Add(Format('# focus %d'#9'%s'#9'%d'#9'%s'#9'%d', [aEntry, lPaths[k], lColumns[k], lFound, ColumnForViewFocusedElement]));
+      if Assigned(FrontView.NodeForViewFocusedElement) then
+        lFound := Path(FrontView.NodeForViewFocusedElement);
+      lLines.Add(Format('# focus %d'#9'%s'#9'%d'#9'%s'#9'%d', [aEntry, lPaths[k], lColumns[k], lFound, FrontView.ColumnForViewFocusedElement]));
     end;
-    ViewFocusedElement := nil;
-    NodeForViewFocusedElement := nil;
-    ColumnForViewFocusedElement := NoColumn;
+    FrontView.ViewFocusedElement := nil;
+    FrontView.NodeForViewFocusedElement := nil;
+    FrontView.ColumnForViewFocusedElement := NoColumn;
   end;
 
   procedure HeldMemory(out aBytes, aBlocks: Int64);
@@ -1986,15 +1986,15 @@ var
 
   function RootLine: string;
   begin
-    Result := wbNameConflictAll[ActiveRecords[0].ConflictAll] + Cells(@ActiveRecords[0]);
+    Result := wbNameConflictAll[FrontView.ActiveRecords[0].ConflictAll] + Cells(@FrontView.ActiveRecords[0]);
   end;
 
   procedure Collapsed(aEntry: Integer);
   begin
     var lCount := 0;
     var lPaths := '';
-    for var lNode in vstView.Nodes(False) do
-      if vstView.HasChildren[lNode] and not vstView.Expanded[lNode] then begin
+    for var lNode in FrontView.vstView.Nodes(False) do
+      if FrontView.vstView.HasChildren[lNode] and not FrontView.vstView.Expanded[lNode] then begin
         Inc(lCount);
         lPaths := lPaths + ' ' + Path(lNode);
       end;
@@ -2007,11 +2007,11 @@ var
     lConflictAll  : TConflictAll;
     lConflictThis : TConflictThis;
   begin
-    var lBuilt := ViewTree.IsStale;
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      if Supports(ActiveRecords[i].Element, IwbMainRecord, lRecord) then
+    var lBuilt := FrontView.ViewTree.IsStale;
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lRecord) then
         ConflictLevelForMainRecord(lRecord, lConflictAll, lConflictThis);
-    lLines.Add(Format('# treestale %d'#9'%s'#9'%s', [aEntry, BoolToStr(lBuilt, True), BoolToStr(ViewTree.IsStale, True)]));
+    lLines.Add(Format('# treestale %d'#9'%s'#9'%s', [aEntry, BoolToStr(lBuilt, True), BoolToStr(FrontView.ViewTree.IsStale, True)]));
   end;
 
   procedure IdleProbe(aEntry: Integer; const aRecords: TDynMainRecords);
@@ -2019,9 +2019,9 @@ var
     function RowLines: string;
     begin
       Result := '';
-      for var lNode in vstView.Nodes(False) do
-        Result := Result + Path(lNode) + #9 + wbNameConflictAll[PViewNodeDatas(ViewCells(lNode))[0].ConflictAll] + #9 +
-          IfThen(vstView.IsVisible[lNode], 'V', 'h') + Cells(ViewCells(lNode)) + #10;
+      for var lNode in FrontView.vstView.Nodes(False) do
+        Result := Result + Path(lNode) + #9 + wbNameConflictAll[PViewNodeDatas(FrontView.ViewCells(lNode))[0].ConflictAll] + #9 +
+          IfThen(FrontView.vstView.IsVisible[lNode], 'V', 'h') + Cells(FrontView.ViewCells(lNode)) + #10;
     end;
 
     procedure Pump;
@@ -2034,18 +2034,18 @@ var
     begin
       TFile.AppendAllText(xeTestSwitches.ViewTreeFile + '.progress', Format('%d'#9'idle %s', [aEntry, aCase]) + sLineBreak);
       Build(aRecords);
-      var lGeneration := ViewTreeGeneration;
+      var lGeneration := FrontView.ViewTreeGeneration;
       if Assigned(aHold) then
         aHold();
       aChange();
       Pump;
-      var lHeld := ViewTreeGeneration <> lGeneration;
+      var lHeld := FrontView.ViewTreeGeneration <> lGeneration;
       var lPage := pgMain.ActivePage.Name;
       if Assigned(aRelease) then begin
         aRelease();
         Pump;
       end;
-      var lRebuilt := ViewTreeGeneration <> lGeneration;
+      var lRebuilt := FrontView.ViewTreeGeneration <> lGeneration;
       var lShown := RowLines;
       Build(aRecords);
       var lFresh := lShown = RowLines;
@@ -2090,16 +2090,16 @@ var
     var lSetHeaderStates: TProc<THeaderStates> :=
       procedure(aStates: THeaderStates)
       begin
-        var lField := TRttiContext.Create.GetType(vstView.Header.ClassType).GetField('FStates');
+        var lField := TRttiContext.Create.GetType(FrontView.vstView.Header.ClassType).GetField('FStates');
         if not Assigned(lField) then
           raise Exception.Create('no RTTI for the header''s FStates');
-        lField.SetValue(vstView.Header, TValue.From<THeaderStates>(aStates));
+        lField.SetValue(FrontView.vstView.Header, TValue.From<THeaderStates>(aStates));
       end;
     Run('quiet', nil, nil, procedure begin end, nil);
     Run('options', nil, nil, lOptions, lOptions);
     Run('view input', nil, nil, lToggle, lToggle);
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      if not Assigned(lEdited) and Supports(ActiveRecords[i].Element, IwbMainRecord, lEdited) then
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if not Assigned(lEdited) and Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lEdited) then
         if not lEdited.IsEditable or lEdited.IsMaster then
           lEdited := nil;
     if Assigned(lEdited) then begin
@@ -2120,8 +2120,8 @@ var
       TPair<string, TVirtualTreeStates>.Create('tsOLEDragPending', [tsOLEDragPending])];
     for var lPair in lHeld do
       Run('held ' + lPair.Key,
-        procedure begin vstView.TreeStates := vstView.TreeStates + lPair.Value end,
-        procedure begin vstView.TreeStates := vstView.TreeStates - lPair.Value end,
+        procedure begin FrontView.vstView.TreeStates := FrontView.vstView.TreeStates + lPair.Value end,
+        procedure begin FrontView.vstView.TreeStates := FrontView.vstView.TreeStates - lPair.Value end,
         lToggle, lToggle);
     Run('held nav tsVCLDragging',
       procedure begin vstNav.TreeStates := vstNav.TreeStates + [tsVCLDragging] end,
@@ -2129,8 +2129,8 @@ var
       lToggle, lToggle);
     for var lHeader in [hsDragging, hsColumnWidthTracking] do
       Run('held header ' + GetEnumName(TypeInfo(THeaderState), Ord(lHeader)),
-        procedure begin lSetHeaderStates(vstView.Header.States + [lHeader]) end,
-        procedure begin lSetHeaderStates(vstView.Header.States - [lHeader]) end,
+        procedure begin lSetHeaderStates(FrontView.vstView.Header.States + [lHeader]) end,
+        procedure begin lSetHeaderStates(FrontView.vstView.Header.States - [lHeader]) end,
         lToggle, lToggle);
     Run('held pnlClient disabled',
       procedure begin pnlClient.Enabled := False end,
@@ -2150,28 +2150,28 @@ var
       TPair<string, TVirtualTreeStates>.Create('tsRightButtonDown', [tsRightButtonDown])];
     for var lPair in lHeld do
       Run('held ' + lPair.Key,
-        procedure begin vstView.TreeStates := vstView.TreeStates + lPair.Value end,
-        procedure begin vstView.TreeStates := vstView.TreeStates - lPair.Value end,
+        procedure begin FrontView.vstView.TreeStates := FrontView.vstView.TreeStates + lPair.Value end,
+        procedure begin FrontView.vstView.TreeStates := FrontView.vstView.TreeStates - lPair.Value end,
         lToggle, lToggle);
     Run('held script running',
       procedure begin ScriptRunning := True end,
       procedure begin ScriptRunning := False end,
       lToggle, lToggle);
     Run('held view expanding',
-      procedure begin RebuildingViewTree := True end,
-      procedure begin RebuildingViewTree := False end,
+      procedure begin FrontView.RebuildingViewTree := True end,
+      procedure begin FrontView.RebuildingViewTree := False end,
       lToggle, lToggle);
     Run('options collapse benign array', nil, nil, lBenign, lBenign);
     TFile.AppendAllText(xeTestSwitches.ViewTreeFile + '.progress', Format('%d'#9'idle colour', [aEntry]) + sLineBreak);
     Build(aRecords);
-    if ViewHeaderConflictAll >= caNoConflict then begin
-      var lConflictAll := ViewHeaderConflictAll;
+    if FrontView.ViewHeaderConflictAll >= caNoConflict then begin
+      var lConflictAll := FrontView.ViewHeaderConflictAll;
       var lColor := wbColorConflictAll[lConflictAll];
       lOptionsWith('', lColor xor $00404040);
       Pump;
       var lExpected := wbLighter(ConflictAllToColor(lConflictAll), 0.85);
       lLines.Add(Format('# idle %d'#9'colour %s'#9'header %s', [aEntry, wbNameConflictAll[lConflictAll],
-        BoolToStr(vstView.Header.Background = lExpected, True)]));
+        BoolToStr(FrontView.vstView.Header.Background = lExpected, True)]));
       lOptionsWith('', lColor);
     end else
       lLines.Add(Format('# idle %d'#9'colour'#9'skipped: no header verdict colour', [aEntry]));
@@ -2181,15 +2181,15 @@ var
   procedure PopupProbe(aEntry: Integer);
   begin
     var lRow := 0;
-    for var lNode in vstView.Nodes(False) do begin
-      if lNode.Parent <> vstView.RootNode then
+    for var lNode in FrontView.vstView.Nodes(False) do begin
+      if lNode.Parent <> FrontView.vstView.RootNode then
         Continue;
-      var lCells: PViewNodeDatas := ViewCells(lNode);
+      var lCells: PViewNodeDatas := FrontView.ViewCells(lNode);
       var lName: string := '-';
       if Assigned(lCells) and Assigned(lCells[0].Element) then
         lName := lCells[0].Element.Name;
-      vstViewFocusedNode := lNode;
-      vstView.FocusedColumn := 1;
+      FrontView.vstViewFocusedNode := lNode;
+      FrontView.vstView.FocusedColumn := 1;
       var lResult: string;
       try
         pmuViewPopup(Self);
@@ -2207,9 +2207,9 @@ var
   var
     lRecord : IwbMainRecord;
   begin
-    lRecord := ActiveRecord;
-    if not Assigned(lRecord) and (Length(ActiveRecords) > 0) then
-      Supports(ActiveRecords[High(ActiveRecords)].Element, IwbMainRecord, lRecord);
+    lRecord := FrontView.ActiveRecord;
+    if not Assigned(lRecord) and (Length(FrontView.ActiveRecords) > 0) then
+      Supports(FrontView.ActiveRecords[High(FrontView.ActiveRecords)].Element, IwbMainRecord, lRecord);
     if not Assigned(lRecord) or not lRecord.IsRemovable then begin
       lLines.Add(Format('# remove %d'#9'skipped: no removable record shown', [aEntry]));
       Exit;
@@ -2217,22 +2217,22 @@ var
     var lName := lRecord.Name;
     lRecord.Remove;
     lLines.Add(Format('# remove %d'#9'%s'#9'file %s'#9'stale %s'#9'due %s', [aEntry, lName,
-      IfThen(Assigned(lRecord._File), 'kept', 'nil'), BoolToStr(Assigned(ViewTree) and ViewTree.IsStale, True),
-      BoolToStr(ViewRefreshDue, True)]));
+      IfThen(Assigned(lRecord._File), 'kept', 'nil'), BoolToStr(Assigned(FrontView.ViewTree) and FrontView.ViewTree.IsStale, True),
+      BoolToStr(FrontView.ViewRefreshDue, True)]));
     try
-      ResetActiveTree;
+      FrontView.ResetActiveTree;
       var lShown: string := '-';
-      if Assigned(ActiveRecord) then
-        if ActiveRecord.Equals(lRecord) then
+      if Assigned(FrontView.ActiveRecord) then
+        if FrontView.ActiveRecord.Equals(lRecord) then
           lShown := 'the removed record'
         else
-          lShown := ActiveRecord.Name;
+          lShown := FrontView.ActiveRecord.Name;
       var lRemovedColumn := False;
-      for var i := Low(ActiveRecords) to High(ActiveRecords) do
-        if Assigned(ActiveRecords[i].Element) and ActiveRecords[i].Element.Equals(lRecord) then
+      for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+        if Assigned(FrontView.ActiveRecords[i].Element) and FrontView.ActiveRecords[i].Element.Equals(lRecord) then
           lRemovedColumn := True;
       lLines.Add(Format('# remove %d'#9'reset'#9'shown %s'#9'%d columns'#9'removed record in a column %s',
-        [aEntry, lShown, Length(ActiveRecords), BoolToStr(lRemovedColumn, True)]));
+        [aEntry, lShown, Length(FrontView.ActiveRecords), BoolToStr(lRemovedColumn, True)]));
     except
       on E: Exception do
         lLines.Add(Format('# remove %d'#9'reset'#9'%s: %s', [aEntry, E.ClassName, E.Message]));
@@ -2241,22 +2241,22 @@ var
 
   procedure FloorProbe(aEntry: Integer; const aRecords: TDynMainRecords);
   begin
-    var lHeaderRows := ActiveRecords[0].Container.AdditionalElementCount;
+    var lHeaderRows := FrontView.ActiveRecords[0].Container.AdditionalElementCount;
     var lEdits := 0;
     if xeContext.BeginInternalEdit(True) then try
-      for var lNode in vstView.Nodes(False) do begin
-        if vstView.HasChildren[lNode] then
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        if FrontView.vstView.HasChildren[lNode] then
           Continue;
         var lTop := lNode;
-        while lTop.Parent <> vstView.RootNode do
+        while lTop.Parent <> FrontView.vstView.RootNode do
           lTop := lTop.Parent;
         if Integer(lTop.Index) < lHeaderRows then
           Continue;
-        var lDatas: PViewNodeDatas := ViewCells(lNode);
+        var lDatas: PViewNodeDatas := FrontView.ViewCells(lNode);
         if not Assigned(lDatas[0].Element) then
           Continue;
         var lValue := lDatas[0].Element.EditValue;
-        for var c := Succ(Low(ActiveRecords)) to High(ActiveRecords) do
+        for var c := Succ(Low(FrontView.ActiveRecords)) to High(FrontView.ActiveRecords) do
           if Assigned(lDatas[c].Element) and (lDatas[c].Element.EditValue <> lValue) then begin
             lDatas[c].Element.EditValue := lValue;
             Inc(lEdits);
@@ -2267,7 +2267,7 @@ var
     end;
     lLines.Add(Format('# floor %d'#9'edits'#9'%d', [aEntry, lEdits]));
     lLines.Add(Format('# floor %d'#9'before'#9'%s', [aEntry, RootLine]));
-    ResetActiveTree;
+    FrontView.ResetActiveTree;
     lLines.Add(Format('# floor %d'#9'reset'#9'%s', [aEntry, RootLine]));
     DoSetActiveRecord(IwbMainRecord(nil));
     DoSetActiveRecord(aRecords);
@@ -2313,17 +2313,17 @@ var
 
   function PaintHeader(const aMode: string; aEntry: Integer): string;
   begin
-    var lColumns := vstView.Header.Columns;
+    var lColumns := FrontView.vstView.Header.Columns;
     var lBitmap := Vcl.Graphics.TBitmap.Create;
     try
       lBitmap.PixelFormat := pf32bit;
-      lBitmap.SetSize(lColumns.TotalWidth + 40, vstView.Header.Height);
+      lBitmap.SetSize(lColumns.TotalWidth + 40, FrontView.vstView.Header.Height);
       lBitmap.Canvas.Brush.Color := $FF00FF;
       lBitmap.Canvas.FillRect(Rect(0, 0, lBitmap.Width, lBitmap.Height));
       lColumns.PaintHeader(lBitmap.Canvas, Rect(0, 0, lBitmap.Width, lBitmap.Height), Point(0, 0));
       lBitmap.SaveToFile(Format('%s.header%d-%s.bmp', [xeTestSwitches.ViewTreeFile, aEntry, StringReplace(aMode, ' ', '', [rfReplaceAll])]));
-      Result := Format('%s'#9'themes %s'#9'background %.6x'#9'dark %s', [aMode, BoolToStr(tsUseThemes in vstView.TreeStates, True),
-        ColorToRGB(vstView.Header.Background), BoolToStr(ViewHeaderIsDark, True)]);
+      Result := Format('%s'#9'themes %s'#9'background %.6x'#9'dark %s', [aMode, BoolToStr(tsUseThemes in FrontView.vstView.TreeStates, True),
+        ColorToRGB(FrontView.vstView.Header.Background), BoolToStr(FrontView.ViewHeaderIsDark, True)]);
       for var c := 0 to Pred(lColumns.Count) do
         Result := Result + #9 + Dominant(lBitmap, lColumns[c].Left + 3, lColumns[c].Left + lColumns[c].Width - 4);
       Result := Result + #9'tail ' + Dominant(lBitmap, lColumns.TotalWidth + 3, lBitmap.Width - 4);
@@ -2336,35 +2336,35 @@ var
   begin
     var lExpected := 'none';
     var lRoot := caUnknown;
-    if Length(ActiveRecords) > 0 then
-      lRoot := ActiveRecords[0].ConflictAll;
+    if Length(FrontView.ActiveRecords) > 0 then
+      lRoot := FrontView.ActiveRecords[0].ConflictAll;
     if lRoot >= caNoConflict then
       lExpected := Format('%.6x', [ColorToRGB(wbLighter(ConflictAllToColor(lRoot), 0.85))]);
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      lExpected := lExpected + Format(' | %s text %.6x', [wbNameConflictThis[ActiveRecords[i].ConflictThis],
-        ColorToRGB(ViewHeaderCaptionColor(ActiveRecords[i].ConflictThis))]);
-    var lHeightBefore := vstView.Header.Height;
-    var lFontColorBefore := vstView.Header.Font.Color;
-    var lOptions := vstView.TreeOptions.PaintOptions;
-    vstView.TreeOptions.PaintOptions := lOptions - [toThemeAware];
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      lExpected := lExpected + Format(' | %s text %.6x', [wbNameConflictThis[FrontView.ActiveRecords[i].ConflictThis],
+        ColorToRGB(FrontView.ViewHeaderCaptionColor(FrontView.ActiveRecords[i].ConflictThis))]);
+    var lHeightBefore := FrontView.vstView.Header.Height;
+    var lFontColorBefore := FrontView.vstView.Header.Font.Color;
+    var lOptions := FrontView.vstView.TreeOptions.PaintOptions;
+    FrontView.vstView.TreeOptions.PaintOptions := lOptions - [toThemeAware];
     try
       lLines.Add(Format('# header %d'#9'%s'#9'expected %s'#9'style %s'#9'%s',
         [aEntry, wbNameConflictAll[lRoot], lExpected, TStyleManager.ActiveStyle.Name, PaintHeader('unthemed first', aEntry)]));
     finally
-      vstView.TreeOptions.PaintOptions := lOptions;
+      FrontView.vstView.TreeOptions.PaintOptions := lOptions;
     end;
     lLines.Add(Format('# header %d'#9'%s'#9'expected %s'#9'style %s'#9'%s',
       [aEntry, wbNameConflictAll[lRoot], lExpected, TStyleManager.ActiveStyle.Name, PaintHeader('as is', aEntry)]));
-    vstView.TreeOptions.PaintOptions := lOptions - [toThemeAware];
+    FrontView.vstView.TreeOptions.PaintOptions := lOptions - [toThemeAware];
     try
       lLines.Add(Format('# header %d'#9'%s'#9'expected %s'#9'style %s'#9'%s',
         [aEntry, wbNameConflictAll[lRoot], lExpected, TStyleManager.ActiveStyle.Name, PaintHeader('unthemed', aEntry)]));
     finally
-      vstView.TreeOptions.PaintOptions := lOptions;
+      FrontView.vstView.TreeOptions.PaintOptions := lOptions;
     end;
     lLines.Add(Format('# header %d'#9'heights'#9'nav row %d header %d'#9'view header before %d after %d'#9'font colour before %.8x after %.8x',
-      [aEntry, Integer(vstNav.DefaultNodeHeight), Integer(vstNav.Header.Height), Integer(lHeightBefore), Integer(vstView.Header.Height),
-      Cardinal(lFontColorBefore), Cardinal(vstView.Header.Font.Color)]));
+      [aEntry, Integer(vstNav.DefaultNodeHeight), Integer(vstNav.Header.Height), Integer(lHeightBefore), Integer(FrontView.vstView.Header.Height),
+      Cardinal(lFontColorBefore), Cardinal(FrontView.vstView.Header.Font.Color)]));
   end;
 
   procedure StyleProbe(const aStyles: string);
@@ -2382,7 +2382,7 @@ var
 
     function Heights: string;
     begin
-      Result := TreeHeights('nav', vstNav) + TreeHeights('view', vstView) + TreeHeights('weapon', vstSpreadSheetWeapon) +
+      Result := TreeHeights('nav', vstNav) + TreeHeights('view', FrontView.vstView) + TreeHeights('weapon', vstSpreadSheetWeapon) +
         TreeHeights('armor', vstSpreadSheetArmor) + TreeHeights('ammo', vstSpreadSheetAmmo) + TreeHeights('referenced by', vstReferencedBy);
     end;
 
@@ -2418,8 +2418,8 @@ var
           raise Exception.Create('no nav node for ' + lRecord.Name);
         vstNav.Selected[lNode] := True;
       end;
-      if tmrPendingSetActive.Enabled then
-        tmrPendingSetActiveTimer(tmrPendingSetActive);
+      if FrontView.tmrPendingSetActive.Enabled then
+        FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
     end;
 
     function Digest(const aMainRecord: IwbMainRecord): string;
@@ -2449,33 +2449,33 @@ var
     procedure BeginGesture(const aName: string; aRow: PVirtualNode; aColumn: Integer; aSwitch: Boolean; out aDelay, aFocused: Integer);
     begin
       TFile.AppendAllText(xeTestSwitches.ViewTreeFile + '.progress', Format('%d'#9'%s', [aEntry, aName]) + sLineBreak);
-      vstViewFocusedNode := aRow;
-      vstView.FocusedColumn := aColumn;
+      FrontView.vstViewFocusedNode := aRow;
+      FrontView.vstView.FocusedColumn := aColumn;
       EditWarnOk := False;
-      TestHost.TestViewModalGeneration := ViewTreeGeneration;
+      TestHost.TestViewModalGeneration := FrontView.ViewTreeGeneration;
       TestHost.TestViewModalSeen := '';
-      aDelay := tmrPendingSetActive.Interval;
+      aDelay := ViewOptions.ShowDelay;
       if aSwitch then begin
-        tmrPendingSetActive.Interval := 50;
-        SetActiveRecord(aSwitchTo);
+        ViewOptions.ShowDelay := 50;
+        FrontView.SetActiveRecord(aSwitchTo);
       end;
-      aFocused := vstView.FocusedColumn;
+      aFocused := FrontView.vstView.FocusedColumn;
       TestHost.TestViewModalAnswer.Enabled := True;
     end;
 
     procedure EndGesture(const aName, aResult: string; aDelay, aFocused: Integer);
     begin
       TestHost.TestViewModalAnswer.Enabled := False;
-      tmrPendingSetActive.Enabled := False;
-      tmrPendingSetActive.Interval := aDelay;
+      FrontView.tmrPendingSetActive.Enabled := False;
+      ViewOptions.ShowDelay := aDelay;
       EditWarnOk := True;
-      if vstView.IsEditing then
-        vstView.CancelEditNode;
-      ViewFocusedElement := nil;
-      EditFocusedViewElement := False;
+      if FrontView.vstView.IsEditing then
+        FrontView.vstView.CancelEditNode;
+      FrontView.ViewFocusedElement := nil;
+      FrontView.EditFocusedViewElement := False;
       var lShown: string := '-';
-      if (Length(ActiveRecords) > 0) and Assigned(ActiveRecords[0].Element) then
-        lShown := ActiveRecords[0].Element.Name;
+      if (Length(FrontView.ActiveRecords) > 0) and Assigned(FrontView.ActiveRecords[0].Element) then
+        lShown := FrontView.ActiveRecords[0].Element.Name;
       lLines.Add(Format('# modal %d'#9'%s'#9'column %d'#9'dialogs%s'#9'%s'#9'shows %s',
         [aEntry, aName, aFocused, TestHost.TestViewModalSeen, aResult, lShown]));
     end;
@@ -2488,9 +2488,9 @@ var
         SelectInNav;
       Build([aRecord]);
       var lRow: PVirtualNode := nil;
-      for var lNode in vstView.Nodes(False) do
-        if (lNode.Parent = vstView.RootNode) and Assigned(ViewCells(lNode)[0].Element) and
-           ViewCells(lNode)[0].Element.Name.StartsWith('EDID') then begin
+      for var lNode in FrontView.vstView.Nodes(False) do
+        if (lNode.Parent = FrontView.vstView.RootNode) and Assigned(FrontView.ViewCells(lNode)[0].Element) and
+           FrontView.ViewCells(lNode)[0].Element.Name.StartsWith('EDID') then begin
           lRow := lNode;
           Break;
         end;
@@ -2500,7 +2500,7 @@ var
       end;
       var lTargetBefore := Digest(aTarget) + ', modified ' + BoolToStr(aTarget.Modified, True);
       var lDelay, lFocused: Integer;
-      BeginGesture(aName, lRow, Length(ActiveRecords), aSwitch, lDelay, lFocused);
+      BeginGesture(aName, lRow, Length(FrontView.ActiveRecords), aSwitch, lDelay, lFocused);
       var lResult := 'returned';
       try
         if aCopy then
@@ -2530,11 +2530,11 @@ var
     begin
       Restore;
       Build([aRecord]);
-      var lColumn := Pred(Length(ActiveRecords));
+      var lColumn := Pred(Length(FrontView.ActiveRecords));
       var lRow: PVirtualNode := nil;
-      for var lNode in vstView.Nodes(False) do
-        if (lNode.Parent = vstView.RootNode) and Assigned(ViewCells(lNode)[lColumn].Element) and
-           ViewCells(lNode)[lColumn].Element.Name.StartsWith('EDID') then begin
+      for var lNode in FrontView.vstView.Nodes(False) do
+        if (lNode.Parent = FrontView.vstView.RootNode) and Assigned(FrontView.ViewCells(lNode)[lColumn].Element) and
+           FrontView.ViewCells(lNode)[lColumn].Element.Name.StartsWith('EDID') then begin
           lRow := lNode;
           Break;
         end;
@@ -2542,7 +2542,7 @@ var
         lLines.Add(Format('# modal %d'#9'%s'#9'no EDID row', [aEntry, aName]));
         Exit;
       end;
-      var lEdited := ViewCells(lRow)[lColumn].Element;
+      var lEdited := FrontView.ViewCells(lRow)[lColumn].Element;
       var lBefore := lEdited.EditValue;
       TestHost.TestViewModalMemo := 'D174Probe';
       var lDelay, lFocused: Integer;
@@ -2587,10 +2587,10 @@ var
         Exit;
       end;
       Build([aRecord, aTarget]);
-      vstView.FullExpand;
+      FrontView.vstView.FullExpand;
       var lRow: PVirtualNode := nil;
-      for var lNode in vstView.Nodes(False) do
-        if Assigned(ViewCells(lNode)) and Assigned(ViewCells(lNode)[1].Element) and ViewCells(lNode)[1].Element.Equals(lTargetLeaf) then begin
+      for var lNode in FrontView.vstView.Nodes(False) do
+        if Assigned(FrontView.ViewCells(lNode)) and Assigned(FrontView.ViewCells(lNode)[1].Element) and FrontView.ViewCells(lNode)[1].Element.Equals(lTargetLeaf) then begin
           lRow := lNode;
           Break;
         end;
@@ -2607,7 +2607,7 @@ var
         if SameText(aGesture, 'sheet') then
           SpreadSheetDrop(lTargetLeaf, lSource)
         else if SameText(aGesture, 'drop') then
-          lResult := 'returned ' + BoolToStr(PerformDrop(vstView, lRow, 2, lSource.LinksTo), True)
+          lResult := 'returned ' + BoolToStr(FrontView.PerformDrop(FrontView.vstView, lRow, 2, lSource.LinksTo), True)
         else
           lResult := 'unknown gesture';
       except
@@ -2645,12 +2645,12 @@ var
     begin
       Result := nil;
       var lHeaderRows := 0;
-      if Assigned(ActiveRecords[0].Container) then
-        lHeaderRows := ActiveRecords[0].Container.AdditionalElementCount;
-      for var lNode in vstView.Nodes(False) do begin
-        if (lNode.Parent <> vstView.RootNode) or (Integer(lNode.Index) < lHeaderRows) then
+      if Assigned(FrontView.ActiveRecords[0].Container) then
+        lHeaderRows := FrontView.ActiveRecords[0].Container.AdditionalElementCount;
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        if (lNode.Parent <> FrontView.vstView.RootNode) or (Integer(lNode.Index) < lHeaderRows) then
           Continue;
-        var lCells: PViewNodeDatas := ViewCells(lNode);
+        var lCells: PViewNodeDatas := FrontView.ViewCells(lNode);
         if not Assigned(lCells) then
           Continue;
         var lFirst := lCells[0].Element;
@@ -2661,14 +2661,14 @@ var
             lFound := Assigned(lFirst) and Assigned(lSecond) and lSecond.IsEditable and not lFirst.Name.StartsWith('EDID') and
               (lFirst.EditValue <> lSecond.EditValue);
           mgSetToDefault:
-            lFound := Assigned(lSecond) and lSecond.IsEditable and not vstView.HasChildren[lNode] and lSecond.CanContainFormIDs;
+            lFound := Assigned(lSecond) and lSecond.IsEditable and not FrontView.vstView.HasChildren[lNode] and lSecond.CanContainFormIDs;
           mgAdd:
             lFound := Assigned(lFirst) <> Assigned(lSecond);
           mgEditLeaf:
-            lFound := Assigned(lSecond) and lSecond.IsEditable and not vstView.HasChildren[lNode] and
+            lFound := Assigned(lSecond) and lSecond.IsEditable and not FrontView.vstView.HasChildren[lNode] and
               not lSecond.Name.StartsWith('EDID');
           mgEditStruct:
-            lFound := Assigned(lSecond) and not lSecond.IsEditable and vstView.HasChildren[lNode];
+            lFound := Assigned(lSecond) and not lSecond.IsEditable and FrontView.vstView.HasChildren[lNode];
           mgRemove:
             lFound := Assigned(lFirst) and Assigned(lSecond) and lFirst.IsRemovable and lSecond.IsRemovable;
           mgHeaderDropped:
@@ -2689,7 +2689,7 @@ var
       if not (aGesture in [mgCopyProtected, mgCopyMissing]) then
         Restore;
       Build([aRecord, aTarget]);
-      if Length(ActiveRecords) <> 2 then begin
+      if Length(FrontView.ActiveRecords) <> 2 then begin
         lLines.Add(Format('# modal %d'#9'%s'#9'no compare view', [aEntry, aName]));
         Exit;
       end;
@@ -2700,14 +2700,14 @@ var
       end;
       var lColumn := 2;
       if (aGesture in [mgCopyToSelected, mgDrop, mgRemove, mgHeaderDropped, mgCopyProtected, mgCopyMissing]) or
-         (aGesture = mgAdd) and not Assigned(ViewCells(lRow)[0].Element) then
+         (aGesture = mgAdd) and not Assigned(FrontView.ViewCells(lRow)[0].Element) then
         lColumn := 1;
-      var lSource := ViewCells(lRow)[0].Element;
-      var lEdited := ViewCells(lRow)[Pred(lColumn)].Element;
+      var lSource := FrontView.ViewCells(lRow)[0].Element;
+      var lEdited := FrontView.ViewCells(lRow)[Pred(lColumn)].Element;
       var lRowName := '';
       for var c := 0 to 1 do
-        if (lRowName = '') and Assigned(ViewCells(lRow)[c].Element) then
-          lRowName := ViewCells(lRow)[c].Element.Name;
+        if (lRowName = '') and Assigned(FrontView.ViewCells(lRow)[c].Element) then
+          lRowName := FrontView.ViewCells(lRow)[c].Element.Name;
       var lTargetBefore := Digest(aTarget) + ', modified ' + BoolToStr(aTarget.Modified, True);
       var lDelay, lFocused: Integer;
       BeginGesture(aName, lRow, lColumn, aSwitch, lDelay, lFocused);
@@ -2719,7 +2719,7 @@ var
           mgSetToDefault:
             mniViewSetToDefaultClick(nil);
           mgDrop:
-            PerformDrop(vstView, lRow, 2, lSource);
+            FrontView.PerformDrop(FrontView.vstView, lRow, 2, lSource);
           mgAdd: begin
             pmuViewPopup(Self);
             if mniViewAdd.Visible and mniViewAdd.Enabled and (mniViewAdd.Count = 0) then
@@ -2728,12 +2728,12 @@ var
               lResult := 'add not offered';
           end;
           mgEditLeaf, mgEditStruct:
-            vstView.EditNode(lRow, 2);
+            FrontView.vstView.EditNode(lRow, 2);
           mgRemove:
             mniViewRemoveFromSelectedClick(nil);
           mgHeaderDropped: begin
             var lHandled := False;
-            vstViewHeaderDropped(vstView.Header, 1, 2, lHandled);
+            FrontView.vstViewHeaderDropped(FrontView.vstView.Header, 1, 2, lHandled);
           end;
         end;
       except
@@ -2751,7 +2751,7 @@ var
       if Assigned(lEdited) then
         lValue := lEdited.EditValue;
       lLines.Add(Format('# modal %d'#9'%s'#9'row %s'#9'value %s'#9'focus after %d'#9'records %s, refs %d | %s, refs%s',
-        [aEntry, aName, lRowName, lValue, vstView.FocusedColumn, Digest(aRecord), aRecord.ReferencesCount, Digest(aTarget),
+        [aEntry, aName, lRowName, lValue, FrontView.vstView.FocusedColumn, Digest(aRecord), aRecord.ReferencesCount, Digest(aTarget),
          lRefs]));
     end;
 
@@ -2780,33 +2780,33 @@ var
 
     begin
       Build([aRecord, aTarget]);
-      if Length(ActiveRecords) <> 2 then begin
+      if Length(FrontView.ActiveRecords) <> 2 then begin
         lLines.Add(Format('# headers %d'#9'no compare view', [aEntry]));
         Exit;
       end;
       lLines.Add(Format('# headers %d'#9'before'#9'source %s'#9'target %s, modified %s',
         [aEntry, MasterList(aRecord), MasterList(aTarget), BoolToStr(aTarget.Modified, True)]));
       var lRow: PVirtualNode := nil;
-      for var lNode in vstView.Nodes(False) do
-        if (lNode.Parent = vstView.RootNode) and Assigned(ViewCells(lNode)[0].Element) and
-           SameText(ViewCells(lNode)[0].Element.Name, 'Master Files') then begin
+      for var lNode in FrontView.vstView.Nodes(False) do
+        if (lNode.Parent = FrontView.vstView.RootNode) and Assigned(FrontView.ViewCells(lNode)[0].Element) and
+           SameText(FrontView.ViewCells(lNode)[0].Element.Name, 'Master Files') then begin
           lRow := lNode;
           Break;
         end;
       var lDelay, lFocused: Integer;
-      if Assigned(lRow) and not Assigned(ViewCells(lRow)[1].Element) then begin
-        var lSource := ViewCells(lRow)[0].Element;
+      if Assigned(lRow) and not Assigned(FrontView.ViewCells(lRow)[1].Element) then begin
+        var lSource := FrontView.ViewCells(lRow)[0].Element;
         var lDropNode := lRow;
         var lIndex, lAligned: Integer;
         var lTargetElement: IwbElement;
-        var lOffered := GetTargetElement(vstView, lDropNode, 2, lIndex, lTargetElement, lAligned) and
+        var lOffered := FrontView.GetTargetElement(FrontView.vstView, lDropNode, 2, lIndex, lTargetElement, lAligned) and
           (lTargetElement <> lSource) and lTargetElement.CanAssign(lIndex, lSource, True);
         var lResult := 'not offered';
         if lOffered then begin
           BeginGesture('member drop', lRow, 2, False, lDelay, lFocused);
           lResult := 'returned';
           try
-            PerformDrop(vstView, lRow, 2, lSource);
+            FrontView.PerformDrop(FrontView.vstView, lRow, 2, lSource);
           except
             on E: Exception do
               lResult := E.ClassName + ': ' + E.Message;
@@ -2818,11 +2818,11 @@ var
       end;
       Build([aRecord, aTarget]);
       begin
-        BeginGesture('header drop', vstView.GetFirst, 1, False, lDelay, lFocused);
+        BeginGesture('header drop', FrontView.vstView.GetFirst, 1, False, lDelay, lFocused);
         var lResult := 'returned';
         try
           var lHandled := False;
-          vstViewHeaderDropped(vstView.Header, 1, 2, lHandled);
+          FrontView.vstViewHeaderDropped(FrontView.vstView.Header, 1, 2, lHandled);
         except
           on E: Exception do
             lResult := E.ClassName + ': ' + E.Message;
@@ -2867,28 +2867,28 @@ var
 
     begin
       Build([aRecord, aTarget]);
-      if Length(ActiveRecords) <> 2 then begin
+      if Length(FrontView.ActiveRecords) <> 2 then begin
         lLines.Add(Format('# hremove %d'#9'no compare view', [aEntry]));
         Exit;
       end;
       var lRtti := TRttiContext.Create;
-      var lField := lRtti.GetType(vstView.Header.Columns.ClassType).GetField('FPopupIndex');
+      var lField := lRtti.GetType(FrontView.vstView.Header.Columns.ClassType).GetField('FPopupIndex');
       for var lColumn := 1 to 2 do begin
-        lField.SetValue(vstView.Header.Columns, lColumn);
+        lField.SetValue(FrontView.vstView.Header.Columns, lColumn);
         pmuViewHeaderPopup(nil);
         lLines.Add(Format('# hremove %d'#9'offer %d'#9'%s'#9'Remove visible %s', [aEntry, lColumn,
-          ActiveRecords[Pred(lColumn)].Element._File.FileName, BoolToStr(mniViewHeaderRemove.Visible, True)]));
+          FrontView.ActiveRecords[Pred(lColumn)].Element._File.FileName, BoolToStr(mniViewHeaderRemove.Visible, True)]));
       end;
       var lClick := 2;
-      if not ActiveRecords[0].Element._File.IsEditable then
+      if not FrontView.ActiveRecords[0].Element._File.IsEditable then
         lClick := 1;
-      var lRecord := ActiveRecords[Pred(lClick)].Element as IwbMainRecord;
+      var lRecord := FrontView.ActiveRecords[Pred(lClick)].Element as IwbMainRecord;
       var lFile := lRecord._File;
       lLines.Add(Format('# hremove %d'#9'before'#9'column %d: %s in %s'#9'%s', [aEntry, lClick, lRecord.Name, lFile.FileName,
         State(lFile)]));
-      lField.SetValue(vstView.Header.Columns, lClick);
+      lField.SetValue(FrontView.vstView.Header.Columns, lClick);
       var lDelay, lFocused: Integer;
-      BeginGesture('header remove', vstView.GetFirst, lClick, False, lDelay, lFocused);
+      BeginGesture('header remove', FrontView.vstView.GetFirst, lClick, False, lDelay, lFocused);
       var lResult := 'returned';
       try
         mniViewHeaderRemoveClick(nil);
@@ -3065,8 +3065,8 @@ var
         lFocus := lNode;
       end;
       vstNav.FocusedNode := lFocus;
-      if tmrPendingSetActive.Enabled then
-        tmrPendingSetActiveTimer(tmrPendingSetActive);
+      if FrontView.tmrPendingSetActive.Enabled then
+        FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
       for var i := Low(lSelected) to High(lSelected) do
         vstNav.Selected[FindNodeForElement(lSelected[i])] := True;
       var lOrder := '';
@@ -3121,7 +3121,7 @@ var
       begin
         Result := Format('%s, modified %s, raw %s, file modified %s, shown %s', [Digest(aMainRecord), Marked(False, aMainRecord),
           Marked(True, aMainRecord), BoolToStr(aMainRecord._File.Modified, True),
-          BoolToStr(Assigned(ActiveRecord) and ActiveRecord.Equals(aMainRecord), True)]);
+          BoolToStr(Assigned(FrontView.ActiveRecord) and FrontView.ActiveRecord.Equals(aMainRecord), True)]);
       end;
 
       function Written(const aFile: IwbFile): string;
@@ -3143,8 +3143,8 @@ var
       function Captions: string;
       begin
         Result := '';
-        for var i := 0 to Pred(vstView.Header.Columns.Count) do
-          Result := Result + '|' + vstView.Header.Columns[i].Text;
+        for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
+          Result := Result + '|' + FrontView.vstView.Header.Columns[i].Text;
       end;
 
     begin
@@ -3157,8 +3157,8 @@ var
       vstNav.ClearSelection;
       vstNav.FocusedNode := lNode;
       vstNav.Selected[lNode] := True;
-      if tmrPendingSetActive.Enabled then
-        tmrPendingSetActiveTimer(tmrPendingSetActive);
+      if FrontView.tmrPendingSetActive.Enabled then
+        FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
       var lPartnerSpec := '';
       for var lParam := 1 to ParamCount do
         if ParamStr(lParam).StartsWith('-testviewtreeapplyfixupscompare:', True) then
@@ -3253,10 +3253,10 @@ var
       function TrRow(const aName: string; aNth: Integer; aCell: Integer = 1): PVirtualNode;
       begin
         Result := nil;
-        vstView.FullExpand;
+        FrontView.vstView.FullExpand;
         var lSeen := 0;
-        for var lNode in vstView.Nodes(False) do begin
-          var lCells := ViewCells(lNode);
+        for var lNode in FrontView.vstView.Nodes(False) do begin
+          var lCells := FrontView.ViewCells(lNode);
           if not Assigned(lCells) or not Assigned(lCells[aCell].Element) then
             Continue;
           var lName := lCells[aCell].Element.Name;
@@ -3274,8 +3274,8 @@ var
         Result := TrRow(aName, 0, aCell);
         if not Assigned(Result) then
           Exit;
-        Result := vstView.GetFirstChild(Result);
-        if not Assigned(Result) or not Assigned(ViewCells(Result)) then begin
+        Result := FrontView.vstView.GetFirstChild(Result);
+        if not Assigned(Result) or not Assigned(FrontView.ViewCells(Result)) then begin
           TrSay('row', 'no leaf row under ' + aName);
           Result := nil;
         end;
@@ -3288,7 +3288,7 @@ var
         Result := 'returned';
         try
           var lKey := aKey;
-          vstViewKeyDown(vstView, lKey, [ssCtrl]);
+          FrontView.vstViewKeyDown(FrontView.vstView, lKey, [ssCtrl]);
           Result := 'returned, key ' + IntToStr(lKey);
         except
           on E: Exception do
@@ -3300,13 +3300,13 @@ var
       function TrEditGate(const aRoute: string; aRow: PVirtualNode): Boolean;
       begin
         Result := False;
-        var lCell := ViewCells(aRow)[1].Element;
-        var lVisible := vstView.IsVisible[aRow];
+        var lCell := FrontView.ViewCells(aRow)[1].Element;
+        var lVisible := FrontView.vstView.IsVisible[aRow];
         var lDelay, lFocused: Integer;
         BeginGesture('translate ' + aRoute, aRow, 2, False, lDelay, lFocused);
         var lResult := 'returned';
         try
-          vstViewEditing(vstView, aRow, 2, Result);
+          FrontView.vstViewEditing(FrontView.vstView, aRow, 2, Result);
         except
           on E: Exception do
             lResult := E.ClassName + ': ' + E.Message;
@@ -3321,11 +3321,11 @@ var
         Build([aRecord, aTarget]);
         var lBefore := TrDigest(aTarget);
         var lDelay, lFocused: Integer;
-        BeginGesture('translate header drop', vstView.GetFirst, 1, False, lDelay, lFocused);
+        BeginGesture('translate header drop', FrontView.vstView.GetFirst, 1, False, lDelay, lFocused);
         var lResult := 'returned';
         try
           var lHandled := False;
-          vstViewHeaderDropped(vstView.Header, 1, 2, lHandled);
+          FrontView.vstViewHeaderDropped(FrontView.vstView.Header, 1, 2, lHandled);
         except
           on E: Exception do
             lResult := E.ClassName + ': ' + E.Message;
@@ -3340,8 +3340,8 @@ var
         var lRow := TrRow('Log Entry', 0);
         if not Assigned(lRow) then
           Exit;
-        vstViewFocusedNode := lRow;
-        vstView.FocusedColumn := 2;
+        FrontView.vstViewFocusedNode := lRow;
+        FrontView.vstView.FocusedColumn := 2;
         pmuViewPopup(nil);
         TrSay('move offer', 'Move Down enabled ' + BoolToStr(mniViewMoveDown.Enabled, True));
         var lBefore := TrDigest(aTarget);
@@ -3360,16 +3360,16 @@ var
         var lRow := TrLeaf('DATA');
         if not Assigned(lRow) then
           Exit;
-        var lText := ViewCells(lRow)[1].Element;
-        var lInt := ViewCells(lRow)[2].Element;
+        var lText := FrontView.ViewCells(lRow)[1].Element;
+        var lInt := FrontView.ViewCells(lRow)[2].Element;
         if not (Assigned(lText) and Assigned(lInt)) then begin
           TrSay('row', 'the dialog row lacks a version');
           Exit;
         end;
         var lTextBefore := lText.EditValue;
         var lIntBefore := lInt.EditValue;
-        vstViewFocusedNode := lRow;
-        vstView.FocusedColumn := 2;
+        FrontView.vstViewFocusedNode := lRow;
+        FrontView.vstView.FocusedColumn := 2;
         pmuViewPopup(nil);
         var lOffered := BoolToStr(mniViewEdit.Visible, True);
         var lDelay, lFocused: Integer;
@@ -3381,7 +3381,7 @@ var
           if aEdit then
             mniViewEditClick(nil)
           else
-            vstViewDblClick(vstView);
+            FrontView.vstViewDblClick(FrontView.vstView);
         except
           on E: Exception do
             lResult := E.ClassName + ': ' + E.Message;
@@ -3404,14 +3404,14 @@ var
           lRow := TrRow(aName, 0, aCell);
         if not Assigned(lRow) then
           Exit;
-        var lSource := ViewCells(lRow)[0].Element;
+        var lSource := FrontView.ViewCells(lRow)[0].Element;
         if aSourceSig <> '' then
           lSource := aRecord.RecordBySignature[StrToSignature(aSourceSig)];
         if not Assigned(lSource) then begin
           TrSay('row', 'no source on ' + aName);
           Exit;
         end;
-        var lCell := ViewCells(lRow)[1].Element;
+        var lCell := FrontView.ViewCells(lRow)[1].Element;
         var lCells := Format(', cell empty %s, source ignored %s, target ignored %s', [BoolToStr(not Assigned(lCell), True),
           BoolToStr(lSource.ConflictPriority = cpIgnore, True), BoolToStr(Assigned(lCell) and (lCell.ConflictPriority = cpIgnore), True)]);
         var lBefore := TrDigest(aTarget);
@@ -3419,7 +3419,7 @@ var
         BeginGesture('translate ' + aRoute, lRow, 2, False, lDelay, lFocused);
         var lResult := 'returned';
         try
-          lResult := 'returned ' + BoolToStr(PerformDrop(vstView, lRow, 2, lSource), True) + lCells;
+          lResult := 'returned ' + BoolToStr(FrontView.PerformDrop(FrontView.vstView, lRow, 2, lSource), True) + lCells;
         except
           on E: Exception do
             lResult := E.ClassName + ': ' + E.Message;
@@ -3434,10 +3434,10 @@ var
         var lRow := TrLeaf('DATA');
         if not Assigned(lRow) then
           Exit;
-        var lCell := ViewCells(lRow)[1].Element;
+        var lCell := FrontView.ViewCells(lRow)[1].Element;
         var lAllowed := TrEditGate('edit value', lRow);
-        vstViewFocusedNode := lRow;
-        vstView.FocusedColumn := 2;
+        FrontView.vstViewFocusedNode := lRow;
+        FrontView.vstView.FocusedColumn := 2;
         pmuViewPopup(nil);
         TrSay('edit offer', 'Edit visible ' + BoolToStr(mniViewEdit.Visible, True));
         if lAllowed then begin
@@ -3563,11 +3563,11 @@ var
       procedure TrUndefined;
       begin
         Build([aRecord, aTarget]);
-        vstView.FullExpand;
+        FrontView.vstView.FullExpand;
         var lCount := 0;
         var lGate: string := '-';
-        for var lNode in vstView.Nodes(False) do begin
-          var lCells := ViewCells(lNode);
+        for var lNode in FrontView.vstView.Nodes(False) do begin
+          var lCells := FrontView.ViewCells(lNode);
           if not Assigned(lCells) or not Assigned(lCells[1].Element) or Assigned(lCells[1].Element.Def) then
             Continue;
           Inc(lCount);
@@ -3710,7 +3710,7 @@ begin
           raise Exception.Create('no module ' + xeTestSwitches.ViewTreeHide);
       end;
       if xeTestSwitches.ViewTreeHideNoConflict then
-        HideNoConflict := True;
+        ViewOptions.HideNoConflict := True;
       if xeTestSwitches.ViewTreeTranslate then
         xeContext.Settings.TranslationMode := True;
       if xeTestSwitches.ViewTreeTranslateRoutes then begin
@@ -3740,24 +3740,24 @@ begin
           lRecords := lRecords + [FindRecord(lFormID)];
         Build(lRecords);
         var lColumns := '';
-        for var i := Low(ActiveRecords) to High(ActiveRecords) do
-          if Assigned(ActiveRecords[i].Element) then
-            lColumns := lColumns + ' ' + ActiveRecords[i].Element._File.FileName
+        for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+          if Assigned(FrontView.ActiveRecords[i].Element) then
+            lColumns := lColumns + ' ' + FrontView.ActiveRecords[i].Element._File.FileName
           else
             lColumns := lColumns + ' -';
         lLines.Add(Format('# entry %d: %s -> %s | %d columns:%s | %d root rows',
-          [lEntry, Trim(lLine), lRecords[0].Name, Length(ActiveRecords), lColumns, vstView.RootNodeCount]));
-        if Length(ActiveRecords) = 0 then
+          [lEntry, Trim(lLine), lRecords[0].Name, Length(FrontView.ActiveRecords), lColumns, FrontView.vstView.RootNodeCount]));
+        if Length(FrontView.ActiveRecords) = 0 then
           Continue;
-        lLines.Add(IntToStr(lEntry) + #9 + 'root' + #9 + wbNameConflictAll[ActiveRecords[0].ConflictAll] + #9 + '-' +
-          Cells(@ActiveRecords[0]));
-        for var lNode in vstView.Nodes(False) do
+        lLines.Add(IntToStr(lEntry) + #9 + 'root' + #9 + wbNameConflictAll[FrontView.ActiveRecords[0].ConflictAll] + #9 + '-' +
+          Cells(@FrontView.ActiveRecords[0]));
+        for var lNode in FrontView.vstView.Nodes(False) do
           lLines.Add(IntToStr(lEntry) + #9 + Path(lNode) + #9 +
-            wbNameConflictAll[PViewNodeDatas(ViewCells(lNode))[0].ConflictAll] + #9 +
-            IfThen(vstView.IsVisible[lNode], 'V', 'h') + Cells(ViewCells(lNode)));
+            wbNameConflictAll[PViewNodeDatas(FrontView.ViewCells(lNode))[0].ConflictAll] + #9 +
+            IfThen(FrontView.vstView.IsVisible[lNode], 'V', 'h') + Cells(FrontView.ViewCells(lNode)));
         var lStale := False;
-        for var i := Low(ActiveRecords) to High(ActiveRecords) do
-          with ActiveRecords[i] do
+        for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+          with FrontView.ActiveRecords[i] do
             if Assigned(Element) and (ElementGen <> Element.ElementGeneration) or
                Assigned(Container) and (ContainerGen <> Container.ElementGeneration) then
               lStale := True;
@@ -4134,7 +4134,7 @@ begin
   for var i := 0 to Pred(Screen.CustomFormCount) do
     if (Screen.CustomForms[i] <> Self) and Screen.CustomForms[i].Visible and
        (fsModal in Screen.CustomForms[i].FormState) and (Screen.CustomForms[i].ModalResult = mrNone) then begin
-      var lReplaced := ViewTreeGeneration <> TestHost.TestViewModalGeneration;
+      var lReplaced := FrontView.ViewTreeGeneration <> TestHost.TestViewModalGeneration;
       TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + ' ' + Screen.CustomForms[i].ClassName + IfThen(lReplaced, ':replaced', ':kept') +
         IfThen(IsWindowEnabled(Handle), ':main-enabled', ':main-disabled');
       if TestHost.TestViewModalPages and (Screen.CustomForms[i] is TfrmViewElements) then begin
@@ -4160,7 +4160,7 @@ begin
           with Screen.CustomForms[i].FindComponent(TestHost.TestViewOptionsFlip) as TCheckBox do
             Checked := not Checked;
         if TestHost.TestViewOptionsColor <> clNone then
-          wbColorConflictAll[ViewHeaderConflictAll] := TestHost.TestViewOptionsColor;
+          wbColorConflictAll[FrontView.ViewHeaderConflictAll] := TestHost.TestViewOptionsColor;
       end;
       Screen.CustomForms[i].ModalResult := mrOk;
       Exit;
@@ -4170,7 +4170,7 @@ begin
     lWnd := FindWindowEx(0, lWnd, '#32770', nil);
     if (lWnd <> 0) and IsWindowVisible(lWnd) and IsWindowEnabled(lWnd) and
        (GetWindowThreadProcessId(lWnd, nil) = MainThreadID) then begin
-      var lReplaced := ViewTreeGeneration <> TestHost.TestViewModalGeneration;
+      var lReplaced := FrontView.ViewTreeGeneration <> TestHost.TestViewModalGeneration;
       var lCaption: array[0..255] of Char;
       GetWindowText(lWnd, lCaption, Length(lCaption));
       TestHost.TestViewModalSeen := TestHost.TestViewModalSeen + ' "' + string(lCaption) + '"' + IfThen(lReplaced, ':replaced', ':kept') +
@@ -4260,30 +4260,30 @@ begin
         raise Exception.Create('no override of ' + lSource.Name + ' was created');
 
       DoSetActiveRecord(lRecord);
-      vstView.FullExpand;
+      FrontView.vstView.FullExpand;
       lColumn := -1;
-      for var i := Low(ActiveRecords) to High(ActiveRecords) do
-        if Assigned(ActiveRecords[i].Element) and ActiveRecords[i].Element.Equals(lRecord) then
+      for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+        if Assigned(FrontView.ActiveRecords[i].Element) and FrontView.ActiveRecords[i].Element.Equals(lRecord) then
           lColumn := i;
       if lColumn < 0 then
         raise Exception.Create('the override is not a column of the View tab');
-      lLines.Add('columns' + #9 + IntToStr(Length(ActiveRecords)) + #9 + 'target ' + IntToStr(lColumn) + ' ' + lFile.FileName);
+      lLines.Add('columns' + #9 + IntToStr(Length(FrontView.ActiveRecords)) + #9 + 'target ' + IntToStr(lColumn) + ' ' + lFile.FileName);
 
       lGapNode := nil;
       lGapSource := nil;
       lParentDatas := nil;
-      for var lNode in vstView.Nodes(False) do begin
-        lNodeDatas := ViewCells(lNode);
-        if lNode.Parent = vstView.RootNode then
-          lParentDatas := @ActiveRecords[0]
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        lNodeDatas := FrontView.ViewCells(lNode);
+        if lNode.Parent = FrontView.vstView.RootNode then
+          lParentDatas := @FrontView.ActiveRecords[0]
         else
-          lParentDatas := ViewCells(lNode.Parent);
+          lParentDatas := FrontView.ViewCells(lNode.Parent);
         if not Assigned(lNodeDatas) or not Assigned(lParentDatas) then
           Continue;
         if not (vnfIsAligned in lParentDatas[lColumn].ViewNodeFlags) or Assigned(lNodeDatas[lColumn].Element) or
            not Assigned(lParentDatas[lColumn].Element) then
           Continue;
-        for var k := Low(ActiveRecords) to High(ActiveRecords) do
+        for var k := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
           if (k <> lColumn) and Assigned(lNodeDatas[k].Element) then begin
             lGapSource := lNodeDatas[k].Element;
             Break;
@@ -4305,30 +4305,30 @@ begin
       AddContainer(lLines, 'before', lContainer);
 
       if SameText(xeTestSwitches.CopyIntoGapOp, 'popup') then begin
-        OverrideViewFocusedNode := lGapNode;
+        FrontView.OverrideViewFocusedNode := lGapNode;
         try
-          vstView.FocusedColumn := Succ(lColumn);
+          FrontView.vstView.FocusedColumn := Succ(lColumn);
           pmuViewPopup(Self);
           lLines.Add('popup' + #9 + 'add visible' + #9 + BoolToStr(mniViewAdd.Visible and mniViewAdd.Enabled, True));
         finally
-          OverrideViewFocusedNode := nil;
+          FrontView.OverrideViewFocusedNode := nil;
         end;
       end else if SameText(xeTestSwitches.CopyIntoGapOp, 'dragover') then begin
         var lTargetNode := lGapNode;
         var lTargetIndex: Integer;
         var lTargetElement: IwbElement;
         var lAlignedMemoryIndex: Integer;
-        var lAccept := GetTargetElement(vstView, lTargetNode, Succ(lColumn), lTargetIndex, lTargetElement, lAlignedMemoryIndex) and
+        var lAccept := FrontView.GetTargetElement(FrontView.vstView, lTargetNode, Succ(lColumn), lTargetIndex, lTargetElement, lAlignedMemoryIndex) and
           (lTargetElement <> lGapSource) and lTargetElement.CanAssign(lTargetIndex, lGapSource, True);
         lLines.Add('dragover' + #9 + 'accept' + #9 + BoolToStr(lAccept, True));
         lLines.Add('# dragover aligned memory index' + #9 + IntToStr(lAlignedMemoryIndex));
       end else if SameText(xeTestSwitches.CopyIntoGapOp, 'drop') then begin
-        lLines.Add('drop' + #9 + 'performed' + #9 + BoolToStr(PerformDrop(vstView, lGapNode, Succ(lColumn), lGapSource), True));
+        lLines.Add('drop' + #9 + 'performed' + #9 + BoolToStr(FrontView.PerformDrop(FrontView.vstView, lGapNode, Succ(lColumn), lGapSource), True));
         AddContainer(lLines, 'after', lContainer);
       end else begin
-        OverrideViewFocusedNode := lGapNode;
+        FrontView.OverrideViewFocusedNode := lGapNode;
         try
-          vstView.FocusedColumn := Succ(lColumn);
+          FrontView.vstView.FocusedColumn := Succ(lColumn);
           pmuViewPopup(Self);
           var lClicked := mniViewAdd.Visible and mniViewAdd.Enabled;
           if lClicked then
@@ -4338,7 +4338,7 @@ begin
               mniViewAdd.Click;
           lLines.Add('add' + #9 + 'clicked' + #9 + BoolToStr(lClicked, True));
         finally
-          OverrideViewFocusedNode := nil;
+          FrontView.OverrideViewFocusedNode := nil;
         end;
         AddContainer(lLines, 'after', lContainer);
       end;
@@ -4606,8 +4606,8 @@ procedure TxeTestFormHelper.TestGameLinkRunTimer(Sender: TObject);
   function ActiveText: string;
   begin
     Result := 'none';
-    if Assigned(ActiveRecord) then
-      Result := ActiveRecord.Name + #9 + ActiveRecord._File.FileName + #9 + ActiveRecord.LoadOrderFormID.ToString;
+    if Assigned(FrontView.ActiveRecord) then
+      Result := FrontView.ActiveRecord.Name + #9 + FrontView.ActiveRecord._File.FileName + #9 + FrontView.ActiveRecord.LoadOrderFormID.ToString;
   end;
 
 begin
@@ -4616,7 +4616,7 @@ begin
       if GetTickCount64 < TestHost.TestGameLinkStart + 3000 then
         Exit;
       var lSecond := TestHost.TestGameLinkSecond;
-      var lStayed := Assigned(ActiveRecord) and ActiveRecord.Equals(lSecond.WinningOverride);
+      var lStayed := Assigned(FrontView.ActiveRecord) and FrontView.ActiveRecord.Equals(lSecond.WinningOverride);
       TestHost.TestGameLinkTimer.Enabled := False;
       TestHost.TestGameLinkSecond := nil;
       if lStayed then
@@ -4671,7 +4671,7 @@ begin
     end;
     2: begin
       var lSecond := TestHost.TestGameLinkSecond;
-      var lFollowed := Assigned(ActiveRecord) and ActiveRecord.Equals(lSecond.WinningOverride);
+      var lFollowed := Assigned(FrontView.ActiveRecord) and FrontView.ActiveRecord.Equals(lSecond.WinningOverride);
       if not lFollowed and (GetTickCount64 < TestHost.TestGameLinkStart + 20000) then begin
         if GetTickCount64 >= TestHost.TestGameLinkPointed + 3000 then
           TestGameLinkPointAt(lSecond);
@@ -4697,11 +4697,11 @@ begin
     TestGameLinkWriteFile(TestGameLinkPluggyFile('ViewSpells'), 'SpellID,Name'#13#10'00000000,none'#13#10);
     AddMessage('[Test GameLink] the spells file written 2 s after the link started');
   end;
-  if not Assigned(TestHost.TestGameLinkTarget) or not Assigned(ActiveRecord) and (GetTickCount64 < TestHost.TestGameLinkStart + 20000) then
+  if not Assigned(TestHost.TestGameLinkTarget) or not Assigned(FrontView.ActiveRecord) and (GetTickCount64 < TestHost.TestGameLinkStart + 20000) then
     Exit;
   var lTarget := TestHost.TestGameLinkTarget;
   TestHost.TestGameLinkTarget := nil;
-  var lFound := Assigned(ActiveRecord) and ActiveRecord.Equals(lTarget.WinningOverride);
+  var lFound := Assigned(FrontView.ActiveRecord) and FrontView.ActiveRecord.Equals(lTarget.WinningOverride);
   TestHost.TestGameLinkBody :=
     'target' + #9 + lTarget.Name + #9 + lTarget._File.FileName + #9 + lTarget.LoadOrderFormID.ToString + #13#10 +
     'active' + #9 + ActiveText;
@@ -5030,12 +5030,12 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     DoSetActiveRecord(aRecord);
     Application.ProcessMessages;
     var lColumn := -1;
-    for var k := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ActiveRecords[k].Element) and ActiveRecords[k].Element.Equals(aRecord) then
+    for var k := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ActiveRecords[k].Element) and FrontView.ActiveRecords[k].Element.Equals(aRecord) then
         lColumn := Succ(k);
     if lColumn < 1 then
       raise Exception.Create('no View column for ' + aName);
-    var lColumns := vstView.Header.Columns;
+    var lColumns := FrontView.vstView.Header.Columns;
     var lRtti := TRttiContext.Create;
     var lField := lRtti.GetType(lColumns.ClassType).GetField('FPopupIndex');
     if not Assigned(lField) then
@@ -5229,7 +5229,7 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     TestHost.TestCheckMenusLines.Add(aName + 'dialogs' + #9 + TestHost.TestCheckMenusSeen);
     TestHost.TestCheckMenusLines.Add(aName + 'keywords' + #9 + TestHost.TestCheckMenusKeywords);
 
-    var Cells := function(aNode: PVirtualNode): string
+    var RowText := function(aNode: PVirtualNode): string
     begin
       Result := '';
       for var c := 0 to Pred(lTree.Header.Columns.Count) do
@@ -5240,10 +5240,10 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     var lEnchanted := False;
     for var lNode in lTree.Nodes(False) do begin
       if lRow < cRowsWritten then
-        TestHost.TestCheckMenusLines.Add(aName + #9 + IntToStr(lRow) + Cells(lNode));
+        TestHost.TestCheckMenusLines.Add(aName + #9 + IntToStr(lRow) + RowText(lNode));
       if not lEnchanted and (lTree.Text[lNode, cEnchantmentColumn, False] <> '') then begin
         lEnchanted := True;
-        TestHost.TestCheckMenusLines.Add(aName + 'enchanted' + #9 + IntToStr(lRow) + Cells(lNode));
+        TestHost.TestCheckMenusLines.Add(aName + 'enchanted' + #9 + IntToStr(lRow) + RowText(lNode));
       end;
       Inc(lRow);
     end;
@@ -5269,14 +5269,14 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     DoSetActiveRecord(IwbMainRecord(nil));
     DoSetActiveRecord(lRecord, True);
     var lColumn := -1;
-    for var c := Low(ActiveRecords) to High(ActiveRecords) do
-      if lRecord.Equals(ActiveRecords[c].Element) then
+    for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if lRecord.Equals(FrontView.ActiveRecords[c].Element) then
         lColumn := c;
     var lRow: PVirtualNode := nil;
     var lElement: IwbElement := nil;
     if lColumn >= 0 then
-      for var lNode in vstView.Nodes(False) do begin
-        lElement := ViewCells(lNode)[lColumn].Element;
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        lElement := FrontView.ViewCells(lNode)[lColumn].Element;
         if Assigned(lElement) and lElement.Name.StartsWith('ENAM') then begin
           lRow := lNode;
           Break;
@@ -5301,8 +5301,8 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     try
       TestHost.TestCheckMenusTyped := IntToStr(StrToInt('$' + lOtherFormID));
       TestHost.TestCheckMenusSeen := '';
-      vstViewFocusedNode := lRow;
-      vstView.FocusedColumn := Succ(lColumn);
+      FrontView.vstViewFocusedNode := lRow;
+      FrontView.vstView.FocusedColumn := Succ(lColumn);
       TestHost.TestCheckMenusAnswer.Enabled := True;
       try
         mniViewEditClick(nil);
@@ -5329,8 +5329,8 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
     function RaceRow(aColumn: Integer): PVirtualNode;
     begin
       Result := nil;
-      for var lNode in vstView.Nodes(False) do begin
-        var lCells := ViewCells(lNode);
+      for var lNode in FrontView.vstView.Nodes(False) do begin
+        var lCells := FrontView.ViewCells(lNode);
         if Assigned(lCells) and Assigned(lCells[aColumn].Element) and lCells[aColumn].Element.Name.StartsWith('RNAM') then
           Exit(lNode);
       end;
@@ -5353,7 +5353,7 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
       var lField := TRttiContext.Create.GetType(TBaseVirtualTree).GetField('FCurrentHotColumn');
       if not Assigned(lField) then
         raise Exception.Create('no FCurrentHotColumn');
-      lField.SetValue(vstView, TValue.From<TColumnIndex>(aColumn));
+      lField.SetValue(FrontView.vstView, TValue.From<TColumnIndex>(aColumn));
     end;
 
     function SortedNames(const aNames: TArray<string>): string;
@@ -5376,8 +5376,8 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
       lRecord : IwbMainRecord;
     begin
       var lNames: TArray<string> := nil;
-      for var i := Low(ActiveRecords) to High(ActiveRecords) do
-        if Supports(ActiveRecords[i].Element, IwbMainRecord, lRecord) then
+      for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+        if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lRecord) then
           lNames := lNames + [lRecord.EditorID];
       Result := SortedNames(lNames);
     end;
@@ -5388,8 +5388,8 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
       var lRow := RaceRow(0);
       if not Assigned(lRow) then
         raise Exception.Create('no race row comparing ' + aFirst.Name + ' and ' + aSecond.Name);
-      vstViewFocusedNode := lRow;
-      vstView.FocusedColumn := 1;
+      FrontView.vstViewFocusedNode := lRow;
+      FrontView.vstView.FocusedColumn := 1;
       var lEdit := xeContext.Settings.EditAllowed;
       try
         xeContext.Settings.EditAllowed := True;
@@ -5435,17 +5435,17 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
         raise Exception.Create('no race row for ' + lFirst.Name);
       SetControl(lDown);
       try
-        vstView.HotNode := lRow;
+        FrontView.vstView.HotNode := lRow;
         SetHotColumn(1);
-        vstView.UpdateHotTrack;
-        var lHot := vstView.HotTrack;
-        vstViewClick(nil);
+        FrontView.vstView.UpdateHotTrack;
+        var lHot := FrontView.vstView.HotTrack;
+        FrontView.vstViewClick(nil);
         TestHost.TestCheckMenusLines.Add('hottrack' + #9 + BoolToStr(lDown, True) + #9 + BoolToStr(lHot, True) + #9 + RaceOf(lFirst).EditorID + #9 +
           lFirst.EditorID + #9 + ActiveNames);
       finally
         SetControl(False);
         SetHotColumn(NoColumn);
-        vstView.HotNode := nil;
+        FrontView.vstView.HotNode := nil;
       end;
     end;
     CompareRow('distinct', lFirst, lOther);
@@ -5875,14 +5875,14 @@ begin
   DoSetActiveRecord(lRecord, True);
   TestPickPump;
   var lColumn := -1;
-  for var c := Low(ActiveRecords) to High(ActiveRecords) do
-    if lRecord.Equals(ActiveRecords[c].Element) then
+  for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+    if lRecord.Equals(FrontView.ActiveRecords[c].Element) then
       lColumn := c;
   if lColumn < 0 then
     raise Exception.Create('no View column for ' + lRecord.Name);
   var lRow: PVirtualNode := nil;
-  for var lNode in vstView.Nodes(False) do begin
-    var lCells := ViewCells(lNode);
+  for var lNode in FrontView.vstView.Nodes(False) do begin
+    var lCells := FrontView.ViewCells(lNode);
     if Assigned(lCells) and Assigned(lCells[lColumn].Element) and (lCells[lColumn].Element.ElementID = aElement.ElementID) then begin
       lRow := lNode;
       Break;
@@ -5890,16 +5890,16 @@ begin
   end;
   if not Assigned(lRow) then
     raise Exception.Create('no View row for ' + aElement.Path);
-  vstView.FullyVisible[lRow] := True;
-  vstView.ScrollIntoView(lRow, False);
-  vstViewFocusedNode := lRow;
-  vstView.FocusedColumn := Succ(lColumn);
+  FrontView.vstView.FullyVisible[lRow] := True;
+  FrontView.vstView.ScrollIntoView(lRow, False);
+  FrontView.vstViewFocusedNode := lRow;
+  FrontView.vstView.FocusedColumn := Succ(lColumn);
   if not aEdit then
     Exit;
-  if not vstView.EditNode(lRow, Succ(lColumn)) then
+  if not FrontView.vstView.EditNode(lRow, Succ(lColumn)) then
     raise Exception.Create('the View refused to edit ' + aElement.Path);
   TestPickPump;
-  var lLink := TBaseVirtualTree(vstView).EditLink;
+  var lLink := TBaseVirtualTree(FrontView.vstView).EditLink;
   if not Assigned(lLink) then
     raise Exception.Create('no editor for ' + aElement.Path);
   TestHost.TestCheckMenusPickLink := lLink;
@@ -6066,9 +6066,9 @@ var
       on E: Exception do
         lError := E.ClassName + ': ' + E.Message;
     end;
-    var lStillEditing := vstView.IsEditing;
+    var lStillEditing := FrontView.vstView.IsEditing;
     if lStillEditing then begin
-      vstView.CancelEditNode;
+      FrontView.vstView.CancelEditNode;
       TestPickPump;
     end;
     TestHost.TestCheckMenusPickLink := nil;
@@ -6122,8 +6122,8 @@ var
     var lList := TestPickList(lLink);
     var lClass := lLink.ClassName;
     TestPickKey(VK_ESCAPE);
-    if vstView.IsEditing then
-      vstView.CancelEditNode;
+    if FrontView.vstView.IsEditing then
+      FrontView.vstView.CancelEditNode;
     TestHost.TestCheckMenusPickLink := nil;
     TestHost.TestCheckMenusPickEditor := 0;
     Line(aName, BoolToStr((aLeaf.EditType = etComboBox) and ((Length(lList) > 1000) = aOver) and not Has(lList, cStart), True),
@@ -6226,8 +6226,8 @@ begin
 
   var lEdit := xeContext.Settings.EditAllowed;
   xeContext.Settings.EditAllowed := True;
-  TestHost.TestCheckMenusPickOld := vstView.OnNewText;
-  vstView.OnNewText := TestCheckMenusPickNewText;
+  TestHost.TestCheckMenusPickOld := FrontView.vstView.OnNewText;
+  FrontView.vstView.OnNewText := TestCheckMenusPickNewText;
   lCp := TEncoding.GetEncoding(1252);
   try
     lItem := Leaf('CONT', 'xedit_pick_c', 'NPCO');
@@ -6243,7 +6243,7 @@ begin
     Path('typed, then Esc', lItem, lTwin, 32, 'n', 'abc', cAny, '',
       function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('abc'); Result := TestPickShown(aLink); TestPickKey(VK_ESCAPE); end);
     Path('typed, then cancel', lItem, lTwin, 32, 'n', 'abc', cAny, '',
-      function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('abc'); Result := TestPickShown(aLink); vstView.CancelEditNode; end);
+      function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('abc'); Result := TestPickShown(aLink); FrontView.vstView.CancelEditNode; end);
     Path('typed naming nothing, then Enter', lItem, lTwin, 32, 'c', 'xedit_typed_none', 'xedit_typed_none', '-',
       function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('xedit_typed_none'); Result := TestPickShown(aLink); TestPickKey(VK_RETURN); end);
     Path('typed, then Tab', lItem, lTwin, 32, 'e', 'xedit_tab_none', 'xedit_tab_none', '',
@@ -6253,7 +6253,7 @@ begin
         TestPickChars('xedit_tab_none');
         Result := TestPickShown(aLink);
         TestPickKey(VK_TAB);
-        if vstView.IsEditing then begin
+        if FrontView.vstView.IsEditing then begin
           if PickWindowText(aLink) <> Result then
             raise Exception.Create('Tab changed the text to "' + PickWindowText(aLink) + '"');
           TestHost.TestCheckMenusSeen := 'Tab kept the edit open, then Esc';
@@ -6273,7 +6273,7 @@ begin
           raise Exception.Create('the list closed while typing');
         Result := TestPickShown(aLink);
         TestPickKey(VK_RETURN);
-        if not vstView.IsEditing then
+        if not FrontView.vstView.IsEditing then
           TestHost.TestCheckMenusSeen := 'the first Enter closed the list and committed'
         else begin
           if Dropped(aLink) then
@@ -6307,7 +6307,7 @@ begin
           raise Exception.Create('the list closed under the arrow keys');
         Result := TestPickShown(aLink);
         TestPickKey(VK_RETURN);
-        if not vstView.IsEditing then
+        if not FrontView.vstView.IsEditing then
           TestHost.TestCheckMenusSeen := 'the first Enter closed the list and committed'
         else begin
           TestHost.TestCheckMenusSeen := 'the first Enter closed the list, the second committed';
@@ -6359,11 +6359,11 @@ begin
         Application.OnException := lOldException;
       end;
       var lRaised := TestHost.TestCheckMenusSeen;
-      var lEditing := vstView.IsEditing;
-      var lLinkHeld := Assigned(TBaseVirtualTree(vstView).EditLink);
+      var lEditing := FrontView.vstView.IsEditing;
+      var lLinkHeld := Assigned(TBaseVirtualTree(FrontView.vstView).EditLink);
       var lVisible := 0;
-      for var i := 0 to Pred(vstView.ControlCount) do
-        if (vstView.Controls[i] is TWinControl) and vstView.Controls[i].Visible then
+      for var i := 0 to Pred(FrontView.vstView.ControlCount) do
+        if (FrontView.vstView.Controls[i] is TWinControl) and FrontView.vstView.Controls[i].Visible then
           Inc(lVisible);
       var lFocus := '<none>';
       if Assigned(Screen.ActiveControl) then
@@ -6372,14 +6372,14 @@ begin
       var lAgain := '';
       try
         TestPickOpen(lCount);
-        lAgain := BoolToStr(vstView.IsEditing, True);
+        lAgain := BoolToStr(FrontView.vstView.IsEditing, True);
         TestPickKey(VK_ESCAPE);
       except
         on E: Exception do
           lAgain := E.ClassName + ': ' + E.Message;
       end;
-      if vstView.IsEditing then begin
-        vstView.CancelEditNode;
+      if FrontView.vstView.IsEditing then begin
+        FrontView.vstView.CancelEditNode;
         TestPickPump;
       end;
       TestHost.TestCheckMenusPickLink := nil;
@@ -6397,14 +6397,14 @@ begin
       var lLink := TestPickOpen(lItem);
       var lFirst := TestPickList(lLink);
       TestPickKey(VK_ESCAPE);
-      if vstView.IsEditing then
-        vstView.CancelEditNode;
+      if FrontView.vstView.IsEditing then
+        FrontView.vstView.CancelEditNode;
       lRename.EditorID := 'xedit_pick_renamed';
       lLink := TestPickOpen(lItem);
       var lSecond := TestPickList(lLink);
       TestPickKey(VK_ESCAPE);
-      if vstView.IsEditing then
-        vstView.CancelEditNode;
+      if FrontView.vstView.IsEditing then
+        FrontView.vstView.CancelEditNode;
       TestHost.TestCheckMenusPickLink := nil;
       TestHost.TestCheckMenusPickEditor := 0;
       Line('a reopened list follows a renamed target', BoolToStr(Has(lFirst, 'xedit_pick_rename') and not Has(lFirst, 'xedit_pick_renamed') and
@@ -6437,7 +6437,7 @@ begin
     end;
   finally
     lCp.Free;
-    vstView.OnNewText := TestHost.TestCheckMenusPickOld;
+    FrontView.vstView.OnNewText := TestHost.TestCheckMenusPickOld;
     TestHost.TestCheckMenusPickOld := nil;
     xeContext.Settings.EditAllowed := lEdit;
   end;
@@ -6485,8 +6485,8 @@ var
     Result := TestPickList(lLink);
     aClass := lLink.ClassName;
     TestPickKey(VK_ESCAPE);
-    if vstView.IsEditing then
-      vstView.CancelEditNode;
+    if FrontView.vstView.IsEditing then
+      FrontView.vstView.CancelEditNode;
     TestPickPump;
   end;
 
@@ -6514,8 +6514,8 @@ begin
       Break;
     DoSetActiveRecord(IwbMainRecord(nil));
     DoSetActiveRecord(lRecord, True);
-    for var lNode in vstView.Nodes(False) do begin
-      var lCells := ViewCells(lNode);
+    for var lNode in FrontView.vstView.Nodes(False) do begin
+      var lCells := FrontView.ViewCells(lNode);
       if not Assigned(lCells) or not Assigned(lCells[0].Element) then
         Continue;
       var lKind := Kind(lCells[0].Element);
@@ -6538,8 +6538,8 @@ begin
   end;
 
   if Assigned(lFound[0]) then begin
-    var lOnce := ViewEditInfo(lFound[0]);
-    var lTwice := ViewEditInfo(lFound[0]);
+    var lOnce := Cells.EditInfo(lFound[0]);
+    var lTwice := Cells.EditInfo(lFound[0]);
     TestHost.TestCheckMenusLines.Add('pickcache' + #9 + BoolToStr((Length(lOnce) > 0) and (Pointer(lOnce) = Pointer(lTwice)), True) + #9 +
       IntToStr(Length(lOnce)));
   end;
@@ -6548,28 +6548,28 @@ begin
     var lClass: string;
     var lBefore := OpenList(lFound[4], lClass);
     OpenList(lFound[0], lClass);
-    ShowFlagEnumValue := not ShowFlagEnumValue;
+    Cells.ShowFlagEnumValue := not Cells.ShowFlagEnumValue;
     try
       var lToggled := OpenList(lFound[4], lClass);
       TestHost.TestCheckMenusLines.Add('pickcontrol' + #9 + 'flags-toggled' + #9 + lFound[4].ContainingMainRecord.EditorID + '\' + lFound[4].Path +
         #9 + IntToStr(Ord(lFound[4].EditType)) + #9 + lClass + #9 + IntToStr(Length(lToggled)) + #9 + Hash(lToggled) + #9 + 'differs ' +
         BoolToStr(Hash(lToggled) <> Hash(lBefore), True));
     finally
-      ShowFlagEnumValue := not ShowFlagEnumValue;
+      Cells.ShowFlagEnumValue := not Cells.ShowFlagEnumValue;
     end;
   end;
 
   if Assigned(lFound[4]) then begin
     var lClass: string;
     var lBefore := OpenList(lFound[4], lClass);
-    ShowFlagEnumValue := not ShowFlagEnumValue;
+    Cells.ShowFlagEnumValue := not Cells.ShowFlagEnumValue;
     try
       var lToggled := OpenList(lFound[4], lClass);
       TestHost.TestCheckMenusLines.Add('pickfresh' + #9 + 'flags, the same element reopened after ShowFlagEnumValue changes' + #9 +
         IntToStr(Length(lBefore)) + #9 + Hash(lBefore) + #9 + IntToStr(Length(lToggled)) + #9 + Hash(lToggled) + #9 + 'differs ' +
         BoolToStr(Hash(lToggled) <> Hash(lBefore), True));
     finally
-      ShowFlagEnumValue := not ShowFlagEnumValue;
+      Cells.ShowFlagEnumValue := not Cells.ShowFlagEnumValue;
     end;
   end;
 
@@ -6698,7 +6698,7 @@ var
 
   function EditorHandle: HWND;
   begin
-    Result := PickEditorHandle(TBaseVirtualTree(vstView).EditLink as TObject);
+    Result := PickEditorHandle(TBaseVirtualTree(FrontView.vstView).EditLink as TObject);
   end;
 
 begin
@@ -6731,7 +6731,7 @@ begin
     TestPickOpen(lLeaf, False);
     var lHeapControl := Allocated;
     for var r := 1 to lRounds do begin
-      ViewEditInfo(lLeaf);
+      Cells.EditInfo(lLeaf);
       TestPickOpen(lLeaf, False);
       TestPickPump;
     end;
@@ -6740,7 +6740,7 @@ begin
     for var r := 1 to lRounds do begin
       var lWatch := TStopwatch.StartNew;
       var lCreated: IVTEditLink := nil;
-      vstCreateEditor(lLeaf, lCreated);
+      Cells.CreateEditor(lLeaf, lCreated);
       lCreate := lCreate + [lWatch.Elapsed.TotalMilliseconds];
       lCreated := nil;
     end;
@@ -6749,15 +6749,15 @@ begin
     var lHeapBefore := Allocated;
     for var r := 1 to lRounds do begin
       var lWatch := TStopwatch.StartNew;
-      var lList := ViewEditInfo(lLeaf);
+      var lList := Cells.EditInfo(lLeaf);
       lBuild := lBuild + [lWatch.Elapsed.TotalMilliseconds];
       lCount := Length(lList);
       TestPickOpen(lLeaf, False);
       lWatch := TStopwatch.StartNew;
-      if not vstView.EditNode(vstViewFocusedNode, vstView.FocusedColumn) then
+      if not FrontView.vstView.EditNode(FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn) then
         raise Exception.Create('the View refused to edit ' + lLeaf.Path);
       lOpen := lOpen + [lWatch.Elapsed.TotalMilliseconds];
-      var lLink := TBaseVirtualTree(vstView).EditLink;
+      var lLink := TBaseVirtualTree(FrontView.vstView).EditLink;
       if not Assigned(lLink) then
         raise Exception.Create('no editor for ' + lLeaf.Path);
       var lPick := '';
@@ -6766,7 +6766,7 @@ begin
       lWatch := TStopwatch.StartNew;
       TPickLinkCracker(lLink as TObject).SetEditText(lPick);
       lSelect := lSelect + [lWatch.Elapsed.TotalMilliseconds];
-      vstView.CancelEditNode;
+      FrontView.vstView.CancelEditNode;
       lLink := nil;
       TestPickPump;
     end;
@@ -6779,13 +6779,13 @@ begin
     var lHeapKeys := Allocated;
     for var r := 1 to lRounds do begin
       TestPickOpen(lLeaf, False);
-      if not vstView.EditNode(vstViewFocusedNode, vstView.FocusedColumn) then
+      if not FrontView.vstView.EditNode(FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn) then
         raise Exception.Create('the View refused to edit ' + lLeaf.Path);
       TestPickPump;
       TestHost.TestCheckMenusPickEditor := EditorHandle;
       TestPickKey(VK_ESCAPE);
       TestHost.TestCheckMenusPickEditor := 0;
-      if vstView.IsEditing then
+      if FrontView.vstView.IsEditing then
         raise Exception.Create('Escape left the editor open on ' + lLeaf.Path);
     end;
     TestPickPump;
@@ -6961,14 +6961,14 @@ var
     if not Assigned(lElement) then
       raise Exception.Create('no ' + aRow.Path + ' in ' + Result.Name);
     var lColumn := -1;
-    for var c := Low(ActiveRecords) to High(ActiveRecords) do
-      if Result.Equals(ActiveRecords[c].Element) then
+    for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Result.Equals(FrontView.ActiveRecords[c].Element) then
         lColumn := c;
     if lColumn < 0 then
       raise Exception.Create('no View column for ' + Result.Name);
     var lRow: PVirtualNode := nil;
-    for var lNode in vstView.Nodes(False) do begin
-      var lCells := ViewCells(lNode);
+    for var lNode in FrontView.vstView.Nodes(False) do begin
+      var lCells := FrontView.ViewCells(lNode);
       if Assigned(lCells) and Assigned(lCells[lColumn].Element) and (lCells[lColumn].Element.ElementID = lElement.ElementID) then begin
         lRow := lNode;
         Break;
@@ -6976,10 +6976,10 @@ var
     end;
     if not Assigned(lRow) then
       raise Exception.Create('no View row for ' + lElement.Path);
-    vstView.FullyVisible[lRow] := True;
-    vstView.ScrollIntoView(lRow, False);
-    vstViewFocusedNode := lRow;
-    vstView.FocusedColumn := Succ(lColumn);
+    FrontView.vstView.FullyVisible[lRow] := True;
+    FrontView.vstView.ScrollIntoView(lRow, False);
+    FrontView.vstViewFocusedNode := lRow;
+    FrontView.vstView.FocusedColumn := Succ(lColumn);
   end;
 
   function NavLine(const aRecord: IwbMainRecord; out aFresh: Boolean): string;
@@ -7214,7 +7214,7 @@ begin
     end;
     TestPickChars('xedit_vm_target');
     TestPickKey(VK_RETURN);
-    if vstView.IsEditing then
+    if FrontView.vstView.IsEditing then
       TestPickKey(VK_RETURN);
     TestHost.TestCheckMenusPickLink := nil;
     TestHost.TestCheckMenusPickEditor := 0;
@@ -7314,8 +7314,8 @@ begin
       TestHost.TestCheckMenusTyped := '';
       TestHost.TestCheckMenusTicks := '';
     end;
-    if vstView.IsEditing then begin
-      vstView.CancelEditNode;
+    if FrontView.vstView.IsEditing then begin
+      FrontView.vstView.CancelEditNode;
       lNote := (lNote + ' the editor stayed open').Trim;
     end;
     TestHost.TestCheckMenusViewNote := lNote;
@@ -7425,15 +7425,15 @@ end;
 
 procedure TxeTestFormHelper.TestFormIDSearchRunTimer(Sender: TObject);
 begin
-  if not Assigned(ActiveRecord) and (GetTickCount64 < TestHost.TestFormIDSearchStart + 20000) then
+  if not Assigned(FrontView.ActiveRecord) and (GetTickCount64 < TestHost.TestFormIDSearchStart + 20000) then
     Exit;
   TestHost.TestFormIDSearchTimer.Enabled := False;
   var lTarget := TestHost.TestFormIDSearchTarget;
   TestHost.TestFormIDSearchTarget := nil;
   var lActive := 'none';
-  if Assigned(ActiveRecord) then
-    lActive := ActiveRecord.Name + #9 + ActiveRecord._File.FileName + #9 + ActiveRecord.LoadOrderFormID.ToString;
-  if Assigned(ActiveRecord) and ActiveRecord.Equals(lTarget) then
+  if Assigned(FrontView.ActiveRecord) then
+    lActive := FrontView.ActiveRecord.Name + #9 + FrontView.ActiveRecord._File.FileName + #9 + FrontView.ActiveRecord.LoadOrderFormID.ToString;
+  if Assigned(FrontView.ActiveRecord) and FrontView.ActiveRecord.Equals(lTarget) then
     CheckResult := 0
   else
     CheckResult := 1;
@@ -7703,10 +7703,10 @@ begin
         AddMastersOnly(lLines, lTarget, lSource, lSpec[2], SameText(lSpec[3], 'mastersonly'))
       else begin
         DoSetActiveRecord(lTarget);
-        vstView.FullExpand;
+        FrontView.vstView.FullExpand;
         lColumn := -1;
-        for var i := Low(ActiveRecords) to High(ActiveRecords) do
-          if Assigned(ActiveRecords[i].Element) and ActiveRecords[i].Element.Equals(lTarget) then
+        for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+          if Assigned(FrontView.ActiveRecords[i].Element) and FrontView.ActiveRecords[i].Element.Equals(lTarget) then
             lColumn := i;
         if lColumn < 0 then
           raise Exception.Create('the target is not a column of the View tab');
@@ -7715,8 +7715,8 @@ begin
           raise Exception.Create('no container ' + lSpec[2] + ' in the target');
         lSourceElement := FirstElement(lSource, lSpec[2]);
         var lTargetNode: PVirtualNode := nil;
-        for lNode in vstView.Nodes(False) do begin
-          var lDatas := ViewCells(lNode);
+        for lNode in FrontView.vstView.Nodes(False) do begin
+          var lDatas := FrontView.ViewCells(lNode);
           if Assigned(lDatas) and Assigned(lDatas[lColumn].Element) and lDatas[lColumn].Element.Equals(lContainer) then begin
             lTargetNode := lNode;
             Break;
@@ -7739,7 +7739,7 @@ begin
           TestHost.TestDropMasterAnswer.OnTimer := TestDropMasterAnswerTimer;
           TestHost.TestDropMasterAnswer.Enabled := True;
           try
-            lLines.Add('drop' + #9 + 'performed' + #9 + BoolToStr(PerformDrop(vstView, lTargetNode, Succ(lColumn), lSourceElement), True));
+            lLines.Add('drop' + #9 + 'performed' + #9 + BoolToStr(FrontView.PerformDrop(FrontView.vstView, lTargetNode, Succ(lColumn), lSourceElement), True));
           except
             on E: Exception do
               lLines.Add('drop' + #9 + 'raised' + #9 + E.ClassName + ': ' + E.Message);
@@ -8373,7 +8373,7 @@ begin
     if xeTestSwitches.EndSessionUnsaved <> '' then
       lTouched := Touch(TestEndSessionFindFile(Files, xeTestSwitches.EndSessionUnsaved));
     JumpTo(lTouched, False);
-    TestEndSessionAdd('activerecord' + #9 + BoolToStr(Assigned(ActiveRecord), True));
+    TestEndSessionAdd('activerecord' + #9 + BoolToStr(Assigned(FrontView.ActiveRecord), True));
     TestEndSessionStartTimer;
   except
     on E: Exception do begin
@@ -8577,7 +8577,7 @@ begin
   if not xeTestSwitches.EndSession or not TestHost.TestEndSessionWritten then
     Exit;
   TestEndSessionAdd('stage' + #9 + aStage + #9 + 'navtree ' + BoolToStr(Assigned(FindComponent('vstNav')), True) +
-    #9 + 'viewtree ' + BoolToStr(Assigned(FindComponent('vstView')), True) + #9 + 'activerecord ' + BoolToStr(Assigned(ActiveRecord), True) +
+    #9 + 'viewtree ' + BoolToStr(Assigned(FrontView) and Assigned(FrontView.vstView), True) + #9 + 'activerecord ' + BoolToStr(Assigned(FrontView.ActiveRecord), True) +
     #9 + 'files ' + IntToStr(Length(Files)) + #9 + 'loaderdones ' + IntToStr(TestHost.TestEndSessionLoaderDones));
 end;
 
@@ -8995,19 +8995,19 @@ end;
 procedure TxeTestFormHelper.TestSaveViewEdit(const aRecord: IwbMainRecord; const aField, aText: string);
 begin
   DoSetActiveRecord(aRecord);
-  var lColumn := High(ActiveRecords);
-  while (lColumn >= 0) and not aRecord.Equals(ActiveRecords[lColumn].Element) do
+  var lColumn := High(FrontView.ActiveRecords);
+  while (lColumn >= 0) and not aRecord.Equals(FrontView.ActiveRecords[lColumn].Element) do
     Dec(lColumn);
   var lRow: PVirtualNode := nil;
   if lColumn >= 0 then
-    for var lNode in vstView.Nodes(False) do
-      if (lNode.Parent = vstView.RootNode) and Assigned(ViewCells(lNode)[lColumn].Element) and
-         ViewCells(lNode)[lColumn].Element.Name.StartsWith(aField) then
+    for var lNode in FrontView.vstView.Nodes(False) do
+      if (lNode.Parent = FrontView.vstView.RootNode) and Assigned(FrontView.ViewCells(lNode)[lColumn].Element) and
+         FrontView.ViewCells(lNode)[lColumn].Element.Name.StartsWith(aField) then
         lRow := lNode;
   if not Assigned(lRow) then
     raise Exception.Create('no row ' + aField + ' of ' + aRecord.Name);
-  vstViewFocusedNode := lRow;
-  vstView.FocusedColumn := Succ(lColumn);
+  FrontView.vstViewFocusedNode := lRow;
+  FrontView.vstView.FocusedColumn := Succ(lColumn);
   pmuViewPopup(nil);
   TestSaveAdd('viewedit' + #9 + aRecord.EditorID + #9 + aField + #9 + 'offered=' + BoolToStr(mniViewEdit.Visible, True));
   _TestSave.EditText := aText;
@@ -11154,8 +11154,8 @@ begin
       vstNav.ClearSelection;
       vstNav.FocusedNode := lNode;
       vstNav.Selected[lNode] := True;
-      if tmrPendingSetActive.Enabled then
-        tmrPendingSetActiveTimer(tmrPendingSetActive);
+      if FrontView.tmrPendingSetActive.Enabled then
+        FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
     end;
 
     if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamedeep') then begin
@@ -11229,10 +11229,10 @@ begin
           vstNav.Selected[lNode] := True;
         end;
         vstNavChange(vstNav, vstNav.FocusedNode);
-        if tmrPendingSetActive.Enabled then
-          tmrPendingSetActiveTimer(tmrPendingSetActive);
-        bnPinned.Down := True;
-        bnPinnedClick(bnPinned);
+        if FrontView.tmrPendingSetActive.Enabled then
+          FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
+        FrontView.bnPinned.Down := True;
+        FrontView.bnPinnedClick(FrontView.bnPinned);
         vstNav.ClearSelection;
         lFirst := nil;
         for var lSelected in TestHost.TestChangeFormIDRecords do begin
@@ -11249,30 +11249,30 @@ begin
       end else if lNavRoute then
         vstNavChange(vstNav, vstNav.FocusedNode)
       else
-        SetActiveRecord(TestHost.TestChangeFormIDRecords);
-      if tmrPendingSetActive.Enabled then
-        tmrPendingSetActiveTimer(tmrPendingSetActive);
+        FrontView.SetActiveRecord(TestHost.TestChangeFormIDRecords);
+      if FrontView.tmrPendingSetActive.Enabled then
+        FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
       if lNavRoute or (xeTestSwitches.ChangeFormIDPinned <> '') then begin
         var lShown := '';
         var lShownRecord: IwbMainRecord;
-        for var i := Low(ActiveRecords) to High(ActiveRecords) do begin
+        for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do begin
           if lShown <> '' then
             lShown := lShown + ',';
-          if Supports(ActiveRecords[i].Element, IwbMainRecord, lShownRecord) then
+          if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lShownRecord) then
             lShown := lShown + lShownRecord.EditorID + '@' + lShownRecord._File.FileName;
         end;
-        lLines.Add('viewrecords' + #9 + lShown + #9 + 'pinned ' + BoolToStr(IsPinned, True) + #9 + 'nav selected ' +
+        lLines.Add('viewrecords' + #9 + lShown + #9 + 'pinned ' + BoolToStr(FrontView.IsPinned, True) + #9 + 'nav selected ' +
           IntToStr(vstNav.SelectedCount));
       end;
       var lSource := FindRecord(lViewSpec);
       var lColumn := -1;
-      for var i := Low(ActiveRecords) to High(ActiveRecords) do
-        if Assigned(ActiveRecords[i].Element) and ActiveRecords[i].Element.Equals(lSource) then
+      for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+        if Assigned(FrontView.ActiveRecords[i].Element) and FrontView.ActiveRecords[i].Element.Equals(lSource) then
           lColumn := i;
-      vstView.FocusedColumn := Succ(lColumn);
-      vstViewFocusedNode := vstView.GetFirst;
+      FrontView.vstView.FocusedColumn := Succ(lColumn);
+      FrontView.vstViewFocusedNode := FrontView.vstView.GetFirst;
       pmuViewPopup(nil);
-      lLines.Add('view' + #9 + 'columns ' + IntToStr(Length(ActiveRecords)) + #9 + 'source ' + lSource.EditorID + ' column ' +
+      lLines.Add('view' + #9 + 'columns ' + IntToStr(Length(FrontView.ActiveRecords)) + #9 + 'source ' + lSource.EditorID + ' column ' +
         IntToStr(lColumn));
     end;
     if SameText(xeTestSwitches.ChangeFormIDOp, 'changerefs') then
@@ -11312,12 +11312,12 @@ begin
       lLines.Add('caption' + #9 + StripHotkey(lMenuItem.Caption) + #9 + 'submenu ' + BoolToStr(mniNavLocalization.Visible, True));
       TestChangeFormIDLocalization(lLines, 'before', TestHost.TestChangeFormIDTarget);
     end;
-    if lShowView and tmrPendingSetActive.Enabled then
-      tmrPendingSetActiveTimer(tmrPendingSetActive);
+    if lShowView and FrontView.tmrPendingSetActive.Enabled then
+      FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
     if SameText(xeTestSwitches.ChangeFormIDOp, 'changerefs') then
-      if Assigned(ActiveRecord) then
-        lLines.Add('view' + #9 + ActiveRecord.Name + #9 + ActiveRecord._File.FileName + #9 + 'master ' +
-          ActiveRecord.MasterOrSelf._File.FileName + #9 + 'refby ' + IntToStr(ActiveRecord.MasterOrSelf.ReferencedByCount))
+      if Assigned(FrontView.ActiveRecord) then
+        lLines.Add('view' + #9 + FrontView.ActiveRecord.Name + #9 + FrontView.ActiveRecord._File.FileName + #9 + 'master ' +
+          FrontView.ActiveRecord.MasterOrSelf._File.FileName + #9 + 'refby ' + IntToStr(FrontView.ActiveRecord.MasterOrSelf.ReferencedByCount))
       else
         lLines.Add('view' + #9 + 'none');
 
@@ -11378,16 +11378,16 @@ begin
             begin
               var lShownRecs := '';
               var lPinRec: IwbMainRecord;
-              for var i := Low(ActiveRecords) to High(ActiveRecords) do begin
+              for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do begin
                 if lShownRecs <> '' then
                   lShownRecs := lShownRecs + ',';
-                if Supports(ActiveRecords[i].Element, IwbMainRecord, lPinRec) and Assigned(lPinRec._File) then
+                if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lPinRec) and Assigned(lPinRec._File) then
                   lShownRecs := lShownRecs + lPinRec.EditorID + '@' + lPinRec._File.FileName;
               end;
               var lHeads := '';
-              for var i := 1 to Pred(vstView.Header.Columns.Count) do
-                lHeads := lHeads + #9 + vstView.Header.Columns[i].Text;
-              Result := 'pinnedview' + #9 + aWhen + #9 + 'pinned ' + BoolToStr(IsPinned, True) + #9 + 'records ' +
+              for var i := 1 to Pred(FrontView.vstView.Header.Columns.Count) do
+                lHeads := lHeads + #9 + FrontView.vstView.Header.Columns[i].Text;
+              Result := 'pinnedview' + #9 + aWhen + #9 + 'pinned ' + BoolToStr(FrontView.IsPinned, True) + #9 + 'records ' +
                 lShownRecs + #9 + 'path ' + lblPath.Text + lHeads;
             end;
           if lPinnedOp then begin
@@ -11405,16 +11405,16 @@ begin
               vstNav.Selected[lPinNode] := True;
             end;
             vstNavChange(vstNav, vstNav.FocusedNode);
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
-            bnPinned.Down := True;
-            bnPinnedClick(bnPinned);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
+            FrontView.bnPinned.Down := True;
+            FrontView.bnPinnedClick(FrontView.bnPinned);
             vstNav.ClearSelection;
             vstNav.FocusedNode := lPinTarget;
             vstNav.Selected[lPinTarget] := True;
             vstNavChange(vstNav, lPinTarget);
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             lLines.Add(lPinnedState('before'));
           end;
           var lExpandOp := SameText(xeTestSwitches.ChangeFormIDOp, 'changenameexpand');
@@ -11464,8 +11464,8 @@ begin
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then begin
             vstNavChange(vstNav, vstNav.FocusedNode);
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
           end;
           var lRefByNoteOp := SameText(xeTestSwitches.ChangeFormIDOp, 'changenamerefbynote');
           var lRefByOp := lRefByNoteOp or SameText(xeTestSwitches.ChangeFormIDOp, 'changenamerefby');
@@ -11489,17 +11489,17 @@ begin
           var lRefByState: TFunc<string, string> := function(aWhen: string): string
             begin
               var lRefByActive := '<none>';
-              if Assigned(ActiveRecord) then
-                lRefByActive := ActiveRecord.EditorID + ' referenced by ' + IntToStr(ActiveRecord.MasterOrSelf.ReferencedByCount);
+              if Assigned(FrontView.ActiveRecord) then
+                lRefByActive := FrontView.ActiveRecord.EditorID + ' referenced by ' + IntToStr(FrontView.ActiveRecord.MasterOrSelf.ReferencedByCount);
               Result := 'refbystate' + #9 + aWhen + #9 + 'active ' + lRefByActive + #9 + 'timer ' +
-                BoolToStr(tmrPendingSetActive.Enabled, True) + #9 + 'tab visible ' + BoolToStr(tbsReferencedBy.TabVisible, True) +
+                BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'tab visible ' + BoolToStr(tbsReferencedBy.TabVisible, True) +
                 #9 + 'page ' + pgMain.ActivePage.Name;
             end;
           var lRefByNote: TFunc<string, string> := function(aWhen: string): string
             begin
               var lNoteActive := '<none>';
-              if Assigned(ActiveRecord) then
-                lNoteActive := ActiveRecord.EditorID;
+              if Assigned(FrontView.ActiveRecord) then
+                lNoteActive := FrontView.ActiveRecord.EditorID;
               var lNoteShown := Assigned(lblReferencedByNote) and lblReferencedByNote.Visible;
               var lNoteText := '';
               if lNoteShown then
@@ -11513,8 +11513,8 @@ begin
               for var lRefFile in xeContext.Files do
                 if lRefFile.ReferenceBuildOffered then
                   lRefFile.BuildRef;
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             var lRefByShown := TestHost.TestChangeFormIDRecords[0];
             if xeTestSwitches.ChangeFormIDView <> '' then
               lRefByShown := FindRecord(xeTestSwitches.ChangeFormIDView);
@@ -11536,7 +11536,7 @@ begin
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then
             pgMain.ActivePage := tbsMessages;
           lLines.Add('pagestart' + #9 + pgMain.ActivePage.Name);
-          lLines.Add('viewstart' + #9 + 'nodes ' + IntToStr(vstView.RootNodeCount));
+          lLines.Add('viewstart' + #9 + 'nodes ' + IntToStr(FrontView.vstView.RootNodeCount));
           var lNavChanges := TestHost.TestNavChangeCount;
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then
@@ -11547,8 +11547,8 @@ begin
             BoolToStr(Assigned(vstNav.FocusedNode), True) + #9 + 'selected ' + IntToStr(vstNav.SelectedCount));
           var lActiveName: TFunc<string> := function: string
             begin
-              if Assigned(ActiveRecord) then
-                Result := ActiveRecord.EditorID
+              if Assigned(FrontView.ActiveRecord) then
+                Result := FrontView.ActiveRecord.EditorID
               else
                 Result := '<none>';
             end;
@@ -11562,8 +11562,8 @@ begin
             vstNav.FocusedNode := lShownNode;
             vstNav.Selected[lShownNode] := True;
             vstNavChange(vstNav, lShownNode);
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             lLines.Add('pending' + #9 + 'shown' + #9 + 'active ' + lActiveName());
             vstNav.ClearSelection;
             vstNav.FocusedNode := lTargetNode;
@@ -11571,7 +11571,7 @@ begin
             vstNavChange(vstNav, lTargetNode);
             if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamependingmsg') then
               pgMain.ActivePage := tbsMessages;
-            lLines.Add('pending' + #9 + 'before' + #9 + 'timer ' + BoolToStr(tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
+            lLines.Add('pending' + #9 + 'before' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
               lActiveName() + #9 + 'page ' + pgMain.ActivePage.Name);
           end;
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenameclosing') then begin
@@ -11612,14 +11612,14 @@ begin
               var lXState: TFunc<string> := function: string
               begin
                 var lBack := 0;
-                if Assigned(BackHistory) then
-                  lBack := BackHistory.Count;
+                if Assigned(FrontView.BackHistory) then
+                  lBack := FrontView.BackHistory.Count;
                 var lFwd := 0;
-                if Assigned(ForwardHistory) then
-                  lFwd := ForwardHistory.Count;
+                if Assigned(FrontView.ForwardHistory) then
+                  lFwd := FrontView.ForwardHistory.Count;
                 var lActive := '<none>';
-                if Assigned(ActiveRecord) then
-                  lActive := ActiveRecord.EditorID;
+                if Assigned(FrontView.ActiveRecord) then
+                  lActive := FrontView.ActiveRecord.EditorID;
                 var lPage := '<none>';
                 if Assigned(pgMain.ActivePage) then
                   lPage := pgMain.ActivePage.Name;
@@ -11642,10 +11642,10 @@ begin
           lLines.Add('lastchange' + #9 + 'after' + #9 + 'nil ' + BoolToStr(not Assigned(vstNavLastChangeNode), True) + #9 +
             'focus ' + BoolToStr(Assigned(vstNavLastChangeNode) and (vstNavLastChangeNode = vstNav.FocusedNode), True));
           if lPending then begin
-            lLines.Add('pending' + #9 + 'returned' + #9 + 'timer ' + BoolToStr(tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
+            lLines.Add('pending' + #9 + 'returned' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
               lActiveName());
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             var lFocusName := '<none>';
             var lFocusData: PNavNodeData := nil;
             if Assigned(vstNav.FocusedNode) then
@@ -11658,10 +11658,10 @@ begin
           lLines.Add('navchange' + #9 + 'during' + #9 + IntToStr(TestHost.TestNavChangeCount - lNavChanges));
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then begin
-            lLines.Add('postcommand' + #9 + 'timer ' + BoolToStr(tmrPendingSetActive.Enabled, True) + #9 + 'resetdeferred ' +
-              BoolToStr(ResetActiveTreeDeferred, True) + #9 + 'page ' + pgMain.ActivePage.Name + #9 + 'active ' + lActiveName());
-            if tmrPendingSetActive.Enabled then
-              tmrPendingSetActiveTimer(tmrPendingSetActive);
+            lLines.Add('postcommand' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'resetdeferred ' +
+              BoolToStr(FrontView.PendingResetActiveTree, True) + #9 + 'page ' + pgMain.ActivePage.Name + #9 + 'active ' + lActiveName());
+            if FrontView.tmrPendingSetActive.Enabled then
+              FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             Application.ProcessMessages;
             lLines.Add('postcommand' + #9 + 'settled' + #9 + 'navchange ' + IntToStr(TestHost.TestNavChangeCount - lNavChanges) + #9 +
               'page ' + pgMain.ActivePage.Name + #9 + 'active ' + lActiveName());
@@ -11844,26 +11844,26 @@ begin
   for var lRecord in TestHost.TestChangeFormIDRecords do begin
     DoSetActiveRecord(IwbMainRecord(nil));
     DoSetActiveRecord(lRecord, True);
-    vstView.FullExpand;
+    FrontView.vstView.FullExpand;
     lColumn := -1;
-    for var c := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ActiveRecords[c].Element) and ActiveRecords[c].Element.Equals(lRecord) then
+    for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ActiveRecords[c].Element) and FrontView.ActiveRecords[c].Element.Equals(lRecord) then
         lColumn := c;
     if lColumn < 0 then begin
       aLines.Add('locview' + #9 + lRecord.EditorID + #9 + 'no column');
       Continue;
     end;
     lRows := nil;
-    for var lNode in vstView.Nodes(False) do begin
-      lElement := ViewCells(lNode)[lColumn].Element;
+    for var lNode in FrontView.vstView.Nodes(False) do begin
+      lElement := FrontView.ViewCells(lNode)[lColumn].Element;
       if Assigned(lElement) and Assigned(lElement.ValueDef) and (lElement.ValueDef.DefType = dtLString) then
         lRows := lRows + [lNode];
     end;
     for var lRow in lRows do begin
-      lElement := ViewCells(lRow)[lColumn].Element;
+      lElement := FrontView.ViewCells(lRow)[lColumn].Element;
       aLines.Add('locview' + #9 + lRecord.EditorID + #9 + lElement.Name + #9 + 'value ' + lElement.EditValue);
-      vstViewFocusedNode := lRow;
-      vstView.FocusedColumn := Succ(lColumn);
+      FrontView.vstViewFocusedNode := lRow;
+      FrontView.vstView.FocusedColumn := Succ(lColumn);
       try
         mniViewEditClick(nil);
         aLines.Add('locview' + #9 + lRecord.EditorID + #9 + lElement.Name + #9 + 'returned');
@@ -11888,15 +11888,15 @@ var
 
   function NodeNamed(aNode: PVirtualNode; const aName: string): Boolean;
   begin
-    for var c := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ViewCells(aNode)[c].Element) and SameText(ViewCells(aNode)[c].Element.Name, aName) then
+    for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ViewCells(aNode)[c].Element) and SameText(FrontView.ViewCells(aNode)[c].Element.Name, aName) then
         Exit(True);
     Result := False;
   end;
 
   function NodeAtPath(aNode: PVirtualNode): Boolean;
   begin
-    if Integer(vstView.GetNodeLevel(aNode)) <> High(lPath) then
+    if Integer(FrontView.vstView.GetNodeLevel(aNode)) <> High(lPath) then
       Exit(False);
     for var i := High(lPath) downto Low(lPath) do begin
       if not NodeNamed(aNode, lPath[i]) then
@@ -11913,11 +11913,11 @@ begin
   for var lRecord in TestHost.TestChangeFormIDRecords do begin
     DoSetActiveRecord(IwbMainRecord(nil));
     DoSetActiveRecord(lRecord, True);
-    vstView.FullExpand;
+    FrontView.vstView.FullExpand;
     lColumn := -1;
     lTarget := nil;
-    for var c := Low(ActiveRecords) to High(ActiveRecords) do
-      if Supports(ActiveRecords[c].Element, IwbMainRecord, lCell) and lCell._File.Equals(TestHost.TestChangeFormIDTarget) then begin
+    for var c := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Supports(FrontView.ActiveRecords[c].Element, IwbMainRecord, lCell) and lCell._File.Equals(TestHost.TestChangeFormIDTarget) then begin
         lColumn := c;
         lTarget := lCell;
       end;
@@ -11927,7 +11927,7 @@ begin
     end;
     lRow := nil;
     lRows := 0;
-    for var lNode in vstView.Nodes(False) do
+    for var lNode in FrontView.vstView.Nodes(False) do
       if NodeAtPath(lNode) then begin
         lRow := lNode;
         Inc(lRows);
@@ -11937,11 +11937,11 @@ begin
       Continue;
     end;
     lBefore := lTarget.ElementByPath[xeTestSwitches.ChangeFormIDRow];
-    aLines.Add('viewadd' + #9 + lRecord.EditorID + #9 + 'column ' + IntToStr(lColumn) + ' of ' + IntToStr(Length(ActiveRecords)) + #9 +
-      'partial ' + BoolToStr(lTarget.IsPartialForm, True) + #9 + 'cell ' + IfThen(Assigned(ViewCells(lRow)[lColumn].Element), 'E', '-') +
+    aLines.Add('viewadd' + #9 + lRecord.EditorID + #9 + 'column ' + IntToStr(lColumn) + ' of ' + IntToStr(Length(FrontView.ActiveRecords)) + #9 +
+      'partial ' + BoolToStr(lTarget.IsPartialForm, True) + #9 + 'cell ' + IfThen(Assigned(FrontView.ViewCells(lRow)[lColumn].Element), 'E', '-') +
       #9 + 'had ' + BoolToStr(Assigned(lBefore), True));
-    vstViewFocusedNode := lRow;
-    vstView.FocusedColumn := Succ(lColumn);
+    FrontView.vstViewFocusedNode := lRow;
+    FrontView.vstView.FocusedColumn := Succ(lColumn);
     pmuViewPopup(nil);
     aLines.Add('viewadd' + #9 + lRecord.EditorID + #9 + 'offered ' + BoolToStr(mniViewAdd.Visible and mniViewAdd.Enabled, True) + #9 +
       'caption ' + StripHotkey(mniViewAdd.Caption) + #9 + 'choices ' + IntToStr(mniViewAdd.Count));
@@ -11994,8 +11994,8 @@ var
   lRecord : IwbMainRecord;
 begin
   vstNavChange(vstNav, vstNav.FocusedNode);
-  if tmrPendingSetActive.Enabled then
-    tmrPendingSetActiveTimer(tmrPendingSetActive);
+  if FrontView.tmrPendingSetActive.Enabled then
+    FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
   pgMain.ActivePage := tbsReferencedBy;
   pgMainChange(pgMain);
   vstReferencedBy.ClearSelection;
@@ -12042,13 +12042,13 @@ var
   lActive : string;
 begin
   lActive := 'none';
-  if Assigned(ActiveRecord) then
-    lActive := ActiveRecord.EditorID + '@' + ActiveRecord._File.FileName;
+  if Assigned(FrontView.ActiveRecord) then
+    lActive := FrontView.ActiveRecord.EditorID + '@' + FrontView.ActiveRecord._File.FileName;
   aLines.Add('refbylist' + #9 + aWhen + #9 + 'active ' + lActive + #9 + 'page ' + pgMain.ActivePage.Name + #9 + 'rows ' +
     IntToStr(vstReferencedBy.RootNodeCount) + #9 + 'selected ' + IntToStr(vstReferencedBy.SelectedCount));
   var lColumns := '';
-  for var i := Low(ActiveRecords) to High(ActiveRecords) do
-    if Supports(ActiveRecords[i].Element, IwbMainRecord, lRecord) then
+  for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+    if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lRecord) then
       lColumns := lColumns + ' ' + lRecord.EditorID + '@' + lRecord._File.FileName;
   aLines.Add('refbyview' + #9 + aWhen + #9 + 'columns' + lColumns);
   var lNode := vstReferencedBy.GetFirst;
@@ -12396,14 +12396,14 @@ var
         var lState: TFunc<string> := function: string
           begin
             var lBack := 0;
-            if Assigned(BackHistory) then
-              lBack := BackHistory.Count;
+            if Assigned(FrontView.BackHistory) then
+              lBack := FrontView.BackHistory.Count;
             var lFwd := 0;
-            if Assigned(ForwardHistory) then
-              lFwd := ForwardHistory.Count;
+            if Assigned(FrontView.ForwardHistory) then
+              lFwd := FrontView.ForwardHistory.Count;
             var lActive := '<none>';
-            if Assigned(ActiveRecord) then
-              lActive := ActiveRecord.EditorID;
+            if Assigned(FrontView.ActiveRecord) then
+              lActive := FrontView.ActiveRecord.EditorID;
             var lPage := '<none>';
             if Assigned(pgMain.ActivePage) then
               lPage := pgMain.ActivePage.Name;
@@ -13068,11 +13068,11 @@ var
   begin
     DoSetActiveRecord(lMaster, True);
     lColumns := '';
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ActiveRecords[i].Element) then
-        lColumns := lColumns + ' ' + ActiveRecords[i].Element._File.FileName;
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ActiveRecords[i].Element) then
+        lColumns := lColumns + ' ' + FrontView.ActiveRecords[i].Element._File.FileName;
     ConflictLevelForMainRecord(lMaster, lCA, lCT);
-    lLines.Add(string.Join(#9, [aArm, aWhen, 'view', IntToStr(Length(ActiveRecords)) + ' columns:' + lColumns,
+    lLines.Add(string.Join(#9, [aArm, aWhen, 'view', IntToStr(Length(FrontView.ActiveRecords)) + ' columns:' + lColumns,
       wbNameConflictAll[lCA] + ' / ' + wbNameConflictThis[lCT]]));
   end;
 
@@ -13108,13 +13108,13 @@ var
   begin
     DoSetActiveRecord(lMaster, True);
     lColumn := -1;
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ActiveRecords[i].Element) and ActiveRecords[i].Element.Equals(aRecord) then
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ActiveRecords[i].Element) and FrontView.ActiveRecords[i].Element.Equals(aRecord) then
         lColumn := i;
     if lColumn < 0 then
       raise Exception.Create(aRecord.Name + ' is not a column of the View tab');
     var lRtti := TRttiContext.Create;
-    lRtti.GetType(vstView.Header.Columns.ClassType).GetField('FPopupIndex').SetValue(vstView.Header.Columns, lColumn + 1);
+    lRtti.GetType(FrontView.vstView.Header.Columns.ClassType).GetField('FPopupIndex').SetValue(FrontView.vstView.Header.Columns, lColumn + 1);
     pmuViewHeaderPopup(nil);
     lLines.Add(string.Join(#9, [aArm, aWhen, 'header column ' + IntToStr(lColumn), 'Hide visible ' +
       BoolToStr(mniViewHeaderHidden.Visible, True) + ', checked ' + BoolToStr(mniViewHeaderHidden.Checked, True) +
@@ -13744,21 +13744,21 @@ begin
     DoSetActiveRecord(lRecord, True);
     DoProcessMessages;
     lColumn := -1;
-    for var i := Low(ActiveRecords) to High(ActiveRecords) do
-      if Assigned(ActiveRecords[i].Element) and SameText(ActiveRecords[i].Element._File.FileName, lParts[0]) then
+    for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
+      if Assigned(FrontView.ActiveRecords[i].Element) and SameText(FrontView.ActiveRecords[i].Element._File.FileName, lParts[0]) then
         lColumn := i;
     if lColumn < 0 then
       raise Exception.Create('no View column for ' + lParts[0]);
     lRow := nil;
-    for var lNode in vstView.Nodes(False) do begin
-      lDatas := ViewCells(lNode);
+    for var lNode in FrontView.vstView.Nodes(False) do begin
+      lDatas := FrontView.ViewCells(lNode);
       if Assigned(lDatas) and Assigned(lDatas[lColumn].Element) and lDatas[lColumn].Element.Name.StartsWith(lParts[2]) then
         lRow := lNode;
     end;
     if not Assigned(lRow) then
       raise Exception.Create('no View row ' + lParts[2] + ' in column ' + IntToStr(lColumn));
-    vstView.FocusedColumn := lColumn + 1;
-    vstViewNewText(vstView, lRow, lColumn + 1, lParts[3]);
+    FrontView.vstView.FocusedColumn := lColumn + 1;
+    FrontView.vstViewNewText(FrontView.vstView, lRow, lColumn + 1, lParts[3]);
     DoProcessMessages;
     aLines.Add('# edit' + #9 + lSpec + #9 + 'column ' + IntToStr(lColumn) + #9 + 'now ' + lRecord.ElementEditValues[lParts[2]]);
   end;
@@ -13930,9 +13930,7 @@ begin
   System.SysUtils.DeleteFile(xeTestSwitches.PumpFile);
   TestPumpNote('# xEdit pump probe: arrival "' + xeTestSwitches.Pump + '"');
   if SameText(xeTestSwitches.Pump, 'xback') then begin
-    if not Assigned(BackHistory) then
-      BackHistory := TInterfaceList.Create;
-    BackHistory.Add(TMainRecordPosHistoryEntry.Create(Files[High(Files)].Header));
+    FrontView.TestRemember(Files[High(Files)].Header);
     TestPumpNote('back history: ' + Files[High(Files)].Header.Name);
   end;
   if SameText(xeTestSwitches.Pump, 'cancelshortcut') then begin
@@ -14178,8 +14176,8 @@ begin
           TestHost.TestPumpLastDialog := lBase;
       until lBase = 0;
     end;
-    if Assigned(ActiveRecord) then
-      TestHost.TestPumpSeen := ActiveRecord.Name
+    if Assigned(FrontView.ActiveRecord) then
+      TestHost.TestPumpSeen := FrontView.ActiveRecord.Name
     else
       TestHost.TestPumpSeen := '-';
     if SameText(xeTestSwitches.Pump, 'cancelctrlo') or SameText(xeTestSwitches.Pump, 'cancelshortcut') then
@@ -14265,10 +14263,10 @@ begin
     end else if SameText(xeTestSwitches.Pump, 'xback') then
       PostMessage(Handle, WM_XBUTTONUP, MakeWParam(0, 1), 0)
     else if SameText(xeTestSwitches.Pump, 'pendingset') then begin
-      PendingContainer := nil;
-      PendingMainRecords := [Files[High(Files)].Header];
-      tmrPendingSetActive.Enabled := False;
-      tmrPendingSetActive.Enabled := True;
+      FrontView.PendingContainer := nil;
+      FrontView.PendingMainRecords := [Files[High(Files)].Header];
+      FrontView.tmrPendingSetActive.Enabled := False;
+      FrontView.tmrPendingSetActive.Enabled := True;
     end;
     Exit;
   end;
@@ -14356,10 +14354,10 @@ begin
   if lBrowsing then begin
     if not SameText(xeTestSwitches.Pump, 'browseclose') or (TestHost.TestPumpBrowseCount < 20) then
       TestPumpBrowseStep
-    else if Assigned(ActiveRecord) and not TestHost.TestPumpClosePosted then begin
+    else if Assigned(FrontView.ActiveRecord) and not TestHost.TestPumpClosePosted then begin
       TestHost.TestPumpClosePosted := True;
       TestPumpNote('closing the editor after browsing ' + IntToStr(TestHost.TestPumpBrowseCount) +
-        ' records while the loader runs; the View tab shows ' + ActiveRecord.Name);
+        ' records while the loader runs; the View tab shows ' + FrontView.ActiveRecord.Name);
       PostMessage(Handle, WM_CLOSE, 0, 0);
     end;
   end;
@@ -14369,13 +14367,13 @@ begin
     TestPumpInitWalkStep;
 
   var lShown: string := '-';
-  if Assigned(ActiveRecord) then
-    lShown := ActiveRecord.Name;
+  if Assigned(FrontView.ActiveRecord) then
+    lShown := FrontView.ActiveRecord.Name;
   if not lBrowsing and (lShown <> TestHost.TestPumpSeen) then begin
     TestHost.TestPumpSeen := lShown;
     var lInFile := '';
-    if Assigned(ActiveRecord) then
-      lInFile := ' (in a file ' + BoolToStr(Assigned(ActiveRecord._File), True) + ')';
+    if Assigned(FrontView.ActiveRecord) then
+      lInFile := ' (in a file ' + BoolToStr(Assigned(FrontView.ActiveRecord._File), True) + ')';
     TestPumpNote('the View tab shows ' + TestHost.TestPumpSeen + lInFile + ' ' + lWhere +
       IfThen(TestPumpInside, ', during "' + wbCurrentAction + '"', ''));
   end;

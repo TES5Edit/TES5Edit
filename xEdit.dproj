@@ -261,6 +261,13 @@
             <Form>frmMain</Form>
             <FormType>dfm</FormType>
         </DCCReference>
+        <DCCReference Include="xEdit\xeHost.pas"/>
+        <DCCReference Include="xEdit\xeCells.pas"/>
+        <DCCReference Include="xEdit\xeViewFrame.pas">
+            <Form>xeViewFrame</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TFrame</DesignClass>
+        </DCCReference>
         <DCCReference Include="xEdit\xeModGroupEditForm.pas"/>
         <DCCReference Include="xEdit\xeModGroupSelectForm.pas"/>
         <DCCReference Include="xEdit\xeModuleSelectForm.pas"/>
