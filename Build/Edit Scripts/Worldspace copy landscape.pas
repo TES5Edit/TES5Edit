@@ -73,6 +73,21 @@ begin
 end;
 
 //===========================================================================
+procedure CopyElement(recsrc, recdst: IInterface; elName: string);
+var
+  el: IInterface;
+begin
+  el := ElementByPath(recsrc, elName);
+  if not Assigned(el) then begin
+    RemoveElement(recdst, elName);
+    Exit;
+  end;
+  if not ElementExists(recdst, elName) then
+    Add(recdst, elName, True);
+  ElementAssign(ElementByPath(recdst, elName), LowInteger, el, False);
+end;
+
+//===========================================================================
 procedure FillWorldspaces(lst: TStrings);
 var
   sl: TStringList;
@@ -216,13 +231,13 @@ begin
     Exit;
   
   if bNormals then
-    ElementAssign(ElementBySignature(e, 'VNML'), LowInteger, ElementBySignature(land, 'VNML'), False);
+    CopyElement(land, e, 'VNML');
   if bHeightmap then
-    ElementAssign(ElementBySignature(e, 'VHGT'), LowInteger, ElementBySignature(land, 'VHGT'), False);
+    CopyElement(land, e, 'VHGT');
   if bColors then
-    ElementAssign(ElementBySignature(e, 'VCLR'), LowInteger, ElementBySignature(land, 'VCLR'), False);
+    CopyElement(land, e, 'VCLR');
   if bLayers then
-    ElementAssign(ElementByName(e, 'Layers'), LowInteger, ElementByName(land, 'Layers'), False);
+    CopyElement(land, e, 'Layers');
   
   Inc(CellCount);
   if CellCount mod 1000 = 0 then

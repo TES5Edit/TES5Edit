@@ -58,6 +58,50 @@ begin
 end;
 
 //===========================================================================
+// whether a list can be changed and take a record of this file (nil: an entry is only taken out). A list of the game's own master can not
+// be changed, only a plugin's copy of it, and a list can only name records of its own plugin and of that plugin's masters
+function ListTakes(aNode: TTreeNode; aFile: IInterface): Boolean;
+var
+  flst: IInterface;
+begin
+  flst := ObjectToElement(aNode.Data);
+  Result := IsEditable(flst);
+  if Result and Assigned(aFile) then
+    if not Equals(GetFile(flst), aFile) then
+      Result := HasMaster(GetFile(flst), GetFileName(aFile));
+end;
+
+//===========================================================================
+// the same for a menu command, which says why nothing happens
+function CanChangeList(aNode: TTreeNode; aFile: IInterface): Boolean;
+var
+  flst: IInterface;
+begin
+  Result := ListTakes(aNode, aFile);
+  flst := ObjectToElement(aNode.Data);
+  if not Result then
+    ShowMessage(Name(flst) + ' of ' + GetFileName(flst) + ' can not be changed. Copy it as override into your plugin and start the script again.');
+end;
+
+//===========================================================================
+// whether an entry can be dragged behind another one, or into it: it leaves one list for the other
+function CanMove(Src, Dst: TTreeNode; aInto: Boolean): Boolean;
+var
+  f: IInterface;
+begin
+  Result := False;
+  if not Assigned(Src.Parent) or not Assigned(Dst.Parent) then
+    Exit;
+  f := GetFile(MasterOrSelf(ObjectToElement(Src.Data)));
+  if aInto then
+    Result := ListTakes(Dst, f)
+  else
+    Result := ListTakes(Dst.Parent, f);
+  if Result then
+    Result := ListTakes(Src.Parent, nil);
+end;
+
+//===========================================================================
 procedure TreeViewDragDrop(Sender, Source: TObject; X, Y: Integer);
 var
   Src, Dst, SrcParent: TTreeNode;
@@ -86,6 +130,10 @@ begin
   // because after the MoveTo it could be lost when moved under a different parent
   // and we need to update it later
   SrcParent := Src.Parent;
+
+  // Shift can have changed since the last move
+  if not CanMove(Src, Dst, GetKeyState(VK_SHIFT) < 0) then
+    Exit;
   
   // if Shift is pressed to insert as a child
   if GetKeyState(VK_SHIFT) < 0 then begin
@@ -138,6 +186,9 @@ begin
   if Accept then
     if (GetKeyState(VK_SHIFT) < 0) and (Signature(ObjectToElement(Dst.Data)) <> 'FLST') then
       Accept := False;
+
+  if Accept then
+    Accept := CanMove(Src, Dst, GetKeyState(VK_SHIFT) < 0);
 end;
 
 //===========================================================================
@@ -247,6 +298,7 @@ var
 begin
   Parent := tvList.Selected.Parent;
   if not Assigned(Parent) then Exit;
+  if not CanChangeList(Parent, nil) then Exit;
   if Parent.Count = 1 then begin
     ShowMessage('Can not remove the last remaining item from the list, remove the list itself instead');
     Exit;
@@ -266,6 +318,9 @@ var
   frm: TForm;
   clb: TCheckListBox;
 begin
+  if not CanChangeList(tvList.Selected.Parent, GetFile(TopFLST)) then
+    Exit;
+
   frm := frmFileSelect;
   frm.Width := 500;
   try
@@ -308,6 +363,9 @@ var
   n: TTreeNode;
   edid, fullname: WideString;
 begin
+  if not CanChangeList(tvList.Selected.Parent, GetFile(TopFLST)) then
+    Exit;
+
   edid := 'NewEditorID';
   fullname := 'NewName';
   if not EditEditorIDandName(edid, fullname) then
@@ -323,6 +381,7 @@ begin
   n := tvList.Items.AddChildObject(tvList.Selected.Parent, '', e);
   n.MoveTo(tvList.Selected, naInsert);
   UpdateNodeText(n);
+  UpdateNodeFLST(n.Parent);
 end;
 
 //===========================================================================
@@ -336,6 +395,9 @@ var
   frm: TForm;
   clb: TCheckListBox;
 begin
+  if not CanChangeList(tvList.Selected.Parent, GetFile(TopFLST)) then
+    Exit;
+
   frm := frmFileSelect;
   frm.Width := 500;
   try
@@ -376,6 +438,9 @@ var
   n: TTreeNode;
   edid, fullname: WideString;
 begin
+  if not CanChangeList(tvList.Selected.Parent, GetFile(TopFLST)) then
+    Exit;
+
   edid := 'NewEditorID';
   fullname := 'NewName';
   if not EditEditorIDandName(edid, fullname) then
@@ -390,6 +455,7 @@ begin
   n := tvList.Items.AddChildObject(tvList.Selected.Parent, '', e);
   n.MoveTo(tvList.Selected, naInsert);
   UpdateNodeText(n);
+  UpdateNodeFLST(n.Parent);
 end;
 
 //===========================================================================

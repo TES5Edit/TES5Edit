@@ -27,7 +27,9 @@ begin
     end;
     for j := 0 to Pred(slTex.Count) do
       s := s +  ';' + slTex[j];
-    slLOD.Add(s);
+    // a record can be selected in several plugins
+    if slLOD.IndexOf(s) = -1 then
+      slLOD.Add(s);
   end;
 end;
 

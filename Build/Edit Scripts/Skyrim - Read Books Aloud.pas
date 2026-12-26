@@ -104,18 +104,21 @@ begin
   if not Assigned(pluginRBA) then begin
     MessageDlg('Read Books Aloud plugin is not loaded: ' + sRBAFileName, mtError, [mbOk], 0);
     Result := 1;
+    Exit;
   end;
   
   tplBook := MainRecordByEditorID(GroupBySignature(pluginRBA, 'BOOK'), 'RBABookTemplate');
   if not Assigned(tplBook) then begin
     MessageDlg('Unable to locate book template record in ' + sRBAFileName  + ', please reinstall.', mtError, [mbOk], 0);
     Result := 1;
+    Exit;
   end;
 
   tplSound := MainRecordByEditorID(GroupBySignature(pluginRBA, 'SNDR'), 'RBASoundTemplate');
   if not Assigned(tplSound) then begin
     MessageDlg('Unable to locate sound template record in ' + sRBAFileName  + ', please reinstall.', mtError, [mbOk], 0);
     Result := 1;
+    Exit;
   end;
 
   tplSoundMarker := RecordByFormID(FileByIndex(0), $00000E06, False); // AMBRumbleShakeGreybeards [SOUN:00000E06]
@@ -150,6 +153,8 @@ begin
       end;
   end;
   
+  // it is not called when the script ends here
+  Finalize;
   Result := 1;
 end;
 

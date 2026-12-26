@@ -25,14 +25,14 @@ begin
         dds.LoadFromFile(aFolder + s);
         if dds.EditValues['Magic'] <> 'DDS ' then
           raise Exception.Create('Not a valid DDS file');
+        // the texture itself is counted as the first one
+        if dds.NativeValues['HEADER\dwMipMapCount'] < 2 then
+          AddMessage('No mipmaps: ' + s);
       except
         on E: Exception do begin
           AddMessage('Error reading: ' + s + ' <' + E.Message + '>');
         end;
       end;
-      
-      if dds.NativeValues['HEADER\dwMipMapCount'] = 0 then
-        AddMessage('No mipmaps: ' + s);
     end;
   finally
     dds.Free;

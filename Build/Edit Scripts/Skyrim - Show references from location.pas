@@ -34,7 +34,7 @@ begin
     Exit;
   
   // dump reference if matches location type
-  if GetElementNativeValues(cell, 'XLCN') = LCTNRef then
+  if GetLoadOrderFormID(LinksTo(ElementBySignature(cell, 'XLCN'))) = LCTNRef then
     AddMessage(Name(e));
   
 end;

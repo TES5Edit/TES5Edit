@@ -18,9 +18,11 @@ var
   s: string;
 begin
   if not InputQuery('Enter', 'Hexadecimal load order of references to search for', s) then 
+    s := '';
+  if s = '' then begin
+    Result := 1;
     Exit;
-  if s = '' then
-    Exit;
+  end;
   ModLoadOrder := UpperCase(s);
 end;
 
@@ -31,7 +33,7 @@ var
 begin
   Result := 0;
 
-  if (ElementType(e) = etMainRecord) and (SameText(GetLoadOrderFileID(GetFile(MasterOrSelf(e))), ModLoadOrder)) then
+  if (ElementType(e) = etMainRecord) and not IsMaster(e) and (SameText(GetLoadOrderFileID(GetFile(MasterOrSelf(e))), ModLoadOrder)) then
     AddMessage(FullPath(e) + ' is override');
   
   ref := LinksTo(e);

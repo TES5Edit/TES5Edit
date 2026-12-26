@@ -4,11 +4,60 @@
 unit UserScript;
 
 var
-  slText, sl: TStringList;
+  slText, sl, slNames: TStringList;
   basePath, extension: string;
   doScriptsOnly, doImport, doStop: boolean;
   debug: boolean;
     
+//=========================================================================
+// the folders and the file an element's path stands for
+function FileNameOf(aPath: string): string;
+var
+  i: integer;
+begin
+  Result := FullPathToFilename(aPath);
+  // what a name can hold and a file's name can not
+  for i := 1 to 5 do
+    Result := StringReplace(Result, Copy('<>|?*', i, 1), '-', [rfReplaceAll]);
+end;
+
+//=========================================================================
+procedure SaveText(aFileName: string);
+begin
+  try
+    slText.SaveToFile(aFileName);
+  except
+    on X: Exception do
+      AddMessage('Can not write ' + aFileName + ': ' + X.Message);
+  end;
+end;
+
+//=========================================================================
+function ReadText(aFileName: string): Boolean;
+begin
+  Result := True;
+  try
+    sl.LoadFromFile(aFileName);
+  except
+    on X: Exception do begin
+      Result := False;
+      AddMessage('Can not read ' + aFileName + ': ' + X.Message);
+    end;
+  end;
+end;
+
+//=========================================================================
+// one text that can not be changed does not stop the others
+procedure SetText(aElement: IInterface; aText: string);
+begin
+  try
+    SetEditValue(aElement, aText);
+  except
+    on X: Exception do
+      AddMessage('Can not change ' + FullPath(aElement) + ': ' + X.Message);
+  end;
+end;
+
 //=========================================================================
 // OptionsForm: Provides user with options for merging
 procedure OptionsForm;
@@ -240,7 +289,8 @@ begin
           sf.WriteString('ExportTexts', 'BasePath', basePath);
           sf.WriteString('ExportTexts', 'Extension', extension);
         end;
-      end;
+      end else
+        doStop := True;
     finally
       if doCloseSF then
         sf.Free;
@@ -254,6 +304,7 @@ function Initialize: integer;
 begin
   slText := TStringList.Create;
   sl := TStringList.Create;
+  slNames := TStringList.Create;
 
   OptionsForm;
 
@@ -280,7 +331,10 @@ begin
     
   if doThisOne then begin
     x := PathName(e);
-    x := FullPathToFilename(x);
+    x := FileNameOf(x);
+    // the folder may end with the delimiter this one starts with
+    if Copy(basePath, Length(basePath), 1) = '\' then
+      Delete(x, 1, 1);
     c := basePath + x + extension;
     x := ExtractFilePath(c);
     c := ExtractFileName(c);
@@ -297,21 +351,28 @@ begin
       if FileExists(x) then begin
         if debug then AddMessage(x+' exists');
         sl.Clear;
-        sl.LoadFromFile(x);
-        if sl.Text <> slText.Text then begin
+        if ReadText(x) and (sl.Text <> slText.Text) then begin
           // if debug then AddMessage(x+' modified');
-          if doImport then
-            SetEditValue(e, sl.Text)
-          else
-            try slText.SaveToFile(x); except end;
+          if doImport then begin
+            c := sl.Text;
+            // the list ends every line with a line break, the last one too
+            if (Copy(s, Length(s), 1) <> #10) and (Copy(c, Length(c) - 1, 2) = #13#10) then
+              c := Copy(c, 1, Length(c) - 2);
+            // these are in the path of every other text of the record, so they are changed last
+            if (Pos(Signature(e), 'EDID FULL NAME FNAM INAM') > 0) and Equals(GetContainer(e), ContainingMainRecord(e)) then
+              slNames.AddObject(Signature(e) + c, ContainingMainRecord(e))
+            else
+              SetText(e, c);
+          end else
+            SaveText(x);
         end;
       end else begin
         // if debug then AddMessage(x+' created');
         if (not doImport) and (Length(s)>0) then
-          try slText.SaveToFile(x); except end;
+          SaveText(x);
       end;
     end else
-      if debug then AddMessage('Directory not created : '+x);
+      AddMessage('Can not create the folder ' + x);
   end;
   
   for i := 0 to ElementCount(e) - 1 do
@@ -319,7 +380,12 @@ begin
 end;
 
 function finalize: integer;
+var
+  i: integer;
 begin
+  for i := 0 to Pred(slNames.Count) do
+    SetText(ElementBySignature(ObjectToElement(slNames.Objects[i]), Copy(slNames[i], 1, 4)), Copy(slNames[i], 5, Length(slNames[i])));
+  slNames.Free;
   sl.Free;
   slText.Free;
 end;

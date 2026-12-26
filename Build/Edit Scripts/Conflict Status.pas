@@ -65,6 +65,10 @@ begin
     Exit;
   
   m := MasterOrSelf(e);
+  // the plugin the record is from, unless it is the game's master
+  lo2 := GetLoadOrder(GetFile(m));
+  if (lo2 <> 0) and (lo2 < lo1) then
+    slWin.Add(Name(GetFile(m)));
   ovc := OverrideCount(m);
   for i := 0 to Pred(ovc) do begin
     ovr := OverrideByIndex(m, i);

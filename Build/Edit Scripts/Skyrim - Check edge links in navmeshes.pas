@@ -129,11 +129,11 @@ begin
       if flags and (1 shl j) > 0 then begin
         // AddMessage(Format('test %s value %d', [arEdge[j], EdgeValue]));
         if EdgeValue < 0 then begin
-          AddMessage(Format('Bad %s link (%d < 0)!', [arEdge[j], EdgeValue]))
+          AddMessage(Format('Bad %s link (%d < 0)!', [arEdge[j], EdgeValue]));
           Inc(warnings);
           end
         else if EdgeValue > EdgeLinkLimit then begin
-          AddMessage(Format('Bad %s link (%d > %d)!', [arEdge[j], EdgeValue, EdgeLinkLimit]))
+          AddMessage(Format('Bad %s link (%d > %d)!', [arEdge[j], EdgeValue, EdgeLinkLimit]));
           Inc(warnings);
         end
         else begin

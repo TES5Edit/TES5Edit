@@ -24,7 +24,7 @@ begin
   ents := ElementByName(e, 'Factions');
   for i := 0 to Pred(ElementCount(ents)) do begin
     ent := ElementByIndex(ents, i);
-    faction := LinksTo(ElementByName(ent, 'Faction'));
+    faction := WinningOverride(LinksTo(ElementByName(ent, 'Faction')));
     if ElementExists(ElementBySignature(faction, 'DATA'), 'Flags') then
       flagsPath := 'DATA\Flags'
     else

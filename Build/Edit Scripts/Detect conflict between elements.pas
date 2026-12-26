@@ -69,6 +69,11 @@ begin
         AddMessage(Format(#9'%s [%s]', [s, caName[c]]));
     end;
   end;
+  for i := 0 to Pred(ElementCount(m)) do begin
+    s := Name(ElementByIndex(m, i));
+    if not Assigned(ElementByName(e, s)) then
+      AddMessage(Format(#9'%s is removed', [s]));
+  end;
 end;
 
 

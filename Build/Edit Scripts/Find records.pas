@@ -18,6 +18,7 @@ var
   findRecords: string;
   slHasElements: TStringList;
   slFound: TStringList;
+  bJumped: boolean;
   
 //===========================================================================
 // on key down event handler for options form
@@ -212,6 +213,8 @@ begin
   if Pos(Signature(e), findRecords) = 0 then
     Exit;
   
+  // every record of the kinds asked for, if no element is
+  matched := slHasElements.Count = 0;
   for i := 0 to Pred(slHasElements.Count) do
     if ElementExists(e, slHasElements[i]) then begin
       matched := True;
@@ -224,8 +227,9 @@ begin
     else
     if findMode = 2 then begin
       JumpTo(e, True);
+      // Finalize is still called
+      bJumped := True;
       Result := 1;
-      CleanUp;
       Exit;
     end;
 end;
@@ -237,6 +241,7 @@ begin
     if MessageDlg(Format('Found %d records. Show them in messages?', [slFound.Count]), mtConfirmation, [mbYes, mbCancel], 0) = mrYes then
       AddMessage(slFound.Text);
   end else
+  if not bJumped then
     AddMessage('No matching records found.');
 
   CleanUp;
