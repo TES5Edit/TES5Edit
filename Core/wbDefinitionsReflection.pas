@@ -380,6 +380,23 @@ const
                                                        'ProjectedDecalTrack,SceneNodeTrack,ScriptTrack,SoundTrack,SubSequenceTrack,TrackGroup'),
     ('VisibilityTrack',                  'CullEvent,' + wbREFLFloatEvents, ''));
 
+  wbREFLEmptyTracks : array[0..6, 0..1] of string = (
+    ('DissolveFrequencyScaleTrack', 'Warning: DissolveFrequencyScaleTrack should have at least one event'),
+    ('DissolveOffsetTrack',         'Warning: DissolveOffsetTrack should have at least one event'),
+    ('DissolveTrack',               'Error: Dissolve track must have at least one dissolve event'),
+    ('LightEffectTrack',            'Error: Light track must have at least one Spawn event'),
+    ('ObjectAttachmentTrack',       'Error: Object attachment track must have at least one Spawn event'),
+    ('ObjectSpawnTrack',            'Error: Explosion spawn track must have at least one Spawn event'),
+    ('ProjectedDecalTrack',         'Error: Decal track must have at least one Spawn event'));
+
+  wbREFLLifetimes : array[0..5, 0..1] of string = (
+    ('DissolveTrack',         'the duration of any dissolve'),
+    ('ImageSpaceTrack',       'the lifetime of any Imagespace'),
+    ('LightEffectTrack',      'the lifetime of any light'),
+    ('ObjectAttachmentTrack', 'the lifetime of any spawned object'),
+    ('ParticleEffectTrack',   'the lifetime of any particle system'),
+    ('ProjectedDecalTrack',   'the lifetime of any projected decal'));
+
 {>>> Element Helpers <<<} //12
 
 function wbREFLCompleteReflection(const aElement: IwbElement): IwbContainerElementRef;
@@ -1762,13 +1779,51 @@ begin
     wbREFLUpdateClasses(lFull);
 end;
 
-{>>> To String Helpers <<<} //1
+{>>> To String Helpers <<<} //4
+
+function wbREFLHasError(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+  if not Assigned(aElement) then
+    Exit;
+
+  var lCheck := aElement.Check;
+  if (Pos('<Error', lCheck) > 0) or
+     (
+       (lCheck <> '') and
+       (Pos('<Warning', lCheck) < 1)
+     )
+  then
+    Exit(True);
+
+  var lContainer: IwbContainer;
+  if Supports(aElement, IwbContainer, lContainer) then
+    for var lIndex := 0 to Pred(lContainer.ElementCount) do
+      if wbREFLHasError(lContainer.Elements[lIndex]) then
+        Exit(True);
+end;
+
+function wbREFLIsCheck(const aElement: IwbElement; aType: TwbCallbackType; out aContainer: IwbContainerElementRef): Boolean;
+begin
+  Result :=
+    (aType = ctCheck) and
+    Supports(aElement, IwbContainerElementRef, aContainer) and
+    (aElement.ElementType <> etUnion);
+end;
 
 function wbREFLPickList(const aTexts: TArray<string>): string;
 begin
   Result := '';
   if Length(aTexts) > 0 then
     Result := '"' + string.Join('","', aTexts) + '"';
+end;
+
+procedure wbREFLReport(var aValue: string; const aMessage: string);
+begin
+  if aValue <> '' then
+    aValue := aValue + '; ';
+
+  aValue := aValue + '<' + aMessage + '>';
 end;
 
 {>>> After Set Callbacks <<<} //15
@@ -2312,7 +2367,20 @@ begin
   Result := string(lString);
 end;
 
-{>>> To String Callback Procedures <<<} //3
+{>>> To String Callback Procedures <<<} //11
+
+procedure wbREFLCurveToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  var lCurve: IwbContainerElementRef;
+  if not wbREFLIsCheck(aElement, aType, lCurve) then
+    Exit;
+
+  if lCurve.ElementNativeValues['Max Input'] <= lCurve.ElementNativeValues['Min Input'] then
+    wbREFLReport(aValue, 'Error: Max Input must be above Min Input');
+
+  if lCurve.ElementNativeValues['Max Value'] <= lCurve.ElementNativeValues['Min Value'] then
+    wbREFLReport(aValue, 'Error: Max Value must be above Min Value, the CK crashes when it shows this curve');
+end;
 
 procedure wbREFLDiffRGBAToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
@@ -2323,6 +2391,255 @@ begin
       lColor.ElementSummaries['Green'],
       lColor.ElementSummaries['Blue'],
       lColor.ElementSummaries['Alpha']]);
+end;
+
+procedure wbREFLEventToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  lEvent    : IwbContainerElementRef;
+  lEntry    : IwbContainerElementRef;
+  lMin      : Int64;
+  lMax      : Int64;
+
+  function GetInterval(const aEntry: IwbElement; out aMin, aMax: Int64): Boolean;
+  begin
+    var lOther, lInterval: IwbContainerElementRef;
+
+    Result := Supports(aEntry, IwbContainerElementRef, lOther) and
+              Supports(lOther.ElementByPath['Object\[0]\Interval'], IwbContainerElementRef, lInterval);
+
+    if Result then
+    begin
+      aMin := lInterval.ElementNativeValues['Min'];
+      aMax := lInterval.ElementNativeValues['Max'];
+    end;
+  end;
+
+  procedure CheckOverlap;
+  begin
+    var lEvents := lEntry.Container;
+    var lOwnIndex := lEvents.IndexOf(lEntry);
+
+    for var lIndex := 0 to Pred(lEvents.ElementCount) do
+    begin
+      var lOtherMin, lOtherMax: Int64;
+      if (lIndex = lOwnIndex) or not GetInterval(lEvents.Elements[lIndex], lOtherMin, lOtherMax) then
+        Continue;
+
+      if (lOtherMin > lMin) or ((lOtherMin = lMin) and (lIndex > lOwnIndex)) or (lOtherMax < lMin) then
+        Continue;
+
+      wbREFLReport(aValue, 'Error: Event overlaps with neighbor ' + lEvents.Elements[lIndex].Name);
+
+      Exit;
+    end;
+  end;
+
+  procedure CheckLifetimes(const aTrack: IwbElement);
+  begin
+    var lTrack := wbREFLTrack(aTrack);
+    while Assigned(lTrack) do
+    begin
+      var lClass := wbREFLObjectClass(lTrack);
+      for var lIndex := Low(wbREFLLifetimes) to High(wbREFLLifetimes) do
+      begin
+        if lClass <> 'BSSequence::' + wbREFLLifetimes[lIndex, 0] then
+          Continue;
+
+        var lIsInside := False;
+        var lEvents: IwbContainerElementRef;
+        var lTail := wbREFLEntryTail(lTrack);
+
+        if Assigned(lTail) and Supports(lTail.ElementByPath['Events\Events'], IwbContainerElementRef, lEvents) then
+          for var lEventIndex := 0 to Pred(lEvents.ElementCount) do
+          begin
+            var lOtherMin, lOtherMax: Int64;
+
+            if GetInterval(lEvents.Elements[lEventIndex], lOtherMin, lOtherMax) and (lOtherMin <= lMin) and (lMax <= lOtherMax) then
+              lIsInside := True;
+          end;
+
+        if not lIsInside then
+          wbREFLReport(aValue, 'Error: Event is active outside ' + wbREFLLifetimes[lIndex, 1]);
+      end;
+
+      lTrack := wbREFLTrack(lTrack);
+    end;
+  end;
+
+  procedure CheckValues;
+  const
+    cNames : array[0..6] of string = (
+      'Value',
+      'Start',
+      'End',
+      'Min',
+      'Max',
+      'Curve\Min Value',
+      'Curve\Max Value'
+    );
+
+  begin
+    var lIsOutside := False;
+    var lTail := wbREFLEntryTail(lEntry);
+
+    for var lIndex := Low(cNames) to High(cNames) do
+    begin
+      var lValue := lEvent.ElementByPath[cNames[lIndex]];
+
+      if not Assigned(lValue) and Assigned(lTail) then
+        lValue := lTail.ElementByPath[cNames[lIndex]];
+
+      if Assigned(lValue) and ((lValue.NativeValue < 0) or (lValue.NativeValue > 1)) then
+        lIsOutside := True;
+    end;
+
+    if lIsOutside then
+      wbREFLReport(aValue, 'Error: Event contains values outside of the acceptable range for its track: 0 - 1');
+  end;
+
+  procedure CheckSubSequence(const aSequence: IwbContainerElementRef);
+  begin
+    var lName := lEvent.ElementEditValues['Sequence Name'];
+    if (lName = '') or (lEvent.ElementNativeValues['External Form\External Form'] <> 0) then
+      Exit;
+
+    var lOwnEntry := wbREFLListEntry(aSequence);
+    if SameText(lOwnEntry.ElementEditValues['Key'], lName) then
+    begin
+      wbREFLReport(aValue, 'Error: Sequence ' + lName + ' is referencing itself');
+      Exit;
+    end;
+
+    var lSequences := lOwnEntry.Container;
+    for var lIndex := 0 to Pred(lSequences.ElementCount) do
+      if SameText((lSequences.Elements[lIndex] as IwbContainerElementRef).ElementEditValues['Key'], lName) then
+        Exit;
+
+    var lData := lSequences.Container.Container;
+    var lForm: IwbContainerElementRef;
+
+    if not Supports(lData.Elements[Pred(lData.IndexOf(lSequences.Container))], IwbContainerElementRef, lForm) then
+      Exit;
+
+    var lParent := lForm.ElementByPath['Map\Parent Form\Parent Form'];
+
+    if not Assigned(lParent) then
+      lParent := lForm.ElementByPath['Map\Object\[0]\Parent Form\Parent Form'];
+
+    if Assigned(lParent) and (lParent.NativeValue = 0) then
+      wbREFLReport(aValue, 'Warning: Sequence ' + lName + ' can''t be found (it should exist on this form or a parent form)');
+  end;
+
+  procedure CheckProperty(const aTrack: IwbContainerElementRef);
+  begin
+    var lIsWeighted := aTrack.ElementNativeValues['Object\[0]\Weighted'] <> 0;
+    if lIsWeighted and (lEvent.ElementEditValues['Value\Data Type'] <> 'Float') then
+      wbREFLReport(aValue, 'Warning: SetPropertyEvent on weighted tracks currently only supports float binding types. Weighting will be ignored for this event');
+
+    if lEvent.ElementEditValues['Mode'] <> 'ScaleDefaultValue' then
+      Exit;
+
+    if not lIsWeighted then
+      wbREFLReport(aValue, 'Warning: SetPropertyEvent using mode ScaleDefaultValue will have no effect without a scale applied. Set the track to be Weighted or change the mode');
+
+    if wbREFLObjectClass(aTrack) <> 'BSSequence::MaterialPropertyTrack' then
+      wbREFLReport(aValue, 'Warning: SetPropertyEvent using mode ScaleDefaultValue is on a track type that does not support this mode currently');
+  end;
+
+begin
+  if not wbREFLIsCheck(aElement, aType, lEvent) then
+    Exit;
+
+  lEntry := wbREFLListEntry(aElement);
+
+  var lTrack: IwbContainerElementRef;
+
+  if not GetInterval(lEntry, lMin, lMax) or
+     not Supports(wbREFLTrack(lEntry), IwbContainerElementRef, lTrack)
+  then
+    Exit;
+
+  if lMin > lMax then
+    wbREFLReport(aValue, 'Error: Start may not exceed end');
+
+  CheckOverlap;
+  CheckLifetimes(lTrack);
+
+  if Assigned(lEvent.ElementByName['Controller']) and
+     (lEvent.ElementNativeValues['Absolute'] = 0)
+  then
+  begin
+    var lDuration := wbREFLControllerDuration(lEntry);
+    if (lDuration > 0) and not SameValue(lDuration, 1, 0.000001) then
+      wbREFLReport(aValue, Format('Warning: The controller''s duration should be 1.0 but is currently %.2f', [lDuration]));
+  end;
+
+  var lTrackClass := wbREFLTrackClass(lEntry);
+  if MatchText(lTrackClass, ['BSSequence::LightLensFlareVisiblityTrack', 'BSSequence::ProjectedDecalAlphaTrack']) then
+    CheckValues;
+
+  case IndexText(wbREFLObjectClass(lEntry), [
+    {0} 'BSSequence::SetPropertyEvent',
+    {1} 'BSSequence::SoundEvent',
+    {2} 'BSSequence::PlaySubSequenceEvent',
+    {3} 'BSSequence::LoopMarker',
+    {4} 'BSSequence::MaterialFlipbookIndexGeneratorEvent'
+  ]) of
+    0: CheckProperty(lTrack);
+    1: begin
+      var lTail := wbREFLEntryTail(lEntry);
+      if Assigned(lTail) and
+         (lTail.ElementEditValues['Sound\Event Set\Start Event/Form'] = 'None') and
+         (lTail.ElementNativeValues['Sound\Start Form\Start Form'] = 0)
+      then
+        wbREFLReport(aValue, 'Warning: Please pick a sound to play for this event');
+    end;
+    2: begin
+      var lSequence := wbREFLSequence(lEntry);
+      if Assigned(lSequence) then
+        CheckSubSequence(lSequence);
+    end;
+    3: begin
+      var lSequence := wbREFLSequence(lEntry);
+      if Assigned(lSequence) and (lSequence.ElementEditValues['Play Mode'] <> 'SegmentLoop') then
+        wbREFLReport(aValue, 'Warning: Please delete this Loop event, its only relevant for sequences set to SegmentLoop mode');
+    end;
+    4: begin
+      var lSequence := wbREFLSequence(lEntry);
+      if Assigned(lSequence) and (lSequence.ElementNativeValues['Should Rescale'] <> 0) then
+        wbREFLReport(aValue, 'Error: Index generator events are not usable with sequences that rescale at runtime. Remove the generator event or disable rescaling for the owning sequence');
+    end;
+  end;
+end;
+
+procedure wbREFLMaterialsToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  var lComponent, lData, lMaterials, lMaterial: IwbContainerElementRef;
+  if not wbREFLIsCheck(aElement, aType, lComponent) or
+     (lComponent.ElementNativeValues['Apply External Emittance To All Materials'] = 0) or
+     not Supports(aElement.Container, IwbContainerElementRef, lData) or
+     not Supports(lData.ElementByName['Materials'], IwbContainerElementRef, lMaterials)
+  then
+    Exit;
+
+  if lMaterials.ElementCount < 1 then
+    wbREFLReport(aValue, 'Error: At least one material entry is required for external emittance apply to all option. Add an entry or disable the option')
+  else if Supports(lMaterials.ElementByPath['[0]\Material'], IwbContainerElementRef, lMaterial) and
+          (lMaterial.ElementEditValues['Material Path'] <> '') and
+          (lMaterial.ElementEditValues['External Luminance Binding Name'] = '') and
+          (lMaterial.ElementEditValues['External Color Binding Name'] = '')
+  then
+    wbREFLReport(aValue, 'Error: Please choose a valid binding name for either/both external luminance or color');
+end;
+
+function wbREFLNotEmptyToStr(const aMessage: string): TwbToStrCallback;
+begin
+  Result :=
+    procedure(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+    begin
+      if (aType = ctCheck) and Assigned(aElement) and (aElement.EditValue = '') then
+        wbREFLReport(aValue, aMessage);
+    end;
 end;
 
 procedure wbREFLPropertyToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -2355,6 +2672,48 @@ begin
       aValue := aValue + lEntry.Elements[lIndex].Summary;
 end;
 
+procedure wbREFLSequenceToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+const
+  cGameTicks = 900;
+begin
+  var lSequence: IwbContainerElementRef;
+  if not wbREFLIsCheck(aElement, aType, lSequence) then
+    Exit;
+
+  var lTail := wbREFLEntryTail(wbREFLListEntry(aElement));
+  if not Assigned(lTail) then
+    Exit;
+
+  var lTicksPerSecond: Int64 := lSequence.ElementNativeValues['Ticks Per Second'];
+  if (lTicksPerSecond < 1) or (cGameTicks mod lTicksPerSecond <> 0) then
+    wbREFLReport(aValue, Format('Warning: Chosen sequence tick rate of %d ticks per second will not scale evenly up to %d ticks per second', [lTicksPerSecond, cGameTicks]));
+
+  var lEnd: Int64 := 0;
+  for var lEvent in wbREFLEvents(lTail) do begin
+    var lMax := lEvent.ElementByPath['Object\[0]\Interval\Max'];
+    if Assigned(lMax) and (lMax.NativeValue > lEnd) then
+      lEnd := lMax.NativeValue;
+  end;
+
+  var lUserDuration: Int64 := lSequence.ElementNativeValues['User Duration'];
+  if (lEnd = 0) and (lUserDuration = 0) then
+    wbREFLReport(aValue, 'Error: Sequence has zero duration. Add at least one non-trigger event or set the User Duration to be greater than 0')
+  else if (lUserDuration > 0) and (lUserDuration < lEnd) then
+    wbREFLReport(aValue, 'Error: There are events in this sequence beyond the specified User Duration. Set it to 0 if you want it to be computed automatically');
+
+  if (lSequence.ElementEditValues['Play Mode'] = 'SegmentLoop') and not Assigned(wbREFLLoopMarker(lTail)) then
+    wbREFLReport(aValue, 'Warning: The play mode SegmentLoop needs a Loop Marker in the events of the sequence itself');
+
+  if (lSequence.ElementNativeValues['Has Errors'] <> 0) and (Pos('<Error', aValue) < 1) then begin
+    var lHasError := wbREFLHasError(lTail);
+
+    for var lIndex := 0 to Pred(lSequence.ElementCount) do
+      lHasError := lHasError or wbREFLHasError(lSequence.Elements[lIndex]);
+    if not lHasError then
+      wbREFLReport(aValue, 'Warning: Has Errors is set, so the sequence doesn''t play, but no error was found in it');
+  end;
+end;
+
 procedure wbREFLTailToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
   if not (aType in [ctToStr, ctToSummary]) then
@@ -2363,6 +2722,164 @@ begin
   var lEntry := wbREFLTailEntry(aElement);
   if Assigned(lEntry) then
     aValue := lEntry.Summary;
+end;
+
+procedure wbREFLTimeOfDayToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+const
+  cCurves : array[0..4, 0..1] of string = (
+    ('ColorAtTime: Red Channel',   'Color At Time\Red Channel\Curve'),
+    ('ColorAtTime: Green Channel', 'Color At Time\Green Channel\Curve'),
+    ('ColorAtTime: Blue Channel',  'Color At Time\Blue Channel\Curve'),
+    ('ColorAtTime: Alpha Channel', 'Color At Time\Alpha Channel\Curve'),
+    ('LuminanceAtTime',            'Luminance At Time\Curve'));
+begin
+  var lTimeOfDay, lReflection, lCurve: IwbContainerElementRef;
+  if not wbREFLIsCheck(aElement, aType, lTimeOfDay) or
+     not Supports(aElement.Container, IwbContainerElementRef, lReflection)
+  then
+    Exit;
+
+  if lTimeOfDay.ElementNativeValues['Light Luminance Multiplier'] <= 0 then
+    wbREFLReport(aValue, 'Error: LightLuminanceMultiplier must be greater than 0');
+
+  for var lIndex := Low(cCurves) to High(cCurves) do
+  begin
+    if not Supports(lReflection.ElementByPath[cCurves[lIndex, 1]], IwbContainerElementRef, lCurve) then
+      Continue;
+
+    var lMinInput: Double := lCurve.ElementNativeValues['Min Input'];
+    var lMaxInput: Double := lCurve.ElementNativeValues['Max Input'];
+
+    if not SameValue(lMinInput, 0, 0.001) then
+      wbREFLReport(aValue, 'Error: ' + cCurves[lIndex, 0] + ' curve has an invalid minimum input. Must have a minimum of exactly 0');
+
+    if not SameValue(lMaxInput, 23.99, 0.001) then
+      wbREFLReport(aValue, 'Error: ' + cCurves[lIndex, 0] + ' curve has an invalid maximum input. Must have a maximum of exactly 23.99');
+  end;
+end;
+
+procedure wbREFLTrackToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  var lTrack: IwbContainerElementRef;
+  if not wbREFLIsCheck(aElement, aType, lTrack) then
+    Exit;
+
+  if lTrack.ElementNativeValues['Visible'] = 0 then
+    wbREFLReport(aValue, 'Warning: Disabling tracks should only be used for testing');
+
+  var lEntry := wbREFLListEntry(aElement);
+  var lClass := wbREFLObjectClass(lEntry);
+  var lEvents: IwbContainerElementRef;
+  var lTail := wbREFLEntryTail(lEntry);
+
+  if not Assigned(lTail) or
+     not Supports(lTail.ElementByPath['Events\Events'], IwbContainerElementRef, lEvents)
+  then
+    Exit;
+
+  if lEvents.ElementCount < 1 then
+    for var lIndex := Low(wbREFLEmptyTracks) to High(wbREFLEmptyTracks) do
+      if lClass = 'BSSequence::' + wbREFLEmptyTracks[lIndex, 0] then
+        wbREFLReport(aValue, wbREFLEmptyTracks[lIndex, 1]);
+
+  case IndexText(lClass, [
+    {0} 'BSSequence::DissolveTrack',
+    {1} 'BSSequence::ImpactEffectTrack',
+    {2} 'BSSequence::LightRadiusTrack',
+    {3} 'BSSequence::MaterialTrack',
+    {4} 'BSSequence::ParticleEffectTrack'
+  ]) of
+    0: begin
+      var lHasOffset := False;
+      var lTracks := lTail.ElementByPath['Nested Tracks\Nested Tracks'] as IwbContainerElementRef;
+
+      for var lIndex := 0 to Pred(lTracks.ElementCount) do
+        if wbREFLObjectClass(lTracks.Elements[lIndex]) = 'BSSequence::DissolveOffsetTrack' then
+          lHasOffset := True;
+
+      if not lHasOffset then
+        wbREFLReport(aValue, 'Warning: No DissolveOffsetTrack found for this DissolveTrack. Dissolve will not change over time unless offset is animated');
+    end;
+    1: begin
+      if (lTrack.ElementNativeValues['Raycast Direction\x'] = 0) and
+         (lTrack.ElementNativeValues['Raycast Direction\y'] = 0) and
+         (lTrack.ElementNativeValues['Raycast Direction\z'] = 0)
+      then
+        wbREFLReport(aValue, 'Warning: Raycast direction vector has no magnitude. Impact effect will likely fail to play');
+
+      if lTrack.ElementNativeValues['Raycast Length'] <= 0 then
+        wbREFLReport(aValue, 'Warning: Raycast length <= 0. Impact effect will likely fail to play');
+    end;
+    2: begin
+      var lLight: IwbContainerElementRef;
+      if Supports(wbREFLTrack(lEntry), IwbContainerElementRef, lLight) and
+         (lLight.ElementEditValues['Object\[0]\Dynamic State'] = 'NotDynamic')
+      then
+        wbREFLReport(aValue, 'Warning: The light must be flagged as dynamic. You must set a dynamic state on the parent track');
+    end;
+    3: begin
+      var lIsOverride := lTrack.ElementNativeValues['Override Material'] <> 0;
+      var lIsMembrane := lTrack.ElementNativeValues['Is Membrane'] <> 0;
+      var lIsReverted := lTrack.ElementNativeValues['Revert Material On Sequence End'] <> 0;
+
+      if lIsMembrane then begin
+        if not lIsOverride then
+          wbREFLReport(aValue, 'Error: Overriding the material is required for membrane shaders');
+        if lIsReverted then
+          wbREFLReport(aValue, 'Error: Membrane materials should not revert, because the original is not ever replaced');
+        if lTrack.ElementEditValues['Geo Share Behavior'] <> 'Ignore' then
+          wbREFLReport(aValue, 'Warning: Membranes do not use GeoShareBehavior. Set the behavior to Ignore to remove this warning');
+      end;
+      if lIsReverted and not lIsOverride then
+        wbREFLReport(aValue, 'Error: Nothing to revert if not overriding any materials');
+
+      for var lIndex := 0 to Pred(lEvents.ElementCount) do
+        if wbREFLObjectClass(lEvents.Elements[lIndex]) = 'BSSequence::RevertMaterialOverrideEvent' then begin
+          if not lIsMembrane and (lTrack.ElementNativeValues['Allow Reapply'] <> 0) then
+            wbREFLReport(aValue, 'Error: Revert Material event cannot be used when the Allow Material to be Reapplied option is enabled')
+          else if lIndex < Pred(lEvents.ElementCount) then
+            wbREFLReport(aValue, 'Error: Revert Material event must be the last event on the Material track');
+          Break;
+        end;
+    end;
+    4: begin
+      var lIsWorld := lTrack.ElementEditValues['Transform Handling'] = 'IsWorldTransform';
+      var lIsNone := lTrack.ElementEditValues['Particle Attachment Configuration\Attach Type'] = 'None';
+
+      if lIsWorld and not lIsNone then
+        wbREFLReport(aValue, 'Error: Particle attachment must be None when TransformHandling is set to IsWorldTransform')
+      else if lIsNone and not lIsWorld then
+        wbREFLReport(aValue, 'Error: Particle attachment type is set to None');
+    end;
+  end;
+end;
+
+function wbREFLUniqueToStr(aCanBeEmpty: Boolean = False): TwbToStrCallback;
+begin
+  Result :=
+    procedure(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+    begin
+      if (aType <> ctCheck) or
+         not Assigned(aElement) or
+         not Assigned(aElement.Container) or
+         not Assigned(aElement.Container.Container)
+      then
+        Exit;
+
+      var lName := aElement.EditValue;
+      if aCanBeEmpty and (lName = '') then
+        Exit;
+
+      var lList := aElement.Container.Container;
+      var lCount := 0;
+
+      for var lIndex := 0 to Pred(lList.ElementCount) do
+        if SameText((lList.Elements[lIndex] as IwbContainerElementRef).ElementEditValues[aElement.Name], lName) then
+          Inc(lCount);
+
+      if lCount > 1 then
+        wbREFLReport(aValue, 'Error: Name "' + lName + '" is duplicated. It is present ' + lCount.ToString + ' times');
+    end;
 end;
 
 {>>> Union Deciders <<<} //3
@@ -3680,12 +4197,9 @@ begin
 
   if aCurves and aLerps then
   begin
-    lClasses := lClasses + ['BSBind::TimerController'];
-    lMembers := lMembers + [wbREFLStruct(aSig, 'Timer Controller', [])];
+    lClasses := lClasses + ['BSBind::TimerController', 'Null'];
+    lMembers := lMembers + [wbREFLStruct(aSig, 'Timer Controller', []), wbEmpty('Null')];
   end;
-
-  lClasses := lClasses + ['Null'];
-  lMembers := lMembers + [wbEmpty('Null')];
 
   Result := wbREFLObject('Controller', lClasses, lMembers);
 end;
@@ -4135,7 +4649,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
         wbREFLString('Display Name'),
         UniqueID(),
         Interval(aLength)
-      ], aMembers, [0, 2]);
+      ], aMembers, [0, 2]).SetToStr(wbREFLEventToStr);
   end;
 
   function ValueEvent(const aName: string; aLength: Integer; const aMembers: TArray<IwbValueDef>): IwbValueDef;
@@ -4145,7 +4659,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
         Interval(aLength),
         wbREFLString('Display Name'),
         UniqueID()
-      ], aMembers, [1, 0]);
+      ], aMembers, [1, 0]).SetToStr(wbREFLEventToStr);
   end;
 
   function Track(const aName: string; const aMembers: TArray<IwbValueDef>): IwbValueDef;
@@ -4155,7 +4669,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
         wbREFLString('Display Name'),
         UniqueID(),
         wbInteger('Visible', itU8, wbBoolEnum).SetDefaultNativeValue(1)
-      ], aMembers, [0]);
+      ], aMembers, [0]).SetToStr(wbREFLTrackToStr);
   end;
 
   function GroupTrack(const aName: string; const aMembers: TArray<IwbValueDef>): IwbValueDef;
@@ -4165,7 +4679,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
         wbInteger('Visible', itU8, wbBoolEnum).SetDefaultNativeValue(1),
         wbREFLString('Display Name'),
         UniqueID()
-      ], aMembers, [1]);
+      ], aMembers, [1]).SetToStr(wbREFLTrackToStr);
   end;
 
   function NodeTrack(const aName: string; const aMembers: TArray<IwbValueDef>): IwbValueDef;
@@ -4177,7 +4691,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
         wbInteger('Visible', itU8, wbBoolEnum).SetDefaultNativeValue(1),
         wbREFLString('Display Name'),
         UniqueID()
-      ], aMembers, [3]);
+      ], aMembers, [3]).SetToStr(wbREFLTrackToStr);
   end;
 
 begin
@@ -4222,6 +4736,7 @@ begin
     ], [
       Event('Animation Event', 0, [
         wbREFLString('Event Name')
+          .SetToStr(wbREFLNotEmptyToStr('Warning: Please specify the EventName used to notify the animation graph'))
       ]),
       Event('Camera Shake Event', 30, [
         wbFloat('Shake Multiplier').SetNormalizer(wbNormalizeToRange(0, 1))
@@ -4288,7 +4803,7 @@ begin
       Event('Object Spawn Event', 30, []),
       Event('Particle Event', 30, []),
       Event('Play Sub Sequence Event', 30, [
-        wbREFLString('Sequence Name'),
+        wbREFLString('Sequence Name').SetToStr(wbREFLNotEmptyToStr('Warning: Missing sequence name')),
         wbREFLFormID('External Form', [EFSQ, NULL]),
         wbREFLString('Play Mode', wbREFLSequencePlayModeEnum).SetDefaultEditValue('Normal'),
         wbFloat('Time Multiplier').SetDefaultNativeValue(1).SetAfterSet(wbREFLNotZeroAfterSet),
@@ -4302,7 +4817,8 @@ begin
         UniqueID,
         Interval(30)
       ]).SetSummaryKey([2, 4])
-        .IncludeFlag(dfSummaryMembersNoName),
+        .IncludeFlag(dfSummaryMembersNoName)
+        .SetToStr(wbREFLEventToStr),
       wbStruct('Property Lerp Controller Event', [
         wbREFLController(USER, False, True),
         wbInteger('Absolute', itU8, wbBoolEnum),
@@ -4310,7 +4826,8 @@ begin
         UniqueID,
         Interval(30)
       ]).SetSummaryKey([2, 4])
-        .IncludeFlag(dfSummaryMembersNoName),
+        .IncludeFlag(dfSummaryMembersNoName)
+        .SetToStr(wbREFLEventToStr),
       Event('Reference Spawn Event', 0, []),
       Event('Revert Material Override Event', 0, [
         wbREFLString('Display Type Name').SetDefaultEditValue('Revert Material')
@@ -4411,11 +4928,13 @@ begin
     ], [
       GroupTrack('Animation Track', []),
       Track('Animation Variable Track', [
-        wbREFLString('Variable'),
+        wbREFLString('Variable')
+          .SetToStr(wbREFLNotEmptyToStr('Warning: Please specify the animation graph variable to modify')),
         wbREFLString('Kind', wbStringEnum(['Bool', 'Int', 'Float', 'Vector'])).SetDefaultEditValue('Float')
       ]),
       Track('Animation Vector Variable Track', [
-        wbREFLString('Variable'),
+        wbREFLString('Variable')
+          .SetToStr(wbREFLNotEmptyToStr('Warning: Please specify the animation graph variable to modify')),
         wbREFLString('Kind', wbStringEnum(['Vector', 'Quaternion'])).SetDefaultEditValue('Vector')
       ]),
       Track('Camera Shake Strength Track', [
@@ -4460,7 +4979,8 @@ begin
         wbInteger('Prefer REFR Enabled', itU8, wbBoolEnum),
         wbInteger('Prefer REFR', itU8, wbBoolEnum),
         wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic'),
-        wbREFLString('Light Attachment Ref'),
+        wbREFLString('Light Attachment Ref')
+          .SetToStr(wbREFLNotEmptyToStr('Error: No valid light attachment reference found')),
         wbREFLFormID('Form Reference', [ACTI, LIGH])
       ]),
       GroupTrack('Light Effect Track', [
@@ -4502,11 +5022,13 @@ begin
       ]),
       Track('Material Property Track', [
         wbInteger('Weighted', itU8, wbBoolEnum),
-        wbREFLString('Material Property').SetDefaultEditValue('OverallOpacity')
+        wbREFLString('Material Property')
+          .SetDefaultEditValue('OverallOpacity')
+          .SetToStr(wbREFLNotEmptyToStr('Warning: Track is not bound to any property'))
       ]),
       GroupTrack('Material Track', [
         wbInteger('Override Material', itU8, wbBoolEnum).SetDefaultNativeValue(1),
-        wbREFLString('Material'),
+        wbREFLString('Material').SetToStr(wbREFLNotEmptyToStr('Warning: Please pick a material to use')),
         wbInteger('Apply To All Children', itU8, wbBoolEnum),
         wbInteger('Ignore Weapons', itU8, wbBoolEnum),
         wbInteger('Ignore Small Headparts', itU8, wbBoolEnum),
@@ -4536,7 +5058,8 @@ begin
         wbInteger('Prefer REFR', itU8, wbBoolEnum)
       ]),
       GroupTrack('Particle Effect Reference Track', [
-        wbREFLString('Particle System Define Ref'),
+        wbREFLString('Particle System Define Ref')
+          .SetToStr(wbREFLNotEmptyToStr('Error: No valid particle reference found')),
         wbREFLFormID('Form Reference', [ACTI, FURN, STAT])
       ]),
       GroupTrack('Particle Effect Track', [
@@ -4551,11 +5074,12 @@ begin
           ]),
           ResourceID('Material Resource ID'),
           wbREFLString('Material Property')
+            .SetToStr(wbREFLNotEmptyToStr('Error: No material property specified'))
         ]).SetSummaryKey([2])
       ]),
       Track('Particle Parameter Track', [
         wbInteger('Weighted', itU8, wbBoolEnum),
-        wbREFLString('Parameter Name')
+        wbREFLString('Parameter Name').SetToStr(wbREFLNotEmptyToStr('Warning: Empty parameter name'))
       ]),
       Track('Position Track', [
         wbInteger('Absolute', itU8, wbBoolEnum),
@@ -4641,7 +5165,7 @@ begin
 
   Result := [
     wbREFLMap('Sequences',
-      wbREFLString('Key'),
+      wbREFLString('Key').SetToStr(wbREFLUniqueToStr()),
       wbREFLObject('Value', [
         'BSSequence::Sequence'
       ], [
@@ -4650,7 +5174,7 @@ begin
             wbInteger('Visible', itU8, wbBoolEnum).SetDefaultNativeValue(1),
             wbREFLString('Display Name'),
             UniqueID
-          ]),
+          ]).SetToStr(wbREFLTrackToStr),
           wbInteger('User Duration', itU32),
           wbInteger('Ticks Per Second', itU32).SetDefaultNativeValue(30).SetAfterSet(wbREFLTicksAfterSet),
           wbInteger('Random Time Offset', itU32),
@@ -4673,7 +5197,7 @@ begin
                       .IncludeFlag(dfSummaryMembersNoName)
                       .IncludeFlag(dfInternalEditOnly),
           wbInteger('Has Errors', itU8, wbBoolEnum)
-        ])
+        ]).SetToStr(wbREFLSequenceToStr)
       ]),
       'String', 'Ref', '..\Sequences Tails'),
     wbREFLTails('Sequences Tails', lSequencesTail),
@@ -4848,7 +5372,7 @@ begin
 
   Result :=
     wbStruct(aName, [
-      wbChunk(aSig, 'Curve', lCurve),
+      wbChunk(aSig, 'Curve', lCurve).SetToStr(wbREFLCurveToStr),
       wbREFLList('Controls', lControl, False, 'BSFloatCurve::Control')
     ]);
 end;
@@ -5000,6 +5524,7 @@ begin
   end;
 
   var lPickList := wbREFLPickList(lClasses);
+  var lCanBeNull := IndexStr('Null', lClasses) >= 0;
 
   lClasses := lClasses + ['Null'];
   lMembers := lMembers + [wbEmpty('Null')];
@@ -5026,7 +5551,15 @@ begin
 
           if IndexStr(lClass, lClasses) < 0 then
             Result := '<Unknown: ' + lClass + '>'
-          else if Assigned(aAllowedClasses) and (lClass <> 'Null') and (IndexStr(lClass, aAllowedClasses(aElement)) < 0) then
+          else if lClass = 'Null' then
+          begin
+            if not lCanBeNull then
+              Result := '<Error: ' + aName + ' must be set>';
+          end
+          else
+          if Assigned(aAllowedClasses) and
+             (IndexStr(lClass, aAllowedClasses(aElement)) < 0)
+          then
             Result := '<Error: A ' + lClass + ' may not be placed under a ' + wbREFLTrackClass(aElement) + ' track>';
         end;
       else
@@ -5265,6 +5798,14 @@ function TwbGameDefReflection.wbREFLString(const aName     : string;
                                                            : IwbValueDef;
 begin
   Result := wbLenString(aName, 2).SetFormater(aFormater).IncludeFlag(dfHasZeroTerminator);
+
+  if Assigned(aFormater) then
+    Result := Result.SetToStr(
+      procedure(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+      begin
+        if (aType = ctCheck) and (aValue = '') and Assigned(aElement) then
+          aValue := aFormater.Check(aElement.EditValue, aElement);
+      end);
 end;
 
 function TwbGameDefReflection.wbREFLStruct(const aSig     : TwbSignature;
@@ -6126,7 +6667,7 @@ begin
     wbChunk(USER, 'Material', [
       wbREFLType('Class Name', 'BGSMaterialPropertyComponent::Entry'),
       wbREFLType('Object Class', 'BGSMaterialPropertyComponent::Entry'),
-      wbREFLString('Material Path'),
+      wbREFLString('Material Path').SetToStr(wbREFLNotEmptyToStr('Error: Please select a valid material path')),
       wbREFLString('External Luminance Binding Name').SetDefaultEditValue('EmissiveIntensity'),
       wbREFLString('External Color Binding Name').SetDefaultEditValue('FirstLayerEmissiveColor'),
       wbREFLListCount(2)
@@ -6164,7 +6705,7 @@ begin
           wbREFLType('Class Name', 'BGSMaterialPropertyComponent'),
           wbREFLFormID('Time Of Day Data', [TODD, NULL]),
           wbInteger('Apply External Emittance To All Materials', itU8, wbBoolEnum)
-        ]),
+        ]).SetToStr(wbREFLMaterialsToStr),
         wbChunk(LIST, 'Material List', [
           wbREFLType('Element Type', 'Null'),
           wbInteger('Count', itU32, nil, cpIgnore).IncludeFlag(dfInternalEditOnly)
@@ -6205,7 +6746,7 @@ begin
           wbREFLType('Class Name', 'LightAttachmentFormComponent')
         ]),
         wbREFLList('Lights', wbStruct('Light', [
-          wbREFLString('Name'),
+          wbREFLString('Name').SetToStr(wbREFLUniqueToStr(True)),
           wbStruct('Attachment', [
             wbREFLAttachmentConfiguration('Config', True, True, False, 'NiNode'),
             wbREFLFormID('Light Form', [LIGH])
@@ -6218,7 +6759,7 @@ begin
           wbREFLType('Class Name', 'ObjectAttachmentFormComponent')
         ]),
         wbREFLList('Objects', wbStruct('Object', [
-          wbREFLString('Name'),
+          wbREFLString('Name').SetToStr(wbREFLUniqueToStr(True)),
           wbREFLObjectAttachment('Attachment')
         ]).SetSummaryKey([0]), False, 'ObjectAttachmentDefine')
       ]),
@@ -7062,7 +7603,7 @@ begin
     wbChunk(OBJT, 'Time Of Day Data', [
       wbREFLType('Class Name', 'BGSTimeOfDayData'),
       wbFloat('Light Luminance Multiplier').SetDefaultNativeValue(1)
-    ]),
+    ]).SetToStr(wbREFLTimeOfDayToStr),
     wbREFLColorCurve(USER, 'Color At Time', 23.99),
     wbREFLFloatCurve(USER, 'Luminance At Time', 0, 23.99)
   ];
