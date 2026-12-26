@@ -153,6 +153,7 @@ type
     FStopAtIndex: Integer;
     FLaterGames: Boolean;
     function ReadBlock(const aBlockType: string; const aDataStart, aDataEnd: Pointer): Integer;
+    function HasEmptyPrefix: Boolean;
   protected
     function GetHeader: TwbNifBlock;
     function GetFooter: TwbNifBlock;
@@ -2090,6 +2091,11 @@ begin
   FOptions := [nfoRemoveUnusedStrings];
 end;
 
+function TwbNifFile.HasEmptyPrefix: Boolean;
+begin
+  Result := (Version >= v10010) and (Version <= v1010106);
+end;
+
 function TwbNifFile.DataSize: Integer;
 var
   BlockSize: TdfElement;
@@ -2110,7 +2116,7 @@ begin
     Size := Items[i].DataSize;
     Inc(Result, Size);
     // account for block type sized string before each block for TES3 meshes
-    // and block type index before each block in TES4 meshes version 10.1.0.106
+    // and four empty bytes before each block in TES4 meshes up to version 10.1.0.106
     // excluding header and foooter
     if (i <> 0) and (i <> Pred(Count)) then begin
       // update block sizes list
@@ -2119,7 +2125,7 @@ begin
 
       if NifVersion = nfTES3 then
         Inc(Result, 4 + Length(Blocks[Pred(i)].BlockType)) // size prefix length + string length
-      else if Version = v1010106 then
+      else if HasEmptyPrefix then
         Inc(Result, 4);
     end;
   end;
@@ -2182,9 +2188,9 @@ begin
         BlockType := elBlockType.EditValue;
       end;
 
-      // 10.1.0.106 meshes have en empty block type index before each block except NiFooter. Bypass it
+      // meshes up to 10.1.0.106 have en empty block type index before each block except NiFooter. Bypass it
       // TES4: meshes\creatures\horse\bridle.nif
-      if (Version = v1010106) and (CurBlock <> Pred(NumBlocks)) then
+      if HasEmptyPrefix and (CurBlock <> 0) and (CurBlock <> Pred(NumBlocks)) then
         Inc(Result, 4);
 
       Result := Result + ReadBlock(BlockType, PData + Result, aDataEnd);
@@ -2239,7 +2245,7 @@ begin
           elBlockType.EditValue := Items[i].Def.Name;
           Result := Result + elBlockType.Serialize(PByte(aDataStart) + Result, aDataEnd);
         end
-        else if Version = v1010106 then begin
+        else if HasEmptyPrefix then begin
           // always 0
           PCardinal(PByte(aDataStart) + Result)^ := 0;
           Inc(Result, 4);
@@ -3392,10 +3398,12 @@ begin
     FNifVersion := nfTES4
   else if (Version = v10200) and (UserVersion = 10) and (UserVersion2 in [6, 7, 8, 9, 11]) then
     FNifVersion := nfTES4
-  //else if (Version = v10012) and (UserVersion = 0) and (UserVersion2 = 1) then
-  //  FNifVersion := nfTES4
-  //else if (Version = v10010) then
-  //  FNifVersion := nfTES4
+  else if (Version = v10010) and (UserVersion = 0) and (UserVersion2 = 0) then
+    FNifVersion := nfTES4
+  else if (Version = v10012) and (UserVersion = 0) and (UserVersion2 in [1, 3]) then
+    FNifVersion := nfTES4
+  else if (Version = v1010101) and (UserVersion = 10) and (UserVersion2 = 4) then
+    FNifVersion := nfTES4
   else if (Version = v20207) and (UserVersion = 11) then
     FNifVersion := nfFO3
   else if (Version = v20207) and (UserVersion = 12) and (UserVersion2 = 83) then
@@ -7711,14 +7719,33 @@ end;
 
 //===========================================================================
 { NiBlendInterpolator }
-function NiBlendInterpolator_EnData(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Flags'] and 1 = 0; end;
+function NiBlendInterpolator_EnOld(const e: TdfElement): Boolean; begin Result := nif(e).Version < v10200; end;
+function NiBlendInterpolator_DecideArraySize(const e: TdfElement): Integer; begin if NiBlendInterpolator_EnOld(e) then Result := 0 else Result := 1; end;
+function NiBlendInterpolator_EnData(const e: TdfElement): Boolean; begin Result := EnSince10200(e) and (e.NativeValues['..\Flags'] and 1 = 0); end;
 
 procedure wbDefineNiBlendInterpolator;
 begin
   wbNiObject(wbNifBlock('NiBlendInterpolator', [
-    wbInterpBlendFlags('Flags', '', []),
-    dfInteger('Array Size', dtU8),
+    wbInterpBlendFlags('Flags', '', [DF_OnGetEnabled, @EnSince10200]),
+    dfUnion([
+      dfInteger('Array Size', dtU16),
+      dfInteger('Array Size', dtU8)
+    ], [DF_OnDecide, @NiBlendInterpolator_DecideArraySize]),
+    dfInteger('Array Grow By', dtU16, [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    dfArray('Interp Array Items', dfStruct('Interp Array Items', [
+      wbNiRef('Interpolator', 'NiInterpolator'),
+      dfFloat('Weight'),
+      dfFloat('Normalized Weight'),
+      dfInteger('Priority', dtS32),
+      dfFloat('Ease Spinner')
+    ]), 0, 'Array Size', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    wbBool('Manager Controlled', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
     dfFloat('Weight Threshold'),
+    wbBool('Only Use Highest Weight', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    dfInteger('Interp Count', dtU16, [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    dfInteger('Single Index', dtU16, '65535', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    dfInteger('High Priority', dtS32, '-2147483648', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
+    dfInteger('Next High Priority', dtS32, '-2147483648', [DF_OnGetEnabled, @NiBlendInterpolator_EnOld]),
     dfStruct('Interpolator Data', [
       dfInteger('Interp Count', dtU8),
       dfInteger('Single Index', dtU8, '255'),
@@ -7770,7 +7797,10 @@ end;
 { NiBlendTransformInterpolator }
 procedure wbDefineNiBlendTransformInterpolator;
 begin
-  wbNiObject(wbNifBlock('NiBlendTransformInterpolator'), 'NiBlendInterpolator', False);
+  wbNiObject(wbNifBlock('NiBlendTransformInterpolator', [
+    wbNiQuatTransform('Transform').SetOnEnabled(NiBlendInterpolator_EnOld),
+    dfBytes('Unknown Bytes', 3, [DF_OnGetEnabled, @NiBlendInterpolator_EnOld])
+  ]), 'NiBlendInterpolator', False);
 end;
 
 //===========================================================================
