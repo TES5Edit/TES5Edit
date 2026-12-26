@@ -8,12 +8,12 @@ const
   NWCellY = 64;
   SECellX = 63;
   SECellY = -63;
-  CellSize = 4096;
 
 function Process(e: IInterface): integer;
 var
   Sig: string;
   x, y: integer;
+  c: TwbGridCell;
 begin
   Sig := Signature(e);
   
@@ -30,9 +30,11 @@ begin
      (Sig = 'PARW') or (Sig = 'PBAR') or (Sig = 'PBEA') or (Sig = 'PCON') or (Sig = 'PFLA') or
      (Sig = 'PHZD')
   then begin
-    x := GetElementNativeValues(e, 'DATA\Position\X');
-    y := GetElementNativeValues(e, 'DATA\Position\Y');
-    if (x < NWCellX*CellSize) or (x > SECellX*CellSize) or (y > NWCellY*CellSize) or (y < SECellY*CellSize) then
+    // skip references without position data, such as deleted ones
+    if not ElementExists(e, 'DATA') then
+      Exit;
+    c := wbPositionToGridCell(GetPosition(e));
+    if (c.X < NWCellX) or (c.X > SECellX) or (c.Y > NWCellY) or (c.Y < SECellY) then
       RemoveNode(e);
   end;
 end;

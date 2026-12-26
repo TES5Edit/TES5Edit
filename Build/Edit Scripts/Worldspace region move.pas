@@ -190,7 +190,7 @@ end;
 //============================================================================
 function Process(e: IInterface): integer;
 var
-  i, j, x, y: integer;
+  i, j, x, y, missing: integer;
   refs, cell, entries, r, rref: IInterface;
   grid: TwbGridCell;
 begin
@@ -227,7 +227,7 @@ begin
   // list of cells referencing our region (cells to be moved)
   for i := 0 to Pred(ReferencedByCount(Region)) do begin
     cell := ReferencedByIndex(Region, i);
-    if Signature(cell) <> 'CELL' then
+    if (Signature(cell) <> 'CELL') or not Equals(GetFile(cell), Plugin) then
       Continue;
     // ensure they are indeed referenced by cell's regions list and not by something else
     entries := ElementBySignature(cell, 'XCLR');
@@ -238,6 +238,22 @@ begin
       end;
   end;
   AddMessage(IntToStr(slCells.Count) + ' cells found in region ' + Name(Region));
+
+  // nothing is moved unless everything can be
+  missing := 0;
+  for i := 0 to Pred(slCells.Count) do begin
+    cell := ObjectToElement(slCells.Objects[i]);
+    x := GetElementNativeValues(cell, 'XCLC\X') + AddCellX;
+    y := GetElementNativeValues(cell, 'XCLC\Y') + AddCellY;
+    if not Assigned(GetCellFromWorldspace(Worldspace, x, y)) then begin
+      AddMessage(Format('Error: Destination cell <%d,%d> not found in %s for source cell %s', [x, y, Name(Worldspace), Name(cell)]));
+      Inc(missing);
+    end;
+  end;
+  if missing > 0 then begin
+    AddMessage('Nothing was moved.');
+    Exit;
+  end;
 
   // move cells
   AddMessage(#13#10'*** Moving cells landscape and temporary references ***');
@@ -280,7 +296,13 @@ begin
         Continue;
       
       // update if teleport is linked to the moved persistent ref
-      if GetElementEditValues(rref, 'XTEL\Door') = Name(r) then begin
+      if GetLoadOrderFormID(LinksTo(ElementByPath(rref, 'XTEL\Door'))) = GetLoadOrderFormID(r) then begin
+        // only the plugin is changed
+        if not Equals(GetFile(rref), Plugin) then begin
+          if Equals(rref, WinningOverride(rref)) then
+            AddMessage(Format('Teleport position is not updated on %s, it is in %s', [Name(rref), GetFileName(rref)]));
+          Continue;
+        end;
         SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\X', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\X') + AddPosX);
         SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Y', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Y') + AddPosY);
         // if we removed navmeshes, then also remove navmesh ref from door

@@ -13,7 +13,6 @@ const
   MinY = -10;
   MaxX = 10;
   MaxY = 10;
-  CellSize = 4096;
   sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
  
 //===========================================================================
@@ -43,6 +42,7 @@ function Process(e: IInterface): integer;
 var
   Sig: string;
   cell: IInterface;
+  c: TwbGridCell;
 begin
   if RefusedForMorrowind then begin
     Result := 1;
@@ -63,11 +63,12 @@ begin
   end
   // update position of reference records
   else if Pos(Sig, sRefSignatures) <> 0 then begin
-    if (GetElementNativeValues(e, 'DATA\Position\X')/CellSize >= MinX) and
-       (GetElementNativeValues(e, 'DATA\Position\X')/CellSize <= MaxX) and
-       (GetElementNativeValues(e, 'DATA\Position\Y')/CellSize >= MinY) and
-       (GetElementNativeValues(e, 'DATA\Position\Y')/CellSize <= MaxY)
-    then
+    // skip references without position data, such as deleted ones, and those in interior cells
+    cell := LinksTo(ElementByName(e, 'Cell'));
+    if not ElementExists(e, 'DATA') or not Assigned(ElementByName(cell, 'Worldspace')) then
+      Exit;
+    c := wbPositionToGridCell(GetPosition(e));
+    if (c.X >= MinX) and (c.X <= MaxX) and (c.Y >= MinY) and (c.Y <= MaxY) then
       SetElementNativeValues(e, 'DATA\Position\Z', GetElementNativeValues(e, 'DATA\Position\Z') + ShiftZ);
   end;
 end;

@@ -127,7 +127,7 @@ begin
   // list of cells referencing our region (cells to be adjusted)
   for i := 0 to Pred(ReferencedByCount(Region)) do begin
     cell := ReferencedByIndex(Region, i);
-    if Signature(cell) <> 'CELL' then
+    if (Signature(cell) <> 'CELL') or not Equals(GetFile(cell), Plugin) then
       Continue;
     // ensure they are indeed referenced by cell's regions list and not by something else
     entries := ElementBySignature(cell, 'XCLR');
@@ -177,7 +177,13 @@ begin
         Continue;
       
       // update if teleport is linked to the moved persistent ref
-      if GetElementEditValues(rref, 'XTEL\Door') = Name(r) then begin
+      if GetLoadOrderFormID(LinksTo(ElementByPath(rref, 'XTEL\Door'))) = GetLoadOrderFormID(r) then begin
+        // only the plugin is changed
+        if not Equals(GetFile(rref), Plugin) then begin
+          if Equals(rref, WinningOverride(rref)) then
+            AddMessage(Format('Teleport position is not updated on %s, it is in %s', [Name(rref), GetFileName(rref)]));
+          Continue;
+        end;
         SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Z', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Z') + AddPosZ);
         // if we removed navmeshes, then also remove navmesh ref from door
         if bRemoveNavmeshes then

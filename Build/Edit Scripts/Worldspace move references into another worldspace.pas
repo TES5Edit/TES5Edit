@@ -19,9 +19,10 @@ const
   sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
 
 var
-  DestWorld, SrcPCell, DestPCell, PRefs: IInterface;
+  DestWorld, SrcWorld, SrcPCell, DestPCell, PRefs: IInterface;
   fOffsetX, fOffsetY, fOffsetZ: Double;
-  bMovePersistent, bPersistentThisFileOnly, bInitSource, bUpdateDoors: Boolean;
+  bMovePersistent, bPersistentThisFileOnly, bUpdateDoors: Boolean;
+  lstMoved: TList;
   frm: TForm;
   lbl: TLabel;
   cmbWorldspace: TComboBox;
@@ -264,16 +265,22 @@ begin
   end
   // moving persistent refs for a cell
   else if bMovePersistent and (Signature(e) = 'CELL') then begin
+    w := LinksTo(ElementByName(e, 'Worldspace'));
+    // an interior cell, or the one that only holds the persistent references: there is no place in the worldspace it stands for
+    if not Assigned(w) or GetIsPersistent(e) then
+      Exit;
+
+    // what persistent refs to scan - in this plugin or in master file of worldspace
+    if not bPersistentThisFileOnly then
+      w := MasterOrSelf(w);
+
     // get persistent cell of source worldspace and it's persistent child group
-    if not bInitSource then begin
-      w := LinksTo(ElementByName(e, 'Worldspace'));
-      // what persistent refs to scan - in this plugin or in master file of worldspace
-      if not bPersistentThisFileOnly then
-        w := MasterOrSelf(w);
+    if not Assigned(SrcWorld) or not Equals(w, SrcWorld) then begin
+      SrcWorld := w;
+      PRefs := nil;
       SrcPCell := GetPersistentCellFromWorldspace(w);
       if Assigned(SrcPCell) then
         PRefs := FindChildGroup(ChildGroup(SrcPCell), 8, SrcPCell);
-      bInitSource := True;
     end;
 
     // nothing to move
@@ -285,6 +292,8 @@ begin
 
     // iterate over all persistent refs of worldspace and check if they belong to the current cell by coordinates
     // in reverse order since elements count might change
+    if not Assigned(lstMoved) then
+      lstMoved := TList.Create;
     for i := Pred(ElementCount(PRefs)) downto 0 do begin
       ref := WinningOverride(ElementByIndex(PRefs, i));
       // skip references without position data, such as deleted ones
@@ -294,6 +303,10 @@ begin
       // not in our cell
       if (c.X <> cellx) or (c.Y <> celly) then
         Continue;
+      // moved here from another cell
+      if lstMoved.IndexOf(GetLoadOrderFormID(ref)) <> -1 then
+        Continue;
+      lstMoved.Add(GetLoadOrderFormID(ref));
 
       // if destination persistent cell is unknown, then locate it first
       if not Assigned(DestPCell) then begin
@@ -327,12 +340,14 @@ begin
         // no valid door ref or no teleport data, then skip
         if not Assigned(doorref) then Continue;
         if not ElementExists(doorref, 'XTEL') then Continue;
+        // it leads to another door
+        if GetLoadOrderFormID(LinksTo(ElementByPath(doorref, 'XTEL\Door'))) <> GetLoadOrderFormID(ref) then Continue;
         // copy it to plugin and update teleport position
         if not Equals(GetFile(doorref), GetFile(e)) then begin
           AddRequiredElementMasters(doorref, GetFile(e), False);
           doorref := wbCopyElementToFile(doorref, GetFile(e), False, True);
-          UpdateRefPosition(doorref, 'XTEL\Position/Rotation\Position\');
         end;
+        UpdateRefPosition(doorref, 'XTEL\Position/Rotation\Position\');
       end;
     
     end;

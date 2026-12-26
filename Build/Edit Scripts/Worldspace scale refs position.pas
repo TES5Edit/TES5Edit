@@ -8,7 +8,6 @@ const
   CenterX = 28672; // center X point to scale from
   CenterY = 63424; // center Y point to scale from
   ScaleXY = 1.25;  // scale factor
-  CellSize = 4096;
 
 var
   slCELL: TStringList;
@@ -77,22 +76,22 @@ end;
 function Finalize: integer;
 var
   i, idx, formid: integer;
-  x, y: integer;
+  c: TwbGridCell;
   s: string;
 begin
   // for each reference
   for i := 0 to RefsCount - 1 do begin
+    // skip references without position data, such as deleted ones
+    if not ElementExists(Refs[i], 'DATA') then
+      Continue;
     // update position
     SetElementNativeValues(Refs[i], 'DATA\Position\X', (GetElementNativeValues(Refs[i], 'DATA\Position\X') - CenterX)*ScaleXY + CenterX);
     SetElementNativeValues(Refs[i], 'DATA\Position\Y', (GetElementNativeValues(Refs[i], 'DATA\Position\Y') - CenterY)*ScaleXY + CenterY);
     // move temporary references to another cell if needed
     if not GetIsPersistent(Refs[i]) then begin
       // new cell coordinates
-      x := GetElementNativeValues(Refs[i], 'DATA\Position\X');
-      y := GetElementNativeValues(Refs[i], 'DATA\Position\Y');
-      x := x div CellSize;
-      y := y div CellSize;
-      s := Format('%d,%d', [x, y]);
+      c := wbPositionToGridCell(GetPosition(Refs[i]));
+      s := Format('%d,%d', [c.X, c.Y]);
       // find that cell in list
       idx := slCELL.IndexOf(s);
       if idx <> - 1 then begin
