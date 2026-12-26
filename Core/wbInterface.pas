@@ -22681,6 +22681,8 @@ var
 begin
   if aValue = '' then
     Result := Cardinal(Empty)
+  else if aValue = '0' then
+    Result := 0
   else begin
     s := AnsiString(aValue);
     if Length(s) <> 4 then
