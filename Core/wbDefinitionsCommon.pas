@@ -5235,8 +5235,15 @@ begin
     Exit;
 
   var ActorValueData := Container.ElementByName['Value'];
+  if not Assigned(ActorValueData) then
+    Exit;
 
-  aValue := MainRecord.EditorID + ' = ' + Format('%.*g', [5, StrToFloat(ActorValueData.Value)]);
+  var lValueText := ActorValueData.EditValue;
+  var lValue: Double;
+  if TryStrToFloat(lValueText, lValue) then
+    lValueText := Format('%.*g', [5, lValue]);
+
+  aValue := MainRecord.EditorID + ' = ' + lValueText;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;
@@ -5776,7 +5783,8 @@ begin
   var lNumRanksInt : Integer := lNumRanks.NativeValue;
   if lNumRanksInt < 1 then
     lNumRanksInt := 1;
-  if StrToInt(aElement.EditValue) <= lNumRanksInt then
+
+  if StrToIntDef(aElement.EditValue, 0) <= lNumRanksInt then
     Exit;
 
   case aType of
@@ -5798,8 +5806,15 @@ begin
     Exit;
 
   var ActorValueData := Container.ElementByName['Value'];
+  if not Assigned(ActorValueData) then
+    Exit;
 
-  aValue := MainRecord.EditorID + ' = ' + Format('%.*g', [5, StrToFloat(ActorValueData.Value)]);
+  var lValueText := ActorValueData.EditValue;
+  var lValue: Double;
+  if TryStrToFloat(lValueText, lValue) then
+    lValueText := Format('%.*g', [5, lValue]);
+
+  aValue := MainRecord.EditorID + ' = ' + lValueText;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;
