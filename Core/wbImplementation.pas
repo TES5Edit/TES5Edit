@@ -1922,6 +1922,7 @@ type
     procedure TakePositionBaseline(aReplace: Boolean);
     function IsReflection(const aDef: IwbNamedDef): Boolean;
     function TakesReflectionOf(const aElement: IwbElement): Boolean;
+    function HasOtherLayoutThan(const aElement: IwbElement): Boolean;
     function FormIDsAreInData: Boolean;
     function LayoutCoversData: Boolean;
     procedure ReplaceData(const aData: TBytes);
@@ -27255,6 +27256,28 @@ begin
     inherited;
 end;
 
+// a union that is resolved by the size of the subrecord gives a value of another size other members
+function TwbSubRecord.HasOtherLayoutThan(const aElement: IwbElement): Boolean;
+var
+  lData    : IwbDataContainer;
+  lSource  : IwbContainer;
+  lOurs    : IwbContainer;
+  lTheirs  : IwbContainer;
+begin
+  Result := False;
+  if not Assigned(aElement) or not Assigned(srDef) or not (dfFastAssign in srDef.DefFlags) or (srsIsArray in srStates) or not srDef.Equals(aElement.Def) then
+    Exit;
+  if not Supports(aElement, IwbDataContainer, lData) or (lData.DataSize = GetDataSize) then
+    Exit;
+  if not Supports(aElement, IwbContainer, lSource) or (lSource.ElementCount <> Length(cntElements)) then
+    Exit;
+  for var lIndex := Low(cntElements) to High(cntElements) do
+    if (cntElements[lIndex].ElementType = etStruct) and Supports(cntElements[lIndex], IwbContainer, lOurs) and
+       (lSource.Elements[lIndex].ElementType = etStruct) and Supports(lSource.Elements[lIndex], IwbContainer, lTheirs) and
+       (lOurs.ElementCount <> lTheirs.ElementCount) then
+      Exit(True);
+end;
+
 function TwbSubRecord.TakesReflectionOf(const aElement: IwbElement): Boolean;
 begin
   Result := IsReflection(srDef) and srDef.Equals(aElement.Def);
@@ -27370,6 +27393,17 @@ begin
     if aElement.Modified then
       (aElement as IwbElementInternal).PrepareSave;
     ReplaceData((srDef.Value as IwbStructDef).DataForTarget(aElement as IwbDataContainer, Self));
+    Exit(Self);
+  end;
+
+  if (aIndex = wbAssignThis) and not aOnlySK and HasOtherLayoutThan(aElement) and
+     (not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self)) then begin
+    var lData := aElement as IwbDataContainer;
+    var lBytes: TBytes;
+    SetLength(lBytes, lData.DataSize);
+    if Length(lBytes) > 0 then
+      Move(lData.DataBasePtr^, lBytes[0], Length(lBytes));
+    ReplaceData(lBytes);
     Exit(Self);
   end;
 

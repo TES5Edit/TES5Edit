@@ -7271,8 +7271,8 @@ var
   SubRecord: IwbSubRecord;
 begin
   Result := 0;
-  if Assigned(aElement) and Supports (aElement, IwbSubRecord, SubRecord) then
-    case SubRecord.SubRecordHeaderSize of
+  if Assigned(aElement) and Supports(aElement, IwbSubRecord, SubRecord) and Assigned(SubRecord.DataBasePtr) then
+    case SubRecord.DataSize of
       64, 160: Result := 1;
     end;
 end;
@@ -10619,7 +10619,8 @@ begin
       IsFO4Plus(
         wbFromVersion(119, wbWeatherTimeOfDay('Fog Far High')),
         nil)
-    ]).SetRequired;
+    ]).SetRequired
+      .IncludeFlag(dfFastAssign, IsFalloutNV);
 end;
 
 function TwbGameDefCommon.wbWeatherDirectionalLighting: IwbRecordMemberDef;
