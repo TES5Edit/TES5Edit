@@ -570,6 +570,7 @@ procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEnd
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCrowdPropertyToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbDIALQuestToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbMovementSpeedsToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbEFITToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbEffectNameToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbFactionRelationToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5240,12 +5241,7 @@ begin
   if not Assigned(ActorValueData) then
     Exit;
 
-  var lValueText := ActorValueData.EditValue;
-  var lValue: Double;
-  if TryStrToFloat(lValueText, lValue) then
-    lValueText := Format('%.*g', [5, lValue]);
-
-  aValue := MainRecord.EditorID + ' = ' + lValueText;
+  aValue := MainRecord.EditorID + ' = ' + ActorValueData.Summary;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;
@@ -5369,6 +5365,38 @@ var
 begin
   if Assigned(aElement) and (aType = ctToSummary) and (aElement.NativeValue <> 0) and Supports(aElement.Container, IwbContainerElementRef, Container) then
     aValue := 'Teaches ' + MemberSummary(Container, 'Teaches', '') + ', ' + aElement.Name + ' ' + aElement.Value;
+end;
+
+procedure wbMovementSpeedsToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+  Direction : IwbContainerElementRef;
+begin
+  if not wbTrySetContainer(aElement, aType, Container) then
+    Exit;
+
+  aValue := '';
+  for var i := 0 to Pred(Container.ElementCount) do
+    if Supports(Container.Elements[i], IwbContainerElementRef, Direction) then begin
+      var lNames := '';
+      var lSpeeds := '';
+      for var j := 0 to Pred(Direction.ElementCount) do begin
+        var lSpeed := Direction.Elements[j];
+        if lSpeed.ConflictPriority > cpIgnore then begin
+          lNames := lNames + '/' + lSpeed.Name;
+          lSpeeds := lSpeeds + '/' + lSpeed.Summary;
+        end;
+      end;
+
+      if lSpeeds.Replace('/', '') = '' then
+        Continue;
+
+      if aValue = '' then
+        aValue := lNames.Substring(1) + ': '
+      else
+        aValue := aValue + ', ';
+      aValue := aValue + Direction.Name + ' ' + lSpeeds.Substring(1);
+    end;
 end;
 
 procedure wbEFITToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5830,7 +5858,8 @@ begin
 
   case aType of
     ctCheck: aValue := '<Warning: Rank is greater then Num Ranks [' + IntToStr(lNumRanksInt) + ']>';
-    ctToStr, ctToSummary: aValue := aValue + ' <Warning: Rank is greater then Num Ranks [' + IntToStr(lNumRanksInt) + ']>';
+    ctToStr: aValue := aValue + ' <Warning: Rank is greater then Num Ranks [' + IntToStr(lNumRanksInt) + ']>';
+    ctToSummary: aValue := aElement.EditValue + ' <Warning: Rank is greater then Num Ranks [' + IntToStr(lNumRanksInt) + ']>';
   end;
 end;
 
@@ -5850,12 +5879,7 @@ begin
   if not Assigned(ActorValueData) then
     Exit;
 
-  var lValueText := ActorValueData.EditValue;
-  var lValue: Double;
-  if TryStrToFloat(lValueText, lValue) then
-    lValueText := Format('%.*g', [5, lValue]);
-
-  aValue := MainRecord.EditorID + ' = ' + lValueText;
+  aValue := MainRecord.EditorID + ' = ' + ActorValueData.Summary;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;

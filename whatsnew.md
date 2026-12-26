@@ -33,6 +33,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab lines up structures with different fields by the names of the fields. They went by position, so a value could stand in the row of another field (contributed by robertgk2017)
 * Skyrim: the rows of items, enchantments, spells, actors, effects, quests, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed. An effect reads "AlchFortifyAlteration [MGEF:0003EB24] 50 for 60 s", a schedule "8:15 for 12 hours", a faction's crime values "Arrest True, Attack On Sight True, Murder 1000, ...", an attack "attackPowerStartBackward: Damage Mult 2.5, ...".
 * Skyrim: the closed row of a quest's alias says how the alias is filled, "Ref [0] EldergleamAsta = dunEldergleamAstaREF [ACHR:00015CC5]", and its conditions.
+* Fallout 4: the rows of items, object modifications, enchantments, spells, actors, perks, quests, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed. A modification's property reads "Speed MUL+ADD -0.1, 0 {Float}", a perk's effect "Rank 1: Mod Exp, Multiply Value 1.15", a quest's alias "Ref [0] MacCready = CompanionMacCready [NPC_:0002740E]", a material substitution "SignA.BGSM -> SignB.BGSM".
+* Fallout 4: the closed row of a quest's log entry, and of a stage that has one, shows the author's note, and that of a stage its flags.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -227,6 +229,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A drop in the View tab, and Copy to selected records, no longer puts data on a scene action, a package, a perk entry point, a gameplay option or a terminal menu item that does not fit its type, such as a package block on a dialogue action. Items that are already wrong can still be copied as a whole (contributed by robertgk2017)
 * View tab: a closed row that says a text with a line break in it, such as a quest's log entry, puts a space there. The words on both sides ran together, and the row was two lines when it was copied, in a script's GetSummary and in xDump.
 * Oblivion, Fallout 3, New Vegas, Skyrim: the closed row of a race's skill boost that takes away reads "-5 Blade", no longer "+-5 Blade".
+* Fallout 4: the closed row of a quest's log entry shows its text. It showed the next quest in that place.
+* Fallout 4, Fallout 76, Starfield: the closed row of an actor value property shows the value as it is stored, "Health = 111100". It was cut to five digits, "1.111E005".
+* Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a perk's effect whose rank is greater than the number of ranks shows the rank beside the warning.
 
 # What's New in xEdit 4.1.5t?
 
