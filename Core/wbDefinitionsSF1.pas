@@ -14,10 +14,11 @@ interface
 
 uses
   wbDefinitionsCommon,
+  wbDefinitionsReflection,
   wbInterface;
 
 type
-  TwbGameDefSF1 = class(TwbGameDefCommon)
+  TwbGameDefSF1 = class(TwbGameDefReflection)
   protected
     gdEventFunctionEnum : IwbEnumDef;
     gdEventMemberEnum   : IwbEnumDef;
@@ -43,7 +44,6 @@ uses
 
   JsonDataObjects,
 
-  wbDefinitionsReflection,
   wbDefinitionsSignatures,
   wbHelpers;
 
@@ -6650,11 +6650,11 @@ begin
           .IncludeFlag(dfStructFirstNotRequired),
         //HoudiniData_Component
         wbRStruct('Component Data - Houdini Data', [
-          wbReflection(Self, PCCC)
+          wbReflection(PCCC, wbReflectionPCCC)
         ]),
         //ParticleSystem_Component
         wbRStruct('Component Data - Particle System', [
-          wbReflection(Self, PTCL)
+          wbReflection(PTCL, wbReflectionPTCL)
         ]),
         //TESFullName_Component
         wbRStruct('Component Data - Fullname', [
@@ -6868,10 +6868,12 @@ begin
         //BGSEffectSequenceComponent
         //BGSLodOwner_Component
         //BGSMaterialPropertyComponent
+        //BGSSpacePhysicsComponent
         //LensFlareAttachmentFormComponent
         //LightAttachmentFormComponent
-        wbRStruct('Component Data - REFL', [ // Needs Union
-          wbReflection(Self, REFL)
+        //ReflectionProbes_Component
+        wbRStruct('Component Data - REFL', [
+          wbReflection(REFL, wbReflectionBaseForms)
         ])
       ]),
       wbEmpty(BFCE, 'End Marker', cpIgnore, True)
@@ -9069,7 +9071,7 @@ begin
       wbInteger('Wind - Detached End', itU8, wbBoolEnum),
       wbUnused(3)
     ]).SetOptionalFrom(5),
-    wbReflection(Self, XNSE),
+    wbReflection(XNSE, wbReflectionXNSE),
     wbFormIDCk(XATR, 'Attach Ref', sigReferences),
     wbArray(XLRT, 'Location Ref Type', wbFormIDCk('Ref', [LCRT, NULL])),
     wbInteger(XHLT, 'Health %', itU32),
@@ -9333,7 +9335,7 @@ begin
     wbGenericModel(True),
     wbInteger(DATA, 'Index', itU32).SetRequired,
     wbFormIDCk(LNAM, 'Light', [LIGH]),
-    wbReflection(Self, PSDF),
+    wbReflection(PSDF, wbReflectionPSDF),
     wbStruct(DNAM, 'Data', [
       wbInteger('Master Particle System Cap', itU16),
       wbInteger('Flags', itU16, wbEnum([
@@ -9917,9 +9919,9 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL),
+    wbReflection(REFL, wbReflectionATMO),
     wbFormIDCk(RFDP, 'Reflection Parent', [ATMO]),
-    wbReflection(Self, RDIF)
+    wbReflection(RDIF, wbReflectionATMODiff)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -10848,7 +10850,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCLDF)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11301,7 +11303,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCUR3)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11324,7 +11326,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCURV)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11780,7 +11782,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionEFSQ)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12026,7 +12028,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFFKW)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12105,7 +12107,7 @@ begin
   RegisterRecordDef(FOGV, 'Fog Volume', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFOGV)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12128,7 +12130,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFORC)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12573,7 +12575,7 @@ begin
     wbEDID,
     wbVMAD,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionGWED)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12754,15 +12756,15 @@ begin
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(IMAD, 'Image Space Adapter', [
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionIMAD)
   ]);
 
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(IMGS, 'Image Space', [
     wbEDID,
-    wbReflection(Self, REFL),
+    wbReflection(REFL, wbReflectionIMGS),
     wbFormIDCk(RFDP, 'Reflection Parent', [IMGS]),
-    wbReflection(Self, RDIF)
+    wbReflection(RDIF, wbReflectionIMGSDiff)
   ]);
 
   {still exists in game code, but not in Starfield.esm}
@@ -13967,7 +13969,7 @@ begin
     wbEDID,
     wbVMAD,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionLMSW)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -14827,7 +14829,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionMTPT)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -16394,7 +16396,7 @@ begin
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(PSDC, 'Particle System Define Collection', [ //PSDC -> EDID REFL  (9)
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionPSDC)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -17372,7 +17374,7 @@ begin
                       Exit;
 
                     var lFlags: Int64 := lFlagsValue;
-                    Result := (lFlags and $200) = 0;
+                    Result := (lFlags and $200) = 0; // Use Alias
                   end)
                 .SetRequired
             ]),
@@ -18144,9 +18146,9 @@ begin
 
   RegisterRecordDef(SUNP, 'Sun Preset', [
     wbEDID,
-    wbReflection(Self, REFL),
+    wbReflection(REFL, wbReflectionSUNP),
     wbFormIDCk(RFDP, 'Reflection Parent', [SUNP]),
-    wbReflection(Self, RDIF)
+    wbReflection(RDIF, wbReflectionSUNPDiff)
   ]);
 
   RegisterRecordDef(TACT, 'Talking Activator',
@@ -18230,7 +18232,7 @@ begin
          .SetFlagHasDontShow(29, wbFlagNavmeshIgnoreErosionDontShow)
          .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL)
   ]);
 
   RegisterRecordDef(TERM, 'Terminal',
@@ -18332,7 +18334,7 @@ begin
   RegisterRecordDef(TODD, 'Time Of Day Data', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionTODD)
   ]);
 
   RegisterRecordDef(TMLM, 'Terminal Menu',
@@ -18563,7 +18565,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionVOLI)
   ]);
 
   RegisterRecordDef(VTYP, 'Voice Type', [
@@ -19012,9 +19014,9 @@ begin
   RegisterRecordDef(WTHS, 'Weather Settings', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL),
+    wbReflection(REFL, wbReflectionWTHS),
     wbFormIDCk(RFDP, 'Reflection Parent', [WTHS]),
-    wbReflection(Self, RDIF),
+    wbReflection(RDIF, wbReflectionWTHSDiff),
     wbConditions
   ]);
 

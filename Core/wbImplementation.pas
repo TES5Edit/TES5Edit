@@ -15732,18 +15732,16 @@ end;
 
 function TwbContainer.ContainsReflection: Boolean;
 begin
-  Result := inherited ContainsReflection;
-  if Result then
-    Exit;
+  Result := False;
 
   var lDef := GetDef;
   if not Assigned(lDef) or not (dfCanContainReflection in lDef.DefFlags) then
     Exit;
 
-  if dfIsReflection in lDef.DefFlags then
-    Exit(True);
-
   var SelfRef := IwbContainerElementRef(Self);
+
+  if GetElementCount < 1 then
+    Exit(inherited ContainsReflection);
 
   for var lElementIdx := 0 to Pred(GetElementCount) do begin
     Result := cntElements[lElementIdx].ContainsReflection;
@@ -28584,6 +28582,11 @@ begin
     CheckTerminator;
   end;
   inherited;
+
+  if not (esModified in eStates) and ([csInitializing, csReseting] * cntStates = []) and
+     Assigned(srDef) and (dfIsReflection in srDef.DefFlags)
+  then
+    DoAfterSet(Unassigned, Unassigned);
 end;
 
 procedure TwbSubRecord.PrepareSave;
