@@ -25727,8 +25727,8 @@ end;
 function TwbUnionDef.ResolveDefAndElement(aBasePtr, aEndPtr: Pointer; var aElement: IwbElement): IwbValueDef;
 begin
   Result := inherited ResolveDefAndElement(aBasePtr, aEndPtr, aElement);
-  if Assigned(Result) then
-    if aElement.ElementType = etUnion then begin
+  if Assigned(Result) and Assigned(aElement) then
+    if aElement.ElementType in [etUnion, etSubRecord] then begin
       var CER: IwbContainerElementRef;
       if Supports(aElement, IwbContainerElementRef, CER) then
         if CER.ElementCount = 1 then begin
