@@ -133,12 +133,23 @@ begin
 end;
 
 //============================================================================
+// take the voices out that a condition rules out
+procedure RemoveVoices(lstVoice, lstNot: TStringList);
+var
+  i: integer;
+begin
+  for i := Pred(lstVoice.Count) downto 0 do
+    if lstNot.IndexOf(lstVoice[i]) <> -1 then
+      lstVoice.Delete(i);
+end;
+
+//============================================================================
 // get voice types from quest alias
 procedure GetAliasVoiceTypes(Quest: IInterface; aAlias: integer; lstVoice: TStringList);
 var
   Aliases, Alias: IInterface;
   i, j: integer;
-  lstLimit: TStringList;
+  lstLimit, lstNot: TStringList;
   sAlias: string;
 begin
   // the conditions of an alias can name an alias, also itself
@@ -168,8 +179,12 @@ begin
         GetElementNativeValues(Alias, 'External Alias Reference\ALEA - Alias'),
         lstVoice
       )
-    else if ElementExists(Alias, 'Match Conditions\Conditions') then
-      GetConditionsVoiceTypes(ElementByPath(Alias, 'Match Conditions\Conditions'), lstVoice);
+    else if ElementExists(Alias, 'Match Conditions\Conditions') then begin
+      lstNot := TStringList.Create; lstNot.Duplicates := dupIgnore; lstNot.Sorted := True;
+      GetConditionsVoiceTypes(ElementByPath(Alias, 'Match Conditions\Conditions'), lstVoice, lstNot);
+      RemoveVoices(lstVoice, lstNot);
+      lstNot.Free;
+    end;
     
     // from CK Wiki "... list of voice types which the editor uses to limit any dialogue assigned to this alias"
     // so remove everything that is not in list
@@ -262,11 +277,11 @@ end;
 
 //============================================================================
 // get voice types from conditions: those joined by OR allow the voices of each of them, and all such groups have to allow a voice;
-// a voice type that a condition of its own rules out is left out
-procedure GetConditionsVoiceTypes(Conditions: IInterface; lstVoice: TStringList);
+// a voice type that a condition of its own rules out goes into lstNot
+procedure GetConditionsVoiceTypes(Conditions: IInterface; lstVoice, lstNot: TStringList);
 var
   Condition: IInterface;
-  lstCondition, lstGroup, lstNot: TStringList;
+  lstCondition, lstGroup: TStringList;
   i, j, asks: integer;
   bLimited, bAnyVoice: Boolean;
 begin
@@ -274,7 +289,6 @@ begin
 
   lstCondition := TStringList.Create; lstCondition.Duplicates := dupIgnore; lstCondition.Sorted := True;
   lstGroup := TStringList.Create; lstGroup.Duplicates := dupIgnore; lstGroup.Sorted := True;
-  lstNot := TStringList.Create; lstNot.Duplicates := dupIgnore; lstNot.Sorted := True;
   bLimited := False;
   bAnyVoice := False;
 
@@ -313,11 +327,6 @@ begin
     bAnyVoice := False;
   end;
 
-  for j := Pred(lstVoice.Count) downto 0 do
-    if lstNot.IndexOf(lstVoice[j]) <> -1 then
-      lstVoice.Delete(j);
-
-  lstNot.Free;
   lstGroup.Free;
   lstCondition.Free;
 end;
@@ -331,7 +340,7 @@ var
   Scene, Actions, Action: IInterface;
   i, j, Alias: integer;
   bAliasFound: Boolean;
-  lstVoiceQuestConditions: TStringList;
+  lstVoiceQuestConditions, lstNot: TStringList;
 begin
   if not Assigned(lstVoice) then
     Exit; 
@@ -355,10 +364,11 @@ begin
   lstVoiceQuestConditions := TStringList.Create; 
   lstVoiceQuestConditions.Duplicates := dupIgnore; 
   lstVoiceQuestConditions.Sorted := True;
+  lstNot := TStringList.Create; lstNot.Duplicates := dupIgnore; lstNot.Sorted := True;
   if QuestConditions <> nil then
-    GetConditionsVoiceTypes(QuestConditions, lstVoiceQuestConditions);
+    GetConditionsVoiceTypes(QuestConditions, lstVoiceQuestConditions, lstNot);
   if ElementExists(Info, 'Conditions') then
-    GetConditionsVoiceTypes(ElementByName(Info, 'Conditions'), lstVoice);
+    GetConditionsVoiceTypes(ElementByName(Info, 'Conditions'), lstVoice, lstNot);
   if (lstVoice.Count = 0) and (lstVoiceQuestConditions.Count <> 0) then
     // Info has no conditions, but quest does, defer to those.
     lstVoice.AddStrings(lstVoiceQuestConditions);
@@ -373,10 +383,13 @@ begin
     end;  
   
   lstVoiceQuestConditions.Free;
+  RemoveVoices(lstVoice, lstNot);
 
   // check Scene aliases if above has no result
-  if lstVoice.Count <> 0 then
+  if lstVoice.Count <> 0 then begin
+    lstNot.Free;
     Exit;
+  end;
 
   bAliasFound := False;
   Dialogue := LinksTo(ElementByName(Info, 'Topic'));
@@ -405,6 +418,9 @@ begin
     end;
   end;
 
+  RemoveVoices(lstVoice, lstNot);
+  lstNot.Free;
+
   // if still can't determine voices, then use all of them
   if lstVoice.Count = 0 then begin
     AddMessage('Warning: No voice types found for ' + Name(Info));
@@ -428,6 +444,16 @@ begin
 end;
 
 //============================================================================
+// a text as one cell of the table
+function OneLine(aText: string): string;
+begin
+  Result := StringReplace(aText, #13#10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #13, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #9, ' ', [rfReplaceAll]);
+end;
+
+//============================================================================
 procedure ExportQuest(Quest: IInterface);
 var
   i, j, r, v: integer;
@@ -443,14 +469,14 @@ begin
   lstDial.Duplicates := dupIgnore;
   lstDial.Sorted := True;
   // Conditions on quest itself
-  Conditions := ElementByPath(Quest, 'Quest Dialogue Conditions\Conditions'); 
+  Conditions := ElementByPath(WinningOverride(Quest), 'Quest Dialogue Conditions\Conditions'); 
 
   // scan for all DIAL references of quest
   for i := 0 to Pred(ReferencedByCount(Quest)) do begin
     Dialogue := ReferencedByIndex(Quest, i);
     if Signature(Dialogue) <> 'DIAL' then
       Continue;
-    lstDial.AddObject(IntToHex(GetLoadOrderFormID(Dialogue), 8), Dialogue);
+    lstDial.AddObject(IntToHex(GetLoadOrderFormID(Dialogue), 8), MasterOrSelf(Dialogue));
   end;
   
   AddDebug('DIAL Topics found: ' + IntToStr(lstDial.Count));
@@ -463,7 +489,7 @@ begin
   // processing topics DIAL of quest
   for i := 0 to Pred(lstDial.Count) do begin
     Dialogue := ObjectToElement(lstDial.Objects[i]);
-    if GetIsDeleted(Dialogue) then Continue;
+    if GetIsDeleted(WinningOverride(Dialogue)) then Continue;
 
     // building a list of all INFOs from all plugins that override quest topics
     // and from topic record masters afterwards
@@ -473,6 +499,7 @@ begin
       AddInfosFromDial(DialogueOvr, lstInfo);
     end;
     AddInfosFromDial(Dialogue, lstInfo);
+    Dialogue := WinningOverride(Dialogue);
     
     // processing INFOs of quest topic
     for j := 0 to Pred(lstInfo.Count) do begin
@@ -497,9 +524,9 @@ begin
         ResponseNumber := GetElementNativeValues(Response, 'TRDT\Response number');
         if lstVoice.Count > 0 then
           for v := 0 to Pred(lstVoice.Count) do begin
-            VoiceFileName := InfoFileName(EditorID(Quest), EditorID(Dialogue), GetLoadOrderFormID(Info), ResponseNumber);
-            VoiceFilePath := Format('Data\Sound\Voice\%s\%s\', [GetFileName(Quest), lstVoice[v]]);
-            slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
+            VoiceFileName := InfoFileName(EditorID(Quest), EditorID(Dialogue), FormID(Info), ResponseNumber);
+            VoiceFilePath := Format('Data\Sound\Voice\%s\%s\', [GetFileName(MasterOrSelf(Info)), lstVoice[v]]);
+            slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
               GetFileName(Quest),
               Name(Quest),
               InfoNPCID,
@@ -515,17 +542,17 @@ begin
               IntToStr(ResponseNumber),
               VoiceFileName,
               VoiceFilePath + VoiceFileName + '.xwm',
-              GetElementEditValues(Dialogue, 'FULL'),
-              GetElementEditValues(INFO, 'RNAM - Prompt'),
-              GetElementEditValues(Response, 'NAM1 - Response Text'),
+              OneLine(GetElementEditValues(Dialogue, 'FULL')),
+              OneLine(GetElementEditValues(INFO, 'RNAM - Prompt')),
+              OneLine(GetElementEditValues(Response, 'NAM1 - Response Text')),
               GetElementEditValues(Response, 'TRDT\Emotion Type') + ' ' + GetElementEditValues(Response, 'TRDT\Emotion Value'),
-              GetElementEditValues(Response, 'NAM2 - Script Notes')
+              OneLine(GetElementEditValues(Response, 'NAM2 - Script Notes'))
             ]));
           end
         else begin
           VoiceFileName := '"no voice"';
           VoiceFilePath := '';
-          slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
+          slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
             GetFileName(Quest),
             Name(Quest),
             InfoNPCID,
@@ -541,11 +568,11 @@ begin
             IntToStr(ResponseNumber),
             VoiceFileName,
             VoiceFilePath + VoiceFileName + '.xwm',
-            GetElementEditValues(Dialogue, 'FULL'),
-            GetElementEditValues(INFO, 'RNAM - Prompt'),
-            GetElementEditValues(Response, 'NAM1 - Response Text'),
+            OneLine(GetElementEditValues(Dialogue, 'FULL')),
+            OneLine(GetElementEditValues(INFO, 'RNAM - Prompt')),
+            OneLine(GetElementEditValues(Response, 'NAM1 - Response Text')),
             GetElementEditValues(Response, 'TRDT\Emotion Type') + ' ' + GetElementEditValues(Response, 'TRDT\Emotion Value'),
-            GetElementEditValues(Response, 'NAM2 - Script Notes')
+            OneLine(GetElementEditValues(Response, 'NAM2 - Script Notes'))
           ]));
         end;
       end;

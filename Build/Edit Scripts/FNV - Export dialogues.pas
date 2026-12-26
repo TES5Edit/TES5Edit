@@ -78,7 +78,8 @@ begin
   // NPC_ or CREA record
   else if (sig = 'NPC_') or (sig = 'CREA') then begin
     // if has voice then get it
-    if ElementExists(e, 'VTCK - Voice') then begin
+    // its own voice, unless the template gives it its traits
+    if ElementExists(e, 'VTCK - Voice') and not (ElementExists(e, 'TPLT - Template') and (GetElementNativeValues(e, 'ACBS\Template Flags') and 1 <> 0)) then begin
       InfoNPCID := Name(e);
       //InfoRACEID := GetElementEditValues(e, 'RNAM - Race');
       ent := LinksTo(ElementByName(e, 'VTCK - Voice'));
@@ -119,7 +120,7 @@ begin
   else if (sig = 'FACT') or (sig = 'CLAS') then begin
     for i := 0 to Pred(ReferencedByCount(e)) do begin
       ent := ReferencedByIndex(e, i);
-      if Signature(ent) = 'NPC_' then
+      if (Signature(ent) = 'NPC_') or (Signature(ent) = 'CREA') then
         GetRecordVoiceTypes2(ent, lstVoice);
     end;
   end;
@@ -135,85 +136,119 @@ begin
 end;
 
 //============================================================================
-// get voice types from conditions
-procedure GetConditionsVoiceTypes(Conditions: IInterface; lstVoice: TStringList);
+// what a condition asks of the speaker: 1 = that its function is true, -1 = that it is not, 0 = nothing
+function ConditionAsks(Condition: IInterface): integer;
 var
-  Condition, Elem: IInterface;
+  kind: integer;
+  value: double;
+  bTrue, bFalse: Boolean;
+begin
+  Result := 0;
+  kind := GetElementNativeValues(Condition, 'Type');
+  // it is asked of the target or of somebody else, or compared with a global variable
+  if (kind and $06 <> 0) or (GetElementNativeValues(Condition, 'Run On') <> 0) then
+    Exit;
+  value := GetElementNativeValues(Condition, 'Comparison Value - Float');
+  // a whole number can come back a little off
+  if Abs(value - Round(value)) < 0.0001 then
+    value := Round(value);
+  case kind shr 5 of
+    0: begin bTrue := value = 1; bFalse := value = 0; end;
+    1: begin bTrue := value <> 1; bFalse := value <> 0; end;
+    2: begin bTrue := 1 > value; bFalse := 0 > value; end;
+    3: begin bTrue := 1 >= value; bFalse := 0 >= value; end;
+    4: begin bTrue := 1 < value; bFalse := 0 < value; end;
+    5: begin bTrue := 1 <= value; bFalse := 0 <= value; end;
+  end;
+  if bTrue and not bFalse then Result := 1;
+  if bFalse and not bTrue then Result := -1;
+end;
+
+//============================================================================
+// get the voice types a condition names
+procedure GetConditionVoiceTypes(Condition: IInterface; lstVoice: TStringList);
+var
   ConditionFunction: string;
-  lstVoiceCondition: TStringList;
-  i, j: integer;
-  bGetIsID, boolOR: Boolean;
+begin
+  ConditionFunction := GetElementEditValues(Condition, 'Function');
+  // NPC
+  if ConditionFunction = 'GetIsID' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'Base Object')), lstVoice)
+  // Voice type of FLST list of voice types
+  else if ConditionFunction = 'GetIsVoiceType' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'Voice Type')), lstVoice)
+  // voices of all members of a faction
+  else if ConditionFunction = 'GetInFaction' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'Faction')), lstVoice)
+  // voices of all NPCs of a class
+  else if ConditionFunction = 'GetIsClass' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'Class')), lstVoice);
+end;
+
+//============================================================================
+// get voice types from conditions: those joined by OR allow the voices of each of them, and all such groups have to allow a voice;
+// a voice type that a condition of its own rules out goes into lstNot
+procedure GetConditionsVoiceTypes(Conditions: IInterface; lstVoice, lstNot: TStringList);
+var
+  Condition: IInterface;
+  lstCondition, lstGroup: TStringList;
+  i, j, asks: integer;
+  bLimited, bAnyVoice, bAfterOR: Boolean;
 begin
   AddDebug('GetConditionsVoiceTypes ' + FullPath(Conditions));
 
-  lstVoiceCondition := TStringList.Create; lstVoiceCondition.Duplicates := dupIgnore; lstVoiceCondition.Sorted := True;
+  lstCondition := TStringList.Create; lstCondition.Duplicates := dupIgnore; lstCondition.Sorted := True;
+  lstGroup := TStringList.Create; lstGroup.Duplicates := dupIgnore; lstGroup.Sorted := True;
+  bLimited := False;
+  bAnyVoice := False;
+  bAfterOR := False;
 
-  // check all condition functions beforehand
-  // GetIsID has priority over everything else, if it is found ignore other functions
-  for i := 0 to Pred(ElementCount(Conditions)) do
-    if GetElementEditValues(ElementByIndex(Conditions, i), 'Function') = 'GetIsID' then begin
-      bGetIsID := True;
-      Break;
-    end;
-
-  boolOR := True;
-  
   for i := 0 to Pred(ElementCount(Conditions)) do begin
     Condition := ElementByIndex(Conditions, i);
-    ConditionFunction := GetElementEditValues(Condition, 'Function');
-    // NPC
-    if ConditionFunction = 'GetIsID' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'Base Object'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end else
-    
-    // skip other functions if GetIsID is used
-    if not bGetIsID then 
+    lstCondition.Clear;
+    asks := ConditionAsks(Condition);
+    if asks = 1 then
+      GetConditionVoiceTypes(Condition, lstCondition);
+    if lstCondition.Count = 0 then
+      bAnyVoice := True
+    else
+      lstGroup.AddStrings(lstCondition);
 
-    // Voice type of FLST list of voice types
-    if ConditionFunction = 'GetIsVoiceType' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'Voice Type'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end
-
-    // voices of all NPC members of a faction
-    else if ConditionFunction = 'GetInFaction' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'Faction'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-      // if faction is applied as AND, then filter by voices instead of adding them
-      if not boolOR then begin
-        for j := Pred(lstVoice.Count) downto 0 do
-          if lstVoiceCondition.IndexOf(lstVoice[j]) = -1 then
-            lstVoice.Delete(j);
-        lstVoiceCondition.Clear;
-      end;
-    end
-
-    // voices of all NPC members by a class
-    else if ConditionFunction = 'GetIsClass' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'Class'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end;
-    
-    boolOR := GetElementNativeValues(Condition, 'Type') and 1 <> 0;
-
-    if lstVoiceCondition.Count = 0 then
+    // the next condition is joined by OR
+    if (GetElementNativeValues(Condition, 'Type') and 1 <> 0) and (i < Pred(ElementCount(Conditions))) then begin
+      bAfterOR := True;
       Continue;
-    
-    // not sure about how to combine voice types from several conditions, for now just OR
-    lstVoice.AddStrings(lstVoiceCondition);
-    
-    lstVoiceCondition.Clear;
+    end;
+
+    if (asks = -1) and not bAfterOR and (GetElementEditValues(Condition, 'Function') = 'GetIsVoiceType') then
+      GetConditionVoiceTypes(Condition, lstNot);
+
+    if not bAnyVoice then begin
+      if not bLimited then
+        lstVoice.AddStrings(lstGroup)
+      else
+        for j := Pred(lstVoice.Count) downto 0 do
+          if lstGroup.IndexOf(lstVoice[j]) = -1 then
+            lstVoice.Delete(j);
+      bLimited := True;
+    end;
+    lstGroup.Clear;
+    bAnyVoice := False;
+    bAfterOR := False;
   end;
-  
-  lstVoiceCondition.Free;
+
+  lstGroup.Free;
+  lstCondition.Free;
 end;
 
 //============================================================================
 // get a list of voice types for INFO record
 procedure InfoVoiceTypes(Info: IInterface; lstVoice: TStringList);
 var
-  Elem: IInterface;
+  Elem, Quest: IInterface;
+  lstQuest, lstNot: TStringList;
+  i: integer;
+  s: string;
 begin
   InfoNPCID := '';
   InfoSPEAKER := '';
@@ -230,14 +265,49 @@ begin
 
   // check Conditions
   else begin
+    lstNot := TStringList.Create; lstNot.Duplicates := dupIgnore; lstNot.Sorted := True;
     if ElementExists(Info, 'Conditions') then
-      GetConditionsVoiceTypes(ElementByName(Info, 'Conditions'), lstVoice);
+      GetConditionsVoiceTypes(ElementByName(Info, 'Conditions'), lstVoice, lstNot);
+
+    // the conditions of the quest hold for each of its lines
+    Quest := WinningOverride(LinksTo(ElementBySignature(Info, 'QSTI')));
+    if ElementExists(Quest, 'Conditions') then begin
+      lstQuest := TStringList.Create; lstQuest.Duplicates := dupIgnore; lstQuest.Sorted := True;
+      s := InfoNPCID;
+      GetConditionsVoiceTypes(ElementByName(Quest, 'Conditions'), lstQuest, lstNot);
+      // the one the line itself names stands in the table
+      if lstVoice.Count <> 0 then
+        InfoNPCID := s;
+      if lstVoice.Count = 0 then
+        lstVoice.AddStrings(lstQuest)
+      else if lstQuest.Count <> 0 then
+        for i := Pred(lstVoice.Count) downto 0 do
+          if lstQuest.IndexOf(lstVoice[i]) = -1 then
+            lstVoice.Delete(i);
+      lstQuest.Free;
+    end;
+
+    // neither do the voices speak it that a condition of either rules out
+    for i := Pred(lstVoice.Count) downto 0 do
+      if lstNot.IndexOf(lstVoice[i]) <> -1 then
+        lstVoice.Delete(i);
+    lstNot.Free;
   end;
   
   // if still can't determine voices, then use all of them?
   {if lstVoice.Count = 0 then begin
     AddMessage('Warning: No voice types found for ' + Name(Info));
   end;}
+end;
+
+//============================================================================
+// a text as one cell of the table
+function OneLine(aText: string): string;
+begin
+  Result := StringReplace(aText, #13#10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #13, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #9, ' ', [rfReplaceAll]);
 end;
 
 //============================================================================
@@ -258,7 +328,7 @@ begin
     Info := WinningOverride(ReferencedByIndex(Quest, i));
     if Signature(Info) <> 'INFO' then
       Continue;
-    if GetElementEditValues(Info, 'QSTI') <> Name(Quest) then
+    if GetLoadOrderFormID(LinksTo(ElementBySignature(Info, 'QSTI'))) <> GetLoadOrderFormID(Quest) then
       Continue;
     
     lstInfo.AddObject(IntToHex(GetLoadOrderFormID(Info), 8), Info);
@@ -282,7 +352,9 @@ begin
     if not Assigned(Responses) then
       Continue;
 
-    Dialogue := LinksTo(ElementByIndex(Info, 0));
+    Dialogue := WinningOverride(LinksTo(ElementByIndex(Info, 0)));
+    if GetIsDeleted(Dialogue) then
+      Continue;
 
     // list of voice types for INFO
     InfoVoiceTypes(Info, lstVoice);
@@ -303,10 +375,10 @@ begin
         else
           Voice := lstVoice[v];
 
-        VoiceFileName := InfoFileName(EditorID(Quest), EditorID(Dialogue), GetLoadOrderFormID(Info), ResponseNumber);
-        VoiceFilePath := Format('Data\Sound\Voice\%s\%s\', [GetFileName(Quest), Voice]);
+        VoiceFileName := InfoFileName(EditorID(Quest), EditorID(Dialogue), FormID(Info), ResponseNumber);
+        VoiceFilePath := Format('Data\Sound\Voice\%s\%s\', [GetFileName(MasterOrSelf(Info)), Voice]);
         
-        slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
+        slExport.Add(Format('%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s'#9'%s', [
           GetFileName(Quest),
           Name(Quest),
           InfoNPCID,
@@ -316,11 +388,11 @@ begin
           Trim(EditorID(Info) + ' [INFO:' + IntToHex(FormID(Info), 8) + ']'),
           IntToStr(ResponseNumber),
           VoiceFilePath + VoiceFileName + '.ogg',
-          GetElementEditValues(Dialogue, 'FULL'),
-          GetElementEditValues(INFO, 'RNAM - Prompt'),
-          GetElementEditValues(Response, 'NAM1 - Response Text'),
+          OneLine(GetElementEditValues(Dialogue, 'FULL')),
+          OneLine(GetElementEditValues(INFO, 'RNAM - Prompt')),
+          OneLine(GetElementEditValues(Response, 'NAM1 - Response Text')),
           GetElementEditValues(Response, 'TRDT\Emotion Type') + ' ' + GetElementEditValues(Response, 'TRDT\Emotion Value'),
-          GetElementEditValues(Response, 'NAM2 - Script Notes')
+          OneLine(GetElementEditValues(Response, 'NAM2 - Script Notes'))
         ]));
         //AddMessage(slExport[Pred(slExport.Count)]);
       end
