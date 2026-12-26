@@ -20,6 +20,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Reading the text of localized plugins takes less time: a string is found in its strings file directly by its ID, where the file was searched from its start for each one.
 * A localized plugin whose strings files do not exist in the chosen language slows xEdit down much less: the archives are searched for them once, not again for every text.
 * In scripts, reading several fields of a record is faster: the record handed to Process, or to a filter script's Filter, is decoded once per call instead of again by every function that reads it.
+* "Build Reachable Info" run a second time showed records as not reachable that only a changed record leads to.
 * Many values have a short and a long form, such as the lighting of a cell in Skyrim and Fallout 3 or the data of a class in Oblivion. Dropping a long one onto a short one, or assigning it in a script, left out the fields the short one does not have, and nothing said so. They are added now. A few values with such a part inside them, such as the markers of Fallout 4's furniture, lost it when the record was copied.
 * Fallout New Vegas: a weather with colours for four times of day instead of six lost all of them when it was copied as override; they were zero. The colours of such a weather could not be dropped onto one of the other kind either.
 * Oblivion: generating LOD (TES4LODGen) left out every tree since 4.1.5p: distant trees were gone wherever the LOD had been made anew. Please generate it again.

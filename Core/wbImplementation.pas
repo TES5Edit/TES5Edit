@@ -620,7 +620,7 @@ type
 
     procedure ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false); override;
     procedure ResetConflict; override;
-    procedure ResetReachable; override;
+    procedure ResetReachable; override; final;
 
     procedure DoReset(aForce: Boolean); override; final;
     function ResetLeafFirst: Boolean; override;
@@ -1567,7 +1567,6 @@ type
     procedure AddReferencedFromID(const aFormID: TwbFormID); override; final;
     procedure AddReferencedName(const aValue: string); override; final;
     procedure ResetConflict; override; final;
-    procedure ResetReachable; override; final;
 
     procedure NotifyChangedInternal(aContainer: Pointer); override; final;
 
@@ -25126,12 +25125,6 @@ begin
     Inc(eGeneration);
     ContextObj.IncGlobalGeneration;
   end;
-end;
-
-procedure TwbMainRecord.ResetReachable;
-begin
-  Include(eStates, esNotReachable);
-  Exclude(eStates, esReachable);
 end;
 
 function TwbMainRecord.ResolveElementName(aName: string; out aRemainingName: string; aCanCreate: Boolean): IwbElement;
