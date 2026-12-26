@@ -193,6 +193,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The list of what to collapse on the View tab of the Options has the right size when Windows display scaling is above 100% (contributed by wxMichael)
 * An object or crowd property with the value "Default" or "Min" is shown with that value instead of causing an error (contributed by robertgk2017)
 * A compressed record whose data is complete but does not match its checksum is read, with a warning in the Messages tab. It was shown as empty, and a copy of it lost its data. FalloutNV.esm has one, the landscape 00150FC0 in The Strip (contributed by robertgk2017)
+* Oblivion: Check for Errors no longer reports creatures without Model List Textures, which older versions of the Construction Set did not write (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 
