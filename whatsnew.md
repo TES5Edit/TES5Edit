@@ -34,6 +34,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Generating the LOD of objects works again for Skyrim, Skyrim SE and Fallout 4. Since 4.1.5p it found no LOD mesh of any static and ended with "no valid references found". The LODGen.exe that comes with xEdit does not read the archives of today's Fallout 4 ("Unknown BA2 version 8"): for that game the LOD meshes and materials have to be unpacked.
 * View tab: the closed row of a perk's effect names the entry point and its function, or the quest and the stage, where it only said that there is one. Ctrl and a click on the closed effect data of an ability lead to the spell.
 * "Sort by this row" in the View tab is offered only when a row has the focus: in a comparison without one, as when the filter hides every row, it ended in an error.
 * "Compare Selected" on exactly the versions of a record that the View tab is showing opens the comparison: it did nothing.

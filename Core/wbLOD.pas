@@ -2043,7 +2043,7 @@ begin
   else if lGameDef.IsSkyrim or lGameDef.IsFallout4 then begin
     // use MNAM data of STAT record for lod meshes if exists
     if aStat.ElementExists['MNAM'] then
-      Result := aStat.ElementEditValues[Format('MNAM\LOD #%d (Level %d)\Mesh', [aLODLevel, aLODLevel])]
+      Result := aStat.ElementEditValues[Format('MNAM\Level %d', [aLODLevel])]
 
     // otherwise meshes with the same path and name as full one with _lod_0, _lod_1 and _lod_2 suffixes
     // can be used to generate objects LOD for TREE records which don't have MNAM
@@ -3553,7 +3553,7 @@ var
       if m4 <> '' then slLODMeshes.Add(m4);
       if m8 <> '' then slLODMeshes.Add(m8);
       if m16 <> '' then slLODMeshes.Add(m16);
-      if m32 <> '' then slLODMeshes.Add(m16);
+      if m32 <> '' then slLODMeshes.Add(m32);
 
       if wbForceTerminate then
         Abort;
@@ -3752,10 +3752,10 @@ begin
                   raise Exception.Create('Not found');
 
                 bgsm.LoadFromResource(s);
+                slLODTextures.Add(TwbAsset.GetAssetName(bgsm.EditValues['Textures\Diffuse'], '', atTexture));
               except on E: Exception do
                 wbProgressCallback('<Warning: Error reading "' + s + '": ' + E.Message + '>');
               end;
-              slLODTextures.Add(TwbAsset.GetAssetName(bgsm.EditValues['Textures\Diffuse'], '', atTexture));
             end;
           finally
             bgsm.Free;
