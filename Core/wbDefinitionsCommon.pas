@@ -9779,7 +9779,8 @@ begin
         nil,
         wbUnknown(IDLB)
       )
-    ]);
+    ]).SetSummaryKey([3])
+      .IncludeFlag(dfSummaryMembersNoName);
 end;
 
 function TwbGameDefCommon.wbKeywords(const aName    : string = 'Keywords';

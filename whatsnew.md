@@ -44,6 +44,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76: the closed row of a record's scripts (Virtual Machine Adapter) shows them, as it does in Fallout 4. It was empty.
 * Fallout 3, New Vegas, Skyrim: the closed row of a perk's effect reads "Rank 1: Calculate Weapon Damage, Multiply Value 1.2", with the text of its button and its conditions behind it.
 * Skyrim: the closed row of a placed actor's linked reference shows the reference as well as its keyword, that of a quest's stage its flags, and that of a quest's log entry the next quest.
+* Navigation tree, Fallout 3, New Vegas, Skyrim, Fallout 4, Fallout 76: the Name column says what a record is where it has no name of its own, as it does in Oblivion: the model of a static, the texture of a landscape texture, the value of a global, the text of a message without a title, the radius and color of a light, a package's template or, in Fallout 3 and New Vegas, its type and place, the only entry of a form list or how many it has. It stays empty for an actor, an item, an activator and other kinds that normally have a name, so that one without is seen. Sorting by Name and the filters "by Name" and "by Base Name" use these texts as well.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -245,6 +246,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76: the closed row of a scene's phase fragment reads "Script:Fragment". The colon stood behind the fragment.
 * Fallout 4: the closed row of a quest's script fragments shows the fragments, and how many properties the script has. It showed only the script's name.
 * Skyrim, Fallout 4, Fallout 76: the closed row of a script's property that holds an object leaves "Alias[None]" out where the object is no alias. In Skyrim's older form an alias stood behind its quest; it reads "Alias[000 ErandurAlias] on DA16 [QUST:000242AF]" in both forms now.
+* Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a leveled list whose only entry has extra data (owner, condition) says "<1 leveled list entry>", as it does without that data. It showed the extra data and not the item.
 
 # What's New in xEdit 4.1.5t?
 
