@@ -26232,11 +26232,12 @@ function TwbUnionDef.GetMemberTypes: TwbDefTypes;
 var
   i        : Integer;
 begin
-  if udMemberTypes = [] then begin
-    for i := Low(udMembers) to High(udMembers) do
-      Include(udMemberTypes, udMembers[i].DefType);
-  end;
   Result := udMemberTypes;
+  if Result = [] then begin
+    for i := Low(udMembers) to High(udMembers) do
+      Include(Result, udMembers[i].DefType);
+    udMemberTypes := Result;
+  end;
 end;
 
 function TwbUnionDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
