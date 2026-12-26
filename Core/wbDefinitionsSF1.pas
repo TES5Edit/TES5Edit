@@ -8129,7 +8129,7 @@ begin
             wbInteger(ALCM, 'Source Created Alias', itS32, wbQuestAliasToStr, wbAliasToInt)
               .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
             wbStruct(ALCA, 'Target Ref Alias', [
-              wbInteger('Alias', itS32, wbQuestAliasToStr, wbAliasToInt)
+              wbInteger('Alias', itS16, wbQuestAliasToStr, wbAliasToInt)
                 .SetLinksToCallback(wbSameQuestAliasLinksTo),
               wbInteger('Create', itU16,
                 wbEnum([] ,[
