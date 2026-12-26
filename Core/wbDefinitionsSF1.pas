@@ -17350,6 +17350,20 @@ begin
               wbInteger(LVLO, 'Alias', itS32, wbSceneAliasToStr, wbAliasToInt)     //LVLO  uint32 // +0x84
                 .SetDefaultNativeValue(-1)
                 .SetLinksToCallbackOnValue(wbSCENAliasLinksTo)
+                .SetDontShow(function(const aElement: IwbElement): Boolean
+                  begin
+                    Result := False;
+                    var lContainer: IwbContainerElementRef;
+                    if not Supports(aElement, IwbContainerElementRef, lContainer) then
+                      Exit;
+
+                    var lFlagsValue := lContainer.ElementNativeValues['...\FLMV'];
+                    if not VarIsOrdinal(lFlagsValue) then
+                      Exit;
+
+                    var lFlags: Int64 := lFlagsValue;
+                    Result := (lFlags and $200) = 0;
+                  end)
                 .SetRequired
             ]),
         {9} wbRStruct('Animation', [
