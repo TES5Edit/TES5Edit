@@ -31,10 +31,18 @@ var
 //============================================================================
 // get persistent cell record of a worldspace
 function GetWorldspacePersistentCell(Worldspace: IInterface): IInterface;
+var
+  children: IInterface;
+  i: integer;
 begin
-  Result := ElementByIndex(ChildGroup(Worldspace), 0);
-  if Signature(Result) <> 'CELL' then
-    Result := nil;
+  // it is not always the first one: in Oblivion the road stands in front of it
+  children := ChildGroup(Worldspace);
+  for i := 0 to Pred(ElementCount(children)) do begin
+    Result := ElementByIndex(children, i);
+    if Signature(Result) = 'CELL' then
+      Exit;
+  end;
+  Result := nil;
 end;
 
 //============================================================================
@@ -58,7 +66,7 @@ begin
     SetElementNativeValues(cell, 'MHDT\Offset', GetElementNativeValues(cell, 'MHDT\Offset') + h);
   
   // adjust child records
-  // process CELL child groups: 8 - temporary, 9 - persistent, 10 - vwd
+  // process CELL child groups: 8 - persistent, 9 - temporary, 10 - vwd
   for GroupType := 8 to 10 do begin
     ChildRefs := FindChildGroup(ChildGroup(cell), GroupType, cell);
     for i := Pred(ElementCount(ChildRefs)) downto 0 do begin

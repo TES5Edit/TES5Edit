@@ -71,10 +71,18 @@ end;
 //============================================================================
 // get persistent cell record from worldspace
 function GetPersistentCellFromWorldspace(Worldspace: IInterface): IInterface;
+var
+  children: IInterface;
+  i: integer;
 begin
-  Result := ElementByIndex(ChildGroup(Worldspace), 0);
-  if Signature(Result) <> 'CELL' then
-    Result := nil;
+  // it is not always the first one: in Oblivion the road stands in front of it
+  children := ChildGroup(Worldspace);
+  for i := 0 to Pred(ElementCount(children)) do begin
+    Result := ElementByIndex(children, i);
+    if Signature(Result) = 'CELL' then
+      Exit;
+  end;
+  Result := nil;
 end;
 
 //===========================================================================

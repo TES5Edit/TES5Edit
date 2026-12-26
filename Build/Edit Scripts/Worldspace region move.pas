@@ -75,10 +75,18 @@ end;
 //============================================================================
 // get persistent cell record of a worldspace
 function GetWorldspacePersistentCell(Worldspace: IInterface): IInterface;
+var
+  children: IInterface;
+  i: integer;
 begin
-  Result := ElementByIndex(ChildGroup(Worldspace), 0);
-  if Signature(Result) <> 'CELL' then
-    Result := nil;
+  // it is not always the first one: in Oblivion the road stands in front of it
+  children := ChildGroup(Worldspace);
+  for i := 0 to Pred(ElementCount(children)) do begin
+    Result := ElementByIndex(children, i);
+    if Signature(Result) = 'CELL' then
+      Exit;
+  end;
+  Result := nil;
 end;
 
 //============================================================================
@@ -133,7 +141,10 @@ begin
 
   // if destination cell has to be moved too, then move it first to prevent overlapping
   if slCells.IndexOf(IntToStr(x) + ',' + IntToStr(y)) <> -1 then
-    MoveCell(DstCell, x + AddCellX, y + AddCellY);
+    if not MoveCell(DstCell, Round(x + AddCellX), Round(y + AddCellY)) then begin
+      Result := False;
+      Exit;
+    end;
 
   AddMessage(Format('Moving content of %s to %s', [Name(SrcCell), Name(DstCell)]));
   
@@ -147,7 +158,7 @@ begin
   CleanCell(DstCell);
 
   // move and update child records
-  // process CELL child groups: 8 - temporary, 9 - persistent, 10 - vwd
+  // process CELL child groups: 8 - persistent, 9 - temporary, 10 - vwd
   for GroupType := 8 to 10 do begin
     ChildRefs := FindChildGroup(ChildGroup(SrcCell), GroupType, SrcCell);
     for i := Pred(ElementCount(ChildRefs)) downto 0 do begin
@@ -196,6 +207,11 @@ begin
   
   if not OptionsForm then begin
     AddMessage('Region was not selected!');
+    Exit;
+  end;
+
+  if (AddCellX = 0) and (AddCellY = 0) then begin
+    AddMessage('Both offsets are 0, nothing to move.');
     Exit;
   end;
     
