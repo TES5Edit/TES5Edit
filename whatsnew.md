@@ -35,6 +35,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim: the closed row of a quest's alias says how the alias is filled, "Ref [0] EldergleamAsta = dunEldergleamAstaREF [ACHR:00015CC5]", and its conditions.
 * Fallout 4: the rows of items, object modifications, enchantments, spells, actors, perks, quests, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed. A modification's property reads "Speed MUL+ADD -0.1, 0 {Float}", a perk's effect "Rank 1: Mod Exp, Multiply Value 1.15", a quest's alias "Ref [0] MacCready = CompanionMacCready [NPC_:0002740E]", a material substitution "SignA.BGSM -> SignB.BGSM".
 * Fallout 4: the closed row of a quest's log entry, and of a stage that has one, shows the author's note, and that of a stage its flags.
+* Fallout 76: the rows of items, object modifications, recipes, enchantments, spells, actors, perks and perk cards, quests, rewards, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed.
+* Fallout 76: the closed row of a record's scripts (Virtual Machine Adapter) shows them, as it does in Fallout 4. It was empty.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -232,6 +234,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4: the closed row of a quest's log entry shows its text. It showed the next quest in that place.
 * Fallout 4, Fallout 76, Starfield: the closed row of an actor value property shows the value as it is stored, "Health = 111100". It was cut to five digits, "1.111E005".
 * Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a perk's effect whose rank is greater than the number of ranks shows the rank beside the warning.
+* Fallout 76: the closed row of a quest's objective shows its targets as well, and that of an alias its flags. The alias showed its conditions in that place.
+* Fallout 76: the closed row of a scene's phase fragment reads "Script:Fragment". The colon stood behind the fragment.
 
 # What's New in xEdit 4.1.5t?
 

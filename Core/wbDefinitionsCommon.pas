@@ -547,6 +547,7 @@ function wbREFRNavmeshTriangleToStr  (aInt: Int64; const aElement: IwbElement; a
 function wbScaledInt4ToStr           (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 function wbSceneAliasToStr           (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 function wbScriptObjectAliasToStr    (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
+procedure wbScriptObjectAliasSummary (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 function wbVertexToStr0              (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 function wbVertexToStr1              (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 function wbVertexToStr2              (aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
@@ -4844,6 +4845,21 @@ begin
       ctToSortKey: Result := IntToHex64(aInt, 8);
     end;
   end;
+end;
+
+procedure wbScriptObjectAliasSummary(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary)) then
+    Exit;
+
+  var lAlias := aElement.NativeValue;
+  if not VarIsOrdinal(lAlias) then
+    Exit;
+
+  if lAlias = -1 then
+    aValue := wbSummaryEmpty
+  else
+    aValue := wbScriptObjectAliasToStr(lAlias, aElement, aType);
 end;
 
 function wbVertexToStr(aVertex: Integer; aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
