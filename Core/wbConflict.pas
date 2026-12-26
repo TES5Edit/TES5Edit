@@ -1228,6 +1228,13 @@ begin
     aContent.ReportRequiredMasters(aMasters, False)
   else
     Walk(aContent);
+
+  var lArray: IwbArray;
+  if Supports(aContent.Container, IwbArray, lArray) then begin
+    var lLinkedEntry := lArray.LinkedEntry[aContent];
+    if Assigned(lLinkedEntry) then
+      ReportContentMasters(aTarget, lLinkedEntry, aMasters);
+  end;
 end;
 
 function wbRequiredMastersForAssign(const aTarget: IwbElement; aIndex: Integer; const aSource: IwbElement): TwbFiles;

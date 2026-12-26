@@ -559,6 +559,7 @@ type
     function RefMainObj: TObject;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer);
+    procedure ElementAssigned(const aElement, aSource: IwbElement);
     procedure CreatedEmpty;
 
     procedure MoveElementUp(const aElement: IwbElement);
@@ -709,6 +710,7 @@ type
     function ElementAt(aIndex: Integer): IwbElement;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); virtual;
+    procedure ElementAssigned(const aElement, aSource: IwbElement); virtual;
     procedure NotifyChanged(aContainer: Pointer); override; final;
     procedure NotifyChangedInternal(aContainer: Pointer); override;
 
@@ -2034,7 +2036,7 @@ type
     function GetSortKeyInternal(aExtended: Boolean): string; override; final;
 
     function GetIsEditable: Boolean; override;
-    function CanElementReset: Boolean; override; final;
+    function CanElementReset: Boolean; override;
 
     function GetEditValue: string; override; final;
     procedure SetEditValue(const aValue: string); override;
@@ -2079,7 +2081,12 @@ type
     procedure UpdateSortedAfterCopy;
     function AtMaxCount: Boolean;
     procedure RefuseEntryAtMaxCount;
+    function LinkedArray: TwbArray;
+    procedure FillLinkedArray(aCount: Integer);
+    procedure RecheckLinkedEntry(const aLinkedEntry: IwbElement);
+    procedure TakeOrder(const aOldOrder: TArray<Integer>);
   protected
+    function CanElementReset: Boolean; override; final;
     procedure DoInit(aNeedSorted: Boolean); override; final;
     procedure Init; override; final;
     procedure Reset; override; final;
@@ -2096,6 +2103,8 @@ type
     function IsElementRemovable(const aElement: IwbElement): Boolean; override; final;
     procedure SetModified(aValue: Boolean); override; final;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); override; final;
+    procedure ElementAssigned(const aElement, aSource: IwbElement); override; final;
+    procedure ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false); override; final;
 
     function CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean; override; final;
     function AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
@@ -2119,6 +2128,9 @@ type
     {--- IwbSortableContainer ---}
     function GetSorted: Boolean;
     function GetAlignable: Boolean;
+
+    {--- IwbArray ---}
+    function GetLinkedEntry(const aEntry: IwbElement): IwbElement;
   end;
 
   TwbStruct = class(TwbValueBase, IwbStruct)
@@ -2127,6 +2139,7 @@ type
     szUncompressedSize : Cardinal;
     szCompressedType   : TwbStructCompression;
   protected
+    function CanElementReset: Boolean; override; final;
     procedure Init; override; final;
     procedure Reset; override; final;
 
@@ -15211,6 +15224,7 @@ begin
   end;
 
   cntElements[aPosition] := aElement as IwbElementInternal;
+  cntElements[aPosition].MemoryOrder := High(cntElements);
   ResetMemoryOrder(aPosition);
   cntElements[aPosition].SetContainer(Self);
   NotifyChanged(eContainer);
@@ -15518,6 +15532,16 @@ begin
 end;
 
 function TwbContainer.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
+
+  function IsLinked(const aTarget, aSource: IwbElement): Boolean;
+  begin
+    var lDef := aTarget.ValueDef;
+    Result := Assigned(lDef) and
+              ([dfArrayLinked, dfUnionLinked] * lDef.DefFlags <> []) and
+              (Supports(aSource.ResolvedValueDef, IwbEmptyDef) or
+               lDef.CanAssign(aTarget, wbAssignThis, aSource.ResolvedValueDef));
+  end;
+
 var
   Container : IwbContainer;
   i         : Integer;
@@ -15567,6 +15591,7 @@ begin
         Result :=
           (cntElements[i].ConflictPriority = cpIgnore) or
           (Container.Elements[i].ConflictPriority = cpIgnore) or
+          IsLinked(cntElements[i], Container.Elements[i]) or
           cntElements[i].CanAssign(wbAssignThis, Container.Elements[i], aCheckDontShow);
         if not Result then
           Exit;
@@ -15936,6 +15961,11 @@ begin
   Result := inherited _AddRef;
 end;
 {$D+}
+
+procedure TwbContainer.ElementAssigned(const aElement, aSource: IwbElement);
+begin
+  { can be overriden }
+end;
 
 procedure TwbContainer.ElementChanged(const aElement: IwbElement; aContainer: Pointer);
 begin
@@ -27187,6 +27217,46 @@ var
       aElement.NativeValue := 0;
   end;
 
+  function StoredOrder(const aContainer: IwbContainer): TDynElements;
+  begin
+    var lContainer := aContainer as TObject as TwbContainer;
+    lContainer.DoInit(True);
+
+    var lStored: TArray<Pointer>;
+    var lIsSorted := lContainer.UpdateMemoryOrder(lStored);
+
+    SetLength(Result, aContainer.ElementCount);
+    for var lIndex := Low(Result) to High(Result) do
+      if lIsSorted then
+        Result[lIndex] := IwbElementInternal(lStored[lIndex]).ElementObj
+      else
+        Result[lIndex] := aContainer.Elements[lIndex];
+  end;
+
+  procedure RemapFormIDs(const aTarget, aSource: IwbElement);
+  var
+    lTarget, lSource: IwbContainer;
+  begin
+    if not aSource.CanContainFormIDs then
+      Exit;
+
+    if Supports(aTarget, IwbContainer, lTarget) and (lTarget.ElementCount > 0) then
+    begin
+      lSource := aSource as IwbContainer;
+      Assert(lTarget.ElementCount = lSource.ElementCount);
+
+      var lTargets := StoredOrder(lTarget);
+      var lSources := StoredOrder(lSource);
+      for var lIndex := Low(lTargets) to High(lTargets) do
+        RemapFormIDs(lTargets[lIndex], lSources[lIndex]);
+
+      Exit;
+    end;
+
+    ClearFormIDs(aTarget);
+    aTarget.Assign(wbAssignThis, aSource, False);
+  end;
+
 begin
   Result := nil;
 
@@ -27197,6 +27267,41 @@ begin
 
   SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
+
+  if (aIndex = wbAssignThis) and
+     not aOnlySK and
+     Assigned(aElement) and
+     Assigned(srDef) and
+     (dfIsReflection in srDef.DefFlags) and
+     srDef.Equals(aElement.Def) then
+  begin
+    var lSource: IwbDataContainer;
+    if Supports(aElement, IwbDataContainer, lSource) and ContextObj.BeginInternalEdit(True) then try
+      if aElement.Modified then
+        (aElement as IwbElementInternal).PrepareSave;
+
+      SetModified(True);
+      InvalidateStorage;
+      ReleaseElements;
+      dcDataStorage := nil;
+      dcDataBasePtr := @EmptyPtr;
+      dcDataEndPtr := @EmptyPtr;
+      Exclude(dcFlags, dcfStorageInvalid);
+
+      var lSize := lSource.DataSize;
+
+      RequestStorageChange(p, q, lSize);
+      Move(lSource.DataBasePtr^, dcDataBasePtr^, lSize);
+      DoReset(True);
+
+      if CanContainFormIDs and not SameFileFormIDs(aElement) then
+        RemapFormIDs(Self as IwbElement, aElement);
+
+      Exit(Self);
+    finally
+      wbEndInternalEdit;
+    end;
+  end;
 
   var lVtexRecord := GetContainingMainRecord;
   if (aIndex = wbAssignThis) and Assigned(srDef) and (dfLandTextureIndices in srDef.DefFlags) and Assigned(aElement) and
@@ -31503,6 +31608,9 @@ begin
       end;
 
       Result := AssignInternal(aIndex, aElement, aOnlySK);
+
+      if (aIndex = wbAssignThis) and not aOnlySK and Assigned(aElement) and Assigned(eContainer) then
+        IwbContainerInternal(eContainer).ElementAssigned(Self, aElement);
     except
       on E: Exception do begin
         var lSourceName := 'nil';
@@ -35145,6 +35253,11 @@ end;
 
 { TwbArray }
 
+function TwbArray.CanElementReset: Boolean;
+begin
+  Result := inherited CanElementReset and not (dfArrayLinked in vbValueDef.DefFlags);
+end;
+
 procedure TwbArray.Init;
 var
   BasePtr: Pointer;
@@ -35283,8 +35396,18 @@ begin
           RequestStorageChange(p, q, ArrayDef.PrefixSize[nil]);
       NotifyChanged(eContainer);
 
-      for i := 0 to Pred(EntriesToCopy(ArrayDef.MaxCount, Container.ElementCount)) do
-        Assign(i, Container.Elements[i], aOnlySK);
+      var lLinkedArray := LinkedArray;
+      if Assigned(lLinkedArray) then begin
+        lLinkedArray.BeginUpdate;
+        lLinkedArray.TakeOrder(nil);
+      end;
+      try
+        for i := 0 to Pred(EntriesToCopy(ArrayDef.MaxCount, Container.ElementCount)) do
+          Assign(i, Container.Elements[i], aOnlySK);
+      finally
+        if Assigned(lLinkedArray) then
+          lLinkedArray.EndUpdate;
+      end;
     end else begin
       Assert(Container.ElementCount = ArrayDef.ElementCount);
       Assert(GetElementCount = ArrayDef.ElementCount);
@@ -35377,6 +35500,9 @@ begin
     Exit;
 
   ArrayDef := vbValueDef as IwbArrayDef;
+  if dfArrayLinked in ArrayDef.DefFlags then
+    Exit;
+
   if not Assigned(aElement) then begin
     if aIndex = wbAssignAdd then
       Result := (ArrayDef.ElementCount <= 0) and not AtMaxCount and not (dfElementsFixed in ArrayDef.DefFlags);
@@ -35406,7 +35532,7 @@ end;
 
 function TwbArray.CanReverseElements: Boolean;
 begin
-  Result := not (dfNoMove in vbValueDef.DefFlags);
+  Result := [dfNoMove, dfArrayLinked] * vbValueDef.DefFlags = [];
 end;
 
 procedure TwbArray.CheckCount;
@@ -35477,10 +35603,22 @@ begin
 
   inherited;
 
-  for var lElementIdx := Pred(GetElementCount) downto 0 do begin
-    var lElement := GetElement(lElementIdx);
-    if lElement.IsRemovable then
-      lElement.Remove;
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    BeginUpdate;
+    lLinkedArray.BeginUpdate;
+  end;
+  try
+    for var lElementIdx := Pred(GetElementCount) downto 0 do begin
+      var lElement := GetElement(lElementIdx);
+      if lElement.IsRemovable then
+        lElement.Remove;
+    end;
+  finally
+    if Assigned(lLinkedArray) then begin
+      lLinkedArray.EndUpdate;
+      EndUpdate;
+    end;
   end;
 end;
 
@@ -35518,11 +35656,42 @@ begin
       end;
 end;
 
+procedure TwbArray.ElementAssigned(const aElement, aSource: IwbElement);
+begin
+  inherited;
+
+  var lSourceArray: IwbArray;
+  if not Supports(aSource.Container, IwbArray, lSourceArray) then
+    Exit;
+
+  var lSourceEntry := lSourceArray.LinkedEntry[aSource];
+  if not Assigned(lSourceEntry) then
+    Exit;
+
+  FillLinkedArray(Length(cntElements));
+  var lLinkedEntry := GetLinkedEntry(aElement);
+  if Assigned(lLinkedEntry) then begin
+    RecheckLinkedEntry(lLinkedEntry);
+    lLinkedEntry.Assign(wbAssignThis, lSourceEntry, False);
+  end;
+end;
+
 procedure TwbArray.ElementChanged(const aElement: IwbElement; aContainer: Pointer);
 begin
+  RecheckLinkedEntry(GetLinkedEntry(aElement));
+
   inherited;
   if arrSorted then
     arrSortInvalid := True;
+end;
+
+procedure TwbArray.FillLinkedArray(aCount: Integer);
+begin
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then
+    while lLinkedArray.GetElementCount < aCount do
+      if not Assigned(lLinkedArray.Assign(wbAssignAdd, nil, False)) then
+        Break;
 end;
 
 function TwbArray.GetAlignable: Boolean;
@@ -35572,6 +35741,15 @@ begin
       Exit(False);
 end;
 
+function TwbArray.GetLinkedEntry(const aEntry: IwbElement): IwbElement;
+begin
+  Result := nil;
+
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then
+    Result := lLinkedArray.GetElement(aEntry.MemoryOrder);
+end;
+
 function TwbArray.GetSorted: Boolean;
 begin
   if ContextObj.Settings.CompareRawData then
@@ -35584,6 +35762,7 @@ end;
 function TwbArray.IsElementRemovable(const aElement: IwbElement): Boolean;
 begin
   Result := IsElementEditable(aElement)
+    and not (dfArrayLinked in vbValueDef.DefFlags)
     and not (dfArrayStaticSize in vbValueDef.DefFlags)
     and not (dfElementsFixed in vbValueDef.DefFlags)
     and ((vbValueDef as IwbArrayDef).ElementCount <= 0)
@@ -35593,11 +35772,32 @@ begin
     Result := cntElements[High(cntElements)].Equals(aElement);
 end;
 
+function TwbArray.LinkedArray: TwbArray;
+begin
+  Result := nil;
+
+  var lPath := (vbValueDef as IwbArrayDef).LinkedArrayPath;
+  if lPath = '' then
+    Exit;
+
+  var lContainer := GetContainer as IwbContainerElementRef;
+  if not Assigned(lContainer) then
+    Exit;
+
+  var lElement := lContainer.ElementByPath[lPath];
+  if not Supports(lElement, IwbArray) then
+    Exit;
+
+  Result := lElement as TObject as TwbArray;
+  Assert(dfArrayLinked in Result.vbValueDef.DefFlags, GetName + ': dfArrayLinked is missing on ' + lPath);
+end;
+
 procedure TwbArray.NotifyChangedInternal(aContainer: Pointer);
 begin
   if esModified in eStates then begin
     CheckCount;
     CheckTerminator;
+    FillLinkedArray(Length(cntElements));
   end;
   inherited;
 end;
@@ -35607,6 +35807,29 @@ begin
   CheckCount;
   CheckTerminator;
   inherited;
+end;
+
+procedure TwbArray.RecheckLinkedEntry(const aLinkedEntry: IwbElement);
+begin
+  var lUnion: IwbUnion;
+  var lContainer: IwbContainerElementRef;
+  if Supports(aLinkedEntry, IwbUnion, lUnion) then
+    lUnion.RecheckDecider
+  else if Supports(aLinkedEntry, IwbContainerElementRef, lContainer) then
+    for var lIndex := 0 to Pred(lContainer.ElementCount) do
+      if Supports(lContainer.Elements[lIndex], IwbUnion, lUnion) then
+        lUnion.RecheckDecider;
+end;
+
+procedure TwbArray.ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false);
+begin
+  inherited;
+
+  if Recursive then begin
+    var lLinkedArray := LinkedArray;
+    if Assigned(lLinkedArray) then
+      lLinkedArray.ReportRequiredMasters(aMasters, aAsNew, Recursive);
+  end;
 end;
 
 procedure TwbArray.Reset;
@@ -35630,10 +35853,26 @@ begin
   var lArrayDef: IwbArrayDef;
   SetSuffix := SetSuffix and Supports(vbValueDef, IwbArrayDef, lArrayDef);
 
+  var lOldOrder: TArray<Integer>;
+  var lOldCount := 0;
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    SetLength(lOldOrder, Length(cntElements));
+    for i := Low(cntElements) to High(cntElements) do begin
+      lOldOrder[i] := cntElements[i].MemoryOrder;
+      lOldCount := Max(lOldCount, Succ(lOldOrder[i]));
+    end;
+  end;
+
   for i := aFrom to aTo do begin
     cntElements[i].MemoryOrder := i;
     if SetSuffix then
       cntElements[i].NameSuffix := lArrayDef.ElementNameSuffix[i];
+  end;
+
+  if Assigned(lLinkedArray) then begin
+    FillLinkedArray(lOldCount);
+    lLinkedArray.TakeOrder(lOldOrder);
   end;
 end;
 
@@ -35653,6 +35892,12 @@ var
 begin
   SelfRef := IwbContainerElementRef(Self);
 
+  if dfArrayLinked in vbValueDef.DefFlags then begin
+    for i := 0 to Pred(GetElementCount) do
+      cntElements[i].SetToDefault;
+    Exit;
+  end;
+
   inherited;
 
   if Supports(vbValueDef, IwbArrayDef, ArrayDef) then begin
@@ -35660,7 +35905,52 @@ begin
     for i := 0 to Pred(Min(Length(DefaultEditValues), GetElementCount)) do
       cntElements[i].EditValue := DefaultEditValues[i];
   end;
+
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    lLinkedArray.TakeOrder(nil);
+    FillLinkedArray(Length(cntElements));
+  end;
+
   UpdateCountViaPath;
+end;
+
+procedure TwbArray.TakeOrder(const aOldOrder: TArray<Integer>);
+var
+  SelfRef      : IwbContainerElementRef;
+  lOldElements : TDynElementInternals;
+  i            : Integer;
+begin
+  SelfRef := IwbContainerElementRef(Self);
+  DoInit(False);
+
+  i := 0;
+  while (i < Length(cntElements)) and (i < Length(aOldOrder)) and (aOldOrder[i] = i) do
+    Inc(i);
+  if i = Length(cntElements) then
+    Exit;
+
+  SetModified(True);
+  InvalidateStorage;
+
+  lOldElements := cntElements;
+  cntElements := nil;
+  SetLength(cntElements, Length(aOldOrder));
+  var lCount := 0;
+  for var lOldIndex in aOldOrder do
+    if InRange(lOldIndex, Low(lOldElements), High(lOldElements)) and Assigned(lOldElements[lOldIndex]) then begin
+      cntElements[lCount] := lOldElements[lOldIndex];
+      lOldElements[lOldIndex] := nil;
+      Inc(lCount);
+    end;
+  SetLength(cntElements, lCount);
+
+  for i := Low(lOldElements) to High(lOldElements) do
+    if Assigned(lOldElements[i]) then
+      lOldElements[i].SetContainer(nil);
+
+  ResetMemoryOrder;
+  NotifyChanged(eContainer);
 end;
 
 procedure TwbArray.UpdateCountViaPath;
@@ -35768,6 +36058,17 @@ begin
   end;
 
   StructDef.AfterLoad(aContainer);
+end;
+
+function TwbStruct.CanElementReset: Boolean;
+begin
+  Result := inherited;
+  if not Result or not Assigned(eContainer) then
+    Exit;
+
+  var lContainer := IwbContainerInternal(eContainer).ContainerObj;
+  if lContainer is TwbArray then
+    Result := not (dfArrayLinked in TwbArray(lContainer).vbValueDef.DefFlags);
 end;
 
 procedure TwbStruct.Init;

@@ -509,6 +509,7 @@ type
   TwbDefFlag = (
     dfAllowAnyMember,
     dfArrayCanBeEmpty,
+    dfArrayLinked,
     dfArrayStaticSize,
     dfChildRecordOnly,
     dfCollapsed,
@@ -555,6 +556,7 @@ type
     dfTemplate,
     dfTranslatable,
     dfUniqueInFile,
+    dfUnionLinked,
     dfUnionStaticResolve,
     dfUseLoadOrder,
     dfZeroSortKey, // not implemented for all Defs!!!
@@ -2317,6 +2319,10 @@ type
 
   IwbArray = interface(IwbValueBase)
     ['{D1044612-41D0-4CAC-A6C5-C4C88FC0CE2F}']
+    function GetLinkedEntry(const aEntry: IwbElement): IwbElement;
+
+    property LinkedEntry[const aEntry: IwbElement]: IwbElement
+      read GetLinkedEntry;
   end;
 
   IwbStruct = interface(IwbValueBase)
@@ -3615,6 +3621,9 @@ type
     function SetCountPath(const aValue: string; aUseForCountCallback: Boolean): IwbArrayDef; overload;
     function SetCountPath(const aValues: array of string; aUseForCountCallback: Boolean): IwbArrayDef; overload;
 
+    function GetLinkedArrayPath: string;
+    function SetLinkedArrayPath(const aPath: string): IwbArrayDef;
+
     function SetShouldInclude(const aCallback: TwbShouldIncludeCallback): IwbArrayDef;
     function ShouldInclude(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;
 
@@ -3658,6 +3667,8 @@ type
 
     property CountPaths: TArray<string>
       read GetCountPaths;
+    property LinkedArrayPath: string
+      read GetLinkedArrayPath;
   end;
 
   IwbStructDef = interface(IwbValueDef)
@@ -11342,6 +11353,7 @@ type
     arTerminated        : Boolean;
     arDefaultEditValues : TwbStringArray;
     arCountPaths        : TArray<string>;
+    arLinkedArrayPath   : string;
     arShouldInclude     : TwbShouldIncludeCallback;
     arWronglyAssumedFixedSizePerElement: Integer;
     arMaxCount          : UInt64;
@@ -11424,6 +11436,9 @@ type
     function GetCountPaths: TArray<string>;
     function SetCountPath(const aValue: string; aUseForCountCallback: Boolean): IwbArrayDef; overload;
     function SetCountPath(const aValues: array of string; aUseForCountCallback: Boolean): IwbArrayDef; overload;
+
+    function GetLinkedArrayPath: string;
+    function SetLinkedArrayPath(const aPath: string): IwbArrayDef;
 
     function SetShouldInclude(const aCallback: TwbShouldIncludeCallback): IwbArrayDef;
     function ShouldInclude(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;
@@ -18561,6 +18576,7 @@ begin
     Self.arSummaryPassthroughMaxDepth := arSummaryPassthroughMaxDepth;
     Self.arDefaultEditValues := arDefaultEditValues;
     Self.arCountPaths := Copy(arCountPaths);
+    Self.arLinkedArrayPath := arLinkedArrayPath;
     Self.arShouldInclude := arShouldInclude;
     Self.arWronglyAssumedFixedSizePerElement := arWronglyAssumedFixedSizePerElement;
     Self.arMaxCount := arMaxCount;
@@ -18705,6 +18721,11 @@ begin
             (arCount <= 0)
          or arElement.IsVariableSize
         );
+end;
+
+function TwbArrayDef.GetLinkedArrayPath: string;
+begin
+  Result := arLinkedArrayPath;
 end;
 
 function TwbArrayDef.GetPrefixCount(aBasePtr: Pointer): Cardinal;
@@ -19140,6 +19161,20 @@ begin
   for i := Low(aValues) to High(aValues) do
     arDefaultEditValues[i] := aValues[i];
   CheckMaxCount;
+end;
+
+function TwbArrayDef.SetLinkedArrayPath(const aPath: string): IwbArrayDef;
+begin
+  if defIsLocked then
+    Exit(TwbArrayDef(Duplicate).SetLinkedArrayPath(aPath));
+
+  if arSorted and (aPath <> '') then
+    raise Exception.Create('SetLinkedArrayPath "' + ndName + '": a sorted array can not have a linked array');
+
+  Result := Self;
+  arLinkedArrayPath := aPath;
+
+  Include(defFlags, dfCanContainFormID);
 end;
 
 procedure TwbArrayDef.SetPrefixCount(aBasePtr: Pointer; aValue: Cardinal);
