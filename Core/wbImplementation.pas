@@ -19400,6 +19400,8 @@ var
 begin
   InitDataPtr; // reset...
 
+  var lChecksumMismatch := False;
+
   if GetIsCompressed then try
     if mrStruct.mrsDataSize < SizeOf(Cardinal) then
       raise Exception.CreateFmt('compressed data of %d bytes is too short to hold its uncompressed length', [mrStruct.mrsDataSize]);
@@ -19412,7 +19414,9 @@ begin
         PByte(dcDataBasePtr) + SizeOf(Cardinal),
         mrStruct.mrsDataSize - SizeOf(Cardinal),
         @mrDataStorage[0],
-        UncompressedLength
+        UncompressedLength,
+        False,
+        @lChecksumMismatch
       );
 
       dcDataBasePtr := @mrDataStorage[0];
@@ -19429,6 +19433,9 @@ begin
       dcDataEndPtr := nil;
     end;
   end;
+
+  if lChecksumMismatch then
+    wbProgress('<Warning: The compressed data of [%s:%s] does not match its checksum, a value in it may be wrong>', [string(GetSignature), GetFormID.ToString]);
 
   {
   var lPath := wbDataPath + 'Dump\' + GetFile.FileName + '\' + Self.GetSignature + '\';

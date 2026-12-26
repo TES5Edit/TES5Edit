@@ -35,7 +35,7 @@ type
     class procedure Compress(aType: TwbCompressionType; const aSrc, aDst: TStream; aBuffered: Boolean = False;
       aCompressionLevel: Integer = -1); overload;
     class procedure Decompress(aType: TwbCompressionType; const aSrc: Pointer; aSrcSize: Integer; const aDst: Pointer; aDstSize: Integer;
-      aZLibTrailerOptional: Boolean = False); overload;
+      aZLibTrailerOptional: Boolean = False; aZLibChecksumMismatch: PBoolean = nil); overload;
     class procedure Decompress(aType: TwbCompressionType; const aSrc, aDst: TStream); overload;
 
     const
@@ -120,12 +120,12 @@ begin
 end;
 
 function LibDeflateDecompressWithoutTrailer(aDecompressor: libdeflate_decompressor; const InBuf: Pointer; InSize: Integer;
-  const OutBuf: Pointer; OutSize: Integer): Boolean;
+  const OutBuf: Pointer; OutSize: Integer): Integer;
 var
   lCMF, lFLG : Byte;
   lConsumed  : size_t;
 begin
-  Result := False;
+  Result := -1;
   if InSize < 2 then
     Exit;
   lCMF := PByte(InBuf)[0];
@@ -135,11 +135,11 @@ begin
   lConsumed := 0;
   if libdeflate_deflate_decompress_ex(aDecompressor, PByte(InBuf) + 2, InSize - 2, OutBuf, OutSize, @lConsumed) <> LIBDEFLATE_SUCCESS then
     Exit;
-  Result := Int64(InSize) - 2 - Int64(lConsumed) < 4;
+  Result := InSize - 2 - Integer(lConsumed);
 end;
 
 procedure LibDeflateDecompress(const InBuf: Pointer; InSize: Integer;
-  const OutBuf: Pointer; OutSize: Integer; aTrailerOptional: Boolean);
+  const OutBuf: Pointer; OutSize: Integer; aTrailerOptional: Boolean; aChecksumMismatch: PBoolean);
 var
   VZlib: libdeflate_decompressor;
 begin
@@ -149,9 +149,17 @@ begin
 
   try
     var lResult := libdeflate_zlib_decompress(VZlib, InBuf, InSize, OutBuf, OutSize);
-    if (lResult = LIBDEFLATE_BAD_DATA) and aTrailerOptional and
-       LibDeflateDecompressWithoutTrailer(VZlib, InBuf, InSize, OutBuf, OutSize) then
-      lResult := LIBDEFLATE_SUCCESS;
+    if (lResult <> LIBDEFLATE_SUCCESS) and (aTrailerOptional or Assigned(aChecksumMismatch)) then
+      case LibDeflateDecompressWithoutTrailer(VZlib, InBuf, InSize, OutBuf, OutSize) of
+        0..3:
+          if aTrailerOptional then
+            lResult := LIBDEFLATE_SUCCESS;
+        4:
+          if Assigned(aChecksumMismatch) then begin
+            aChecksumMismatch^ := True;
+            lResult := LIBDEFLATE_SUCCESS;
+          end;
+      end;
     LibDeflateCheck(lResult);
   finally
     libdeflate_free_decompressor(VZlib);
@@ -327,10 +335,10 @@ begin
 end;
 
 class procedure TwbCompression.Decompress(aType: TwbCompressionType; const aSrc: Pointer; aSrcSize: Integer;
-  const aDst: Pointer; aDstSize: Integer; aZLibTrailerOptional: Boolean);
+  const aDst: Pointer; aDstSize: Integer; aZLibTrailerOptional: Boolean; aZLibChecksumMismatch: PBoolean);
 begin
   case aType of
-    ctZLib: LibDeflateDecompress(aSrc, aSrcSize, aDst, aDstSize, aZLibTrailerOptional);
+    ctZLib: LibDeflateDecompress(aSrc, aSrcSize, aDst, aDstSize, aZLibTrailerOptional, aZLibChecksumMismatch);
     ctLZ4:  LZ4Decompress(aSrc, aSrcSize, aDst, aDstSize);
     ctLZ4F: LZ4FDecompress(aSrc, aSrcSize, aDst, aDstSize);
     {ctNone: begin
