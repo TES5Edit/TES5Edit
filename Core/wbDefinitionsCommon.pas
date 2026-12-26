@@ -5848,10 +5848,13 @@ begin
 
   if lAlias.Name = 'Location Alias' then begin
     if Assigned(lAlias.ElementBySignature[ALFL]) or
+       Assigned(lAlias.ElementBySignature[ALPN]) or
+       Assigned(lAlias.ElementBySignature[ALSY]) or
        Assigned(lAlias.ElementByName['Reference Alias Location']) or
        Assigned(lAlias.ElementByName['External Alias Location']) or
        Assigned(lAlias.ElementByName['Find Matching Location']) or
-       Assigned(lAlias.ElementByName['Match Conditions'])
+       Assigned(lAlias.ElementByName['Match Conditions']) or
+       Assigned(lAlias.ElementByName['Planet Content Request'])
     then
       Exit;
   end;
