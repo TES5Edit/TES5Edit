@@ -4028,19 +4028,29 @@ begin
         ])
       ]).SetSummaryKey([2,1])
         .IncludeFlag(dfSummaryMembersNoName),
-      IfThen(DefineOptions.SimpleRecords,
-        wbArray('Vertices',
-          wbByteArray('Vertex', 16),
-        -1).IncludeFlag(dfNotAlignable),
-        wbArray('Vertices',
-          wbStruct('Vertex', [
-            wbFloat('X'),
-            wbFloat('Y'),
-            wbFloat('Z'),
-            wbUnknown(4)
-          ]).SetToStr(wbVec3ToStr).IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
-        -1).IncludeFlag(dfNotAlignable)
-      ),
+      wbUnion('Vertices', wbFormVersionDecider(477), [
+        IfThen(DefineOptions.SimpleRecords,
+          wbArray('Vertices',
+            wbByteArray('Vertex', 12),
+          -1).IncludeFlag(dfNotAlignable),
+          wbArray('Vertices',
+            wbVec3('Vertex'),
+          -1).IncludeFlag(dfNotAlignable)
+        ),
+        IfThen(DefineOptions.SimpleRecords,
+          wbArray('Vertices',
+            wbByteArray('Vertex', 16),
+          -1).IncludeFlag(dfNotAlignable),
+          wbArray('Vertices',
+            wbStruct('Vertex', [
+              wbFloat('X'),
+              wbFloat('Y'),
+              wbFloat('Z'),
+              wbUnknown(4)
+            ]).SetToStr(wbVec3ToStr).IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
+          -1).IncludeFlag(dfNotAlignable)
+        )
+      ]).IncludeFlag(dfUnionStaticResolve),
       IfThen(DefineOptions.SimpleRecords,
         wbArray('Triangles',
           wbByteArray('Triangle', 21),
