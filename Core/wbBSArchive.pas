@@ -535,6 +535,7 @@ type
     class function Split(const aFileName: string): TAssetParts;
     class function AssetTypeByFolder(const aAssetName: string): TwbAssetType;
     class function AssetTypeByExtension(const aAssetName: string): TwbAssetType;
+    class function IsRooted(const aFileName: string): Boolean;
     class function GetAssetName(const aFileName: string; const aRoot: string = '';
       AssetType: TwbAssetType = atNone): string;
     class function GetNonASCII(const aFileName: string): string;
@@ -722,6 +723,11 @@ begin
   Result := atNone;
 end;
 
+class function TwbAsset.IsRooted(const aFileName: string): Boolean;
+begin
+  Result := aFileName.StartsWith('\') or aFileName.StartsWith('/') or (aFileName.IndexOf(':') = 1);
+end;
+
 class function TwbAsset.GetAssetName(const aFileName: string; const aRoot: string = '';
   AssetType: TwbAssetType = atNone): string;
 var
@@ -776,7 +782,7 @@ begin
   for var a in cBSAssets do
     if a.Typ = AssetType then begin
       // use file name only from absolute paths
-      if TPath.IsPathRooted(aFileName) then
+      if IsRooted(aFileName) then
         Result := a.Root + '\' + ExtractFileName(aFileName)
       else
         Result := a.Root + '\' + aFileName;
@@ -804,6 +810,7 @@ begin
   Result := Result or (aName.IndexOf('/') <> -1);
   Result := Result or (aName.IndexOf('\') < 1);
   Result := Result or (aName.LastIndexOf('\') = Pred(Length(aName)));
+  Result := Result or not TPath.HasValidPathChars(aName, False);
   Result := Result or not TPath.HasValidPathChars(TPath.GetDirectoryName(aName), False);
   Result := Result or not TPath.HasValidFileNameChars(TPath.GetFileName(aName), False);
   Result := Result or not TPath.IsRelativePath(TPath.GetDirectoryName(aName));
