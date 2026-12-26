@@ -97,7 +97,7 @@ begin
     Result := Format(texname, [aEditorID, aEditorID, aLODLevel, x, y]);
   end
   // Skyrim
-  else if (aGame = gmTES5) or (aGame = gmTES5VR) or (aGame = gmSSE) then begin
+  else if (aGame = gmTES5) or (aGame = gmEnderal) or (aGame = gmTES5VR) or (aGame = gmSSE) or (aGame = gmEnderalSE) then begin
     if not aNormals then texname := 'textures\terrain\%s\%s.%d.%d.%d.dds'
                     else texname := 'textures\terrain\%s\%s.%d.%d.%d_n.dds';
     Result := Format(texname, [aEditorID, aEditorID, aLODLevel, x, y]);

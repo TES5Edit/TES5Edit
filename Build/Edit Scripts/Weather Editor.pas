@@ -37,7 +37,7 @@ var
 // weather records format for Skyrim, SSE and Fallout 4
 function IsFormat3: Boolean;
 begin
-  Result := (wbGameMode = gmTES5) or (wbGameMode = gmTES5VR) or (wbGameMode = gmSSE) or (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR);
+  Result := (wbGameMode = gmTES5) or (wbGameMode = gmEnderal) or (wbGameMode = gmTES5VR) or (wbGameMode = gmSSE) or (wbGameMode = gmEnderalSE) or (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR);
 end;
   
 //============================================================================

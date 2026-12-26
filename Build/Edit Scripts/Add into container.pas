@@ -28,6 +28,21 @@ var
   Container: IInterface;
   slCounts: TStringList;
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
+function ContainerTemplate: integer;
+begin
+  Result := 0;
+  if (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR) then Result := iFO4ContainerTemplate else
+  if (wbGameMode = gmTES5) or (wbGameMode = gmEnderal) or (wbGameMode = gmSSE) or (wbGameMode = gmTES5VR) or (wbGameMode = gmEnderalSE) then Result := iTES5ContainerTemplate else
+  if wbGameMode = gmFNV then Result := iFNVContainerTemplate else
+  if wbGameMode = gmFO3 then Result := iFO3ContainerTemplate else
+  if IsOblivion then Result := iTES4ContainerTemplate;
+end;
+
 function SelectOrCreateContainer(f: IInterface): IInterface;
 var
   i, tpl: integer;
@@ -53,13 +68,11 @@ begin
       if clb.Checked[i] then begin
         // new container
         if i = 0 then begin
-          if wbGameMode = gmFO4  then tpl := iFO4ContainerTemplate  else
-          if wbGameMode = gmTES5 then tpl := iTES5ContainerTemplate else
-          if wbGameMode = gmSSE  then tpl := iTES5ContainerTemplate else
-          if wbGameMode = gmFNV  then tpl := iFNVContainerTemplate  else
-          if wbGameMode = gmFO3  then tpl := iFO3ContainerTemplate  else
-          if wbGameMode = gmTES4 then tpl := iTES4ContainerTemplate else
+          tpl := ContainerTemplate;
+          if tpl = 0 then begin
+            AddMessage(Format('No template for a new container in %s, select an existing one', [wbGameName2]));
             Exit;
+          end;
           
           Result := RecordByFormID(FileByIndex(0), tpl, False);
           if not Assigned(Result) then begin
@@ -115,7 +128,7 @@ begin
     slCounts.CommaText := sCounts;
   end;
   
-  if wbGameMode <> gmTES4 then p := 'CNTO\';
+  if not IsOblivion then p := 'CNTO\';
   cnt := StrToIntDef(slCounts.Values[Signature(e)], 1);
 
   items := ElementByName(Container, 'Items');

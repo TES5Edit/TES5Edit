@@ -55,6 +55,30 @@ var
 
 
 //===========================================================================
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
+//===========================================================================
+function IsSkyrimSE: Boolean;
+begin
+  Result := (wbGameMode = gmSSE) or (wbGameMode = gmTES5VR) or (wbGameMode = gmEnderalSE);
+end;
+
+//===========================================================================
+function IsSkyrim: Boolean;
+begin
+  Result := IsSkyrimSE or (wbGameMode = gmTES5) or (wbGameMode = gmEnderal);
+end;
+
+//===========================================================================
+function IsFallout4: Boolean;
+begin
+  Result := (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR);
+end;
+
+//===========================================================================
 procedure GetTexturesFromMaterial(aFileName: string; sl: TStringList);
 var
   bgsm: TwbBGSMFile;
@@ -585,7 +609,7 @@ begin
   if value = '' then
     Exit;
 
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     if aType = atTexture then
 	  if Pos(Signature(CurrentRecord), sTES4IconSigs) <> 0 then
 	    if Pos('Menus', Value) = 0 then
@@ -708,7 +732,7 @@ begin
   regexp.Subject := GetEditValue(e);
   while regexp.MatchAgain do begin
     t := regexp.Groups[2];
-    if wbGameMode = gmTES4 then 
+    if IsOblivion then 
 	  t := 'Menus\' + t;
     ProcessAssetEx(e, wbNormalizeResourceName(t, atTexture), 'Book text image for ' + Name(CurrentRecord), atTexture);
   end;
@@ -750,16 +774,11 @@ end;
 //==========================================================================
 function Initialize: integer;
 begin
-  {if (wbGameMode <> gmFO3) and
-     (wbGameMode <> gmFNV) and
-     (wbGameMode <> gmTES4) and
-     (wbGameMode <> gmTES5) and
-     (wbGameMode <> gmSSE)
-  then begin
-    MessageDlg('Sorry, script supports Skyrim, SSE, Oblivion and Fallouts only for now.', mtInformation, [mbOk], 0);
+  if (wbGameMode = gmFO76) or (wbGameMode = gmSF1) then begin
+    MessageDlg(Format('Assets Manager for %s is not supported', [wbGameName2]), mtInformation, [mbOk], 0);
     Result := 1;
     Exit;
-  end;}
+  end;
 
   // selection list
   slAssetsType := TStringList.Create;
@@ -770,14 +789,14 @@ begin
 
   if wbGameMode > gmFNV then begin
     slAssetsType.AddObject('Papyrus Scripts', atScript);
-    if wbGameMode = gmSSE then PexSource := atSourceSSE else PexSource := atSource;
+    if IsSkyrimSE then PexSource := atSourceSSE else PexSource := atSource;
     slAssetsType.AddObject('Papyrus Source', PexSource);
   end;
 
-  if (wbGameMode = gmTES5) or (wbGameMode = gmSSE) or (wbGameMode = gmTES5VR) then
+  if IsSkyrim then
     slAssetsType.AddObject('SEQ Files', atSeq);
 
-  if (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR) then begin
+  if IsFallout4 then begin
     slAssetsType.AddObject('Interface', atInterface);
     slAssetsType.AddObject('PipBoy Programs', atProgram);
   end;
@@ -1619,13 +1638,11 @@ begin
 
   CurrentRecord := e;
 
-  case wbGameMode of
-    gmTES3: ProcessTES3(e);
-    gmTES4: ProcessTES4(e);
-    gmFO3, gmFNV: ProcessFO3(e);
-    gmTES5, gmSSE: ProcessTES5(e);
-    gmFO4: ProcessFO4(e);
-  end;
+  if wbGameMode = gmTES3 then ProcessTES3(e) else
+  if IsOblivion then ProcessTES4(e) else
+  if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then ProcessFO3(e) else
+  if IsSkyrim then ProcessTES5(e) else
+  if IsFallout4 then ProcessFO4(e);
 end;
 
 //==========================================================================
