@@ -188,6 +188,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying data whose layout depends on another value keeps all of it: values that could not be copied, or that showed the same text already, were missing in the saved plugin, an array with a fixed number of entries of different sizes stopped with an assertion failure, and a decimal number could lose its last digits (contributed by robertgk2017)
 * "Copy as override into" and the other copies of a whole record carry over the values that only xEdit itself changes. They were left at their default without a message (contributed by robertgk2017)
 * The first edit in a record updates the values that depend on it, such as counters. They were only updated from the second edit on (contributed by robertgk2017)
+* BSArch and BSArchPro never compress Starfield's terrain files (.btd), which the game needs uncompressed. One that is compressed in a source archive is stored uncompressed when it is packed again (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

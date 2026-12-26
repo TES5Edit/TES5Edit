@@ -196,18 +196,25 @@ type
   end;
 
   TAsset = class
+  strict private
+    FCompressed: Boolean;
+
+    function GetCompressed: Boolean;
   public
     ArchiveManager: TArchiveManager;
     ArchiveName: string;
     FileName: string;
     AssetName: string;
-    Compressed: Boolean;
     constructor Create(aArchiveManager: TArchiveManager);
     function Equals(aAsset: TAsset): Boolean; reintroduce;
     function FileNameDescr: string;
     function GetData: TBytes;
     procedure ToJson(const js: TJsonBaseObject);
     procedure FromJson(const js: TJsonBaseObject);
+
+    property Compressed: Boolean
+      read  GetCompressed
+      write FCompressed;
   end;
 
 
@@ -320,6 +327,11 @@ begin
     Result := FileName
   else
     Result := ArchiveName + ' -> ' + FileName;
+end;
+
+function TAsset.GetCompressed: Boolean;
+begin
+  Result := FCompressed and not TwbAsset.NeverCompress(AssetName);
 end;
 
 //============================================================================
@@ -788,11 +800,18 @@ var
 begin
   Data := Sender.GetNodeData(Node);
   Data.Asset := FilteredAssets[Node.Index];
-  Node.CheckType := ctTriStateCheckBox;
-  if Data.Asset.Compressed then
-    Node.CheckState := TCheckState.csCheckedNormal
+
+  Node.CheckType :=
+  if TwbAsset.NeverCompress(Data.Asset.AssetName) then
+    TCheckType.ctNone
   else
-    Node.CheckState := TCheckState.csUncheckedNormal;
+    ctTriStateCheckBox;
+
+  Node.CheckState :=
+  if Data.Asset.Compressed then
+    TCheckState.csCheckedNormal
+  else
+    TCheckState.csUncheckedNormal;
 end;
 
 //============================================================================

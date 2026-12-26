@@ -460,7 +460,7 @@ type
 
   TwbAssetType = (
     atNone,
-    atMesh, atTexture, atMaterial, atGeometry,
+    atMesh, atTexture, atMaterial, atGeometry, atTerrain,
     atSound, atVoice, atMusic,
     atScript, atSource, atSourceSSE,
     atStrings, atSpeedTree, atVideo, atLODSettings, atDistantLOD,
@@ -487,11 +487,12 @@ type
     end;
   const
     cDataFolders: array [0..1] of string = ('data', 'data files');
-    cBSAssets: array [0..29] of TAssetDesc = (
+    cBSAssets: array [0..30] of TAssetDesc = (
       (Typ: atMesh;           Root: 'meshes';         Ext: ['.nif', '.kf', '.kfm', '.egm', '.egt', '.tri', '.psa', '.hkt', '.hkx', '.ssf', '.btr', '.bto', '.btt', '.dtl']),
       (Typ: atTexture;        Root: 'textures';       Ext: ['.dds', '.tga', '.png']),
       (Typ: atMaterial;       Root: 'materials';      Ext: ['.bgsm', '.bgem']),
       (Typ: atGeometry;       Root: 'geometries';     Ext: ['.mesh']),
+      (Typ: atTerrain;        Root: 'terrain';        Ext: ['.btd']),
       (Typ: atVoice;          Root: 'sound\voice';    Ext: ['.lip', '.wav', '.xwm', '.mp3', '.ogg', '.fuz']),
       (Typ: atSound;          Root: 'sound';          Ext: ['.wav', '.xwm', '.ogg']),
       (Typ: atMusic;          Root: 'music';          Ext: ['.xwm', '.mp3']),
@@ -540,6 +541,7 @@ type
     class function IsValidAssetName(const aName: string): Boolean;
     class function DoNotPack(const aFileName: string): Boolean;
     class function DoNotCompress(const aFileName: string): Boolean;
+    class function NeverCompress(const aFileName: string): Boolean;
   end;
 
 function FormatSize(Bytes: Int64): string;
@@ -656,6 +658,11 @@ begin
     if s[Result] = Chr then
       Exit;
   Result := 0;
+end;
+
+class function TwbAsset.NeverCompress(const aFileName: string): Boolean;
+begin
+  Result := aFileName.EndsWith('.btd', True);
 end;
 
 class function TwbAsset.SplitDirName(const aFileName: string; var Dir, Name: string): Integer;
@@ -822,12 +829,11 @@ end;
 
 class function TwbAsset.DoNotCompress(const aFileName: string): Boolean;
 begin
-  Result :=
+  Result := NeverCompress(aFileName) or (
     (AssetTypeByFolder(aFileName) in [atSound, atVoice, atMusic, atStrings])
     and not aFileName.EndsWith('.fuz', True)
-    and not aFileName.EndsWith('.hkx', True); // anims for dialogue lines in sounds\voice folder
+    and not aFileName.EndsWith('.hkx', True)); // anims for dialogue lines in sounds\voice folder
 end;
-
 
 { TwbSameData }
 
@@ -1705,7 +1711,7 @@ procedure TwbBSArchive.CreateArchive(const aFileName: string; aType: TwbBSArchiv
   function FileCompression(i: Integer): Boolean;
   begin
     if i < Length(aFilesCompression) then
-      Result := aFilesCompression[i]
+      Result := aFilesCompression[i] and not TwbAsset.NeverCompress(aFilesList[I])
     else
       Result := False;
   end;
@@ -2660,10 +2666,13 @@ begin
     f.Next := nil;
     f.FileName := aFilesList[i];
     f.FileObject := aFilesList.Objects[i];
+
+    f.Compress :=
     if i < Length(aFilesCompression) then
-      f.Compress := aFilesCompression[i]
+      aFilesCompression[i] and not TwbAsset.NeverCompress(f.FileName)
     else
-      f.Compress := False;
+      False;
+
     if fType = baTES3 then
       f.Compress := False;
 

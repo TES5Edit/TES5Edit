@@ -342,6 +342,7 @@ begin
     AddConst(cUnit, 'atSpeedTree',     ord(atSpeedTree));
     AddConst(cUnit, 'atSplash',        ord(atSplash));
     AddConst(cUnit, 'atStrings',       ord(atStrings));
+    AddConst(cUnit, 'atTerrain',       ord(atTerrain));
     AddConst(cUnit, 'atTexture',       ord(atTexture));
     AddConst(cUnit, 'atVideo',         ord(atVideo));
     AddConst(cUnit, 'atVoice',         ord(atVoice));
