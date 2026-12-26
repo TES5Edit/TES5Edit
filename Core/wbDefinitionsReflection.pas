@@ -9,6 +9,8 @@ uses
   wbInterface;
 
 type
+  TwbREFLClassesCallback = reference to function(const aElement: IwbElement): TArray<string>;
+
   TwbREFLFieldInfo = record
     fiName   : string;
     fiType   : string;
@@ -98,7 +100,8 @@ type
 
     function wbREFLDiffFloat(const aName             : string;
                              const aDefaultValue     : Double = 0;
-                             const aDefaultOperation : string = 'Replace')
+                             const aDefaultOperation : string = 'Replace';
+                             const aNormalizer       : TwbFloatNormalizer = nil)
                                                      : IwbValueDef;
 
     function wbREFLDiffFloat4(const aName     : string;
@@ -121,7 +124,8 @@ type
 
     function wbREFLFloat(const aName               : string;
                          const aDefaultValue       : Double = 0;
-                         const aDefaultBlendAmount : Double = 1)
+                         const aDefaultBlendAmount : Double = 1;
+                         const aNormalizer         : TwbFloatNormalizer = nil)
                                                    : IwbValueDef;
 
     function wbREFLFloat2(const aName     : string;
@@ -184,10 +188,11 @@ type
                            const aMembers : TArray<IwbValueDef>)
                                           : TArray<IwbValueDef>;
 
-    function wbREFLObject(const aName    : string;
-                          const aClasses : TArray<string>;
-                          const aMembers : TArray<IwbValueDef>)
-                                         : IwbValueDef;
+    function wbREFLObject(const aName           : string;
+                          const aClasses        : TArray<string>;
+                          const aMembers        : TArray<IwbValueDef>;
+                          const aAllowedClasses : TwbREFLClassesCallback = nil)
+                                                : IwbValueDef;
 
     function wbREFLObjectAttachment(const aName: string): IwbValueDef;
     function wbREFLParticleAttachment(const aName: string): IwbValueDef;
@@ -278,6 +283,7 @@ implementation
 
 uses
   System.Generics.Collections,
+  System.Math,
   System.StrUtils,
   System.SysUtils,
   System.Variants,
@@ -322,7 +328,59 @@ const
   wbREFLUser   = 4;
   wbREFLStruct = 8;
 
-{>>> Element Helpers <<<} //10
+  wbREFLFloatEvents    = 'FloatCurveEvent,FloatLerpEvent,FloatNoiseEvent,FloatTriggerEvent';
+  wbREFLPropertyEvents = 'PropertyControllerEvent,PropertyLerpControllerEvent,SetPropertyEvent';
+  wbREFLVectorEvents   = 'VectorCurveEvent,VectorLerpEvent,VectorNoiseEvent,VectorTriggerEvent';
+
+  wbREFLNodeTracks     = 'PositionTrack,RotationTrack,ScaleTrack,VisibilityTrack';
+  wbREFLLightTracks    = 'LightColorTrack,LightIntensityTrack,LightLensFlareVisiblityTrack,LightRadiusTrack,' + wbREFLNodeTracks;
+
+  wbREFLTracks : array[0..39, 0..2] of string = (
+    ('AnimationTrack',                   'AnimationEvent,LoopMarker', 'AnimationVariableTrack,AnimationVectorVariableTrack'),
+    ('AnimationVariableTrack',           wbREFLFloatEvents, ''),
+    ('AnimationVectorVariableTrack',     wbREFLVectorEvents, ''),
+    ('CameraShakeStrengthTrack',         wbREFLFloatEvents, ''),
+    ('CameraShakeTrack',                 'CameraShakeEvent,LoopMarker', 'CameraShakeStrengthTrack'),
+    ('DissolveFrequencyScaleTrack',      'Float2CurveEvent,Float2LerpEvent,Float2TriggerEvent', ''),
+    ('DissolveOffsetTrack',              wbREFLFloatEvents, ''),
+    ('DissolveTrack',                    'DissolveEvent,LoopMarker', 'DissolveFrequencyScaleTrack,DissolveOffsetTrack'),
+    ('ImageSpaceStrengthTrack',          wbREFLFloatEvents, ''),
+    ('ImageSpaceTrack',                  'ImageSpaceLifetimeEvent,LoopMarker', 'ImageSpaceStrengthTrack'),
+    ('ImpactEffectTrack',                'ImpactEffectEvent', ''),
+    ('LightColorTrack',                  'ColorCurveEvent,ColorLerpEvent,ColorNoiseEvent,ColorTriggerEvent', ''),
+    ('LightEffectDirectReferenceTrack',  'LoopMarker', wbREFLLightTracks),
+    ('LightEffectReferenceTrack',        'LoopMarker', wbREFLLightTracks),
+    ('LightEffectTrack',                 'LightSpawnEvent,LoopMarker', wbREFLLightTracks),
+    ('LightIntensityTrack',              wbREFLFloatEvents, ''),
+    ('LightLensFlareVisiblityTrack',     wbREFLFloatEvents, ''),
+    ('LightRadiusTrack',                 wbREFLFloatEvents, ''),
+    ('MaterialFlipbookIndexTrack',       wbREFLFloatEvents + ',MaterialFlipbookIndexGeneratorEvent', ''),
+    ('MaterialPropertyTrack',            wbREFLPropertyEvents, ''),
+    ('MaterialTrack',                    'RevertMaterialOverrideEvent,TriggerMaterialSwap,LoopMarker', 'MaterialFlipbookIndexTrack,MaterialPropertyTrack'),
+    ('NoteTrack',                        'NoteEvent', ''),
+    ('ObjectAttachmentSubnodeTrack',     'LoopMarker', 'MaterialTrack,' + wbREFLNodeTracks),
+    ('ObjectAttachmentTrack',            'ObjectSpawnEvent,LoopMarker', 'MaterialTrack,ObjectAttachmentSubnodeTrack,' + wbREFLNodeTracks),
+    ('ObjectSpawnTrack',                 'ReferenceSpawnEvent', ''),
+    ('ParticleEffectReferenceTrack',     'LoopMarker', 'ParticleMaterialPropertyTrack,ParticleParameterTrack'),
+    ('ParticleEffectTrack',              'ParticleEvent,LoopMarker', 'ParticleMaterialPropertyTrack,ParticleParameterTrack'),
+    ('ParticleMaterialPropertyTrack',    wbREFLPropertyEvents, ''),
+    ('ParticleParameterTrack',           wbREFLPropertyEvents, ''),
+    ('PositionTrack',                    wbREFLVectorEvents, ''),
+    ('ProjectedDecalAlphaTrack',         wbREFLFloatEvents, ''),
+    ('ProjectedDecalTrack',              'ProjectedDecalSpawnEvent,LoopMarker', 'ProjectedDecalAlphaTrack'),
+    ('RotationTrack',                    wbREFLVectorEvents, ''),
+    ('ScaleTrack',                       wbREFLFloatEvents, ''),
+    ('SceneNodeTrack',                   'LoopMarker', 'ImageSpaceTrack,MaterialTrack,' + wbREFLNodeTracks),
+    ('ScriptTrack',                      'ConsoleScriptEvent', ''),
+    ('SoundTrack',                       'SoundEvent', ''),
+    ('SubSequenceTrack',                 'PlaySubSequenceEvent', ''),
+    ('TrackGroup',                       'LoopMarker', 'AnimationTrack,CameraShakeTrack,DissolveTrack,ImageSpaceTrack,ImpactEffectTrack,' +
+                                                       'LightEffectDirectReferenceTrack,LightEffectReferenceTrack,LightEffectTrack,NoteTrack,' +
+                                                       'ObjectAttachmentTrack,ObjectSpawnTrack,ParticleEffectReferenceTrack,ParticleEffectTrack,' +
+                                                       'ProjectedDecalTrack,SceneNodeTrack,ScriptTrack,SoundTrack,SubSequenceTrack,TrackGroup'),
+    ('VisibilityTrack',                  'CullEvent,' + wbREFLFloatEvents, ''));
+
+{>>> Element Helpers <<<} //12
 
 function wbREFLCompleteReflection(const aElement: IwbElement): IwbContainerElementRef;
 begin
@@ -430,6 +488,29 @@ begin
 
     lFields := wbREFLDiffList(wbREFLUnionMember(lField.Elements[1]));
   end;
+end;
+
+function wbREFLEntryTail(const aEntry: IwbElement): IwbContainerElementRef;
+begin
+  Result := nil;
+
+  var lEntries: IwbArray;
+  var lMember: IwbContainerElementRef;
+  if Assigned(aEntry) and Supports(aEntry.Container, IwbArray, lEntries) then
+    if Supports(lEntries.LinkedEntry[aEntry], IwbContainerElementRef, Result) and
+       Result.TryGetUnionMember(lMember)
+    then
+      Result := lMember;
+end;
+
+function wbREFLListEntry(const aElement: IwbElement): IwbContainerElementRef;
+begin
+  var lEntry := aElement;
+  while Assigned(lEntry) and Assigned(lEntry.Container) and (lEntry.Container.ElementType <> etArray) do
+    lEntry := lEntry.Container;
+
+  if not Supports(lEntry, IwbContainerElementRef, Result) then
+    Result := nil;
 end;
 
 function wbREFLObjectClass(const aObject: IwbElement): string;
@@ -750,8 +831,11 @@ begin
         Exit;
 
     for var lPlace in lPlaces do
-      if lPlace.Check <> '' then
+    begin
+      var lCheck := lPlace.Check;
+      if (lCheck <> '') and (Pos('<Error', lCheck) <> 1) then
         Exit;
+    end;
 
     if aElement.ContextObj.BeginInternalEdit(True) then
     try
@@ -800,7 +884,113 @@ begin
   end;
 end;
 
-{>>> Effect Sequence Helpers <<<} //1
+{>>> Effect Sequence Helpers <<<} //9
+
+function wbREFLControllerDuration(const aEvent: IwbContainerElementRef): Double;
+
+  function Longest(const aElement: IwbElement): Double;
+  begin
+    Result := 0;
+    var lCurve: IwbContainerElementRef;
+    if not Supports(aElement, IwbContainerElementRef, lCurve) then
+      Exit;
+
+    if Assigned(lCurve.ElementByName['Input Distance']) then
+    begin
+      Result := lCurve.ElementNativeValues['Input Distance'];
+
+      if lCurve.ElementEditValues['Edge'] = 'Mirror' then
+        Result := 2 * Result;
+    end else
+      for var lIndex := 0 to Pred(lCurve.ElementCount) do
+        Result := Max(Result, Longest(lCurve.Elements[lIndex]));
+  end;
+
+begin
+  var lDuration := aEvent.ElementByPath['Object\[0]\Controller\Object\[0]\Duration'];
+
+  if Assigned(lDuration) then
+    Result := lDuration.NativeValue
+  else
+    Result := Longest(wbREFLEntryTail(aEvent));
+end;
+
+function wbREFLEvents(const aTail: IwbContainerElementRef): TArray<IwbContainerElementRef>;
+begin
+  Result := nil;
+  if not Assigned(aTail) then
+    Exit;
+
+  var lEvents, lTracks: IwbContainerElementRef;
+  if Supports(aTail.ElementByPath['Events\Events'], IwbContainerElementRef, lEvents) then
+    for var lIndex := 0 to Pred(lEvents.ElementCount) do
+      Result := Result + [lEvents.Elements[lIndex] as IwbContainerElementRef];
+
+  if Supports(aTail.ElementByPath['Nested Tracks\Nested Tracks'], IwbContainerElementRef, lTracks) then
+    for var lIndex := 0 to Pred(lTracks.ElementCount) do
+      Result := Result + wbREFLEvents(wbREFLEntryTail(lTracks.Elements[lIndex]));
+end;
+
+function wbREFLLoopMarker(const aTail: IwbContainerElementRef): IwbContainerElementRef;
+begin
+  Result := nil;
+
+  var lEvents: IwbContainerElementRef;
+  if Supports(aTail.ElementByPath['Events\Events'], IwbContainerElementRef, lEvents) then
+    for var lIndex := 0 to Pred(lEvents.ElementCount) do
+      if wbREFLObjectClass(lEvents.Elements[lIndex]) = 'BSSequence::LoopMarker' then
+        Result := lEvents.Elements[lIndex] as IwbContainerElementRef;
+end;
+
+function wbREFLTrack(const aElement: IwbElement): IwbContainer;
+begin
+  Result := nil;
+
+  var lList := aElement;
+  while Assigned(lList) and (lList.ElementType <> etArray) do
+    lList := lList.Container;
+
+  if Assigned(lList) then
+    Result := wbREFLTailEntry(lList.Container);
+end;
+
+function wbREFLSequence(const aElement: IwbElement): IwbContainerElementRef;
+begin
+  Result := nil;
+
+  var lEntry := wbREFLTrack(aElement);
+  while wbREFLObjectClass(lEntry) <> '' do
+    lEntry := wbREFLTrack(lEntry);
+
+  var lSequence: IwbContainerElementRef;
+  if Supports(lEntry, IwbContainerElementRef, lSequence) then
+    Supports(lSequence.ElementByPath['Value\Object\[0]'], IwbContainerElementRef, Result);
+end;
+
+function wbREFLTrackClass(const aElement: IwbElement): string;
+begin
+  Result := wbREFLObjectClass(wbREFLTrack(aElement));
+
+  if Result = '' then
+    Result := 'BSSequence::TrackGroup';
+end;
+
+function wbREFLTrackClasses(aColumn: Integer): TwbREFLClassesCallback;
+begin
+  Result :=
+    function(const aElement: IwbElement): TArray<string>
+    begin
+      Result := nil;
+      var lTrack := wbREFLTrackClass(aElement);
+
+      for var lIndex := Low(wbREFLTracks) to High(wbREFLTracks) do
+        if 'BSSequence::' + wbREFLTracks[lIndex, 0] = lTrack then
+          Result := wbREFLTracks[lIndex, aColumn].Split([',']);
+
+      for var lIndex := Low(Result) to High(Result) do
+        Result[lIndex] := 'BSSequence::' + Result[lIndex];
+    end;
+end;
 
 procedure wbREFLUpdateMetadata(const aElement: IwbElement);
 var
@@ -947,6 +1137,96 @@ begin
     end;
   finally
     wbEndInternalEdit;
+  end;
+end;
+
+procedure wbREFLUpdateSequences(const aReflection: IwbElement);
+begin
+  if wbIsInternalEdit or (wbCopyIsRunning > 0) then
+    Exit;
+
+  var lData, lUnion: IwbContainerElementRef;
+  if not Supports(aReflection, IwbContainerElementRef, lData) or (lData.ElementCount < 1) then
+    Exit;
+
+  if not Assigned(lData.ElementByName['Sequences Tails']) then
+    if not Supports(lData.Elements[Pred(lData.ElementCount)], IwbContainerElementRef, lUnion) or not lUnion.TryGetUnionMember(lData) then
+      Exit;
+
+  var lSequences, lTails: IwbContainerElementRef;
+  if not Supports(lData.ElementByPath['Sequences\Sequences'], IwbContainerElementRef, lSequences) or
+     not Supports(lData.ElementByName['Sequences Tails'], IwbContainerElementRef, lTails) or
+     (lSequences.ElementCount <> lTails.ElementCount)
+  then
+    Exit;
+
+  for var lIndex := 0 to Pred(lSequences.ElementCount) do
+  begin
+    var lSequence: IwbContainerElementRef;
+    if not Supports((lSequences.Elements[lIndex] as IwbContainerElementRef).ElementByPath['Value\Object\[0]'], IwbContainerElementRef, lSequence) then
+      Continue;
+
+    var lTail := lTails.Elements[lIndex] as IwbContainerElementRef;
+    var lTicksPerSecond: Int64 := lSequence.ElementNativeValues['Ticks Per Second'];
+    var lMin: Int64 := 0;
+    var lMax: Int64 := lSequence.ElementNativeValues['User Duration'];
+
+    for var lEvent in wbREFLEvents(lTail) do
+    begin
+      var lInterval: IwbContainerElementRef;
+      if not Supports(lEvent.ElementByPath['Object\[0]\Interval'], IwbContainerElementRef, lInterval) then
+        Continue;
+
+      var lStart: Int64 := lInterval.ElementNativeValues['Min'];
+      var lEnd: Int64 := lInterval.ElementNativeValues['Max'];
+
+      var lAbsolute := lEvent.ElementByPath['Object\[0]\Absolute'];
+      if Assigned(lAbsolute) and (lAbsolute.NativeValue <> 0) then
+      begin
+        var lTicks: Single := wbREFLControllerDuration(lEvent) * lTicksPerSecond;
+
+        if (lTicks > 0) and (lTicks < High(Integer)) then
+        begin
+          var lNewEnd: Int64 := lStart + Max(1, Trunc(lTicks));
+
+          if (lNewEnd <> lEnd) and lInterval.ContextObj.BeginInternalEdit(True) then
+          try
+            lInterval.ElementNativeValues['Max'] := lNewEnd;
+            lEnd := lNewEnd;
+          finally
+            wbEndInternalEdit;
+          end;
+        end;
+      end;
+
+      lMax := Max(lMax, lEnd);
+    end;
+
+    if lSequence.ElementEditValues['Play Mode'] = 'SegmentLoop' then
+    begin
+      var lMarker := wbREFLLoopMarker(lTail);
+      if Assigned(lMarker) then
+      begin
+        var lInterval := lMarker.ElementByPath['Object\[0]\Interval'] as IwbContainerElementRef;
+
+        lMin := lInterval.ElementNativeValues['Min'];
+        lMax := lInterval.ElementNativeValues['Max'];
+      end;
+    end;
+
+    var lSegment := lSequence.ElementByName['Loop Segment'] as IwbContainerElementRef;
+    if (lSegment.ElementNativeValues['Min'] = lMin) and
+       (lSegment.ElementNativeValues['Max'] = lMax)
+    then
+      Continue;
+
+    if lSegment.ContextObj.BeginInternalEdit(True) then
+    try
+      lSegment.ElementNativeValues['Min'] := lMin;
+      lSegment.ElementNativeValues['Max'] := lMax;
+    finally
+      wbEndInternalEdit;
+    end;
   end;
 end;
 
@@ -1491,19 +1771,48 @@ begin
     Result := '"' + string.Join('","', aTexts) + '"';
 end;
 
-{>>> After Set Callbacks <<<} //8
+{>>> After Set Callbacks <<<} //15
 
-procedure wbREFLCurveInputAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+function wbREFLCurveAfterSet(const aWhat: string): TwbAfterSetCallback;
 begin
-  var lCurve: IwbContainerElementRef;
-  if VarSameValue(aOldValue, aNewValue) or not Supports(aElement.Container, IwbContainerElementRef, lCurve) then
-    Exit;
+  var lWhat := aWhat;
 
-  if aElement.ContextObj.BeginInternalEdit(True) then try
-    lCurve.ElementNativeValues['Input Distance'] := lCurve.ElementNativeValues['Max Input'] - lCurve.ElementNativeValues['Min Input'];
-  finally
-    wbEndInternalEdit;
-  end;
+  Result :=
+    procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)
+    begin
+      var lCurve: IwbContainerElementRef;
+
+      if wbIsInternalEdit or VarSameValue(aOldValue, aNewValue) or
+         not Supports(aElement.Container, IwbContainerElementRef, lCurve)
+      then
+        Exit;
+
+      var lMin: Double := lCurve.ElementNativeValues['Min ' + lWhat];
+      var lMax: Double := lCurve.ElementNativeValues['Max ' + lWhat];
+
+      if lMin >= lMax then
+      begin
+        var lOldValue: Double := aOldValue;
+        var lIsMin := aElement.Name = 'Min ' + lWhat;
+        var lDistance := if lIsMin then (lMax - lOldValue) else (lOldValue - lMin);
+
+        if lDistance <= 0 then
+          lDistance := 1;
+
+        if lIsMin then
+          lCurve.ElementNativeValues['Max ' + lWhat] := lMin + lDistance
+        else
+          lCurve.ElementNativeValues['Min ' + lWhat] := lMax - lDistance;
+      end;
+
+      if lWhat = 'Input' then
+        if aElement.ContextObj.BeginInternalEdit(True) then
+        try
+          lCurve.ElementNativeValues['Input Distance'] := lCurve.ElementNativeValues['Max Input'] - lCurve.ElementNativeValues['Min Input'];
+        finally
+          wbEndInternalEdit;
+        end;
+    end;
 end;
 
 procedure wbREFLDiffFieldsAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -1586,6 +1895,123 @@ begin
     wbREFLDiffFieldsAfterSet(aElement.Container.Container, aOldValue, aNewValue);
 end;
 
+procedure wbREFLDiffValueAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  var lValue: IwbContainer;
+  if not Supports(aElement, IwbContainer, lValue) or (lValue.ElementCount > 0) then
+    Exit;
+
+  var lValueDef := aElement.ResolvedValueDef;
+  if Assigned(lValueDef) then
+    lValueDef.AfterSet(aElement, aOldValue, aNewValue);
+end;
+
+procedure wbREFLFalloffAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  var lFog: IwbContainerElementRef;
+  if not Assigned(aElement) or not Supports(aElement.Container, IwbContainerElementRef, lFog) then
+    Exit;
+
+  var lStart: Double := lFog.ElementNativeValues['Edge Falloff Start'];
+  var lEnd: Double := lFog.ElementNativeValues['Edge Falloff End'];
+  if lStart > lEnd then
+    if aElement.Name = 'Edge Falloff Start' then
+      lFog.ElementNativeValues['Edge Falloff End'] := lStart
+    else
+      lFog.ElementNativeValues['Edge Falloff Start'] := lEnd;
+end;
+
+procedure wbREFLForceAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  var lForce: IwbContainerElementRef;
+  if not Assigned(aElement) or not Supports(aElement.Container, IwbContainerElementRef, lForce) or
+     (lForce.ElementEditValues['Channel'] <> 'CHANNEL_WIND')
+  then
+    Exit;
+
+  var lSpeed: Double := lForce.ElementNativeValues['Speed'];
+  if lSpeed < 0 then
+    lForce.ElementNativeValues['Speed'] := 0
+  else if lSpeed > 1 then
+    lForce.ElementNativeValues['Speed'] := 1;
+end;
+
+function wbREFLIntervalAfterSet(aLength: Integer): TwbAfterSetCallback;
+begin
+  Result :=
+    procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)
+    begin
+      var lInterval: IwbContainerElementRef;
+      if VarSameValue(aOldValue, aNewValue) or
+         not Supports(aElement.Container, IwbContainerElementRef, lInterval)
+      then
+        Exit;
+
+      var lMin: Int64 := lInterval.ElementNativeValues['Min'];
+      var lMax: Int64 := lInterval.ElementNativeValues['Max'];
+
+      var lIsInOrder :=
+      if aLength > 0 then
+        (lMin < lMax)
+      else
+        (lMin = lMax);
+
+      if lIsInOrder then
+        Exit;
+
+      var lOldValue: Int64 := aOldValue;
+      var lIsMin := aElement.Name = 'Min';
+      var lLength: Int64 := 0;
+
+      if aLength > 0 then
+      begin
+        lLength :=
+        if lIsMin then
+          (lMax - lOldValue)
+        else
+          (lOldValue - lMin);
+
+        if lLength < 1 then
+          lLength := 1;
+      end;
+
+      if lIsMin then
+        lInterval.ElementNativeValues['Max'] := lMin + lLength
+      else
+      if lMax >= lLength then
+        lInterval.ElementNativeValues['Min'] := lMax - lLength
+      else
+      begin
+        lInterval.ElementNativeValues['Min'] := 0;
+        if lMax < 1 then
+          lInterval.ElementNativeValues['Max'] := 1;
+      end;
+    end;
+end;
+
+procedure wbREFLMaterialPathAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) or VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  var lOldPath := aElement.EditValue;
+  var lNewPath := lOldPath.Replace('/', '\');
+
+  if StartsText('Data\Materials\', lNewPath) then
+    lNewPath := lNewPath.Substring(Length('Data\Materials\'))
+  else if StartsText('Materials\', lNewPath) then
+    lNewPath := lNewPath.Substring(Length('Materials\'));
+
+  if lNewPath <> lOldPath then
+    aElement.EditValue := lNewPath;
+end;
+
+procedure wbREFLNotZeroAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if Assigned(aElement) and (aElement.NativeValue = 0) then
+    aElement.NativeValue := 1;
+end;
+
 procedure wbREFLRecordAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
   var lProblem := wbREFLUpdateParent(aElement, False);
@@ -1616,11 +2042,36 @@ begin
   raise Exception.Create('The Reflection Parent can not be changed: ' + lProblem);
 end;
 
+function wbREFLRangeAfterSet(aMin, aMax: Int64): TwbAfterSetCallback;
+begin
+  Result :=
+    procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)
+    begin
+      if wbIsInternalEdit or not Assigned(aElement) then
+        Exit;
+
+      var lValue: Int64 := aElement.NativeValue;
+      if lValue < aMin then
+        aElement.NativeValue := aMin
+      else
+      if lValue > aMax then
+        aElement.NativeValue := aMax;
+    end;
+end;
+
 procedure wbREFLTicksAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
   var lSequence: IwbContainerElementRef;
-  if VarSameValue(aOldValue, aNewValue) or (aNewValue = 0) or not Supports(aElement.Container, IwbContainerElementRef, lSequence) then
+  if VarSameValue(aOldValue, aNewValue) or
+     not Supports(aElement.Container, IwbContainerElementRef, lSequence)
+  then
     Exit;
+
+  if aNewValue = 0 then
+  begin
+    aElement.NativeValue := 1;
+    Exit;
+  end;
 
   if aElement.ContextObj.BeginInternalEdit(True) then try
     lSequence.ElementNativeValues['Reciprocal Tick Rate'] := 1 / aNewValue;
@@ -1684,7 +2135,7 @@ begin
     Result := lEntries.ElementCount;
 end;
 
-{>>> Set To Default Callbacks <<<} //3
+{>>> Set To Default Callbacks <<<} //5
 
 function wbREFLExactDefault(aValue: Double): TwbSetToDefaultCallback;
 begin
@@ -1696,6 +2147,78 @@ begin
       if Result then
         PSingle(aBasePtr)^ := aValue;
     end;
+end;
+
+function wbREFLNewEventMax(aLength: Integer): TwbSetToDefaultCallback;
+begin
+  Result :=
+    function(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean
+    begin
+      Result := False;
+
+      var lInterval: IwbContainerElementRef;
+
+      if not Assigned(aBasePtr) or
+         not Assigned(aElement) or
+         (wbCopyIsRunning > 0) or
+         not Supports(aElement.Container, IwbContainerElementRef, lInterval)
+      then
+        Exit;
+
+      var lMax: Int64 := lInterval.ElementNativeValues['Min'];
+      if aLength > 0 then
+      begin
+        var lLength: Int64 := aLength;
+        var lSequence := wbREFLSequence(aElement);
+
+        if Assigned(lSequence) then
+          lLength := lSequence.ElementNativeValues['Ticks Per Second'];
+
+        lMax := lMax + lLength;
+      end;
+
+      Result := True;
+      PCardinal(aBasePtr)^ := lMax;
+    end;
+end;
+
+function wbREFLNewEventMin(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+  if not Assigned(aBasePtr) or not Assigned(aElement) or (wbCopyIsRunning > 0) then
+    Exit;
+
+  var lEvent := wbREFLListEntry(aElement);
+  if not Assigned(lEvent) or
+     not Assigned(lEvent.Container)
+  then
+    Exit;
+
+  var lEvents := lEvent.Container;
+
+  var lMin: Int64 := 0;
+  for var lIndex := 0 to Pred(lEvents.ElementCount) do
+  begin
+    var lOther: IwbContainerElementRef;
+    if not Supports(lEvents.Elements[lIndex], IwbContainerElementRef, lOther) or
+       lOther.Equals(lEvent)
+    then
+      Continue;
+
+    var lEnd := lOther.ElementByPath['Object\[0]\Interval\Max'];
+
+    if Assigned(lEnd) then
+    begin
+      var lTick: Int64 := lEnd.NativeValue;
+
+      lMin := Max(lMin, Succ(lTick));
+    end;
+  end;
+
+  Result := lMin > 0;
+
+  if Result then
+    PCardinal(aBasePtr)^ := lMin;
 end;
 
 function wbREFLNewID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
@@ -2995,7 +3518,7 @@ begin
     wbStruct(aName, [
       wbREFLString('Operation', wbREFLOperationEnum).SetDefaultEditValue('Replace'),
       wbFloatRGBA('Value'),
-      wbFloat('Blend Amount').SetDefaultNativeValue(1)
+      wbFloat('Blend Amount').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(1)
     ]).SetSummaryKey([1])
       .IncludeFlag(dfCollapsed);
 end;
@@ -3221,7 +3744,7 @@ begin
         ColorValue('Alpha')
       ])).SetToStr(wbREFLDiffRGBAToStr)
          .IncludeFlag(dfCollapsed),
-      wbFloat('Blend Amount').SetDefaultNativeValue(1)
+      wbFloat('Blend Amount').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(1)
     ]);
 end;
 
@@ -3323,7 +3846,7 @@ begin
                 PWord(lFieldName.DataBasePtr)^ := lField;
             end)
           .SetAfterSet(wbREFLDiffFieldNameAfterSet),
-        wbUnion('', wbREFLDecider, lFields)
+        wbUnion('', wbREFLDecider, lFields).SetAfterSet(wbREFLDiffValueAfterSet)
       ]).SetSummaryKey([0, 1])
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfCollapsed)
@@ -3347,14 +3870,15 @@ end;
 
 function TwbGameDefReflection.wbREFLDiffFloat(const aName             : string;
                                               const aDefaultValue     : Double = 0;
-                                              const aDefaultOperation : string = 'Replace')
+                                              const aDefaultOperation : string = 'Replace';
+                                              const aNormalizer       : TwbFloatNormalizer = nil)
                                                                       : IwbValueDef;
 begin
   Result :=
     wbREFLDiffFields(aName, [
       wbREFLString('Operation', wbREFLOperationEnum).SetDefaultEditValue(aDefaultOperation),
-      wbFloat('Value').SetDefaultNativeValue(aDefaultValue),
-      wbFloat('Blend Amount').SetDefaultNativeValue(1)
+      wbFloat('Value').SetNormalizer(aNormalizer).SetDefaultNativeValue(aDefaultValue),
+      wbFloat('Blend Amount').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(1)
     ]);
 end;
 
@@ -3379,14 +3903,15 @@ function TwbGameDefReflection.wbREFLDiffImageSpaceSettings(aIsModifier: Boolean 
   function Value(const aName       : string;
                  const aValue      : Double;
                  const aOperation  : string;
-                 const aNeutral    : Double)
+                 const aNeutral    : Double;
+                 const aNormalizer : TwbFloatNormalizer = nil)
                                    : IwbValueDef;
   begin
     Result :=
     if aIsModifier then
       wbREFLDiffFloat(aName, aNeutral, aOperation)
     else
-      wbREFLDiffFloat(aName, aValue);
+      wbREFLDiffFloat(aName, aValue, 'Replace', aNormalizer);
   end;
 
 begin
@@ -3399,7 +3924,9 @@ begin
 
   Result :=
     wbREFLDiffFields('Settings', [
-      wbFloat('Overall Blend Amount').SetDefaultNativeValue(1),
+      wbFloat('Overall Blend Amount')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(1),
       wbInteger('Use Outdoor Exposure', itU8, wbBoolEnum),
       wbREFLDiffFields('Exposure', [
         wbREFLString('Camera Exposure Mode', wbREFLCameraExposureModeEnum)
@@ -3408,16 +3935,16 @@ begin
           wbInteger('Enable Compensation Curve', itU8, wbBoolEnum)
             .SetDefaultNativeValue(Ord(not aIsModifier)),
           wbEmpty('Exposure Compensation Curve'),
-          Value('Exposure Min', 0, 'Multiply', 1),
-          Value('Exposure Max', 16, 'Multiply', 1),
+          Value('Exposure Min', 0, 'Multiply', 1, wbNormalizeToRange(-6, 21)),
+          Value('Exposure Max', 16, 'Multiply', 1, wbNormalizeToRange(-6, 21)),
           Value('Adapt Speed Down', 2, 'Multiply', 1),
           Value('Adapt Speed Up', 2, 'Multiply', 1),
           wbREFLDiffFields('Luminance Histogram', [
-            Value('Ignored Darks Percentile', 20, 'Multiply', 1),
-            Value('Ignored Brights Percentile', 20, 'Multiply', 1)
+            Value('Ignored Darks Percentile', 20, 'Multiply', 1, wbNormalizeToRange(0, 100)),
+            Value('Ignored Brights Percentile', 20, 'Multiply', 1, wbNormalizeToRange(0, 100))
           ])
         ]),
-        Value('Fixed Value', 12, 'Multiply', 1),
+        Value('Fixed Value', 12, 'Multiply', 1, wbNormalizeToRange(-6, 21)),
         wbREFLDiffFields('Camera Exposure', [
           Value('Aperture', 16, 'Multiply', 1),
           Value('Time', 0.008, 'Multiply', 1),
@@ -3425,20 +3952,20 @@ begin
         ])
       ]),
       wbREFLDiffFields('Sun And Sky', [
-        wbREFLDiffFloat('Directional Light Illuminance Override', 6000),
-        wbREFLDiffFloat('Indirect Lighting Sky Scale Override', 1),
-        wbREFLDiffFloat('Indirect Lighting Sky Target Ev100'),
-        wbREFLDiffFloat('Indirect Lighting Sky Target Strength'),
-        wbREFLDiffFloat('Sky Lighting Multiplier', 1),
-        wbREFLDiffFloat('Celestial Body Illuminance Scale Override', 1),
-        wbREFLDiffFloat('Celestial Body Indirect Illuminance Scale Override', 1),
-        wbREFLDiffFloat('Sun Disk Illuminance Scale Override', 0.1),
-        wbREFLDiffFloat('Sun Disk Indirect Illuminance Scale Override', 0.1),
-        wbREFLDiffFloat('Starfield Background Scale Override', 300),
-        wbREFLDiffFloat('Starfield Star Brightness Scale Override', 110),
-        wbREFLDiffFloat('Space Glow Background Scale Override', 80),
-        wbREFLDiffFloat('Cloud Direct Lighting Contribution', 1),
-        wbREFLDiffFloat('Cloud Indirect Lighting Contribution', 1)
+        wbREFLDiffFloat('Directional Light Illuminance Override', 6000, 'Replace', wbNormalizeToRange(0, 150000)),
+        wbREFLDiffFloat('Indirect Lighting Sky Scale Override', 1, 'Replace', wbNormalizeToRange(0, 20)),
+        wbREFLDiffFloat('Indirect Lighting Sky Target Ev100', 0, 'Replace', wbNormalizeToRange(-20, 20)),
+        wbREFLDiffFloat('Indirect Lighting Sky Target Strength', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Sky Lighting Multiplier', 1, 'Replace', wbNormalizeToRange(0, 5)),
+        wbREFLDiffFloat('Celestial Body Illuminance Scale Override', 1, 'Replace', wbNormalizeToRange(0, 2)),
+        wbREFLDiffFloat('Celestial Body Indirect Illuminance Scale Override', 1, 'Replace', wbNormalizeToRange(0, 2)),
+        wbREFLDiffFloat('Sun Disk Illuminance Scale Override', 0.1, 'Replace', wbNormalizeToRange(0, 2)),
+        wbREFLDiffFloat('Sun Disk Indirect Illuminance Scale Override', 0.1, 'Replace', wbNormalizeToRange(0, 2)),
+        wbREFLDiffFloat('Starfield Background Scale Override', 300, 'Replace', wbNormalizeToRange(0, 2000)),
+        wbREFLDiffFloat('Starfield Star Brightness Scale Override', 110, 'Replace', wbNormalizeToRange(0, 2000)),
+        wbREFLDiffFloat('Space Glow Background Scale Override', 80, 'Replace', wbNormalizeToRange(0, 350)),
+        wbREFLDiffFloat('Cloud Direct Lighting Contribution', 1, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Cloud Indirect Lighting Contribution', 1, 'Replace', wbNormalizeToRange(0, 1))
       ]),
       wbREFLDiffFields('Bloom', [
         Value('Bloom Threshold Offset', 2.7, 'Add', 0),
@@ -3453,12 +3980,14 @@ begin
         wbREFLDiffColor('Fade Color Value', lColorOperation),
         wbInteger('Use Outdoor LUT', itU8, wbBoolEnum),
         wbREFLString('Color Grading Texture'),
-        wbFloat('Color Grading Amount').SetDefaultNativeValue(1)
+        wbFloat('Color Grading Amount')
+          .SetNormalizer(wbNormalizeToRange(0, 1))
+          .SetDefaultNativeValue(1)
       ]),
       wbREFLDiffFields('Depth Of Field', [
         wbREFLString('Mode', wbREFLDOFModeEnum).SetDefaultEditValue(lMode),
         wbInteger('No Sky', itU8, wbBoolEnum),
-        Value('Strength Value', 0, 'Add', 0),
+        Value('Strength Value', 0, 'Add', 0, wbNormalizeToRange(0, 4)),
         Value('Far Start Value', 0, 'Add', 0),
         Value('Far Plane Value', 0, 'Add', 0),
         Value('Far Opacity Value', 10, 'Add', 0),
@@ -3490,27 +4019,27 @@ begin
       ]),
       wbREFLDiffFields('Volumetric Lighting', [
         Value('Fog Map Contribution', 1, 'Add', 0),
-        wbREFLDiffFloat('Volumetric Lighting Directional Light Scale', 1),
-        wbREFLDiffFloat('Volumetric Lighting Directional Aniso Scale', 1),
-        wbREFLDiffFloat('Volumetric Indirect Light Contribution', 1)
+        wbREFLDiffFloat('Volumetric Lighting Directional Light Scale', 1, 'Replace', wbNormalizeToRange(0, 2)),
+        wbREFLDiffFloat('Volumetric Lighting Directional Aniso Scale', 1, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Volumetric Indirect Light Contribution', 1, 'Replace', wbNormalizeToRange(0, 2))
       ]),
       wbREFLDiffFields('Indirect Lighting', [
-        Value('Indirect Diffuse Multiplier', 1, 'Add', 0),
-        Value('Indirect Specular Multiplier', 1, 'Add', 0),
-        Value('Water Indirect Specular Multiplier', 1, 'Add', 0),
+        Value('Indirect Diffuse Multiplier', 1, 'Add', 0, wbNormalizeToRange(0, 3)),
+        Value('Indirect Specular Multiplier', 1, 'Add', 0, wbNormalizeToRange(0, 3)),
+        Value('Water Indirect Specular Multiplier', 1, 'Add', 0, wbNormalizeToRange(0, 3)),
         wbInteger('Use As Interior Criteria', itU8, wbBoolEnum),
         wbInteger('Block Cloth Wind If Interior', itU8, wbBoolEnum).SetDefaultNativeValue(1)
       ]),
       wbInteger('Override Tone Mapping', itU8, wbBoolEnum),
       wbREFLDiffFields('Tone Mapping', [
         wbREFLString('Curve Type', wbREFLToneMappingCurveTypeEnum).SetDefaultEditValue('ACESReference'),
-        Value('White Point Value', 11.2, 'Multiply', 1),
+        Value('White Point Value', 11.2, 'Multiply', 1, wbNormalizeToRange(0, 100)),
         Value('Tone Map E', 0.7, 'Multiply', 1),
-        wbREFLDiffFloat('Hable Toe Strength'),
-        wbREFLDiffFloat('Hable Toe Length', 0.7),
-        wbREFLDiffFloat('Hable Shoulder Strength', 5.5),
-        wbREFLDiffFloat('Hable Shoulder Length', 0.8),
-        wbREFLDiffFloat('Hable Shoulder Angle')
+        wbREFLDiffFloat('Hable Toe Strength', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Hable Toe Length', 0.7, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Hable Shoulder Strength', 5.5, 'Replace', wbNormalizeToRange(0, 10)),
+        wbREFLDiffFloat('Hable Shoulder Length', 0.8, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Hable Shoulder Angle', 0, 'Replace', wbNormalizeToRange(0, 1))
       ])
     ]);
 end;
@@ -3575,12 +4104,17 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
                   .IncludeFlag(dfInternalEditOnly);
   end;
 
-  function TickRange(const aName: string; aLength: Integer): IwbValueDef;
+  function Interval(aLength: Integer): IwbValueDef;
   begin
     Result :=
-      wbStruct(aName, [
-        wbInteger('Min', itU32),
-        wbInteger('Max', itU32).SetDefaultNativeValue(aLength)
+      wbStruct('Interval', [
+        wbInteger('Min', itU32)
+          .SetSetToDefault(wbREFLNewEventMin)
+          .SetAfterSet(wbREFLIntervalAfterSet(aLength)),
+        wbInteger('Max', itU32)
+          .SetDefaultNativeValue(aLength)
+          .SetSetToDefault(wbREFLNewEventMax(aLength))
+          .SetAfterSet(wbREFLIntervalAfterSet(aLength))
       ]).SetSummaryKey([0, 1])
         .SetSummaryDelimiter(' - ')
         .IncludeFlag(dfSummaryMembersNoName);
@@ -3600,7 +4134,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
       ObjectStruct(aName, [
         wbREFLString('Display Name'),
         UniqueID(),
-        TickRange('Interval', aLength)
+        Interval(aLength)
       ], aMembers, [0, 2]);
   end;
 
@@ -3608,7 +4142,7 @@ function TwbGameDefReflection.wbREFLEffectSequences: TArray<IwbValueDef>;
   begin
     Result :=
       ObjectStruct(aName, [
-        TickRange('Interval', aLength),
+        Interval(aLength),
         wbREFLString('Display Name'),
         UniqueID()
       ], aMembers, [1, 0]);
@@ -3690,7 +4224,7 @@ begin
         wbREFLString('Event Name')
       ]),
       Event('Camera Shake Event', 30, [
-        wbFloat('Shake Multiplier')
+        wbFloat('Shake Multiplier').SetNormalizer(wbNormalizeToRange(0, 1))
       ]),
       ValueEvent('Color Curve Event', 30, []),
       ValueEvent('Color Lerp Event', 30, [
@@ -3757,7 +4291,7 @@ begin
         wbREFLString('Sequence Name'),
         wbREFLFormID('External Form', [EFSQ, NULL]),
         wbREFLString('Play Mode', wbREFLSequencePlayModeEnum).SetDefaultEditValue('Normal'),
-        wbFloat('Time Multiplier').SetDefaultNativeValue(1),
+        wbFloat('Time Multiplier').SetDefaultNativeValue(1).SetAfterSet(wbREFLNotZeroAfterSet),
         wbFloat('Weight Multiplier').SetDefaultNativeValue(1)
       ]),
       Event('Projected Decal Spawn Event', 30, []),
@@ -3766,7 +4300,7 @@ begin
         wbInteger('Absolute', itU8, wbBoolEnum),
         wbREFLString('Display Name'),
         UniqueID,
-        TickRange('Interval', 30)
+        Interval(30)
       ]).SetSummaryKey([2, 4])
         .IncludeFlag(dfSummaryMembersNoName),
       wbStruct('Property Lerp Controller Event', [
@@ -3774,7 +4308,7 @@ begin
         wbInteger('Absolute', itU8, wbBoolEnum),
         wbREFLString('Display Name'),
         UniqueID,
-        TickRange('Interval', 30)
+        Interval(30)
       ]).SetSummaryKey([2, 4])
         .IncludeFlag(dfSummaryMembersNoName),
       Event('Reference Spawn Event', 0, []),
@@ -3809,7 +4343,7 @@ begin
       ValueEvent('Vector Trigger Event', 0, [
         wbREFLFloat3('Value')
       ])
-    ]);
+    ], wbREFLTrackClasses(1));
 
   var lEventsTail :=
     wbUnion('Events Tail', wbREFLTailDecider([
@@ -4059,7 +4593,7 @@ begin
       Track('Visibility Track', [
         wbREFLString('Mode', wbStringEnum(['Cull', 'CullGeometry', 'AlphaFade'])).SetDefaultEditValue('Cull')
       ])
-    ]);
+    ], wbREFLTrackClasses(2));
 
   var lTrack: TArray<IwbValueDef> := [
     wbREFLList('Events', lEventsElement, False, 'Ref', '..\Events Tails'),
@@ -4131,7 +4665,13 @@ begin
           wbInteger('Auto Play', itU8, wbBoolEnum),
           wbInteger('Should Rescale', itU8, wbBoolEnum).SetDefaultNativeValue(1),
           wbInteger('Warm Up', itU8, wbBoolEnum),
-          TickRange('Loop Segment', 30),
+          wbStruct('Loop Segment', [
+            wbInteger('Min', itU32),
+            wbInteger('Max', itU32)
+          ], cpIgnore).SetSummaryKey([0, 1])
+                      .SetSummaryDelimiter(' - ')
+                      .IncludeFlag(dfSummaryMembersNoName)
+                      .IncludeFlag(dfInternalEditOnly),
           wbInteger('Has Errors', itU8, wbBoolEnum)
         ])
       ]),
@@ -4178,15 +4718,16 @@ end;
 
 function TwbGameDefReflection.wbREFLFloat(const aName               : string;
                                           const aDefaultValue       : Double = 0;
-                                          const aDefaultBlendAmount : Double = 1)
+                                          const aDefaultBlendAmount : Double = 1;
+                                          const aNormalizer         : TwbFloatNormalizer = nil)
                                                                     : IwbValueDef;
 begin
   Result :=
     wbStruct(aName, [
       wbREFLString('Operation', wbREFLOperationEnum)
         .SetDefaultEditValue('Replace'),
-      wbFloat('Value').SetDefaultNativeValue(aDefaultValue),
-      wbFloat('Blend Amount').SetDefaultNativeValue(aDefaultBlendAmount)
+      wbFloat('Value').SetNormalizer(aNormalizer).SetDefaultNativeValue(aDefaultValue),
+      wbFloat('Blend Amount').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(aDefaultBlendAmount)
     ]).SetSummaryKey([1])
       .IncludeFlag(dfCollapsed);
 end;
@@ -4278,13 +4819,13 @@ begin
   ];
   lCurve := lCurve + wbREFLMembers(aSig, [
     wbEmpty('Controls'),
-    wbFloat('Max Input').SetDefaultNativeValue(aMaxInput).SetAfterSet(wbREFLCurveInputAfterSet),
-    wbFloat('Min Input').SetDefaultNativeValue(aMinInput).SetAfterSet(wbREFLCurveInputAfterSet),
+    wbFloat('Max Input').SetDefaultNativeValue(aMaxInput).SetAfterSet(wbREFLCurveAfterSet('Input')),
+    wbFloat('Min Input').SetDefaultNativeValue(aMinInput).SetAfterSet(wbREFLCurveAfterSet('Input')),
     wbFloat('Input Distance', cpIgnore)
       .SetDefaultNativeValue(aMaxInput - aMinInput)
       .IncludeFlag(dfInternalEditOnly),
-    wbFloat('Max Value').SetDefaultNativeValue(aMaxValue),
-    wbFloat('Min Value').SetDefaultNativeValue(aMinValue),
+    wbFloat('Max Value').SetDefaultNativeValue(aMaxValue).SetAfterSet(wbREFLCurveAfterSet('Value')),
+    wbFloat('Min Value').SetDefaultNativeValue(aMinValue).SetAfterSet(wbREFLCurveAfterSet('Value')),
     wbFloat('Default Value').SetDefaultNativeValue(aDefaultValue),
     wbREFLString('Type', wbREFLFloatCurveTypeEnum).SetDefaultEditValue('Linear'),
     wbREFLString('Edge', wbREFLFloatCurveEdgeEnum).SetDefaultEditValue('Clamp'),
@@ -4436,10 +4977,11 @@ begin
     Result := Result + [wbREFLDiffEnd()];
 end;
 
-function TwbGameDefReflection.wbREFLObject(const aName    : string;
-                                           const aClasses : TArray<string>;
-                                           const aMembers : TArray<IwbValueDef>)
-                                                          : IwbValueDef;
+function TwbGameDefReflection.wbREFLObject(const aName           : string;
+                                           const aClasses        : TArray<string>;
+                                           const aMembers        : TArray<IwbValueDef>;
+                                           const aAllowedClasses : TwbREFLClassesCallback = nil)
+                                                                 : IwbValueDef;
 begin
   if Length(aClasses) <> Length(aMembers) then
     raise Exception.Create('wbREFLObject "' + aName + '": classes and members must have the same length');
@@ -4468,7 +5010,13 @@ begin
       Result := '';
       case aType of
         ctEditType: Result := 'ComboBox';
-        ctEditInfo: Result := lPickList;
+        ctEditInfo: begin
+          if Assigned(aAllowedClasses) then
+            Result := wbREFLPickList(aAllowedClasses(aElement));
+
+          if Result = '' then
+            Result := lPickList;
+        end;
         ctCheck: begin
           Result := wbREFLStringToStr(aInt, aElement, aType);
           if (Result <> '') or not Assigned(aElement) then
@@ -4477,7 +5025,9 @@ begin
           var lClass := wbREFLStringToStr(aInt, aElement, ctToStr);
 
           if IndexStr(lClass, lClasses) < 0 then
-            Result := '<Unknown: ' + lClass + '>';
+            Result := '<Unknown: ' + lClass + '>'
+          else if Assigned(aAllowedClasses) and (lClass <> 'Null') and (IndexStr(lClass, aAllowedClasses(aElement)) < 0) then
+            Result := '<Error: A ' + lClass + ' may not be placed under a ' + wbREFLTrackClass(aElement) + ' track>';
         end;
       else
         Result := wbREFLStringToStr(aInt, aElement, aType);
@@ -4498,6 +5048,25 @@ begin
     wbStruct(aName, [
       wbInteger('Data Type', itS32, lTypeToStr, lTypeToInt)
         .SetDefaultEditValue(lClasses[0])
+        .SetSetToDefault(
+          function(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean
+          begin
+            Result := False;
+            if not Assigned(aAllowedClasses) or not Assigned(aElement) then
+              Exit;
+
+            var lAllowed := aAllowedClasses(aElement);
+            if Length(lAllowed) < 1 then
+              Exit;
+
+            var lType := wbREFLStringToInt(lAllowed[0], aElement);
+            var lDataType: IwbDataContainer;
+
+            Result := Supports(aElement, IwbDataContainer, lDataType) and Assigned(lDataType.DataBasePtr);
+
+            if Result then
+              PInteger(lDataType.DataBasePtr)^ := lType;
+          end)
         .SetAfterSet(wbREFLValueAfterSet),
       wbUnion('Object',
         function(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer
@@ -4565,7 +5134,7 @@ begin
         'EngineState_HandScanner'
       ])).SetDefaultEditValue('RenderingState_Default'),
       wbInteger('Force Stop On Detach', itU8, wbBoolEnum),
-      wbFloat('Prewarm Time')
+      wbFloat('Prewarm Time').SetNormalizer(wbNormalizeToRange(0, 100))
     ]).SetSummaryKey([0]);
 end;
 
@@ -5285,37 +5854,37 @@ begin
       wbStruct('Settings', [
         wbREFLFormID('Parent', [ATMO,NULL]),
         wbStruct('Scattering', [
-          wbInteger('Height', itU32).SetDefaultNativeValue(80000),
+          wbInteger('Height', itU32).SetDefaultNativeValue(80000).SetAfterSet(wbREFLRangeAfterSet(250, 100000000)),
           wbInteger('Use Custom Coefficients', itU8, wbBoolEnum).SetDefaultNativeValue(1),
           wbStruct('Rayleigh', [
-            wbFloat('Molecules Per Unit Volume').SetDefaultNativeValue(2.545E25),
-            wbFloat('Refractive Index Of Air').SetDefaultNativeValue(1.0003),
-            wbFloat('Depolarization Factor').SetDefaultNativeValue(0.035),
+            wbFloat('Molecules Per Unit Volume').SetNormalizer(wbNormalizeToRange(1, 1E29)).SetDefaultNativeValue(2.545E25),
+            wbFloat('Refractive Index Of Air').SetNormalizer(wbNormalizeToRange(0.1, 2)).SetDefaultNativeValue(1.0003),
+            wbFloat('Depolarization Factor').SetNormalizer(wbNormalizeToRange(0.001, 0.854)).SetDefaultNativeValue(0.035),
             wbInteger('Use Ozone Absorption Approximation', itU8, wbBoolEnum),
             wbREFLFloat4('Ozone Absorption Coef', 33 / 255, 96 / 255, 4 / 255),
             wbREFLFloat4('Rayleigh Coef', 29 / 255, 57 / 255, 165 / 255)
           ]),
           wbStruct('Mie', [
-            wbFloat('Aerosol Density').SetDefaultNativeValue(1),
-            wbFloat('Aerosol Absorbtion').SetDefaultNativeValue(0.1),
+            wbFloat('Aerosol Density').SetNormalizer(wbNormalizeToRange(0.1, 10)).SetDefaultNativeValue(1),
+            wbFloat('Aerosol Absorbtion').SetNormalizer(wbNormalizeToRange(0, 10)).SetDefaultNativeValue(0.1),
             wbREFLFloat4('Mie Coef', 99 / 255, 102 / 255, 1)
           ]),
-          wbFloat('Aerosol Phase Function').SetDefaultNativeValue(0.76),
-          wbFloat('Scattering Scale').SetDefaultNativeValue(1),
-          wbFloat('Edge Effect Exponent').SetDefaultNativeValue(1),
-          wbFloat('Edge Effect Coefficient').SetDefaultNativeValue(1)
+          wbFloat('Aerosol Phase Function').SetNormalizer(wbNormalizeToRange(0.01, 1)).SetDefaultNativeValue(0.76),
+          wbFloat('Scattering Scale').SetNormalizer(wbNormalizeToRange(0.1, 10)).SetDefaultNativeValue(1),
+          wbFloat('Edge Effect Exponent').SetNormalizer(wbNormalizeToRange(1, 5)).SetDefaultEditValue('1'),
+          wbFloat('Edge Effect Coefficient').SetNormalizer(wbNormalizeToRange(1, 20)).SetDefaultEditValue('1')
         ]),
         wbStruct('Stars', [
-          wbFloat('Planet Starfield Background Scale').SetDefaultNativeValue(500),
-          wbFloat('Planet Starfield Background GI Contribution').SetDefaultNativeValue(1),
-          wbFloat('Planet Starfield Star Brightness Scale').SetDefaultNativeValue(250),
-          wbFloat('Planet Star Glow Background Scale'),
-          wbFloat('Horizon Scattering Blend Scale').SetDefaultNativeValue(3),
+          wbFloat('Planet Starfield Background Scale').SetNormalizer(wbNormalizeToRange(0, 2000)).SetDefaultNativeValue(500),
+          wbFloat('Planet Starfield Background GI Contribution').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(1),
+          wbFloat('Planet Starfield Star Brightness Scale').SetNormalizer(wbNormalizeToRange(0, 2000)).SetDefaultNativeValue(250),
+          wbFloat('Planet Star Glow Background Scale').SetNormalizer(wbNormalizeToRange(0, 350)),
+          wbFloat('Horizon Scattering Blend Scale').SetNormalizer(wbNormalizeToRange(0, 6)).SetDefaultNativeValue(3),
           wbInteger('Disable Simulated Visibility', itU8, wbBoolEnum),
-          wbFloat('Static Visibility')
+          wbFloat('Static Visibility').SetNormalizer(wbNormalizeToRange(0, 1))
         ]),
         wbStruct('Celestial Bodies', [
-          wbFloat('Celestial Body Illuminance Scale').SetDefaultNativeValue(1)
+          wbFloat('Celestial Body Illuminance Scale').SetNormalizer(wbNormalizeToRange(0, 6)).SetDefaultNativeValue(1)
         ]),
         wbStruct('Overrides', [
           wbREFLFormID('Sun Preset Override', [SUNP,NULL])
@@ -5340,37 +5909,68 @@ begin
       wbREFLDiffFields('Settings', [
         wbREFLFormID('Parent', [ATMO]).IncludeFlag(dfInternalEditOnly),
         wbREFLDiffFields('Scattering', [
-          wbInteger('Height', itU32).SetDefaultNativeValue(80000),
+          wbInteger('Height', itU32)
+            .SetDefaultNativeValue(80000)
+            .SetAfterSet(wbREFLRangeAfterSet(250, 100000000)),
           wbInteger('Use Custom Coefficients', itU8, wbBoolEnum).SetDefaultNativeValue(1),
           wbREFLDiffFields('Rayleigh', [
-            wbFloat('Molecules Per Unit Volume').SetDefaultNativeValue(2.545E25),
-            wbFloat('Refractive Index Of Air').SetDefaultNativeValue(1.0003),
-            wbFloat('Depolarization Factor').SetDefaultNativeValue(0.035),
+            wbFloat('Molecules Per Unit Volume')
+              .SetNormalizer(wbNormalizeToRange(1, 1E29))
+              .SetDefaultNativeValue(2.545E25),
+            wbFloat('Refractive Index Of Air')
+              .SetNormalizer(wbNormalizeToRange(0.1, 2))
+              .SetDefaultNativeValue(1.0003),
+            wbFloat('Depolarization Factor')
+              .SetNormalizer(wbNormalizeToRange(0.001, 0.854))
+              .SetDefaultNativeValue(0.035),
             wbInteger('Use Ozone Absorption Approximation', itU8, wbBoolEnum),
             wbREFLDiffFloat4('Ozone Absorption Coef', 33 / 255, 96 / 255, 4 / 255),
             wbREFLDiffFloat4('Rayleigh Coef', 29 / 255, 57 / 255, 165 / 255)
           ]),
           wbREFLDiffFields('Mie', [
-            wbFloat('Aerosol Density').SetDefaultNativeValue(1),
-            wbFloat('Aerosol Absorbtion').SetDefaultNativeValue(0.1),
+            wbFloat('Aerosol Density')
+              .SetNormalizer(wbNormalizeToRange(0.1, 10))
+              .SetDefaultNativeValue(1),
+            wbFloat('Aerosol Absorbtion')
+              .SetNormalizer(wbNormalizeToRange(0, 10))
+              .SetDefaultNativeValue(0.1),
             wbREFLDiffFloat4('Mie Coef', 99 / 255, 102 / 255, 1)
           ]),
-          wbFloat('Aerosol Phase Function').SetDefaultNativeValue(0.76),
-          wbFloat('Scattering Scale').SetDefaultNativeValue(1),
-          wbFloat('Edge Effect Exponent').SetDefaultNativeValue(1),
-          wbFloat('Edge Effect Coefficient').SetDefaultNativeValue(1)
+          wbFloat('Aerosol Phase Function')
+            .SetNormalizer(wbNormalizeToRange(0.01, 1))
+            .SetDefaultNativeValue(0.76),
+          wbFloat('Scattering Scale')
+            .SetNormalizer(wbNormalizeToRange(0.1, 10))
+            .SetDefaultNativeValue(1),
+          wbFloat('Edge Effect Exponent')
+            .SetNormalizer(wbNormalizeToRange(1, 5))
+            .SetDefaultNativeValue(1),
+          wbFloat('Edge Effect Coefficient')
+            .SetNormalizer(wbNormalizeToRange(1, 20))
+            .SetDefaultNativeValue(1)
         ]),
         wbREFLDiffFields('Stars', [
-          wbFloat('Planet Starfield Background Scale').SetDefaultNativeValue(500),
-          wbFloat('Planet Starfield Background GI Contribution').SetDefaultNativeValue(1),
-          wbFloat('Planet Starfield Star Brightness Scale').SetDefaultNativeValue(250),
-          wbFloat('Planet Star Glow Background Scale'),
-          wbFloat('Horizon Scattering Blend Scale').SetDefaultNativeValue(3),
+          wbFloat('Planet Starfield Background Scale')
+            .SetNormalizer(wbNormalizeToRange(0, 2000))
+            .SetDefaultNativeValue(500),
+          wbFloat('Planet Starfield Background GI Contribution')
+            .SetNormalizer(wbNormalizeToRange(0, 1))
+            .SetDefaultNativeValue(1),
+          wbFloat('Planet Starfield Star Brightness Scale')
+            .SetNormalizer(wbNormalizeToRange(0, 2000))
+            .SetDefaultNativeValue(250),
+          wbFloat('Planet Star Glow Background Scale')
+            .SetNormalizer(wbNormalizeToRange(0, 350)),
+          wbFloat('Horizon Scattering Blend Scale')
+            .SetNormalizer(wbNormalizeToRange(0, 6))
+            .SetDefaultNativeValue(3),
           wbInteger('Disable Simulated Visibility', itU8, wbBoolEnum),
-          wbFloat('Static Visibility')
+          wbFloat('Static Visibility').SetNormalizer(wbNormalizeToRange(0, 1))
         ]),
         wbREFLDiffFields('Celestial Bodies', [
-          wbFloat('Celestial Body Illuminance Scale').SetDefaultNativeValue(1)
+          wbFloat('Celestial Body Illuminance Scale')
+            .SetNormalizer(wbNormalizeToRange(0, 6))
+            .SetDefaultNativeValue(1)
         ]),
         wbREFLDiffFields('Overrides', [
           wbREFLFormID('Sun Preset Override', [SUNP,NULL])
@@ -5398,7 +5998,7 @@ function TwbGameDefReflection.wbReflectionBaseForms: TArray<IwbValueDef>;
       wbStruct(aName, [
         wbInteger('Enabled', itU8, wbBoolEnum),
         wbInteger('Override Level Count', itU8, wbBoolEnum),
-        wbInteger('Desired LOD Level Count', itU32).SetDefaultNativeValue(aLevelCount)
+        wbInteger('Desired LOD Level Count', itU32).SetDefaultNativeValue(aLevelCount).SetAfterSet(wbREFLRangeAfterSet(0, aLevelCount))
       ]);
   end;
 
@@ -5707,9 +6307,15 @@ begin
       wbStruct('Shadows', [
         wbInteger('Enabled', itU8, wbBoolEnum),
         wbREFLString('Opacity Texture'),
-        wbFloat('Tiling Per Km').SetDefaultNativeValue(30),
-        wbFloat('Elevation Km').SetDefaultNativeValue(10),
-        wbFloat('Strength').SetDefaultNativeValue(1),
+        wbFloat('Tiling Per Km')
+          .SetNormalizer(wbNormalizeToRange(0, 100))
+          .SetDefaultNativeValue(30),
+        wbFloat('Elevation Km')
+          .SetNormalizer(wbNormalizeToRange(0, 100))
+          .SetDefaultNativeValue(10),
+        wbFloat('Strength')
+          .SetNormalizer(wbNormalizeToRange(0, 5))
+          .SetDefaultNativeValue(1),
         wbFloat('Wind Scale').SetDefaultNativeValue(1)
       ]),
       wbREFLFormID('Cloud Card Sequence', [EFSQ, NULL])
@@ -5720,24 +6326,46 @@ begin
       wbREFLString('Thickness Texture'),
       wbREFLString('Normal Texture'),
       wbREFLString('Opacity Texture'),
-      wbFloat('Elevation Km').SetDefaultNativeValue(2),
-      wbFloat('Height Km').SetDefaultNativeValue(10),
-      wbFloat('Distance Km').SetDefaultNativeValue(40),
-      wbFloat('Thickness').SetDefaultNativeValue(6),
-      wbFloat('Texture Shadow Offset').SetDefaultNativeValue(0.03),
-      wbFloat('Texture Shadow Strength').SetDefaultNativeValue(0.4),
-      wbFloat('Normal Shadow Strength').SetDefaultNativeValue(0.6),
-      wbInteger('Tiling', itU32).SetDefaultNativeValue(10),
-      wbInteger('Vertical Tiling', itU32).SetDefaultNativeValue(1),
-      wbFloat('Top Blend Distance Km'),
-      wbFloat('Top Blend Start Km'),
-      wbFloat('Bottom Blend Distance Km'),
-      wbFloat('Bottom Blend Start Km'),
+      wbFloat('Elevation Km')
+        .SetNormalizer(wbNormalizeToRange(-100, 100))
+        .SetDefaultNativeValue(2),
+      wbFloat('Height Km')
+        .SetNormalizer(wbNormalizeToRange(0.5, 100))
+        .SetDefaultNativeValue(10),
+      wbFloat('Distance Km')
+        .SetNormalizer(wbNormalizeToRange(1, 100))
+        .SetDefaultNativeValue(40),
+      wbFloat('Thickness')
+        .SetNormalizer(wbNormalizeToRange(0.01, 200))
+        .SetDefaultNativeValue(6),
+      wbFloat('Texture Shadow Offset')
+        .SetNormalizer(wbNormalizeToRange(0, 0.1))
+        .SetDefaultNativeValue(0.03),
+      wbFloat('Texture Shadow Strength')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(0.4),
+      wbFloat('Normal Shadow Strength')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(0.6),
+      wbInteger('Tiling', itU32)
+        .SetDefaultNativeValue(10)
+        .SetAfterSet(wbREFLRangeAfterSet(0, 50)),
+      wbInteger('Vertical Tiling', itU32)
+        .SetDefaultNativeValue(1)
+        .SetAfterSet(wbREFLRangeAfterSet(1, 50)),
+      wbFloat('Top Blend Distance Km').SetNormalizer(wbNormalizeToRange(0, 100)),
+      wbFloat('Top Blend Start Km').SetNormalizer(wbNormalizeToRange(0, 100)),
+      wbFloat('Bottom Blend Distance Km').SetNormalizer(wbNormalizeToRange(0, 100)),
+      wbFloat('Bottom Blend Start Km').SetNormalizer(wbNormalizeToRange(0, 100)),
       wbFloat('Wind Scale').SetDefaultNativeValue(1),
-      wbFloat('Density').SetDefaultNativeValue(1),
-      wbFloat('Coverage'),
-      wbFloat('Alpha Add'),
-      wbFloat('Alpha Multiply').SetDefaultNativeValue(1),
+      wbFloat('Density')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(1),
+      wbFloat('Coverage').SetNormalizer(wbNormalizeToRange(0, 1)),
+      wbFloat('Alpha Add').SetNormalizer(wbNormalizeToRange(-1, 1)),
+      wbFloat('Alpha Multiply')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(1),
       wbByteRGBA('Tint', 255, 255, 255, 255)
     ]).SetSummaryKey([0]), 'BGSCloudForm::CloudLayer', 4),
     wbREFLFixedList('Planes', wbStruct('Cloud Plane', [
@@ -5746,19 +6374,39 @@ begin
       wbREFLString('Thickness Texture'),
       wbREFLString('Normal Texture'),
       wbREFLString('Opacity Texture'),
-      wbFloat('Elevation Km').SetDefaultNativeValue(10),
-      wbFloat('Fade Start Km').SetDefaultNativeValue(60),
-      wbFloat('Fade Distance Km').SetDefaultNativeValue(10),
-      wbFloat('Thickness').SetDefaultNativeValue(6),
-      wbFloat('Texture Shadow Offset').SetDefaultNativeValue(0.03),
-      wbFloat('Texture Shadow Strength').SetDefaultNativeValue(0.4),
-      wbFloat('Normal Shadow Strength').SetDefaultNativeValue(0.6),
-      wbFloat('Tiling Per Km').SetDefaultNativeValue(30),
+      wbFloat('Elevation Km')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(10),
+      wbFloat('Fade Start Km')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(60),
+      wbFloat('Fade Distance Km')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(10),
+      wbFloat('Thickness')
+        .SetNormalizer(wbNormalizeToRange(0.01, 200))
+        .SetDefaultNativeValue(6),
+      wbFloat('Texture Shadow Offset')
+        .SetNormalizer(wbNormalizeToRange(0, 0.1))
+        .SetDefaultNativeValue(0.03),
+      wbFloat('Texture Shadow Strength')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(0.4),
+      wbFloat('Normal Shadow Strength')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(0.6),
+      wbFloat('Tiling Per Km')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(30),
       wbFloat('Wind Scale').SetDefaultNativeValue(1),
-      wbFloat('Density').SetDefaultNativeValue(1),
-      wbFloat('Coverage'),
-      wbFloat('Alpha Add'),
-      wbFloat('Alpha Multiply').SetDefaultNativeValue(1),
+      wbFloat('Density')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(1),
+      wbFloat('Coverage').SetNormalizer(wbNormalizeToRange(0, 1)),
+      wbFloat('Alpha Add').SetNormalizer(wbNormalizeToRange(-1, 1)),
+      wbFloat('Alpha Multiply')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(1),
       wbByteRGBA('Tint', 255, 255, 255, 255)
     ]).SetSummaryKey([0]), 'BGSCloudForm::CloudPlane', 4)
   ];
@@ -5854,13 +6502,19 @@ begin
       wbREFLType('Class Name', 'BGSFogVolumeForm'),
       wbByteRGBA('Albedo', 255, 255, 255, 255),
       wbFloat('Mean Free Path').SetDefaultNativeValue(10),
-      wbFloat('Anisotropy'),
+      wbFloat('Anisotropy').SetNormalizer(wbNormalizeToRange(-1, 1)),
       wbREFLFloat3('Emittance'),
-      wbFloat('Edge Falloff Start'),
-      wbFloat('Edge Falloff End'),
-      wbFloat('Noise Contribution'),
-      wbFloat('Noise Scale').SetDefaultNativeValue(1),
-      wbFloat('Noise Bias'),
+      wbFloat('Edge Falloff Start')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetAfterSet(wbREFLFalloffAfterSet),
+      wbFloat('Edge Falloff End')
+        .SetNormalizer(wbNormalizeToRange(0, 1)).
+        SetAfterSet(wbREFLFalloffAfterSet),
+      wbFloat('Noise Contribution').SetNormalizer(wbNormalizeToRange(0, 1)),
+      wbFloat('Noise Scale')
+        .SetNormalizer(wbNormalizeToRange(0.01, 500))
+        .SetDefaultNativeValue(1),
+      wbFloat('Noise Bias').SetNormalizer(wbNormalizeToRange(-1, 1)),
       wbREFLFloat3('Noise Scrolling Velocity')
     ])
   ];
@@ -5888,16 +6542,31 @@ begin
       wbREFLType('Class Name', 'BGSForceData'),
       wbREFLString('Type', wbStringEnum(['DIRECTIONAL', 'POINT']))
         .SetDefaultEditValue('DIRECTIONAL'),
-      wbREFLString('Channel', wbStringEnum(['CHANNEL_GRAVITY', 'CHANNEL_WIND'])).SetDefaultEditValue('CHANNEL_GRAVITY'),
-      wbFloat('Horizontal Angle'),
-      wbFloat('Vertical Angle'),
-      wbFloat('Speed').SetDefaultNativeValue(1),
-      wbFloat('Strength').SetDefaultNativeValue(1),
+      wbREFLString('Channel', wbStringEnum(['CHANNEL_GRAVITY', 'CHANNEL_WIND']))
+        .SetDefaultEditValue('CHANNEL_GRAVITY')
+        .SetAfterSet(wbREFLForceAfterSet),
+      wbFloat('Horizontal Angle').SetNormalizer(wbNormalizeToRange(0, 360)),
+      wbFloat('Vertical Angle').SetNormalizer(wbNormalizeToRange(-90, 90)),
+      wbFloat('Speed')
+        .SetNormalizer(wbNormalizeToRange(-100, 100))
+        .SetDefaultNativeValue(1)
+        .SetAfterSet(wbREFLForceAfterSet),
+      wbFloat('Strength')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(1),
       wbREFLFormID('Falloff', [CURV,NULL]),
-      wbFloat('Turbulence Speed Amplitude').SetDefaultNativeValue(0.25),
-      wbFloat('Turbulence Speed Frequency').SetDefaultNativeValue(0.25),
-      wbFloat('Turbulence Direction Amplitude').SetDefaultNativeValue(15),
-      wbFloat('Turbulence Direction Frequency').SetDefaultNativeValue(0.25)
+      wbFloat('Turbulence Speed Amplitude')
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetDefaultNativeValue(0.25),
+      wbFloat('Turbulence Speed Frequency')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(0.25),
+      wbFloat('Turbulence Direction Amplitude')
+        .SetNormalizer(wbNormalizeToRange(0, 180))
+        .SetDefaultNativeValue(15),
+      wbFloat('Turbulence Direction Frequency')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(0.25)
     ])
   ];
 end;
@@ -5913,8 +6582,12 @@ begin
     ]),
     wbChunk(OBJT, 'BGS Gravity Wielder Effect Data', [
       wbREFLType('Class Name', 'BGSGravityWielderEffectData'),
-      wbFloat('Speed').SetDefaultNativeValue(20),
-      wbFloat('Stopping Distance').SetDefaultNativeValue(1)
+      wbFloat('Speed')
+        .SetNormalizer(wbNormalizeToRange(0, 100))
+        .SetDefaultNativeValue(20),
+      wbFloat('Stopping Distance')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(1)
     ])
   ];
 end;
@@ -5946,23 +6619,25 @@ begin
       wbREFLType('Class Name', 'TESImageSpace'),
       wbREFLFormID('Parent', [IMGS,NULL]),
       wbStruct('Settings', [
-        wbFloat('Overall Blend Amount').SetDefaultNativeValue(1),
+        wbFloat('Overall Blend Amount')
+          .SetNormalizer(wbNormalizeToRange(0, 1))
+          .SetDefaultNativeValue(1),
         wbInteger('Use Outdoor Exposure', itU8, wbBoolEnum),
         wbStruct('Exposure', [
           wbREFLString('Camera Exposure Mode', wbREFLCameraExposureModeEnum)
             .SetDefaultEditValue('EXPOSURE_MODE_AUTO'),
           wbStruct('Auto Exposure', [
             wbInteger('Enable Compensation Curve', itU8, wbBoolEnum).SetDefaultNativeValue(1),
-            wbREFLFloat('Exposure Min'),
-            wbREFLFloat('Exposure Max', 16),
+            wbREFLFloat('Exposure Min', 0, 1, wbNormalizeToRange(-6, 21)),
+            wbREFLFloat('Exposure Max', 16, 1, wbNormalizeToRange(-6, 21)),
             wbREFLFloat('Adapt Speed Down', 2),
             wbREFLFloat('Adapt Speed Up', 2),
             wbStruct('Luminance Histogram', [
-              wbREFLFloat('Ignored Darks Percentile', 20),
-              wbREFLFloat('Ignored Brights Percentile', 20)
+              wbREFLFloat('Ignored Darks Percentile', 20, 1, wbNormalizeToRange(0, 100)),
+              wbREFLFloat('Ignored Brights Percentile', 20, 1, wbNormalizeToRange(0, 100))
             ])
           ]),
-          wbREFLFloat('Fixed Value', 12),
+          wbREFLFloat('Fixed Value', 12, 1, wbNormalizeToRange(-6, 21)),
           wbStruct('Camera Exposure', [
             wbREFLFloat('Aperture', 16),
             wbREFLFloat('Time', 0.008),
@@ -5970,20 +6645,20 @@ begin
           ])
         ]),
         wbStruct('Sun And Sky', [
-          wbREFLFloat('Directional Light Illuminance Override', 6000, 0),
-          wbREFLFloat('Indirect Lighting Sky Scale Override', 1, 0),
-          wbREFLFloat('Indirect Lighting Sky Target Ev100', 0, 0),
-          wbREFLFloat('Indirect Lighting Sky Target Strength', 0, 0),
-          wbREFLFloat('Sky Lighting Multiplier', 1, 0),
-          wbREFLFloat('Celestial Body Illuminance Scale Override', 1, 0),
-          wbREFLFloat('Celestial Body Indirect Illuminance Scale Override', 1, 0),
-          wbREFLFloat('Sun Disk Illuminance Scale Override', 0.1, 0),
-          wbREFLFloat('Sun Disk Indirect Illuminance Scale Override', 0.1, 0),
-          wbREFLFloat('Starfield Background Scale Override', 300, 0),
-          wbREFLFloat('Starfield Star Brightness Scale Override', 110, 0),
-          wbREFLFloat('Space Glow Background Scale Override', 80, 0),
-          wbREFLFloat('Cloud Direct Lighting Contribution', 1, 0),
-          wbREFLFloat('Cloud Indirect Lighting Contribution', 1, 0)
+          wbREFLFloat('Directional Light Illuminance Override', 6000, 0, wbNormalizeToRange(0, 150000)),
+          wbREFLFloat('Indirect Lighting Sky Scale Override', 1, 0, wbNormalizeToRange(0, 20)),
+          wbREFLFloat('Indirect Lighting Sky Target Ev100', 0, 0, wbNormalizeToRange(-20, 20)),
+          wbREFLFloat('Indirect Lighting Sky Target Strength', 0, 0, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Sky Lighting Multiplier', 1, 0, wbNormalizeToRange(0, 5)),
+          wbREFLFloat('Celestial Body Illuminance Scale Override', 1, 0, wbNormalizeToRange(0, 2)),
+          wbREFLFloat('Celestial Body Indirect Illuminance Scale Override', 1, 0, wbNormalizeToRange(0, 2)),
+          wbREFLFloat('Sun Disk Illuminance Scale Override', 0.1, 0, wbNormalizeToRange(0, 2)),
+          wbREFLFloat('Sun Disk Indirect Illuminance Scale Override', 0.1, 0, wbNormalizeToRange(0, 2)),
+          wbREFLFloat('Starfield Background Scale Override', 300, 0, wbNormalizeToRange(0, 2000)),
+          wbREFLFloat('Starfield Star Brightness Scale Override', 110, 0, wbNormalizeToRange(0, 2000)),
+          wbREFLFloat('Space Glow Background Scale Override', 80, 0, wbNormalizeToRange(0, 350)),
+          wbREFLFloat('Cloud Direct Lighting Contribution', 1, 0, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Cloud Indirect Lighting Contribution', 1, 0, wbNormalizeToRange(0, 1))
         ]),
         wbStruct('Bloom', [
           wbREFLFloat('Bloom Threshold Offset', 2.7),
@@ -5998,12 +6673,12 @@ begin
           wbREFLColor('Fade Color Value'),
           wbInteger('Use Outdoor LUT', itU8, wbBoolEnum),
           wbREFLString('Color Grading Texture'),
-          wbFloat('Color Grading Amount').SetDefaultNativeValue(1)
+          wbFloat('Color Grading Amount').SetNormalizer(wbNormalizeToRange(0, 1)).SetDefaultNativeValue(1)
         ]),
         wbStruct('Depth Of Field', [
           wbREFLString('Mode', wbREFLDOFModeEnum).SetDefaultEditValue('DOF_FRONT_BACK'),
           wbInteger('No Sky', itU8, wbBoolEnum),
-          wbREFLFloat('Strength Value'),
+          wbREFLFloat('Strength Value', 0, 1, wbNormalizeToRange(0, 4)),
           wbREFLFloat('Far Start Value'),
           wbREFLFloat('Far Plane Value'),
           wbREFLFloat('Far Opacity Value', 10),
@@ -6035,14 +6710,14 @@ begin
         ]),
         wbStruct('Volumetric Lighting', [
           wbREFLFloat('Fog Map Contribution', 1),
-          wbREFLFloat('Volumetric Lighting Directional Light Scale', 1, 0),
-          wbREFLFloat('Volumetric Lighting Directional Aniso Scale', 1, 0),
-          wbREFLFloat('Volumetric Indirect Light Contribution', 1, 0)
+          wbREFLFloat('Volumetric Lighting Directional Light Scale', 1, 0, wbNormalizeToRange(0, 2)),
+          wbREFLFloat('Volumetric Lighting Directional Aniso Scale', 1, 0, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Volumetric Indirect Light Contribution', 1, 0, wbNormalizeToRange(0, 2))
         ]),
         wbStruct('Indirect Lighting', [
-          wbREFLFloat('Indirect Diffuse Multiplier', 1),
-          wbREFLFloat('Indirect Specular Multiplier', 1),
-          wbREFLFloat('Water Indirect Specular Multiplier', 1),
+          wbREFLFloat('Indirect Diffuse Multiplier', 1, 1, wbNormalizeToRange(0, 3)),
+          wbREFLFloat('Indirect Specular Multiplier', 1, 1, wbNormalizeToRange(0, 3)),
+          wbREFLFloat('Water Indirect Specular Multiplier', 1, 1, wbNormalizeToRange(0, 3)),
           wbInteger('Use As Interior Criteria', itU8, wbBoolEnum),
           wbInteger('Block Cloth Wind If Interior', itU8, wbBoolEnum).SetDefaultNativeValue(1)
         ]),
@@ -6050,13 +6725,13 @@ begin
         wbStruct('Tone Mapping', [
           wbREFLString('Curve Type', wbREFLToneMappingCurveTypeEnum)
             .SetDefaultEditValue('ACESReference'),
-          wbREFLFloat('White Point Value', 11.2),
+          wbREFLFloat('White Point Value', 11.2, 1, wbNormalizeToRange(0, 100)),
           wbREFLFloat('Tone Map E', 0.7),
-          wbREFLFloat('Hable Toe Strength'),
-          wbREFLFloat('Hable Toe Length', 0.7),
-          wbREFLFloat('Hable Shoulder Strength', 5.5),
-          wbREFLFloat('Hable Shoulder Length', 0.8),
-          wbREFLFloat('Hable Shoulder Angle')
+          wbREFLFloat('Hable Toe Strength', 0, 1, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Hable Toe Length', 0.7, 1, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Hable Shoulder Strength', 5.5, 1, wbNormalizeToRange(0, 10)),
+          wbREFLFloat('Hable Shoulder Length', 0.8, 1, wbNormalizeToRange(0, 1)),
+          wbREFLFloat('Hable Shoulder Angle', 0, 1, wbNormalizeToRange(0, 1))
         ])
       ]),
       wbStruct('Controllers', [
@@ -6120,9 +6795,9 @@ begin
     ]),
     wbREFLList('Keywords', wbREFLFormID('Keyword', [KYWD,NULL]), False, 'Ref'),
     wbREFLList('Entries', wbStruct('Entry', [
-      wbREFLString('Key'),
+      wbREFLString('Key').SetAfterSet(wbREFLMaterialPathAfterSet),
       wbREFLFormID('Key Material Path Form', [MTPT,NULL]),
-      wbREFLString('Override Material Path')
+      wbREFLString('Override Material Path').SetAfterSet(wbREFLMaterialPathAfterSet)
     ]).SetSummaryKey([0, 2]), False, 'BGSLayeredMaterialSwap::Entry', '..\Entries Tails'),
     wbREFLTails('Entries Tails', wbStruct('Entry', lProperties)),
     wbREFLList('Swaps Collection', wbREFLFormID('Swaps Collection', [LMSW]), False, 'Ref')
@@ -6139,7 +6814,7 @@ begin
     ]),
     wbChunk(OBJT, 'BGS Material Path Form', [
       wbREFLType('Class Name', 'BGSMaterialPathForm'),
-      wbREFLString('Material')
+      wbREFLString('Material').SetAfterSet(wbREFLMaterialPathAfterSet)
     ])
   ];
 end;
@@ -6285,19 +6960,31 @@ begin
       wbREFLType('Class Name', 'BSGalaxy::BGSSunPresetForm'),
       wbREFLFormID('Parent', [SUNP,NULL]),
       wbREFLFloat4('Sun Color', 1, 1, 1),
-      wbFloat('Sun Illuminance').SetDefaultNativeValue(5000),
+      wbFloat('Sun Illuminance')
+        .SetNormalizer(wbNormalizeToRange(0, 150000))
+        .SetDefaultNativeValue(5000),
       wbREFLFloat4('Sun Glare Color', 1, 1, 1),
       wbREFLString('Sun Disk Texture'),
-      wbFloat('Sun Disk Screen Size Min').SetDefaultNativeValue(0.1),
-      wbFloat('Sun Disk Screen Size Max').SetDefaultNativeValue(0.5),
+      wbFloat('Sun Disk Screen Size Min')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(0.1),
+      wbFloat('Sun Disk Screen Size Max')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(0.5),
       wbStruct('Dusk Dawn Preset', [
         wbREFLFloat4('Directional Color', 1, 1, 1),
-        wbFloat('Transition Start Angle').SetDefaultNativeValue(60),
-        wbFloat('Transition End Angle').SetDefaultNativeValue(90)
+        wbFloat('Transition Start Angle')
+          .SetNormalizer(wbNormalizeToRange(0, 180))
+          .SetDefaultNativeValue(60),
+        wbFloat('Transition End Angle')
+          .SetNormalizer(wbNormalizeToRange(0, 180))
+          .SetDefaultNativeValue(90)
       ]),
       wbStruct('Night Preset', [
         wbREFLFloat4('Directional Color', 1, 1, 1),
-        wbFloat('Directional Illuminance').SetDefaultNativeValue(100),
+        wbFloat('Directional Illuminance')
+          .SetNormalizer(wbNormalizeToRange(0, 1000))
+          .SetDefaultNativeValue(100),
         wbREFLFloat4('Glare Color')
       ])
     ])
@@ -6311,19 +6998,31 @@ begin
     wbREFLDiff('BGS Sun Preset Form Diffs', 'BSGalaxy::BGSSunPresetForm', [
       wbREFLFormID('Parent', [SUNP]).IncludeFlag(dfInternalEditOnly),
       wbREFLDiffFloat4('Sun Color', 1, 1, 1),
-      wbFloat('Sun Illuminance').SetDefaultNativeValue(5000),
+      wbFloat('Sun Illuminance')
+        .SetNormalizer(wbNormalizeToRange(0, 150000))
+        .SetDefaultNativeValue(5000),
       wbREFLDiffFloat4('Sun Glare Color', 1, 1, 1),
       wbREFLString('Sun Disk Texture'),
-      wbFloat('Sun Disk Screen Size Min').SetDefaultNativeValue(0.1),
-      wbFloat('Sun Disk Screen Size Max').SetDefaultNativeValue(0.5),
+      wbFloat('Sun Disk Screen Size Min')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(0.1),
+      wbFloat('Sun Disk Screen Size Max')
+        .SetNormalizer(wbNormalizeToRange(0.01, 2))
+        .SetDefaultNativeValue(0.5),
       wbREFLDiffFields('Dusk Dawn Preset', [
         wbREFLDiffFloat4('Directional Color', 1, 1, 1),
-        wbFloat('Transition Start Angle').SetDefaultNativeValue(60),
-        wbFloat('Transition End Angle').SetDefaultNativeValue(90)
+        wbFloat('Transition Start Angle')
+          .SetNormalizer(wbNormalizeToRange(0, 180))
+          .SetDefaultNativeValue(60),
+        wbFloat('Transition End Angle')
+          .SetNormalizer(wbNormalizeToRange(0, 180))
+          .SetDefaultNativeValue(90)
       ]),
       wbREFLDiffFields('Night Preset', [
         wbREFLDiffFloat4('Directional Color', 1, 1, 1),
-        wbFloat('Directional Illuminance').SetDefaultNativeValue(100),
+        wbFloat('Directional Illuminance')
+          .SetNormalizer(wbNormalizeToRange(0, 1000))
+          .SetDefaultNativeValue(100),
         wbREFLDiffFloat4('Glare Color')
       ])
     ])
@@ -6558,42 +7257,57 @@ begin
       ]),
       wbREFLFormID('Precipitation Effect', [ARTO,NULL]),
       wbStruct('Precipitation Settings', [
-        wbREFLFloat('Precipitation Fade In'),
-        wbREFLFloat('Precipitation Fade Out'),
-        wbREFLFloat('Thunder Fade In'),
-        wbREFLFloat('Thunder Fade Out'),
+        wbREFLFloat('Precipitation Fade In', 0, 1, wbNormalizeToRange(0, 1)),
+        wbREFLFloat('Precipitation Fade Out', 0, 1, wbNormalizeToRange(0, 1)),
+        wbREFLFloat('Thunder Fade In', 0, 1, wbNormalizeToRange(0, 1)),
+        wbREFLFloat('Thunder Fade Out', 0, 1, wbNormalizeToRange(0, 1)),
         wbREFLColor('Lightning Color'),
         wbREFLFormID('Lightning FX', [EXPL,NULL]),
         wbREFLFloat('Lightning Distance Min', 200),
         wbREFLFloat('Lightning Distance Max', 300),
-        wbREFLFloat('Lightning Field Of View', 60)
+        wbREFLFloat('Lightning Field Of View', 60, 1, wbNormalizeToRange(0, 180))
       ]),
       wbStruct('Sound And Effects', [
         wbREFLFormID('Visual Effect', [ARTO,NULL]),
-        wbREFLFloat('Begin Threshold'),
-        wbREFLFloat('End Threshold'),
+        wbREFLFloat('Begin Threshold', 0, 1, wbNormalizeToRange(0, 1)),
+        wbREFLFloat('End Threshold', 0, 1, wbNormalizeToRange(0, 1)),
         wbREFLEffect('On Lightning Strike'),
         wbREFLEffect('On Weather Activate')
       ]),
       wbREFLFormID('Optional Photo Mode Effect', [ARTO,NULL]),
       wbStruct('Spell Settings', [
-        wbFloat('Transition Threshold').SetDefaultNativeValue(0.5)
+        wbFloat('Transition Threshold')
+          .SetNormalizer(wbNormalizeToRange(0, 1))
+          .SetDefaultNativeValue(0.5)
       ]).IncludeFlag(dfCollapsed),
       wbREFLFormID('Sun Glare Lens Flare', [LENS,NULL]),
-      wbFloat('Sun Glare Cloud Occlusion').SetDefaultNativeValue(1),
+      wbFloat('Sun Glare Cloud Occlusion')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(1),
       wbREFLFormID('Wind Force', [FORC,NULL]),
       wbStruct('Foliage', [
-        wbFloat('Wind Strength Variation: Speed').SetDefaultNativeValue(0.5),
-        wbFloat('Wind Strength Variation: Min').SetDefaultNativeValue(1),
-        wbFloat('Wind Strength Variation: Max').SetDefaultNativeValue(1),
-        wbFloat('Leaf Secondary Motion: Amount'),
-        wbFloat('Leaf Secondary Motion: Cutoff').SetDefaultNativeValue(0.2)
+        wbFloat('Wind Strength Variation: Speed')
+          .SetNormalizer(wbNormalizeToRange(0, 4))
+          .SetDefaultNativeValue(0.5),
+        wbFloat('Wind Strength Variation: Min')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(1),
+        wbFloat('Wind Strength Variation: Max')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(1),
+        wbFloat('Leaf Secondary Motion: Amount')
+          .SetNormalizer(wbNormalizeToRange(0, 20)),
+        wbFloat('Leaf Secondary Motion: Cutoff')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(0.2)
       ]),
-      wbREFLFloat('Wind Direction Range'),
-      wbREFLFloat('Wind Turbulence'),
+      wbREFLFloat('Wind Direction Range', 0, 1, wbNormalizeToRange(0, 180)),
+      wbREFLFloat('Wind Turbulence', 0, 1, wbNormalizeToRange(0, 1)),
       wbInteger('Wind Direction Override Enabled', itU8, wbBoolEnum),
-      wbREFLFloat('Wind Direction Override Value'),
-      wbFloat('Transition Time').SetDefaultNativeValue(0.01),
+      wbREFLFloat('Wind Direction Override Value', 0, 1, wbNormalizeToRange(0, 360)),
+      wbFloat('Transition Time')
+        .SetNormalizer(wbNormalizeToRange(0, 3))
+        .SetDefaultNativeValue(0.01),
       wbREFLFloat('Volatility Mult', 1),
       wbREFLFloat('Visibility Mult', 1)
     ]),
@@ -6602,8 +7316,12 @@ begin
       wbStruct('Sound Type', [
         wbREFLString('Type', wbREFLWeatherSoundTypeEnum)
           .SetDefaultEditValue('Default'),
-        wbFloat('Min Delay').SetDefaultNativeValue(5),
-        wbFloat('Max Delay').SetDefaultNativeValue(30)
+        wbFloat('Min Delay')
+          .SetNormalizer(wbNormalizeToRange(0, 120))
+          .SetDefaultNativeValue(5),
+        wbFloat('Max Delay')
+          .SetNormalizer(wbNormalizeToRange(0, 120))
+          .SetDefaultNativeValue(30)
       ]).SetSummaryKey([0]), False, 'BGSWeatherSettingsForm::WeatherSound', '..\Sound USERs'),
     wbREFLTails('Sound USERs', wbREFLWeatherSound(USER, 'Sound')),
     wbREFLList('Spells',
@@ -6645,44 +7363,59 @@ begin
       ]),
       wbREFLFormID('Precipitation Effect', [ARTO,NULL]),
       wbREFLDiffFields('Precipitation Settings', [
-        wbREFLDiffFloat('Precipitation Fade In'),
-        wbREFLDiffFloat('Precipitation Fade Out'),
-        wbREFLDiffFloat('Thunder Fade In'),
-        wbREFLDiffFloat('Thunder Fade Out'),
+        wbREFLDiffFloat('Precipitation Fade In', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Precipitation Fade Out', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Thunder Fade In', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('Thunder Fade Out', 0, 'Replace', wbNormalizeToRange(0, 1)),
         wbREFLDiffColor('Lightning Color'),
         wbREFLFormID('Lightning FX', [EXPL,NULL]),
         wbREFLDiffFloat('Lightning Distance Min', 200),
         wbREFLDiffFloat('Lightning Distance Max', 300),
-        wbREFLDiffFloat('Lightning Field Of View', 60)
+        wbREFLDiffFloat('Lightning Field Of View', 60, 'Replace', wbNormalizeToRange(0, 180))
       ]),
       wbREFLDiffFields('Sound And Effects', [
         wbREFLFormID('Visual Effect', [ARTO,NULL]),
-        wbREFLDiffFloat('Begin Threshold'),
-        wbREFLDiffFloat('End Threshold'),
+        wbREFLDiffFloat('Begin Threshold', 0, 'Replace', wbNormalizeToRange(0, 1)),
+        wbREFLDiffFloat('End Threshold', 0, 'Replace', wbNormalizeToRange(0, 1)),
         wbREFLDiffEffect('On Lightning Strike'),
         wbREFLDiffEffect('On Weather Activate'),
         wbEmpty('Sounds')
       ]),
       wbREFLFormID('Optional Photo Mode Effect', [ARTO,NULL]),
       wbREFLDiffFields('Spell Settings', [
-        wbFloat('Transition Threshold').SetDefaultNativeValue(0.5),
+        wbFloat('Transition Threshold')
+          .SetNormalizer(wbNormalizeToRange(0, 1))
+          .SetDefaultNativeValue(0.5),
         wbEmpty('Spells')
       ]),
       wbREFLFormID('Sun Glare Lens Flare', [LENS,NULL]),
-      wbFloat('Sun Glare Cloud Occlusion').SetDefaultNativeValue(1),
+      wbFloat('Sun Glare Cloud Occlusion')
+        .SetNormalizer(wbNormalizeToRange(0, 10))
+        .SetDefaultNativeValue(1),
       wbREFLFormID('Wind Force', [FORC,NULL]),
       wbREFLDiffFields('Foliage', [
-        wbFloat('Wind Strength Variation: Speed').SetDefaultNativeValue(0.5),
-        wbFloat('Wind Strength Variation: Min').SetDefaultNativeValue(1),
-        wbFloat('Wind Strength Variation: Max').SetDefaultNativeValue(1),
-        wbFloat('Leaf Secondary Motion: Amount'),
-        wbFloat('Leaf Secondary Motion: Cutoff').SetDefaultNativeValue(0.2)
+        wbFloat('Wind Strength Variation: Speed')
+          .SetNormalizer(wbNormalizeToRange(0, 4))
+          .SetDefaultNativeValue(0.5),
+        wbFloat('Wind Strength Variation: Min')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(1),
+        wbFloat('Wind Strength Variation: Max')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(1),
+        wbFloat('Leaf Secondary Motion: Amount')
+          .SetNormalizer(wbNormalizeToRange(0, 20)),
+        wbFloat('Leaf Secondary Motion: Cutoff')
+          .SetNormalizer(wbNormalizeToRange(0, 2))
+          .SetDefaultNativeValue(0.2)
       ]),
-      wbREFLDiffFloat('Wind Direction Range'),
-      wbREFLDiffFloat('Wind Turbulence'),
+      wbREFLDiffFloat('Wind Direction Range', 0, 'Replace', wbNormalizeToRange(0, 180)),
+      wbREFLDiffFloat('Wind Turbulence', 0, 'Replace', wbNormalizeToRange(0, 1)),
       wbInteger('Wind Direction Override Enabled', itU8, wbBoolEnum),
-      wbREFLDiffFloat('Wind Direction Override Value'),
-      wbFloat('Transition Time').SetDefaultNativeValue(0.01),
+      wbREFLDiffFloat('Wind Direction Override Value', 0, 'Replace', wbNormalizeToRange(0, 360)),
+      wbFloat('Transition Time')
+        .SetNormalizer(wbNormalizeToRange(0, 3))
+        .SetDefaultNativeValue(0.01),
       wbREFLDiffFloat('Volatility Mult', 1),
       wbREFLDiffFloat('Visibility Mult', 1),
       wbEmpty('Keywords')
@@ -6696,8 +7429,12 @@ begin
             wbEmpty('Sound'),
             wbREFLString('Type', wbREFLWeatherSoundTypeEnum)
               .SetDefaultEditValue('Default'),
-            wbFloat('Min Delay').SetDefaultNativeValue(5),
-            wbFloat('Max Delay').SetDefaultNativeValue(30)
+            wbFloat('Min Delay')
+              .SetNormalizer(wbNormalizeToRange(0, 120))
+              .SetDefaultNativeValue(5),
+            wbFloat('Max Delay')
+              .SetNormalizer(wbNormalizeToRange(0, 120))
+              .SetDefaultNativeValue(30)
           ])).SetSummaryKey([2]), False, 'BGSWeatherSettingsForm::WeatherSound', '..\Sound USRDs'),
         wbREFLTails('Sound USRDs', wbREFLWeatherSound(USRD, 'Sound'))
       ])),
@@ -6786,6 +7523,7 @@ begin
         Exit;
 
       wbREFLUpdateClasses(aElement);
+      wbREFLUpdateSequences(aElement);
     end);
 
   Result :=
