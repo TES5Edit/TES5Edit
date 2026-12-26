@@ -592,6 +592,9 @@ type
     function ContainsReflection: Boolean; override; final;
     function ContainsUnmappedFormID: Boolean; override; final;
 
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; virtual;
+
     {---IwbContainerElementRef---}
     function ElementAddRef: Integer; stdcall;
     function ElementRelease: Integer; stdcall;
@@ -1982,6 +1985,9 @@ type
 
     function MergeMultiple(const aElement: IwbElement): Boolean; override; final;
 
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
+
     {--- IwbSubRecord ---}
     function GetSubRecordHeaderSize: Integer;
     function GetContainingSubRecord: IwbSubRecord; Override; final;
@@ -2157,6 +2163,12 @@ type
     function GetElementType: TwbElementType; override; final;
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
+
+    {---IwbElement---}
+    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
 
     {---IwbUnion---}
     procedure RecheckDecider;
@@ -17453,6 +17465,13 @@ begin
   Include(cntStates, csSortedBySortOrder);
 end;
 
+function TwbContainer.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+begin
+  aMember := nil;
+  Result := False;
+end;
+
 function TwbContainer.UpdateMemoryOrder(out aMemoryOrderElements: TArray<Pointer>): Boolean;
 var
   i: Integer;
@@ -27653,6 +27672,31 @@ begin
     TwbMainRecord(IwbContainer(eContainer).ElementID).TakePlacedPosition(dcDataBasePtr, NativeUInt(dcDataEndPtr) - NativeUInt(dcDataBasePtr), aReplace);
 end;
 
+function TwbSubRecord.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+var
+  lUnionDef: IwbUnionDef;
+begin
+  Result := False;
+
+  var lSelfRef := Self as IwbContainerElementRef;
+
+  DoInit(False);
+
+  if (Length(cntElements) <> 1) or
+     not Assigned(srDef) or
+     not Supports(srDef.Value, IwbUnionDef, lUnionDef) or
+     not Supports(cntElements[0], IwbContainerElementRef, aMember)
+  then
+    Exit;
+
+  for var lIndex := 0 to Pred(lUnionDef.MemberCount) do
+    if lUnionDef.Members[lIndex].Equals(aMember.ValueDef) then
+      Exit(True);
+
+  aMember := nil;
+end;
+
 procedure TwbSubRecord.DoInit(aNeedSorted: Boolean);
 begin
   inherited;
@@ -27904,6 +27948,20 @@ begin
   SelfRef := IwbContainerElementRef(Self);
 
   Result := inherited GetName;
+
+  var lMember: IwbContainerElementRef;
+  if TryGetUnionMember(lMember) then
+  begin
+    s := lMember.DisplayName[False];
+    if s <> '' then
+    begin
+      Result := Result + ' - ' + s;
+      if aUseSuffix and (GetNameSuffix <> '') then
+        Result := Result + ' ' + eNameSuffix;
+
+      Exit;
+    end;
+  end;
 
   ValueDef := Resolve(srValueDef, GetDataBasePtr, GetDataEndPtr, Self);
 
@@ -35799,6 +35857,20 @@ begin
   end;
 end;
 
+function TwbUnion.GetDisplayName(aUseSuffix: Boolean): string;
+begin
+  var lMember: IwbContainerElementRef;
+  if not TryGetUnionMember(lMember) then
+    Exit(inherited);
+
+  Result := lMember.DisplayName[False];
+  if Result = '' then
+    Exit(inherited);
+
+  if aUseSuffix and (GetNameSuffix <> '') then
+    Result := Result + ' ' + eNameSuffix;
+end;
+
 function TwbUnion.GetElementType: TwbElementType;
 begin
   Result := etUnion;
@@ -35901,6 +35973,16 @@ procedure TwbUnion.Reset;
 begin
   ReleaseElements;
   inherited;
+end;
+
+function TwbUnion.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+begin
+  var lSelfRef := Self as IwbContainerElementRef;
+
+  DoInit(False);
+
+  Result := (Length(cntElements) = 1) and Supports(cntElements[0], IwbContainerElementRef, aMember);
 end;
 
 { TwbValue }

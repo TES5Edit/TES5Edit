@@ -1609,6 +1609,8 @@ type
     function CanAssignAligned(aIndex: Integer; aCheckDontShow: Boolean): Boolean;
     function AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean;
+
     property ElementByPath[const aPath: string]: IwbElement
       read GetElementByPath;
     property ElementValues[const aName: string]: string

@@ -812,6 +812,7 @@ var
   ParentData                  : PwbConflictNodeData;
   Container                   : IwbContainerElementRef;
   i                           : Integer;
+  lMember                     : IwbContainerElementRef;
 begin
   for i := 0 to Pred(aNodeCount) do begin
     NodeData := @aNodeDatas[i];
@@ -852,8 +853,8 @@ begin
 
       if not Assigned(Container) then
         if Supports(Element, IwbContainerElementRef, Container) then begin
-          //          if Container.ElementCount = 0 then
-          //            Container := nil;
+          while Container.TryGetUnionMember(lMember) do
+            Container := lMember;
         end;
 
       if Assigned(Container) then
