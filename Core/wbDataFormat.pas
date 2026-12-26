@@ -3886,18 +3886,17 @@ function TdfChars.UnSerialize(const aDataStart, aDataEnd: Pointer; const aDataSi
 var
   s: AnsiString;
 begin
-  if not Assigned(aDataStart) then begin
-    Result := inherited;
+  // disabled element doesn't advance pointer and initializes with default value
+  if not Assigned(aDataStart) or not Enabled then begin
+    Result := inherited UnSerialize(nil, nil, aDataSize);
     // set terminator if string is terminated
     // if it has DefaultValue then it was already set in inherited call
     if TdfCharsDef(Def).Terminated and (Def.DefaultValue = '') then
       WriteChars(AnsiString(''));
   end
-  else if Enabled then
-    // read calculated chars or init with default value if 0
-    Result := inherited UnSerialize(aDataStart, aDataEnd, ReadChars(aDataStart, aDataEnd, s))
   else
-    Result := 0;
+    // read calculated chars or init with default value if 0
+    Result := inherited UnSerialize(aDataStart, aDataEnd, ReadChars(aDataStart, aDataEnd, s));
 end;
 
 
