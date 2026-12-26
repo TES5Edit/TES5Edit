@@ -57,6 +57,7 @@ type
     flQuiet    : Integer;
     flReport   : Boolean;
     flRunning  : Boolean;
+    flGeneration : Cardinal;
     flKeys     : TArray<Byte>;
     flAnswer   : TModalResult;
     flAnswered : TCustomForm;
@@ -162,6 +163,12 @@ begin
       Add(['step', IntToStr(flNext), string.Join(' ', lStep)]);
       flReport := True;
       frmMain.FlowStep(Self, lStep);
+      while (flNext <= High(flPlan)) and (flPlan[flNext][0] = '+') do begin
+        lStep := Copy(flPlan[flNext], 1);
+        Inc(flNext);
+        Add(['with', string.Join(' ', lStep)]);
+        frmMain.FlowStep(Self, lStep);
+      end;
     except
       on E: Exception do begin
         Add(['# FAILED', IntToStr(flNext), E.ClassName, E.Message]);
@@ -495,6 +502,20 @@ begin
       edViewFilterName.Height, fpnlViewFilterKeep.Left, fpnlViewFilterKeep.Width, fpnlViewFilterKeep.Height, bnLegend.Width]),
       Format('tree %d %d %d %d client %d %d page %d %d', [vstView.Left, vstView.Top, vstView.Width, vstView.Height, vstView.ClientWidth, vstView.ClientHeight, tbsView.Width, tbsView.Height]),
       Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(vstView.DoubleBuffered, True), Ord(vstView.HintMode), vstView.Color, vstView.Colors.TreeLineColor, CurrentPPI])])
+  else if lVerb = 'rebuild' then
+    PostResetActiveTree
+  else if lVerb = 'ctrlcollapse' then begin
+    aFlow.KeysDown([VK_CONTROL]);
+    vstView.Expanded[FlowViewNode(aStep[1])] := False;
+    aFlow.KeysDown(nil);
+  end else if lVerb = 'now' then begin
+    Application.ProcessMessages;
+    var lShown := '';
+    if Assigned(ActiveRecord) then
+      lShown := ActiveRecord.Name;
+    aFlow.Add(['now', lShown, 'made anew ' + BoolToStr(ViewTreeGeneration <> aFlow.flGeneration, True), 'waiting ' + BoolToStr(tmrPendingSetActive.Enabled, True)]);
+    aFlow.flGeneration := ViewTreeGeneration;
+  end
   else if lVerb <> 'report' then
     raise Exception.Create('unknown verb ' + aStep[0]);
 end;

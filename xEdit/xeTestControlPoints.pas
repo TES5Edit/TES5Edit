@@ -7321,6 +7321,7 @@ begin
     TestHost.TestCheckMenusViewNote := lNote;
     if lActed then begin
       TestHost.TestCheckMenusViewActed := True;
+      TestHost.TestCheckMenusViewSince := GetTickCount64;
       Exit;
     end;
     var lClicks := Assigned(lRow.Item) or Assigned(lRow.Act);
@@ -7333,6 +7334,8 @@ begin
     Exit;
   end;
 
+  if (vstNavLastCheckedForChanges <> wbGlobalModifedGeneration) and (GetTickCount64 - TestHost.TestCheckMenusViewSince < 10000) then
+    Exit;
   TestHost.TestCheckMenusViewActed := False;
   var lRecord := ViewRec(lModule, lRow.Records[0]);
   var lFresh := False;

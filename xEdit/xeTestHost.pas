@@ -90,6 +90,7 @@ type
     TestCheckMenusPickEditor : HWND;
     TestCheckMenusViewRow    : Integer;
     TestCheckMenusViewActed  : Boolean;
+    TestCheckMenusViewSince  : UInt64;
     TestCheckMenusViewNode   : PVirtualNode;
     TestCheckMenusViewGen    : Integer;
     TestCheckMenusViewKey    : string;
@@ -451,6 +452,7 @@ type
     function ParseToolMode: Boolean;
     function ParseFilter: Boolean;
     function ParseEdit: Boolean;
+    function ParseFlow: Boolean;
     function ParseSaveContexts: Boolean;
     function Any: Boolean;
   end;
@@ -850,15 +852,8 @@ begin
     xeAutoLoad := True;
   end;
 
-  if wbFindCmdLineParam('testflow', FlowFile) then begin
-    if (FlowFile = '') or not wbFindCmdLineParam('testflowplan', FlowPlan) or (FlowPlan = '') then begin
-      ShowMessage('testflow requires -testflow:<report file> -testflowplan:<plan file>, and in saves mode -testflowsave:<save>');
-      Exit(False);
-    end;
-    wbFindCmdLineParam('testflowsave', SaveContextsSave);
-    Flow := True;
-    xeAutoLoad := True;
-  end;
+  if not ParseFlow then
+    Exit(False);
 
   if wbFindCmdLineParam('testmerge', MergeFile) then begin
     if (MergeFile = '') or
@@ -1059,9 +1054,25 @@ begin
   end;
 end;
 
-function TxeTestSwitches.ParseSaveContexts: Boolean;
+function TxeTestSwitches.ParseFlow: Boolean;
 begin
   Result := True;
+  if wbFindCmdLineParam('testflow', FlowFile) then begin
+    if (FlowFile = '') or not wbFindCmdLineParam('testflowplan', FlowPlan) or (FlowPlan = '') then begin
+      ShowMessage('testflow requires -testflow:<report file> -testflowplan:<plan file>, and in saves mode -testflowsave:<save>');
+      Exit(False);
+    end;
+    wbFindCmdLineParam('testflowsave', SaveContextsSave);
+    Flow := True;
+    xeAutoLoad := True;
+  end;
+end;
+
+function TxeTestSwitches.ParseSaveContexts: Boolean;
+begin
+  Result := not xeSavesMode or ParseFlow;
+  if not Result then
+    Exit;
   if wbFindCmdLineParam('testsavecontexts', SaveContextsFile) then begin
     if (SaveContextsFile = '') or not xeSavesMode or
        not wbFindCmdLineParam('testsavecontextssave', SaveContextsSave) then begin
