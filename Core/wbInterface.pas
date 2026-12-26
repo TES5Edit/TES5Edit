@@ -3242,6 +3242,8 @@ type
 
   IwbGuidDef = interface(IwbValueDef)
     ['{DC03A774-B1F9-45C1-8EF5-53F7DE6FE80A}']
+
+    function SetSplitStorage(aPartType: Cardinal): IwbGuidDef;
   end;
 
   TwbWwiseNodeType = (
@@ -10638,6 +10640,14 @@ type
   end;
 
   TwbGuidDef = class(TwbValueDef, IwbGuidDef)
+  private
+    gdSplit    : Boolean;
+    gdPartType : Cardinal;
+
+    function DataSize: Integer; inline;
+
+    function PartPtr(aBasePtr: Pointer; aIndex: Integer): PInt64; inline;
+
   protected
     {---IwbDef---}
     function GetDefType: TwbDefType; override; final;
@@ -10646,6 +10656,10 @@ type
 
     function ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
     procedure FromStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string);
+
+    {---TwbDef---}
+    procedure AfterClone(const aSource: TwbDef); override;
+
     {---IwbValueDef---}
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
     function ToSummary(aDepth: Integer; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; var aLinksTo: IwbElement): string; override; final;
@@ -10661,6 +10675,9 @@ type
     function GetEditType(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): TwbEditType; override; final;
     function GetEditInfo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): TwbStringArray; override; final;
     function SetToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
+
+    {---IwbGuidDef---}
+    function SetSplitStorage(aPartType: Cardinal): IwbGuidDef;
   end;
 
   TwbWwiseGuidDef = class(TwbGuidDef, IwbWwiseGuidDef)
@@ -30647,6 +30664,17 @@ end;
 
 { TwbGuidDef }
 
+procedure TwbGuidDef.AfterClone(const aSource: TwbDef);
+begin
+  inherited;
+
+  with aSource as TwbGuidDef do
+  begin
+    Self.gdSplit := gdSplit;
+    Self.gdPartType := gdPartType;
+  end;
+end;
+
 function TwbGuidDef.CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean;
 begin
   Result := Supports(aDef, IwbGuidDef);
@@ -30709,17 +30737,21 @@ begin
       raise Exception.Create('Not a valid GUID: ' + aValue);
   end;
 
-  aElement.RequestStorageChange(aBasePtr, aEndPtr, 16);
+  aElement.RequestStorageChange(aBasePtr, aEndPtr, DataSize);
 
-  var pInt: PInt64 := PInt64(aBasePtr);
-  pInt^ := lIntA;
-  Inc(pInt);
-  pInt^ := lIntB;
+  if gdSplit then
+  begin
+    PCardinal(aBasePtr)^ := gdPartType;
+    PCardinal(PByte(aBasePtr) + SizeOf(Cardinal) + SizeOf(Int64))^ := gdPartType;
+  end;
+
+  PartPtr(aBasePtr, 0)^ := lIntA;
+  PartPtr(aBasePtr, 1)^ := lIntB;
 end;
 
 function TwbGuidDef.GetDefaultSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
-  Result := 16;
+  Result := DataSize;
 end;
 
 function TwbGuidDef.GetDefType: TwbDefType;
@@ -30781,7 +30813,27 @@ end;
 
 function TwbGuidDef.GetSize(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
-  Result := 16;
+  Result := DataSize;
+end;
+
+function TwbGuidDef.PartPtr(aBasePtr: Pointer; aIndex: Integer): PInt64;
+begin
+  Result :=
+  if gdSplit then
+    PInt64(PByte(aBasePtr) + SizeOf(Cardinal) + aIndex * (SizeOf(Cardinal) + SizeOf(Int64)))
+  else
+    PInt64(PByte(aBasePtr) + aIndex * SizeOf(Int64));
+end;
+
+function TwbGuidDef.SetSplitStorage(aPartType: Cardinal): IwbGuidDef;
+begin
+  if defIsLocked then
+    Exit(TwbGuidDef(Duplicate).SetSplitStorage(aPartType));
+
+  gdSplit := True;
+  gdPartType := aPartType;
+
+  Result := Self;
 end;
 
 function TwbGuidDef.SetToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
@@ -30835,13 +30887,22 @@ begin
   var lLength := 0;
   if Assigned(aBasePtr) and Assigned(aEndPtr) then
     lLength := NativeInt(aEndPtr) - NativeInt(aBasePtr);
-  if lLength < 16 then begin
+  if lLength < DataSize then begin
     if wbCheckExpectedBytes then
-      Result := Format('Expected 16 bytes of data, found %d', [lLength]);
+      Result := Format('Expected %d bytes of data, found %d', [DataSize, lLength]);
     Exit;
   end;
 
   Result := inherited Check(aBasePtr, aEndPtr, aElement);
+end;
+
+function TwbGuidDef.DataSize: Integer;
+begin
+  Result :=
+  if gdSplit then
+    2 * (SizeOf(Cardinal) + SizeOf(Int64))
+  else
+    2 * SizeOf(Int64);
 end;
 
 function TwbGuidDef.ToStringInternal(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
@@ -30851,16 +30912,13 @@ begin
   var lLength := 0;
   if Assigned(aBasePtr) and Assigned(aEndPtr) then
     lLength := NativeInt(aEndPtr) - NativeInt(aBasePtr);
-  if lLength < 16 then begin
+  if lLength < DataSize then begin
     if wbCheckExpectedBytes then
-      Result := Format('<Error: Expected 16 bytes of data, found %d>', [lLength]);
+      Result := Format('<Error: Expected %d bytes of data, found %d>', [DataSize, lLength]);
     Exit;
   end;
 
-  var pInt := PInt64(aBasePtr);
-  Result := IntToHex(pInt^);
-  Inc(pInt);
-  Result := '{' + Result + IntToHex(pInt^) + '}';
+  Result := '{' + Result + IntToHex(PartPtr(aBasePtr, 0)^) + IntToHex(PartPtr(aBasePtr, 1)^) + '}';
   //         11111111112222222222333333333
   //12345678901234567890123456789012345678
   //{25182999-A018-45AC-856A-C8DB4FD7C97F}
