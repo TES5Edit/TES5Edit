@@ -21,6 +21,20 @@ var
 
 
 //============================================================================
+// read a file; one that can not be read is reported, and the others are still processed
+function ReadFrom(aFile: TdfElement; aFileName: string): Boolean;
+begin
+  Result := False;
+  try
+    aFile.LoadFromFile(aFileName);
+    Result := True;
+  except
+    on E: Exception do
+      AddMessage('Can not read ' + aFileName + ': ' + E.Message);
+  end;
+end;
+
+//============================================================================
 procedure BatchReplace(aSrcPath, aDstPath: string; aFind, aReplace: TStringList);
 var
   TDirectory: TDirectory; // to access member functions
@@ -71,14 +85,14 @@ begin
       // collecting elements with textures
       // *.NIF file
       if SameText(ext, '.nif') then begin
-        Nif.LoadFromFile(f);
+        if not ReadFrom(Nif, f) then Continue;
         
         // iterate over all blocks in a nif file and locate elements holding textures
         for j := 0 to Pred(Nif.BlocksCount) do begin
           Block := Nif.Blocks[j];
           
-          // BGSM/BGEM file in the Name field of FO4 meshes
-          if bMaterial and (Nif.NifVersion = nfFO4) and (Block.BlockType = 'BSLightingShaderProperty') then
+          // BGSM/BGEM file in the Name field of FO4 and later meshes
+          if bMaterial and (Nif.NifVersion >= nfFO4) and (Block.BlockType = 'BSLightingShaderProperty') then
             Elements.Add(Block.Elements['Name'])
           
           else if Block.BlockType = 'BSShaderTextureSet' then begin
@@ -93,8 +107,8 @@ begin
             Elements.Add(Block.Elements['Env Map Texture']);
             Elements.Add(Block.Elements['Normal Texture']);
             Elements.Add(Block.Elements['Env Mask Texture']);
-            // BGSM/BGEM file in the Name field of FO4 meshes
-            if bMaterial and (Nif.NifVersion = nfFO4) then
+            // BGSM/BGEM file in the Name field of FO4 and later meshes
+            if bMaterial and (Nif.NifVersion >= nfFO4) then
               Elements.Add(Block.Elements['Name']);
           end
 
@@ -115,16 +129,16 @@ begin
       end
       
       // *.BGSM file
-      else if SameText(ext, '.bgsm') then begin
-        BGSM.LoadFromFile(f);
+      else if bInMaterial and SameText(ext, '.bgsm') then begin
+        if not ReadFrom(BGSM, f) then Continue;
         el := BGSM.Elements['Textures'];
         for j := 0 to Pred(el.Count) do
           Elements.Add(el[j]);
       end
       
       // *.BGEM file
-      else if SameText(ext, '.bgem') then begin
-        BGEM.LoadFromFile(f);
+      else if bInMaterial and SameText(ext, '.bgem') then begin
+        if not ReadFrom(BGEM, f) then Continue;
         el := BGEM.Elements['Textures'];
         for j := 0 to Pred(el.Count) do
           Elements.Add(el[j]);
@@ -167,7 +181,7 @@ begin
             if p = 0 then begin
               p := Pos('\data files\', LowerCase(s2));
               if p <> 0 then
-                s2 := Copy(s, p + 12, Length(s2));
+                s2 := Copy(s2, p + 12, Length(s2));
             end;
           end;
 

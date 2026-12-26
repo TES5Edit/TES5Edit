@@ -1,8 +1,9 @@
 {
   Batch NIF to JSON and JSON to NIF Converter
 
-  Performs conversion of NIF files to JSON and vice versa
-  in specified directory including subdirectories.
+  Converts all NIF files in specified directory including subdirectories
+  to JSON, or all JSON files to NIF. The new file stands beside the old one
+  and replaces the one that is there.
   
   Keep in mind that reconstructed (from json) NIF files won't be binary identical
   to the source nifs because of floating values rounding when converting to text and back.
@@ -23,6 +24,26 @@ unit NifBatchJsonConverter;
 const
   bJsonCompact = False; // True to save Json files without formatting
 
+var
+  bToNif: Boolean; // from JSON to NIF, otherwise from NIF to JSON
+
+
+//============================================================================
+// read a file; one that can not be read is reported, and the others are still processed
+function ReadFrom(aFile: TdfElement; aFileName: string; aJson: Boolean): Boolean;
+begin
+  Result := False;
+  try
+    if aJson then
+      aFile.LoadFromJsonFile(aFileName)
+    else
+      aFile.LoadFromFile(aFileName);
+    Result := True;
+  except
+    on E: Exception do
+      AddMessage('Can not read ' + aFileName + ': ' + E.Message);
+  end;
+end;
 
 //============================================================================
 procedure Convert(aPath: string; aDigits: integer);
@@ -50,16 +71,16 @@ begin
       if GetKeyState(VK_ESCAPE) and 128 = 128 then
         Break;
 
-      if SameText(ext, '.nif') then begin
+      if not bToNif and SameText(ext, '.nif') then begin
         AddMessage('Converting to Json: ' + f);
-        Nif.LoadFromFile(files[i]);
-        Nif.SaveToJsonFile(ChangeFileExt(f, '.json'), bJsonCompact);
+        if ReadFrom(Nif, f, False) then
+          Nif.SaveToJsonFile(ChangeFileExt(f, '.json'), bJsonCompact);
       end
       
-      else if SameText(ext, '.json') then begin
+      else if bToNif and SameText(ext, '.json') then begin
         AddMessage('Converting to Nif: ' + f);
-        Nif.LoadFromJsonFile(files[i]);
-        Nif.SaveToFile(ChangeFileExt(f, '.nif'));
+        if ReadFrom(Nif, f, True) then
+          Nif.SaveToFile(ChangeFileExt(f, '.nif'));
       end
     end;
   
@@ -89,6 +110,7 @@ var
   btnOk, btnCancel, btnSrc: TButton;
   lbl: TLabel;
   cmbDigits: TComboBox;
+  rbToJson, rbToNif: TRadioButton;
   pnl: TPanel;
   i: integer;
 begin
@@ -131,6 +153,19 @@ begin
       cmbDigits.Items.Add(IntToStr(i));
     cmbDigits.ItemIndex := 0;
 
+    rbToJson := TRadioButton.Create(frm); rbToJson.Parent := frm;
+    rbToJson.Left := lbl.Left + 220;
+    rbToJson.Top := cmbDigits.Top + 2;
+    rbToJson.Width := 110;
+    rbToJson.Caption := 'NIF to JSON';
+    rbToJson.Checked := True;
+
+    rbToNif := TRadioButton.Create(frm); rbToNif.Parent := frm;
+    rbToNif.Left := rbToJson.Left + rbToJson.Width + 10;
+    rbToNif.Top := rbToJson.Top;
+    rbToNif.Width := rbToJson.Width;
+    rbToNif.Caption := 'JSON to NIF';
+
     btnOk := TButton.Create(frm); btnOk.Parent := frm;
     btnOk.Caption := 'OK';
     btnOk.ModalResult := mrOk;
@@ -146,8 +181,10 @@ begin
     pnl := TPanel.Create(frm); pnl.Parent := frm; pnl.Left := 8; pnl.Top := btnOk.Top - 12; pnl.Width := frm.Width - 20; pnl.Height := 2;
 
     if frm.ShowModal = mrOk then
-      if edSrc.Text <> '' then
+      if edSrc.Text <> '' then begin
+        bToNif := rbToNif.Checked;
         Convert( edSrc.Text, StrToInt(cmbDigits.Text) );
+      end;
     
   finally
     frm.Free;

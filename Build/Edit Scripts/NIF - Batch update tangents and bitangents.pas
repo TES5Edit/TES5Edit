@@ -8,6 +8,20 @@ unit NifBatchUpdateTangents;
 
 
 //============================================================================
+// read a file; one that can not be read is reported, and the others are still processed
+function ReadFrom(aFile: TdfElement; aFileName: string): Boolean;
+begin
+  Result := False;
+  try
+    aFile.LoadFromFile(aFileName);
+    Result := True;
+  except
+    on E: Exception do
+      AddMessage('Can not read ' + aFileName + ': ' + E.Message);
+  end;
+end;
+
+//============================================================================
 procedure UpdateTangents(aPath: string; aAddIfMissing: Boolean);
 var
   TDirectory: TDirectory; // to access member functions
@@ -32,7 +46,8 @@ begin
       if GetKeyState(VK_ESCAPE) and 128 = 128 then
         Break;
 
-      Nif.LoadFromFile(f);
+      if not ReadFrom(Nif, f) then
+        Continue;
       
       if aAddIfMissing then
         bChanged := Nif.SpellAddUpdateTangents

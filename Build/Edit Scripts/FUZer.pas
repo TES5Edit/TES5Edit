@@ -15,6 +15,20 @@ const
 
 
 //============================================================================
+// read a file; one that can not be read is reported, and the others are still processed
+function ReadFrom(aFile: TdfElement; aFileName: string): Boolean;
+begin
+  Result := False;
+  try
+    aFile.LoadFromFile(aFileName);
+    Result := True;
+  except
+    on E: Exception do
+      AddMessage('Can not read ' + aFileName + ': ' + E.Message);
+  end;
+end;
+
+//============================================================================
 procedure BatchProcess(aSrcPath, aDstPath: string; bToFuz: Boolean);
 var
   TDirectory: TDirectory; // to access member functions
@@ -58,8 +72,8 @@ begin
       if bToFuz then begin
         s := ChangeFileExt(f, sLIP);
         if FileExists(s) then begin
-          elLIP.LoadFromFile(s);
-          elXWM.LoadFromFile(f);
+          if not ReadFrom(elLIP, s) then Continue;
+          if not ReadFrom(elXWM, f) then Continue;
           f2 := ChangeFileExt(f2, sFUZ);
           fuz.SaveToFile(f2);
           AddMessage('Saved: ' + f2);
@@ -69,7 +83,11 @@ begin
       
       // split fuz to lip and xwm
       else begin
-        fuz.LoadFromFile(f);
+        if not ReadFrom(fuz, f) then
+          Continue;
+        // a file that was read has new elements
+        elLIP := fuz.Elements['LIP Data'];
+        elXWM := fuz.Elements['XWM Data'];
         elLIP.SaveToFile(ChangeFileExt(f2, sLIP));
         elXWM.SaveToFile(ChangeFileExt(f2, sXWM));
         AddMessage('Split: ' + f);
