@@ -563,6 +563,7 @@ procedure wbACBSFlagsToStr                   (var aValue: string; aBasePtr, aEnd
 procedure wbACHRToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbBGRAToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbAggroRadiusToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCrowdPropertyToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -578,6 +579,8 @@ procedure wbNPCPackageToStr                  (var aValue: string; aBasePtr, aEnd
 procedure wbNPCTemplateToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPACKDataInputIndexToStr          (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPACKScheduleToStr                (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbOwnerRankToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbTrainingLevelToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbPERKRankToStr                    (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbObjectPropertyToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTAliasToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5285,6 +5288,38 @@ begin
   Result := lMember.Summary;
   if Result = aExcept then
     Result := '';
+end;
+
+procedure wbAggroRadiusToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary) and (aElement.NativeValue <> 0) and Supports(aElement.Container, IwbContainerElementRef, Container)) then
+    Exit;
+
+  if aElement.NativeValue <> 1 then
+    aValue := aElement.Name + ' ' + aElement.Value + ', ';
+  aValue := aValue + 'Aggro Radius ' + MemberSummary(Container, 'Aggro Radius', '');
+end;
+
+procedure wbOwnerRankToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container  : IwbContainerElementRef;
+  IntegerDef : IwbIntegerDef;
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary) and (aElement.NativeValue <> 0) and Supports(aElement.Container, IwbContainerElementRef, Container)) then
+    Exit;
+
+  if Supports(aElement.ValueDef, IwbIntegerDef, IntegerDef) then
+    aValue := aElement.Name + ' ' + IntegerDef.Formater[aElement].ToString(aElement.NativeValue, aElement, True) + ', Rank ' + MemberSummary(Container, 'Rank', '');
+end;
+
+procedure wbTrainingLevelToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+begin
+  if Assigned(aElement) and (aType = ctToSummary) and (aElement.NativeValue <> 0) and Supports(aElement.Container, IwbContainerElementRef, Container) then
+    aValue := 'Teaches ' + MemberSummary(Container, 'Teaches', '') + ', ' + aElement.Name + ' ' + aElement.Value;
 end;
 
 procedure wbEFITToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);

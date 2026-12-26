@@ -537,6 +537,7 @@ type
     dfStructFirstNotRequired,
     dfSummaryExcludeEmpty,
     dfSummaryExcludeNULL,
+    dfSummaryMembersAsList,
     dfSummaryMembersNoName,
     dfSummaryMembersShowIgnore,
     dfSummaryNoName,
@@ -718,7 +719,7 @@ type
     clpObjectPaletteDefaults, clpTraversal, clpBaseFormComponent, clpVehicleConfig, clpWeatherTimeOfDay,
     clpWeatherCloudTextures, clpWeatherCloudSpeed, clpWeatherCloudAlphas, clpRagdoll, clpDirectionRotation,
     clpMaxHeightData, clpAliases, clpQuestStage, clpQuestLog, clpQuestObjective, clpQuestObjectiveTarget,
-    clpScriptEntry, clpPackage, clpPatrol, clpEffects, clpEnableParent, clpTeleport, clpLock, clpMapMarker, clpIcon
+    clpScriptEntry, clpPackage, clpPatrol, clpEffects, clpEnableParent, clpTeleport, clpLock, clpMapMarker, clpIcon, clpItemData, clpActorData
   );
   TwbCollapseOptions = set of TwbCollapseOption;
 
@@ -762,7 +763,7 @@ const
     {clpRange}                    (Parent: clpGroupRecord;     Caption: 'Range'; Flags: []),
     {clpARMABoneData}             (Parent: clpGroupModels;     Caption: 'ARMA Bone'; Flags: []),
     {clpRACEBoneData}             (Parent: clpGroupModels;     Caption: 'RACE Bone'; Flags: []),
-    {clpScriptData}               (Parent: clpGroupScripts;    Caption: 'Script Data (TES3, TES4)'; Flags: []),
+    {clpScriptData}               (Parent: clpGroupScripts;    Caption: 'Script Data (TES3, TES4, FO3 and FNV)'; Flags: []),
     {clpHeadParts}                (Parent: clpGroupModels;     Caption: 'HeadParts'; Flags: []),
     {clpBodyParts}                (Parent: clpGroupModels;     Caption: 'BodyParts'; Flags: []),
     {clpModelInfoTexture}         (Parent: clpGroupModels;     Caption: 'Model Info: Alternate Texture'; Flags: []),
@@ -814,7 +815,9 @@ const
     {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (FO3 and FNV)'; Flags: []),
     {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (FO3 and FNV)'; Flags: []),
     {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (FO3 and FNV)'; Flags: []),
-    {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3 and FNV)'; Flags: [])
+    {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3 and FNV)'; Flags: []),
+    {clpItemData}                 (Parent: clpGroupItems;      Caption: 'Item Data (FO3 and FNV)'; Flags: []),
+    {clpActorData}                (Parent: clpGroupActors;     Caption: 'Actor Data (FO3 and FNV)'; Flags: [])
   );
 
 type
@@ -15386,6 +15389,42 @@ begin
     Result := Default(T);
 end;
 
+procedure AddMemberSummary(var aResult      : string;
+                           var aDelayedName : string;
+                         const aSummary     : string;
+                         const aName        : string;
+                         const aPrefix      : string;
+                         const aSuffix      : string;
+                         const aDelimiter   : string;
+                               aNoName      : Boolean;
+                               aAsList      : Boolean);
+begin
+  var lHasFix := (aPrefix <> '') or (aSuffix <> '');
+
+  if aResult <> '' then
+    if aAsList then begin
+      if not aPrefix.StartsWith('{') then
+        aResult := aResult + ',';
+      aResult := aResult + ' ';
+    end else begin
+      if aDelayedName <> '' then begin
+        aResult := aDelayedName + ':(' + aResult + ')';
+        aDelayedName := '';
+      end;
+      aResult := aResult + aDelimiter;
+    end;
+
+  if aNoName or lHasFix or aSummary.StartsWith(aName + ':(', True) then
+    aResult := aResult + aPrefix + aSummary + aSuffix
+  else if aAsList then
+    aResult := aResult + aName + ' ' + aSummary
+  else if aResult = '' then begin
+    aDelayedName := aName;
+    aResult := aSummary;
+  end else
+    aResult := aResult + aName + ':(' + aSummary + ')';
+end;
+
 procedure StructKeysToSummary(aDepth     : Integer;
                           var Result     : string;
                         const aElement   : IwbElement;
@@ -15429,32 +15468,13 @@ begin
               if (dfSummaryExcludeEmpty in RMD.DefFlags) and (lMemberSummary = wbSummaryEmpty) then
                 lMemberSummary := '';
               if lMemberSummary <> '' then begin
-                var Prefix := TFromArray<string>.Get(aPrefix, SortOrder);
-                var Suffix := TFromArray<string>.Get(aSuffix, SortOrder);
-                var HasFix := (Prefix <> '') or (Suffix <> '');
-                var NoName := MembersNoName or (dfSummaryNoName in RMD.DefFlags);
-
-                if Result <> '' then begin
-                  if DelayedName <> '' then begin
-                    Result := DelayedName + ':(' + Result + ')';
-                    DelayedName := '';
-                  end;
-                  Result := Result + aDelimiter;
-                end;
-
                 var lMemberSummaryName := RMD.SummaryName;
                 if (MemberCER.ElementType = etSubRecordArray) and (MemberCER.ElementCount = 1) then
                   lMemberSummaryName := RMD.GetSummarySingularName;
 
-                if NoName or HasFix or lMemberSummary.StartsWith(lMemberSummaryName + ':(', True) then
-                  Result := Result + Prefix + lMemberSummary + Suffix
-                else begin
-                  if Result = '' then begin
-                    DelayedName := lMemberSummaryName;
-                    Result := lMemberSummary;
-                  end else
-                    Result := Result + lMemberSummaryName + ':(' + lMemberSummary + ')';
-                end;
+                AddMemberSummary(Result, DelayedName, lMemberSummary, lMemberSummaryName,
+                  TFromArray<string>.Get(aPrefix, SortOrder), TFromArray<string>.Get(aSuffix, SortOrder), aDelimiter,
+                  MembersNoName or (dfSummaryNoName in RMD.DefFlags), dfSummaryMembersAsList in CER.Def.DefFlags);
               end;
             end;
           end;
@@ -19877,33 +19897,15 @@ var
                 Assert(MemberDef.Equals(DC.Def), 'TwbStructDef.ToSummary for ['+Element.FullPath+']: ['+MemberDef.Path+'] is not equal to ['+DC.Def.Path+']');
             var lMemberSummary:= MemberDef.ToSummary(Succ(aDepth), DC.DataBasePtr, DC.DataEndPtr, DC, aLinksTo).Trim;
             if lMemberSummary <> '' then begin
-              var Prefix := TFromArray<string>.Get(stSummaryPrefix, SortMember);
-              var Suffix := TFromArray<string>.Get(stSummarySuffix, SortMember);
-              var HasFix := (Prefix <> '') or (Suffix <> '');
-              var NoName := MembersNoName or (dfSummaryNoName in MemberDef.DefFlags);
-
-              if Result <> '' then begin
-                if DelayedName <> '' then begin
-                  Result := DelayedName + ':(' + Result + ')';
-                  DelayedName := '';
-                end;
-                Result := Result + stSummaryDelimiter;
-              end;
-
               var lMemberSummaryName := MemberDef.SummaryName;
               if (MemberCER.ElementType = etArray) and (MemberCER.ElementCount = 1) then
                 lMemberSummaryName := MemberDef.GetSummarySingularName;
+              if (dfSummaryMembersAsList in defFlags) and (MemberDef.DefType = dtUnion) then
+                lMemberSummaryName := Element.DisplayName[False];
 
-              if NoName or HasFix or lMemberSummary.StartsWith(lMemberSummaryName + ':(', True) then
-                Result := Result + Prefix + lMemberSummary + Suffix
-              else begin
-                if Result = '' then begin
-                  DelayedName := lMemberSummaryName;
-                  Result := lMemberSummary;
-                end else
-                  Result := Result + lMemberSummaryName + ':(' + lMemberSummary + ')';
-              end;
-
+              AddMemberSummary(Result, DelayedName, lMemberSummary, lMemberSummaryName,
+                TFromArray<string>.Get(stSummaryPrefix, SortMember), TFromArray<string>.Get(stSummarySuffix, SortMember), stSummaryDelimiter,
+                MembersNoName or (dfSummaryNoName in MemberDef.DefFlags), dfSummaryMembersAsList in defFlags);
             end;
           end;
         end;
@@ -24528,6 +24530,8 @@ end;
 function TwbDivDef.ToString(aInt: Int64; const aElement: IwbElement; aForSummary: Boolean): string;
 begin
   Result := FloatToStrF(aInt / ddValue, ffFixed, 99, ddPrecision);
+  if aForSummary and (ddPrecision > 0) then
+    Result := Result.TrimRight(['0']).TrimRight(['.']);
   Used(aElement, Result);
 end;
 
