@@ -8723,6 +8723,7 @@ begin
     ]),
     wbPLVD,
     wbCITC,
+    wbConditions,
     wbRArray('Entry Checks',
       wbRStruct('Entry Check', [
         wbEmpty(FCNR, 'Start Marker'),
@@ -8737,10 +8738,8 @@ begin
            {0x2} //'Unknown 2',
            {0x4} //'Blocked'
         //])).IncludeFlag(dfCollapsed, wbCollapseFlags)
-      ], [])
-    ),
-    wbCITC,
-    wbConditions
+      ])
+    )
   ]);
 
   RegisterRecordDef(FISH, 'Fish',
