@@ -564,6 +564,7 @@ procedure wbACHRToStr                        (var aValue: string; aBasePtr, aEnd
 procedure wbBGRAToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 function wbNothingWithout                    (const aMembers: array of string): TwbToStrCallback;
+procedure wbSignedToStr                      (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbAggroRadiusToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5326,6 +5327,16 @@ begin
         else
           aValue := aElement.Value;
     end;
+end;
+
+procedure wbSignedToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary)) then
+    Exit;
+
+  var lNumber := aElement.NativeValue;
+  if VarIsOrdinal(lNumber) then
+    aValue := FormatFloat('+0;-0;+0', lNumber);
 end;
 
 procedure wbAggroRadiusToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);

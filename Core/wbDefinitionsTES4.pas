@@ -3280,9 +3280,8 @@ begin
       wbArrayS('Skill Boosts',
         wbStructSK([0], 'Skill Boost', [
           wbInteger('Skill', itS8, wbMajorSkillEnum).SetDefaultNativeValue(255),
-          wbInteger('Boost', itS8)
+          wbInteger('Boost', itS8).SetToStr(wbSignedToStr)
         ]).SetSummaryKey([1, 0])
-          .SetSummaryMemberPrefixSuffix(1, '+', '')
           .SetSummaryMemberPrefixSuffix(0, '', '')
           .SetSummaryDelimiter(' ')
           .IncludeFlag(dfSummaryNoSortKey)

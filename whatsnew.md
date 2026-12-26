@@ -226,6 +226,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: a terminal menu item whose Type does not match its Submenu or Display Text, as plugins made with SF1Edit before 4.1.5d can have, no longer makes the rest of the menu unreadable. A copy of such a menu lost those items, and Clean Masters did not renumber their FormIDs. Check for Errors reports the Type, and correcting it keeps the submenu (contributed by robertgk2017)
 * A drop in the View tab, and Copy to selected records, no longer puts data on a scene action, a package, a perk entry point, a gameplay option or a terminal menu item that does not fit its type, such as a package block on a dialogue action. Items that are already wrong can still be copied as a whole (contributed by robertgk2017)
 * View tab: a closed row that says a text with a line break in it, such as a quest's log entry, puts a space there. The words on both sides ran together, and the row was two lines when it was copied, in a script's GetSummary and in xDump.
+* Oblivion, Fallout 3, New Vegas, Skyrim: the closed row of a race's skill boost that takes away reads "-5 Blade", no longer "+-5 Blade".
 
 # What's New in xEdit 4.1.5t?
 
