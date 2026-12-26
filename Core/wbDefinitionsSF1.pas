@@ -15245,7 +15245,7 @@ begin
     wbKeywords,
     wbAPPR,
     wbObjectTemplate,
-    wbMarkerReq(STOP),
+    wbMarker(STOP).IncludeFlag(dfInNewRecord),
     wbFormIDCk(CNAM, 'Class', [CLAS], False),
     wbFULL,
     wbLStringKC(SHRT, 'Short Name', 0, cpTranslate),
