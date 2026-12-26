@@ -5995,14 +5995,19 @@ begin
         wbStructSK(PRKE, [1, 2, 0], 'Header', [
           wbPerkEffectType(wbPERKPRKETypeAfterSet),
           wbInteger('Rank', itU8, wbPERKRankIntToStr, wbPERKRankStrToInt).SetToStr(wbPERKRankToStr),
-          wbInteger('Priority', itU8)
-        ]),
+          wbInteger('Priority', itU8).IncludeFlag(dfSummaryExcludeEmpty)
+        ]).SetSummaryKeyOnValue([1, 0, 2])
+          .SetSummaryMemberMaxDepthOnValue(0, 1)
+          .IncludeFlagOnValue(dfSummaryMembersAsList)
+          .IncludeFlagOnValue(dfSummaryNoSortKey)
+          .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse),
         wbUnion(DATA, 'Effect Data', wbPerkDATADecider, [
           wbStructSK([0, 1], 'Quest + Stage', [
-            wbFormIDCk('Quest', [QUST]),
+            wbFormIDCk('Quest', [QUST]).IncludeFlag(dfSummaryNoName),
             wbInteger('Quest Stage', itU8, wbPerkDATAQuestStageToStr, wbQuestStageToInt),
             wbUnused(3)
-          ]),
+          ]).SetSummaryKey([0, 1])
+            .IncludeFlag(dfSummaryMembersAsList),
           wbFormIDCk('Ability', [SPEL]),
           wbStructSK([0, 1], 'Entry Point', [
             wbInteger('Entry Point', itU8,
@@ -6081,16 +6086,24 @@ begin
               {71} 'Has Improved Item Detection',
               {72} 'Adjust Explosion Radius',
               {73} 'Reserved'
-              ])).SetAfterSet(wbPERKEntryPointAfterSet),
-            wbInteger('Function', itU8, wbPerkDATAFunctionToStr, wbPerkDATAFunctionToInt).SetAfterSet(wbPerkDATAFunctionAfterSet),
+              ])).IncludeFlag(dfSummaryNoName).SetAfterSet(wbPERKEntryPointAfterSet),
+            wbInteger('Function', itU8, wbPerkDATAFunctionToStr, wbPerkDATAFunctionToInt).IncludeFlag(dfSummaryNoName).SetAfterSet(wbPerkDATAFunctionAfterSet),
             wbInteger('Perk Condition Tab Count', itU8, nil, cpIgnore)
-          ])
+          ]).SetSummaryKey([0, 1, 2])
+            .SetSummaryMemberMaxDepth(2, 1)
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfSummaryNoSortKey)
         ]).SetRequired,
         wbRArrayS('Perk Conditions',
           wbRStructSK([0], 'Perk Condition', [
           wbInteger(PRKC, 'Run On', itS8, wbPRKCToStr, wbPRKCToInt),
           wbConditions.SetRequired
-        ]).SetDontShow(wbPERKPRKCDontShow)),
+        ]).SetSummaryKey([0, 1])
+          .SetSummaryMemberPrefixSuffix(0, '[', ']')
+          .SetSummaryDelimiter(' ')
+          .IncludeFlag(dfSummaryMembersNoName)
+          .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse)
+          .SetDontShow(wbPERKPRKCDontShow)),
         wbRStruct('Entry Point Function Parameters', [
           wbInteger(EPFT, 'Type', itU8, wbPerkEPFTToStr, wbPerkEPFTToInt, cpIgnore).SetAfterSet(wbPerkEPFTAfterSet),
           wbUnion(EPFD, 'Data', wbEPFDDecider, [
@@ -6099,20 +6112,33 @@ begin
             wbStruct('Float, Float', [
               wbFloat('Float 1'),
               wbFloat('Float 2')
-            ]),
+            ]).SetSummaryKey([0, 1])
+              .SetSummaryDelimiter(', ')
+              .IncludeFlag(dfSummaryMembersNoName),
             wbFormIDCk('Leveled Item', [LVLI]),
             wbEmpty('None (Script)'),
             wbStruct('Actor Value, Float', [
               wbInteger('Actor Value', itU32, EPFDActorValueToStr, EPFDActorValueToInt),
               wbFloat('Float')
-            ])
-          ]).SetDontShow(wbEPFDDontShow),
+            ]).SetSummaryKey([0, 1])
+              .SetSummaryDelimiter(' ')
+              .IncludeFlag(dfSummaryMembersNoName)
+          ]).IncludeFlag(dfSummaryNoName).SetDontShow(wbEPFDDontShow),
           wbStringKC(EPF2, 'Button Label').SetDontShow(wbEPF2DontShow),
-          wbInteger(EPF3, 'Run Immediately', itU16, wbBoolEnum).SetDontShow(wbEPF2DontShow),
+          wbInteger(EPF3, 'Run Immediately', itU16, wbBoolEnum).IncludeFlagOnValue(dfSummaryExcludeEmpty).SetDontShow(wbEPF2DontShow),
           wbEmbeddedScriptPerk
-        ]).SetDontShow(wbPERKPRKCDontShow),
+        ]).SetSummaryKey([0, 2, 1, 3, 4])
+          .SetSummaryMemberPrefixSuffix(2, '"', '"')
+          .SetSummaryMemberMaxDepth(0, 1)
+          .IncludeFlag(dfSummaryMembersAsList)
+          .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse)
+          .SetDontShow(wbPERKPRKCDontShow),
         wbEmpty(PRKF, 'End Marker', cpIgnore).SetRequired
-      ]))
+      ]).SetSummaryKey([0, 1, 3, 2])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'if ', '')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName))
   ]);
 
   RegisterRecordDef(BPTD, 'Body Part Data', [
@@ -7590,7 +7616,7 @@ begin
         wbConditions,
         wbStringKC(CNAM, 'Log Entry', 0, cpTranslate),
         wbEmbeddedScriptReq,
-        wbFormIDCk(NAM0, 'Next Quest', [QUST])
+        wbFormIDCk(NAM0, 'Next Quest', [QUST]).IncludeFlag(dfSummaryExcludeNULL)
       ]).SetSummaryKey([2, 0, 3, 1, 4])
         .SetSummaryMemberPrefixSuffix(0, 'Flags: {', '}')
         .SetSummaryMemberPrefixSuffix(3, 'Script: ', '')

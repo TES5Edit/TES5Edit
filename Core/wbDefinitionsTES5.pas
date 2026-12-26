@@ -2152,9 +2152,13 @@ begin
       ]).SetOptionalFrom(1)
     ),
     wbRArrayS('Linked References', wbStructSK(XLKR, [0], 'Linked Reference', [
-      wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]),
+      wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbFormIDCk('Ref', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA])
-    ]).SetOptionalFrom(1)),
+    ]).SetOptionalFrom(1)
+      .SetSummaryKeyOnValue([0, 1])
+      .SetSummaryDelimiterOnValue(': ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
     wbRStruct('Activate Parents', [
       wbInteger(XAPD, 'Parent Activate Only', itU8, wbBoolEnum).IncludeFlagOnValue(dfSummaryExcludeEmpty),
       wbRArrayS('Activate Parent Refs',
@@ -2661,7 +2665,9 @@ begin
       wbUnused(2),
       wbInteger('Alias', itS16, wbScriptObjectAliasToStr, wbAliasToInt)
         .SetDefaultEditValue('None')
-        .SetLinksToCallback(wbScriptObjectAliasLinksTo),
+        .SetLinksToCallback(wbScriptObjectAliasLinksTo)
+        .SetToStr(wbScriptObjectAliasSummary)
+        .IncludeFlag(dfSummaryExcludeEmpty),
       wbFormIDCk('FormID', wbScriptObjectSignatures, True).SetFormIDFilter(wbVMADObjectFilter)
     ], [2, 1, 0])
       .SetSummaryKey([1, 2])
@@ -2674,13 +2680,16 @@ begin
       wbFormIDCk('FormID', wbScriptObjectSignatures, True).SetFormIDFilter(wbVMADObjectFilter),
       wbInteger('Alias', itS16, wbScriptObjectAliasToStr, wbAliasToInt)
         .SetDefaultEditValue('None')
-        .SetLinksToCallback(wbScriptObjectAliasLinksTo),
+        .SetLinksToCallback(wbScriptObjectAliasLinksTo)
+        .SetToStr(wbScriptObjectAliasSummary)
+        .IncludeFlag(dfSummaryExcludeEmpty),
       wbUnused(2)
     ]).SetSummaryKey([1, 0])
       .SetSummaryMemberPrefixSuffix(0, '', '')
       .SetSummaryMemberPrefixSuffix(1, 'Alias[', '] on')
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfSummaryNoSortKey)
   ]);
 
   wbScriptEntry := wbStructSK([0], 'Script', [
@@ -3299,9 +3308,13 @@ begin
     wbFloat(XHLP, 'Health'),
 
     wbRArrayS('Linked References', wbStructSK(XLKR, [0], 'Linked Reference', [
-      wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]),
+      wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbFormIDCk('Ref', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA])
-    ]).SetOptionalFrom(1)),
+    ]).SetOptionalFrom(1)
+      .SetSummaryKeyOnValue([0, 1])
+      .SetSummaryDelimiterOnValue(': ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
 
     {--- Activate Parents ---}
     wbRStruct('Activate Parents', [
@@ -6135,17 +6148,22 @@ begin
         wbStructSK(PRKE, [1, 2, 0], 'Header', [
           wbPerkEffectType(wbPERKPRKETypeAfterSet),
           wbInteger('Rank', itU8, wbPERKRankIntToStr, wbPERKRankStrToInt).SetToStr(wbPERKRankToStr),
-          wbInteger('Priority', itU8)
-        ]),
+          wbInteger('Priority', itU8).IncludeFlag(dfSummaryExcludeEmpty)
+        ]).SetSummaryKeyOnValue([1, 0, 2])
+          .SetSummaryMemberMaxDepthOnValue(0, 1)
+          .IncludeFlagOnValue(dfSummaryMembersAsList)
+          .IncludeFlagOnValue(dfSummaryNoSortKey)
+          .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse),
         wbUnion(DATA, 'Effect Data', wbPerkDATADecider, [
           wbStructSK([0, 1], 'Quest + Stage', [
-            wbFormIDCk('Quest', [QUST]),
+            wbFormIDCk('Quest', [QUST]).IncludeFlag(dfSummaryNoName),
             wbInteger('Quest Stage', itU16, wbPerkDATAQuestStageToStr, wbQuestStageToInt),
             wbUnused(2)
-          ]),
+          ]).SetSummaryKey([0, 1])
+            .IncludeFlag(dfSummaryMembersAsList),
           wbFormIDCk('Ability', [SPEL]),
           wbStructExSK([0], [1], 'Entry Point', [
-            wbInteger('Entry Point', itU8, wbEntryPointsEnum),
+            wbInteger('Entry Point', itU8, wbEntryPointsEnum).IncludeFlag(dfSummaryNoName),
             wbInteger('Function', itU8,
               wbEnum([
               {0}  'Unknown 0',
@@ -6164,15 +6182,22 @@ begin
               {13} 'Multiply Actor Value Mult', // EPFT=2
               {14} 'Multiply 1 + Actor Value Mult', // EPFT=2
               {15} 'Set Text' // EPFT=7
-              ])),
+              ])).IncludeFlag(dfSummaryNoName),
             wbInteger('Perk Condition Tab Count', itU8, nil, cpIgnore)
-          ])
+          ]).SetSummaryKey([0, 1, 2])
+            .SetSummaryMemberMaxDepth(2, 1)
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfSummaryNoSortKey)
         ]).SetRequired,
         wbRArrayS('Perk Conditions',
           wbRStructExSK([0], [1], 'Perk Condition', [
             wbInteger(PRKC, 'Run On (Tab Index)', itS8),
             wbConditions.SetRequired
-          ])),
+          ]).SetSummaryKey([0, 1])
+            .SetSummaryMemberPrefixSuffix(0, '[', ']')
+            .SetSummaryDelimiter(' ')
+            .IncludeFlag(dfSummaryMembersNoName)
+            .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse)),
         wbRStructExSK([0,2], [3], 'Function Parameters', [
           wbInteger(EPFT, 'Type', itU8,
             wbEnum([
@@ -6193,7 +6218,11 @@ begin
               {1} 'Replace Default'
               ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
             wbInteger('Fragment Index', itU16)
-          ]),
+          ]).SetSummaryKeyOnValue([0, 1])
+            .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+            .IncludeFlagOnValue(dfSummaryMembersAsList)
+            .IncludeFlagOnValue(dfSummaryNoSortKey)
+            .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse).IncludeFlag(dfSummaryNoName),
           wbUnion(EPFD, 'Data', wbEPFDDecider, [
           {0} wbByteArray('Unknown'),
           {1} wbFloat('Float'),
@@ -6214,10 +6243,19 @@ begin
               ]).SetSummaryKey([0, 1])
                 .SetSummaryDelimiter(' ')
                 .IncludeFlag(dfSummaryMembersNoName)
-          ])
-        ]),
+          ]).IncludeFlag(dfSummaryNoName)
+        ]).SetSummaryKey([0, 1, 3, 2])
+          .SetSummaryMemberPrefixSuffix(1, '"', '"')
+          .SetSummaryMemberMaxDepth(0, 1)
+          .IncludeFlag(dfSummaryMembersAsList)
+          .IncludeFlag(dfSummaryNoSortKey)
+          .IncludeFlag(dfCollapsed, clpPerk in DefineOptions.Collapse),
         wbEmpty(PRKF, 'End Marker', cpIgnore).SetRequired
-      ]))
+      ]).SetSummaryKey([0, 1, 3, 2])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'if ', '')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName))
   ]);
 
   RegisterRecordDef(BPTD, 'Body Part Data', [
@@ -9258,7 +9296,11 @@ begin
             ])
           ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
           wbUnused(1)
-        ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+        ]).SetSummaryKeyOnValue([0, 1])
+          .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName)
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
         wbRArray('Log Entries',
           wbRStruct('Log Entry', [
             wbInteger(QSDT, 'Stage Flags', itU8,
@@ -9269,7 +9311,7 @@ begin
             ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
             wbConditions,
             wbLStringKC(CNAM, 'Log Entry', 0, cpTranslate),
-            wbFormIDCk(NAM0, 'Next Quest', [QUST]),
+            wbFormIDCk(NAM0, 'Next Quest', [QUST]).IncludeFlag(dfSummaryExcludeNULL),
             {>>> BEGIN leftover from earlier CK versions <<<}
             wbRStruct('Unused', [
               wbUnused(SCHR, 0),
@@ -9278,8 +9320,8 @@ begin
             ]).IncludeFlag(dfInternalEditOnly)
               .SetDontShow(wbNeverShow)
             {>>> END leftover from earlier CK versions <<<}
-          ]).SetSummaryKey([2,0,1])
-            .SetSummaryMemberPrefixSuffix(4, 'Log: "', '"')
+          ]).SetSummaryKey([2, 0, 1, 3])
+            .SetSummaryMemberPrefixSuffix(3, 'Next Quest: ', '')
             .SetSummaryMemberPrefixSuffix(0, 'Flags: {', '}')
             .SetSummaryMemberPrefixSuffix(1, 'Conditions: [', ']')
             .SetSummaryDelimiter(' ')

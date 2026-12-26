@@ -37,6 +37,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4: the closed row of a quest's log entry, and of a stage that has one, shows the author's note, and that of a stage its flags.
 * Fallout 76: the rows of items, object modifications, recipes, enchantments, spells, actors, perks and perk cards, quests, rewards, scenes, packages, sounds and placed objects say in one line what is in them when they are closed, and most of them start closed.
 * Fallout 76: the closed row of a record's scripts (Virtual Machine Adapter) shows them, as it does in Fallout 4. It was empty.
+* Fallout 3, New Vegas, Skyrim: the closed row of a perk's effect reads "Rank 1: Calculate Weapon Damage, Multiply Value 1.2", with the text of its button and its conditions behind it.
+* Skyrim: the closed row of a placed actor's linked reference shows the reference as well as its keyword, that of a quest's stage its flags, and that of a quest's log entry the next quest.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -236,6 +238,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a perk's effect whose rank is greater than the number of ranks shows the rank beside the warning.
 * Fallout 76: the closed row of a quest's objective shows its targets as well, and that of an alias its flags. The alias showed its conditions in that place.
 * Fallout 76: the closed row of a scene's phase fragment reads "Script:Fragment". The colon stood behind the fragment.
+* Fallout 4: the closed row of a quest's script fragments shows the fragments, and how many properties the script has. It showed only the script's name.
+* Skyrim, Fallout 4, Fallout 76: the closed row of a script's property that holds an object leaves "Alias[None]" out where the object is no alias. In Skyrim's older form an alias stood behind its quest; it reads "Alias[000 ErandurAlias] on DA16 [QUST:000242AF]" in both forms now.
 
 # What's New in xEdit 4.1.5t?
 

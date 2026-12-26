@@ -3709,7 +3709,9 @@ begin
       wbUnused(2),
       wbInteger('Alias', itS16, wbScriptObjectAliasToStr, wbAliasToInt)
         .SetDefaultEditValue('None')
-        .SetLinksToCallback(wbScriptObjectAliasLinksTo),
+        .SetLinksToCallback(wbScriptObjectAliasLinksTo)
+        .SetToStr(wbScriptObjectAliasSummary)
+        .IncludeFlag(dfSummaryExcludeEmpty),
       wbFormIDCk('FormID', wbScriptObjectSignatures).SetFormIDFilter(wbVMADObjectFilter)
     ], [2, 1, 0])
       .SetSummaryKey([2, 1])
@@ -3722,7 +3724,9 @@ begin
       wbFormIDCk('FormID', wbScriptObjectSignatures).SetFormIDFilter(wbVMADObjectFilter),
       wbInteger('Alias', itS16, wbScriptObjectAliasToStr, wbAliasToInt)
         .SetDefaultEditValue('None')
-        .SetLinksToCallback(wbScriptObjectAliasLinksTo),
+        .SetLinksToCallback(wbScriptObjectAliasLinksTo)
+        .SetToStr(wbScriptObjectAliasSummary)
+        .IncludeFlag(dfSummaryExcludeEmpty),
       wbUnused(2)
     ]).SetSummaryKey([0, 1])
       .SetSummaryMemberPrefixSuffix(0, '', '')
@@ -3966,7 +3970,10 @@ begin
         wbStruct('Script Data', [
           wbScriptFlags,
           wbScriptProperties
-        ]),
+        ]).SetSummaryKey([1])
+          .SetSummaryMemberPrefixSuffix(1, '(', ')')
+          .SetSummaryDelimiter(' ')
+          .IncludeFlag(dfSummaryMembersNoName),
         wbNull
       ]),
       wbArrayS('Fragments',
@@ -3984,7 +3991,7 @@ begin
           .IncludeFlag(dfSummaryMembersNoName)
           .IncludeFlag(dfCollapsed, clpFragments in DefineOptions.Collapse)
       ).SetCountPath('FragmentCount', True)
-    ]).SetSummaryKey([2, 3])
+    ]).SetSummaryKey([2, 3, 4])
       .IncludeFlag(dfSummaryMembersNoName),
     wbArrayS('Aliases',
       wbStructSK([0], 'Alias', [
@@ -11416,7 +11423,7 @@ begin
         wbConditions,
         wbString(NAM2, 'Note'),
         wbLStringKC(CNAM, 'Log Entry', 0, cpTranslate),
-        wbFormIDCk(NAM0, 'Next Quest', [QUST])
+        wbFormIDCk(NAM0, 'Next Quest', [QUST]).IncludeFlag(dfSummaryExcludeNULL)
       ]).SetSummaryKey([3, 2, 0, 1, 4])
         .SetSummaryMemberPrefixSuffix(3, 'Log: "', '"')
         .SetSummaryMemberPrefixSuffix(2, 'Note: "', '"')
