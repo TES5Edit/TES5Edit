@@ -12091,7 +12091,7 @@ begin
     ])).IncludeFlag(dfExcludeFromBuildRef),
     wbInteger(INTV, 'Unknown', itU32),                    // Ignored by the runtime, 4 bytes loaded in CK
     wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly),
-    wbInteger(INCC, 'Interior Cell Count', itU32).SetRequired
+    wbInteger(INCC, 'Interior Cell Count', itU32).IncludeFlag(dfInNewRecord)
   ], cpNormal, True).SetUnordered;
 
   RegisterRecordDef(PLYR, 'Player Reference', [
