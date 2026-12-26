@@ -11383,6 +11383,8 @@ var
   OffsetXY                    : TPoint;
 begin
   NodeDatas := ViewCells(vstViewFocusedNode);
+  if not Assigned(NodeDatas) then
+    Exit;
 
   sl := TStringList.Create;
   try
@@ -13696,7 +13698,7 @@ begin
   mniViewMoveUp.Visible := False;
   mniViewMoveDown.Visible := False;
   mniViewRemoveFromSelected.Visible := False;
-  mniViewSort.Visible := ComparingSiblings;
+  mniViewSort.Visible := ComparingSiblings and Assigned(ViewCells(vstViewFocusedNode));
   mniViewCopyToSelectedRecords.Visible := False;
   mniViewCopyMultipleToSelectedRecords.Visible := False;
   mniViewCompareReferencedRow.Visible := False;
