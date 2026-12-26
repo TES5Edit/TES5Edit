@@ -20,7 +20,7 @@ uses
   wbNifMath;
 
 type
-  TwbNifVersion = (nfUnknown, nfTES3, nfTES4, nfFO3, nfTES5, nfSSE, nfFO4, nfFO76);
+  TwbNifVersion = (nfUnknown, nfTES3, nfTES4, nfFO3, nfTES5, nfSSE, nfFO4, nfFO76, nfSF1);
 
   TwbNifOption = (nfoCollapseLinkArrays, nfoRemoveUnusedStrings);
   TwbNifOptions = set of TwbNifOption;
@@ -34,7 +34,7 @@ type
 const
   sTES4TangentsExtraDataName = 'Tangent space (binormal & tangent vectors)';
   // Havok units to Game units ratio
-  HK2GU: array [TwbNifVersion] of Single = (1, 1, 6.999125, 6.999125, 69.99125, 69.99125, 69.99125, 69.99125);
+  HK2GU: array [TwbNifVersion] of Single = (1, 1, 6.999125, 6.999125, 69.99125, 69.99125, 69.99125, 69.99125, 69.99125);
 
 type
   TwbNiRefDef = class(TdfIntegerDef)
@@ -1701,7 +1701,7 @@ begin
       Exit;
 
     // skip nodes with transforms of their own beside their children
-    if BlockType = 'BSDistantObjectInstancedNode' then
+    if (BlockType = 'BSDistantObjectInstancedNode') or (BlockType = 'BSWeakReferenceNode') then
       Exit;
 
     if not GetTransform(t) then
@@ -2577,7 +2577,7 @@ function TwbNifFile.GetAssets: TdfElements;
     Result := False;
     if not Assigned(el) then Exit;
     var s := el.EditValue;
-    Result := s.EndsWith('.bgsm', True) or s.EndsWith('.bgem', True);
+    Result := s.EndsWith('.bgsm', True) or s.EndsWith('.bgem', True) or (NifVersion = nfSF1) and s.EndsWith('.mat', True);
   end;
 
 var
@@ -2634,7 +2634,11 @@ begin
       AddAsset(Block.Elements['Behavior Graph File'])
 
     else if Block.BlockType = 'BSSubIndexTriShape' then
-      AddAsset(Block.Elements['Segment Data\SSF File']);
+      AddAsset(Block.Elements['Segment Data\SSF File'])
+
+    else if Block.BlockType = 'BSWeakReferenceNode' then
+      for var lWater in Block.Elements['Water Refs'] do
+        AddAsset(lWater.Elements['Material']);
   end;
 end;
 
@@ -2660,6 +2664,15 @@ begin
 
   for var Asset in GetAssets do
     AddAsset(Asset.EditValue);
+
+  // the files with the geometry: most paths have neither the folder nor the extension
+  for var lBlock in BlocksByType('BSGeometry') do
+    for var lMesh in lBlock.Elements['Meshes'] do begin
+      var lPath := lMesh.EditValues['Mesh Path'];
+      if (lPath <> '') and not lPath.EndsWith('.mesh', True) then
+        lPath := 'geometries\' + lPath + '.mesh';
+      AddAsset(lPath);
+    end;
 end;
 
 function TwbNifFile.GetLinkArrays: TdfElements;
@@ -3393,6 +3406,8 @@ begin
     FNifVersion := nfFO4
   else if LaterGames and (Version = v20207) and (UserVersion = 12) and (UserVersion2 = 155) then
     FNifVersion := nfFO76
+  else if LaterGames and (Version = v20207) and (UserVersion = 12) and (UserVersion2 in [172..175]) then
+    FNifVersion := nfSF1
   else
     FNifVersion := nfUnknown;
 
@@ -3441,6 +3456,11 @@ begin
     v := '20.2.0.7';
     UserVersion := 12;
     UserVersion2 := 155;
+  end
+  else if aVersion = nfSF1 then begin
+    v := '20.2.0.7';
+    UserVersion := 12;
+    UserVersion2 := 172;
   end else
     Exit;
 
@@ -4341,7 +4361,8 @@ function NiHeader_EnBSHeader(const e: TdfElement): Boolean; begin
 end;
 function NiHeader_EnExportUnknownInt(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\..\User Version 2'] > 130; end;
 function NiHeader_EnExportProccessScript(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\..\User Version 2'] < 131; end;
-function NiHeader_EnExportMaxFilepath(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\..\User Version 2'] >= 103; end;
+function NiHeader_EnExportMaxFilepath(const e: TdfElement): Boolean; begin Result := (e.NativeValues['..\..\User Version 2'] >= 103) and (e.NativeValues['..\..\User Version 2'] < 170); end;
+function NiHeader_EnExportUnknownData(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\..\User Version 2'] >= 170; end;
 function NiHeader_EnSince20004(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Version'] >= v20004; end;
 function NiHeader_EnSince10018(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Version'] >= v10018; end;
 function NiHeader_EnSince5001(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Version'] >= v5001; end;
@@ -4405,7 +4426,8 @@ begin
       dfInteger('Unknown Int', dtU32, '0').SetOnEnabled(NiHeader_EnExportUnknownInt),
       wbShortString('Process Script').SetOnEnabled(NiHeader_EnExportProccessScript),
       wbShortString('Export Script'),
-      wbShortString('Max Filepath').SetOnEnabled(NiHeader_EnExportMaxFilepath)
+      wbShortString('Max Filepath').SetOnEnabled(NiHeader_EnExportMaxFilepath),
+      dfArray('Unknown Data', dfInteger('Unknown Data', dtU8), -1).SetOnEnabled(NiHeader_EnExportUnknownData)
     ]).SetOnEnabled(NiHeader_EnBSHeader),
     // BSStreamHeader
     dfArray('Block Types', wbSizedString('Type'), -2, '').SetOnEnabled(NiHeader_EnSince5001),
@@ -5225,6 +5247,104 @@ begin
   ]), 'NiExtraData', False);
 end;
 
+function wbResourceID(const aName: string): TdfDef;
+begin
+  Result := dfStruct(aName, [
+    dfInteger('File Hash', dtU32),
+    dfChars('Extension', 4, '', #0, False, []),
+    dfInteger('Directory Hash', dtU32)
+  ]);
+end;
+
+//===========================================================================
+{ BSGeometry }
+function BSGeometry_EnMesh(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Has Mesh'] = 1; end;
+
+procedure wbDefineBSGeometry;
+begin
+  wbNiObject(wbNifBlock('BSGeometry', [
+    wbNiBound('Bounding Sphere'),
+    wbBoundingBox('Bounding Box'),
+    wbNiRef('Skin', 'NiObject'),
+    wbNiRef('Shader Property', 'BSShaderProperty'),
+    wbNiRef('Alpha Property', 'NiAlphaProperty'),
+    dfArray('Meshes', dfStruct('Mesh', [
+      dfInteger('Has Mesh', dtU8),
+      dfInteger('Num Indices', dtU32, [DF_OnGetEnabled, @BSGeometry_EnMesh]),
+      dfInteger('Num Vertices', dtU32, [DF_OnGetEnabled, @BSGeometry_EnMesh]),
+      dfInteger('Flags', dtU32, [DF_OnGetEnabled, @BSGeometry_EnMesh]),
+      wbSizedString('Mesh Path', [DF_OnGetEnabled, @BSGeometry_EnMesh])
+    ]), 4)
+  ]), 'NiAVObject', False);
+end;
+
+//===========================================================================
+{ BSFaceGenNiNode }
+procedure wbDefineBSFaceGenNiNode;
+begin
+  wbNiObject(wbNifBlock('BSFaceGenNiNode', [
+    dfInteger('Unknown Short', dtU16)
+  ]), 'NiNode', False);
+end;
+
+//===========================================================================
+{ BSWeakReferenceNode }
+function BSWeakReferenceNode_En174(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 = 174; end;
+function BSWeakReferenceNode_EnFormID(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 >= 173; end;
+function BSWeakReferenceNode_EnUnknown(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 >= 175) and (e.Elements['..\Refs'].Count > 0); end;
+
+procedure wbDefineBSWeakReferenceNode;
+begin
+  wbNiObject(wbNifBlock('BSWeakReferenceNode', [
+    dfArray('Refs', dfStruct('Ref', [
+      dfInteger('Form ID', dtU32, [DF_OnGetEnabled, @BSWeakReferenceNode_EnFormID]),
+      wbResourceID('Resource ID'),
+      dfArray('Transforms', wbMatrix44('Transform'), -4),
+      dfArray('Materials', dfStruct('Material', [
+        dfInteger('Biome Form ID', dtU32),
+        dfInteger('Directory Hash', dtU32),
+        dfInteger('File Hash', dtU32),
+        dfChars('Extension', 4, '', #0, False, [])
+      ]), -4)
+    ]), -4),
+    dfArray('Unknown Structs', dfStruct('Unknown Struct', [
+      dfInteger('Unknown Short', dtU16),
+      dfInteger('Unknown Int 1', dtU32),
+      dfInteger('Unknown Int 2', dtU32)
+    ]), -2).SetOnEnabled(BSWeakReferenceNode_EnUnknown),
+    dfInteger('Unknown Int 1', dtU32),
+    dfArray('Water Refs', dfStruct('Water Ref', [
+      wbMatrix44('Transform'),
+      wbResourceID('Resource ID'),
+      dfInteger('Water Form ID', dtU32),
+      wbSizedString('Material')
+    ]), -4),
+    dfInteger('Unknown Int 2', dtU32, [DF_OnGetEnabled, @BSWeakReferenceNode_En174]),
+    dfInteger('Unknown Int 3', dtU32, [DF_OnGetEnabled, @BSWeakReferenceNode_En174])
+  ]), 'NiNode', False);
+end;
+
+//===========================================================================
+{ SkinAttach }
+procedure wbDefineSkinAttach;
+begin
+  wbNiObject(wbNifBlock('SkinAttach', [
+    dfArray('Bones', wbSizedString('Bone'), -4)
+  ]), 'NiExtraData', False);
+end;
+
+//===========================================================================
+{ BoneTranslations }
+procedure wbDefineBoneTranslations;
+begin
+  wbNiObject(wbNifBlock('BoneTranslations', [
+    dfArray('Translations', dfStruct('Translation', [
+      wbSizedString('Bone Name'),
+      wbVector3('Translation')
+    ]), -4)
+  ]), 'NiExtraData', False);
+end;
+
 //===========================================================================
 { BSDistantObjectExtraData }
 procedure wbDefineBSDistantObjectExtraData;
@@ -5240,11 +5360,7 @@ procedure wbDefineBSDistantObjectInstancedNode;
 begin
   wbNiObject(wbNifBlock('BSDistantObjectInstancedNode', [
     dfArray('Instances', dfStruct('Instance', [
-      dfStruct('Resource ID', [
-        dfInteger('File Hash', dtU32),
-        dfChars('Extension', 4, '', #0, False, []),
-        dfInteger('Directory Hash', dtU32)
-      ]),
+      wbResourceID('Resource ID'),
       dfArray('Unknown Data', dfStruct('Unknown Data', [
         dfInteger('Unknown 1', dtU64),
         dfInteger('Unknown 2', dtU32)
@@ -5584,6 +5700,9 @@ end;
 function EnShaderData(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 < 155) or (e.EditValues['..\Name'] = ''); end;
 function EnShaderDataBeforeFO76(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 < 155; end;
 function EnShaderDataSinceFO76(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 >= 155) and (e.EditValues['..\Name'] = ''); end;
+function EnShaderDataBeforeSF1(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 < 170) and EnShaderData(e); end;
+function EnShaderDataFO76(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 = 155) and EnShaderData(e); end;
+function EnShaderDataSF1(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 >= 170) and EnShaderData(e); end;
 
 { the count of an array of flags that does not stand in front of it: the array follows it when it is set, and it follows the array when the file is saved }
 procedure ShaderFlagsCount_SetValue(const e: TdfElement; var aValue: Variant);
@@ -5636,15 +5755,17 @@ begin
     wbTexCoord('UV Offset', [DF_OnGetEnabled, @EnShaderData]),
     wbTexCoord('UV Scale', '1 1', [DF_OnGetEnabled, @EnShaderData]),
     wbSizedString('Source Texture', [DF_OnGetEnabled, @EnShaderData]),
-    dfInteger('Texture Clamp Mode', dtU8, [DF_OnGetEnabled, @EnShaderData]),
-    dfInteger('Lighting Influence', dtU8, [DF_OnGetEnabled, @EnShaderData]),
-    dfInteger('Env Map Min LOD', dtU8, [DF_OnGetEnabled, @EnShaderData]),
-    dfInteger('Unknown Byte', dtU8, [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Unknown Float 1', [DF_OnGetEnabled, @EnShaderDataSF1]),
+    dfFloat('Unknown Float 2', [DF_OnGetEnabled, @EnShaderDataSF1]),
+    dfInteger('Texture Clamp Mode', dtU8, [DF_OnGetEnabled, @EnShaderDataBeforeSF1]),
+    dfInteger('Lighting Influence', dtU8, [DF_OnGetEnabled, @EnShaderDataBeforeSF1]),
+    dfInteger('Env Map Min LOD', dtU8, [DF_OnGetEnabled, @EnShaderDataBeforeSF1]),
+    dfInteger('Unknown Byte', dtU8, [DF_OnGetEnabled, @EnShaderDataBeforeSF1]),
     dfFloat('Falloff Start Angle', '1.0', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Falloff Stop Angle', '1.0', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Falloff Start Opacity', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Falloff Stop Opacity', [DF_OnGetEnabled, @EnShaderData]),
-    dfFloat('Refraction Power', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    dfFloat('Refraction Power', [DF_OnGetEnabled, @EnShaderDataFO76]),
     wbColor4('Emissive Color', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Emissive Multiple', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Soft Falloff Depth', [DF_OnGetEnabled, @EnShaderData]),
@@ -5657,7 +5778,10 @@ begin
     wbSizedString('Lighting Texture', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
     wbColor3('Emittance Color', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
     wbSizedString('Emit Gradient Texture', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
-    wbLuminance('Luminance').SetOnEnabled(EnShaderDataSinceFO76)
+    wbLuminance('Luminance').SetOnEnabled(EnShaderDataSinceFO76),
+    dfBytes('Unknown Bytes', 7, [DF_OnGetEnabled, @EnShaderDataSF1]),
+    dfArray('Unknown Floats', dfFloat('Unknown Floats'), 6).SetOnEnabled(EnShaderDataSF1),
+    dfInteger('Unknown Byte', dtU8, [DF_OnGetEnabled, @EnShaderDataSF1])
   ]), 'BSShaderProperty', False);
 end;
 
@@ -5669,8 +5793,8 @@ function BSLightingShaderProperty_EnOldShaderFlags(const e: TdfElement): Boolean
 function BSLightingShaderProperty_EnNewShaderFlags(const e: TdfElement): Boolean; begin with nif(e) do Result := (UserVersion2 >= 131) and (UserVersion2 < 155); end;
 function BSLightingShaderProperty_EnWet(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 132]) or EnShaderDataSinceFO76(e); end;
 function BSLightingShaderProperty_EnRimlight(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 in [130, 132]; end;
-function BSLightingShaderProperty_EnTranslucency(const e: TdfElement): Boolean; begin Result := EnShaderDataSinceFO76(e) and (e.NativeValues['..\Do Translucency'] <> 0); end;
-function BSLightingShaderProperty_EnTextureArrays(const e: TdfElement): Boolean; begin Result := EnShaderDataSinceFO76(e) and (e.NativeValues['..\Has Texture Arrays'] <> 0); end;
+function BSLightingShaderProperty_EnTranslucency(const e: TdfElement): Boolean; begin Result := EnShaderDataFO76(e) and (e.NativeValues['..\Do Translucency'] <> 0); end;
+function BSLightingShaderProperty_EnTextureArrays(const e: TdfElement): Boolean; begin Result := EnShaderDataFO76(e) and (e.NativeValues['..\Has Texture Arrays'] <> 0); end;
 function BSLightingShaderProperty_IsType(const e: TdfElement; aBeforeFO76, aSinceFO76: Integer): Boolean;
 begin
   if nif(e).UserVersion2 < 155 then
@@ -5728,6 +5852,7 @@ begin
     wbColor3('Emissive Color', '#000000', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Emissive Multiple', [DF_OnGetEnabled, @EnShaderData]),
     wbString('Wet Material', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
+    dfFloat('Unknown Float', [DF_OnGetEnabled, @EnShaderDataSF1]),
     wbTexClampMode('Texture Clamp Mode', '3', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Alpha', '1.0', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Refraction Strength', [DF_OnGetEnabled, @EnShaderData]),
@@ -5753,7 +5878,7 @@ begin
       dfFloat('Unknown 2', '-1.0', [DF_OnGetEnabled, @EnSinceFO76])
     ], [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
     wbLuminance('Luminance').SetOnEnabled(EnShaderDataSinceFO76),
-    wbBool('Do Translucency', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbBool('Do Translucency', [DF_OnGetEnabled, @EnShaderDataFO76]),
     dfStruct('Translucency', [
       wbColor3('Subsurface Color'),
       dfFloat('Transmissive Scale'),
@@ -5761,9 +5886,12 @@ begin
       wbBool('Thick Object'),
       wbBool('Mix Albedo')
     ], [DF_OnGetEnabled, @BSLightingShaderProperty_EnTranslucency]),
-    wbBool('Has Texture Arrays', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbBool('Has Texture Arrays', [DF_OnGetEnabled, @EnShaderDataFO76]),
     dfArray('Texture Arrays', dfArray('Texture Array', wbSizedString('Texture'), -4), -4)
       .SetOnEnabled(BSLightingShaderProperty_EnTextureArrays),
+    dfFloat('Unknown Float 1', [DF_OnGetEnabled, @EnShaderDataSF1]),
+    dfFloat('Unknown Float 2', [DF_OnGetEnabled, @EnShaderDataSF1]),
+    dfInteger('Unknown Short', dtU16, [DF_OnGetEnabled, @EnShaderDataSF1]),
     dfFloat('Environment Map Scale', '1.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnEnvMapScale]),
     dfInteger('Unknown EnvMap Short', dtU16, [DF_OnGetEnabled, @BSLightingShaderProperty_EnUnknownEnvMapShort]),
     wbColor3('Skin Tint Color', [DF_OnGetEnabled, @BSLightingShaderProperty_EnSkinTintColor]),
@@ -9515,6 +9643,11 @@ begin
   wbDefineBSPackedCombinedGeomDataExtra;
   wbDefineBSPositionData;
   wbDefineBSDistantObjectExtraData;
+  wbDefineBSGeometry;
+  wbDefineBSFaceGenNiNode;
+  wbDefineBSWeakReferenceNode;
+  wbDefineSkinAttach;
+  wbDefineBoneTranslations;
   wbDefineBSDistantObjectInstancedNode;
   wbDefineBSCollisionQueryProxyExtraData;
   wbDefineBSConnectPoint__Parents;

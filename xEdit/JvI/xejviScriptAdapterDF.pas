@@ -895,6 +895,7 @@ begin
     AddConst(sDFUnitName, 'nfSSE', Ord(TwbNifVersion.nfSSE));
     AddConst(sDFUnitName, 'nfFO4', Ord(TwbNifVersion.nfFO4));
     AddConst(sDFUnitName, 'nfFO76', Ord(TwbNifVersion.nfFO76));
+    AddConst(sDFUnitName, 'nfSF1', Ord(TwbNifVersion.nfSF1));
 
     { TwbNiRef }
     AddClass(sDFUnitName, TwbNiRefDef, 'TwbNiRefDef');
