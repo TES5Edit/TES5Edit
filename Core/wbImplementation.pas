@@ -15382,6 +15382,18 @@ begin
 end;
 
 function TwbContainer.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
+
+  // the optional members that are missing are always the last ones
+  function LacksMembersOf(const aSource: IwbContainer): Boolean;
+  begin
+    Result := False;
+    var lIndex := High(cntElements);
+    while not Result and (lIndex >= 0) and (esOptionalAndMissing in cntElements[lIndex].ElementStates) do begin
+      Result := not (esOptionalAndMissing in aSource.Elements[lIndex].ElementStates);
+      Dec(lIndex);
+    end;
+  end;
+
 var
   Container       : IwbContainer;
   uContainer      : IwbContainerElementRef;
@@ -15438,7 +15450,8 @@ begin
               //to make sure they are first written to in the "on disk" order
               //before copying in the mapped order below
               SetToDefault;
-            end;
+            end else if not aOnlySK and LacksMembersOf(Container) then
+              SetToDefault;
             for i := Low(cntElements) to High(cntElements) do begin
               if HasMap then
                 j := cntElementsMap[i]
@@ -15481,17 +15494,9 @@ begin
                         if GetDataSize > OurSize then
                           with TwbDataContainer(Self) do begin
                             UpdateStorageFromElements;
-                            Assert(Length(dcDataStorage) >= OurSize);
-                            Assert(not (dcfStorageInvalid in dcFlags));
                             Reset;
-                            SetLength(dcDataStorage, OurSize);
-                            if OurSize > 0 then begin
-                              dcDataBasePtr := @dcDataStorage[Low(dcDataStorage)];
-                              dcDataEndPtr := PByte(dcDataBasePtr) + OurSize;
-                            end else begin
-                              dcDataBasePtr := @EmptyPtr;
-                              dcDataEndPtr := @EmptyPtr;
-                            end;
+                            var lEndPtr: Pointer;
+                            RequestStorageChange(BasePtr, lEndPtr, OurSize);
                             Init;
                           end;
                         Exit;
@@ -15623,6 +15628,8 @@ begin
           (cntElements[i].ConflictPriority = cpIgnore) or
           (Container.Elements[i].ConflictPriority = cpIgnore) or
           IsLinked(cntElements[i], Container.Elements[i]) or
+          (esOptionalAndMissing in cntElements[i].ElementStates) or
+          (esOptionalAndMissing in Container.Elements[i].ElementStates) or
           cntElements[i].CanAssign(wbAssignThis, Container.Elements[i], aCheckDontShow);
         if not Result then
           Exit;
