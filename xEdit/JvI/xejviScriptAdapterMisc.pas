@@ -236,25 +236,39 @@ begin
   Dec(Args.Values[0]);
 end;
 
+function WholeNumber(const aValue: Int64): Variant;
+begin
+  if (aValue >= Low(Integer)) and (aValue <= High(Integer)) then
+    Result := Integer(aValue)
+  else
+    Result := aValue;
+end;
+
 procedure JvInterpreter_Succ(var Value: Variant; Args: TJvInterpreterArgs);
 begin
   // in JvInterpreter all ordinals are integers
-  Value := Succ(Integer(Args.Values[0]));
+  if VarType(Args.Values[0]) in [varLongWord, varInt64] then
+    Value := WholeNumber(Int64(Args.Values[0]) + 1)
+  else
+    Value := Succ(Integer(Args.Values[0]));
 end;
 
 procedure JvInterpreter_Pred(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := Pred(Integer(Args.Values[0]));
+  if VarType(Args.Values[0]) in [varLongWord, varInt64] then
+    Value := WholeNumber(Int64(Args.Values[0]) - 1)
+  else
+    Value := Pred(Integer(Args.Values[0]));
 end;
 
 procedure JvInterpreter_Frac(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := Single(Frac(Args.Values[0]));
+  Value := Frac(Args.Values[0]);
 end;
 
 procedure JvInterpreter_Int(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := Single(Int(Args.Values[0]));
+  Value := Int(Args.Values[0]);
 end;
 
 { TEncoding }
