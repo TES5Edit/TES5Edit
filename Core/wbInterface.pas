@@ -26106,6 +26106,18 @@ begin
     if Assigned(lResolved) then
       Exit(lResolved.Assign(aTarget, aIndex, aSource, aOnlySK));
   end;
+  if Assigned(aSource) then begin
+    var lFloatDef: IwbFloatDef;
+    var lTarget, lSource: IwbDataContainer;
+    if Supports(aTarget.ResolvedValueDef, IwbFloatDef, lFloatDef) and lFloatDef.Equals(aSource.ResolvedValueDef) and
+       Supports(aTarget, IwbDataContainer, lTarget) and Supports(aSource, IwbDataContainer, lSource) and
+       Assigned(lSource.DataBasePtr) and
+       (lSource.DataSize = lFloatDef.Size[lSource.DataBasePtr, lSource.DataEndPtr, aSource])
+    then begin
+      lTarget.CopyFrom(lSource.DataBasePtr, lSource.DataSize);
+      Exit(nil);
+    end;
+  end;
   Result := inherited Assign(aTarget, aIndex, aSource, aOnlySK);
 end;
 
