@@ -35528,11 +35528,18 @@ begin
   if not Assigned(aElement) then begin
     if aIndex = wbAssignAdd then
       Result := (ArrayDef.ElementCount <= 0) and not AtMaxCount and not (dfElementsFixed in ArrayDef.DefFlags);
+
     Exit;
   end;
+
   Result :=
      ArrayDef.CanAssign(Self, aIndex, aElement.ValueDef) or
-     ( (ArrayDef.ElementCount <= 0) and not AtMaxCount and ArrayDef.Element.CanAssign(Self, wbAssignThis, aElement.ValueDef) );
+     (
+       (ArrayDef.ElementCount <= 0) and
+       not AtMaxCount and
+       not (dfElementsFixed in ArrayDef.DefFlags) and
+       ArrayDef.Element.CanAssign(Self, wbAssignThis, aElement.ValueDef)
+     );
 end;
 
 function TwbArray.AtMaxCount: Boolean;
