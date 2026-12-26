@@ -1490,6 +1490,7 @@ type
 
     mrReferencedBy      : TDynMainRecords;
     mrReferencedByCount : Integer;
+    mrSummaryGeneration : Integer;
 
     mrReferences        : TwbFormIDs;
     mrTmpRefFormIDs     : TwbFormIDDictionary;
@@ -21055,9 +21056,11 @@ begin
   if mrLGeneration <> ContextObj.LocalizationHandler.Generation then
     mrInvalidateNameCache;
 
-  if mrDisplayName <> '' then
+  if (mrDisplayName <> '') and ((mrSummaryGeneration = 0) or (mrSummaryGeneration = ContextObj.GlobalGeneration)) then
     Exit(mrDisplayName);
 
+  mrDisplayName := '';
+  mrSummaryGeneration := 0;
   Result := GetFullName;
   if Result = '' then
     if
@@ -21094,12 +21097,19 @@ begin
         Result := GetElementValue('Responses\Response\NAM1');
     end;
 
-  if Result = '' then
-    Result := GetSummary;
+  var lSummarized := Result = '';
+  if lSummarized then begin
+    var lLinksTo: IwbElement;
+    Result := SingleLineText(GetSummaryAndLink(lLinksTo, False));
+  end;
 
   _File := GetFile;
   if Assigned(_File) and (fsIsOfficial in _File.FileStates) then
+    mrDisplayName := Result
+  else if lSummarized then begin
     mrDisplayName := Result;
+    mrSummaryGeneration := ContextObj.GlobalGeneration;
+  end;
 end;
 
 function TwbMainRecord.GetDisplayNameKey: string;
@@ -24039,13 +24049,13 @@ begin
     mrFullName := '';
     mrName := '';
     mrShortName := '';
-    mrDisplayName := '';
     if Assigned(mrDef) and ((mrsQuickInitDone in mrStates) or (csInitOnce in cntStates)) then begin
       FULLRec := GetRecordBySignature(mrDef.KnownSubRecordSignatures[ksrFullName]);
       if Assigned(FULLRec) then
         mrFullName := FULLRec.EditValue;
     end;
   end;
+  mrDisplayName := '';
   if Assigned(_File) then
     mrLGeneration := ContextObj.LocalizationHandler.Generation;
 end;
