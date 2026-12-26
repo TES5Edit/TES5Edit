@@ -22059,7 +22059,10 @@ begin
     Include(mrStates, mrsHasVWDMeshChecked);
     if GetSignature = 'TREE' then begin
       SelfRef := IwbContainerElementRef(Self);
-      if Supports(GetElementByName('Model'), IwbContainerElementRef, ModelCnt) then
+      var lModelName := 'Model';
+      if GameDefObj.IsOblivion then
+        lModelName := 'SPT File';
+      if Supports(GetElementByName(lModelName), IwbContainerElementRef, ModelCnt) then
         if Supports(ModelCnt.RecordBySignature['MODL'], IwbContainerElementRef, MODL) then begin
           s := Trim(StringReplace(MODL.EditValue, '/', '\', [rfReplaceAll]));
           if s <> '' then begin
