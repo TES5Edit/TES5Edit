@@ -3139,9 +3139,12 @@ begin
     Assert(aValuesMap[Succ(i * 2)].VType in [vtAnsiString, vtChar, vtUnicodeString, vtWideChar]);
 
     with FValuesMap[i] do begin
-      if aValuesMap[i * 2].VType = vtInteger then
-        Key := aValuesMap[i * 2].VInteger
-      else
+      if aValuesMap[i * 2].VType = vtInteger then begin
+        Key := aValuesMap[i * 2].VInteger;
+        // a Cardinal above 2147483647 in an array of const is a negative Integer
+        if DataType = dtU32 then
+          Key := Cardinal(aValuesMap[i * 2].VInteger);
+      end else
         Key := aValuesMap[i * 2].VInt64^;
 
       if aValuesMap[Succ(i * 2)].VType = vtAnsiString then

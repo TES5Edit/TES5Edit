@@ -531,7 +531,9 @@ end;
 
 procedure TwbNifFile_Create(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := O2V(TwbNifFile.Create);
+  var lNif := TwbNifFile.Create;
+  lNif.LaterGames := True;
+  Value := O2V(lNif);
 end;
 
 procedure TwbNifFile_Read_NifVersion(var Value: Variant; Args: TJvInterpreterArgs);
@@ -892,6 +894,7 @@ begin
     AddConst(sDFUnitName, 'nfTES5', Ord(TwbNifVersion.nfTES5));
     AddConst(sDFUnitName, 'nfSSE', Ord(TwbNifVersion.nfSSE));
     AddConst(sDFUnitName, 'nfFO4', Ord(TwbNifVersion.nfFO4));
+    AddConst(sDFUnitName, 'nfFO76', Ord(TwbNifVersion.nfFO76));
 
     { TwbNiRef }
     AddClass(sDFUnitName, TwbNiRefDef, 'TwbNiRefDef');

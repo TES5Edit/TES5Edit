@@ -20,7 +20,7 @@ uses
   wbNifMath;
 
 type
-  TwbNifVersion = (nfUnknown, nfTES3, nfTES4, nfFO3, nfTES5, nfSSE, nfFO4);
+  TwbNifVersion = (nfUnknown, nfTES3, nfTES4, nfFO3, nfTES5, nfSSE, nfFO4, nfFO76);
 
   TwbNifOption = (nfoCollapseLinkArrays, nfoRemoveUnusedStrings);
   TwbNifOptions = set of TwbNifOption;
@@ -34,7 +34,7 @@ type
 const
   sTES4TangentsExtraDataName = 'Tangent space (binormal & tangent vectors)';
   // Havok units to Game units ratio
-  HK2GU: array [TwbNifVersion] of Single = (1, 1, 6.999125, 6.999125, 69.99125, 69.99125, 69.99125);
+  HK2GU: array [TwbNifVersion] of Single = (1, 1, 6.999125, 6.999125, 69.99125, 69.99125, 69.99125, 69.99125);
 
 type
   TwbNiRefDef = class(TdfIntegerDef)
@@ -74,6 +74,8 @@ type
     FRefs: TList;
     // indexed string elements in this block
     FStrings: TList;
+    procedure UpdateBoundingBox;
+    function HasShaderFlag(const aBit, aName: string): Boolean;
   protected
     function GetName: string; override; final;
     function GetBlockType: string;
@@ -149,6 +151,7 @@ type
     FOptions: TwbNifOptions;
     FInternalUpdates: Boolean;
     FStopAtIndex: Integer;
+    FLaterGames: Boolean;
     function ReadBlock(const aBlockType: string; const aDataStart, aDataEnd: Pointer): Integer;
   protected
     function GetHeader: TwbNifBlock;
@@ -202,6 +205,8 @@ type
     property Blocks[Index: Integer]: TwbNifBlock read GetBlock;
     property InternalUpdates: Boolean read FInternalUpdates write FInternalUpdates;
     property StopAtIndex: Integer read FStopAtIndex write FStopAtIndex;
+    // False - meshes of the games after Fallout 4 are refused
+    property LaterGames: Boolean read FLaterGames write FLaterGames;
   end;
 
 
@@ -1681,6 +1686,7 @@ begin
       s := s * t;
       SetBoundSphere(s);
     end;
+    UpdateBoundingBox;
 
     t.SetNone;
     SetTransform(t);
@@ -1692,6 +1698,10 @@ begin
 
     // skip billboards
     if BlockType = 'NiBillboardNode' then
+      Exit;
+
+    // skip nodes with transforms of their own beside their children
+    if BlockType = 'BSDistantObjectInstancedNode' then
       Exit;
 
     if not GetTransform(t) then
@@ -1744,6 +1754,35 @@ begin
 end;
 
 
+{ the middle of the vertices and half their extent; a skinned shape has the largest number in all six }
+procedure TwbNifBlock.UpdateBoundingBox;
+begin
+  var lBox := Elements['Bounding Box'];
+  if not Assigned(lBox) or (GetSkin <> nil) then
+    Exit;
+
+  var lVertices := GetVertices;
+  if Length(lVertices) = 0 then
+    Exit;
+
+  var lMin, lMax: TVector3;
+  CalculateMinMax(lVertices, lMin, lMax);
+  wbSetVector3((lMin + lMax) / 2, lBox.Elements['Center']);
+  wbSetVector3((lMax - lMin) / 2, lBox.Elements['Dimensions']);
+end;
+
+{ a flag of a shader: a bit of its first word, or a name in one of the two arrays later meshes have }
+function TwbNifBlock.HasShaderFlag(const aBit, aName: string): Boolean;
+begin
+  Result := NativeValues['Shader Flags 1\' + aBit];
+  for var lList in TArray<string>.Create('Shader Flags', 'Shader Flags 2') do begin
+    var lFlags := Elements[lList];
+    if lFlags is TdfArray then
+      for var i := 0 to Pred(lFlags.Count) do
+        Result := Result or (lFlags[i].EditValue = aName);
+  end;
+end;
+
 function TwbNifBlock.UpdateBounds: Boolean;
 var
   verts: TVector3Array;
@@ -1781,6 +1820,7 @@ begin
   s.Center := center;
   s.Radius := r;
   Result := SetBoundSphere(s);
+  UpdateBoundingBox;
 end;
 
 function TwbNifBlock.UpdateNormals(aAddIfMissing: Boolean = True): Boolean;
@@ -1801,7 +1841,7 @@ begin
   if IsBSTriShape then begin
     shader := PropertyByType('BSShaderProperty', True);
     if Assigned(shader) then
-      if shader.NativeValues['Shader Flags 1\Model_Space_Normals'] then
+      if shader.HasShaderFlag('Model_Space_Normals', 'MODELSPACENORMALS') then
         Exit;
 
     block := Self;
@@ -1880,7 +1920,7 @@ begin
   if IsBSTriShape then begin
     shader := PropertyByType('BSShaderProperty', True);
     if Assigned(shader) then
-      if shader.NativeValues['Shader Flags 1\Model_Space_Normals'] then
+      if shader.HasShaderFlag('Model_Space_Normals', 'MODELSPACENORMALS') then
         Exit;
 
     block := Self;
@@ -2524,6 +2564,14 @@ function TwbNifFile.GetAssets: TdfElements;
     Result[Pred(Length(Result))] := el;
   end;
 
+  procedure AddTextureArrays(el: TdfElement);
+  begin
+    if Assigned(el) then
+      for var lTextures in el do
+        for var lTexture in lTextures do
+          AddAsset(lTexture);
+  end;
+
   function IsMaterial(el: TdfElement): Boolean;
   begin
     Result := False;
@@ -2547,8 +2595,16 @@ begin
     end
 
     // BGSM/BGEM file in the Name field of FO4 meshes
-    else if (NifVersion = nfFO4) and (Block.BlockType = 'BSLightingShaderProperty') and IsMaterial(Block.Elements['Name']) then
+    else if (NifVersion >= nfFO4) and (Block.BlockType = 'BSLightingShaderProperty') and IsMaterial(Block.Elements['Name']) then
       AddAsset(Block.Elements['Name'])
+
+    else if Block.BlockType = 'BSLightingShaderProperty' then
+      AddTextureArrays(Block.Elements['Texture Arrays'])
+
+    else if Block.BlockType = 'BSDistantObjectInstancedNode' then begin
+      for var lArrays in Block.Elements['Texture Arrays'] do
+        AddTextureArrays(lArrays.Elements['Texture Arrays']);
+    end
 
     else if Block.BlockType = 'BSEffectShaderProperty' then begin
       AddAsset(Block.Elements['Source Texture']);
@@ -2556,8 +2612,11 @@ begin
       AddAsset(Block.Elements['Env Map Texture']);
       AddAsset(Block.Elements['Normal Texture']);
       AddAsset(Block.Elements['Env Mask Texture']);
+      AddAsset(Block.Elements['Reflectance Texture']);
+      AddAsset(Block.Elements['Lighting Texture']);
+      AddAsset(Block.Elements['Emit Gradient Texture']);
       // BGSM/BGEM file in the Name field of FO4 meshes
-      if (NifVersion = nfFO4) and IsMaterial(Block.Elements['Name']) then
+      if (NifVersion >= nfFO4) and IsMaterial(Block.Elements['Name']) then
         AddAsset(Block.Elements['Name']);
     end
 
@@ -2744,7 +2803,7 @@ begin
     if b.IsNiObject('BSBehaviorGraphExtraData') then Inc(controllers) else
     if b.IsNiObject('BSBound') then Inc(bounds) else
     if b.IsNiObject('BSValueNode') then Inc(addons) else
-    if b.IsNiObject('BSShaderProperty') and b.NativeValues['Shader Flags 1\External_Emittance'] then Inc(emitters) else
+    if b.IsNiObject('BSShaderProperty') and b.HasShaderFlag('External_Emittance', 'EXTERNAL_EMITTANCE') then Inc(emitters) else
     if (NifVersion < nfTES5) and b.IsNiObject('NiNode', False) then begin
       // older games use NiNode with special names
       var name := b.EditValues['Name'];
@@ -3332,6 +3391,8 @@ begin
     FNifVersion := nfSSE
   else if (Version = v20207) and (UserVersion = 12) and (UserVersion2 in [130, 132]) then
     FNifVersion := nfFO4
+  else if LaterGames and (Version = v20207) and (UserVersion = 12) and (UserVersion2 = 155) then
+    FNifVersion := nfFO76
   else
     FNifVersion := nfUnknown;
 
@@ -3375,6 +3436,11 @@ begin
     v := '20.2.0.7';
     UserVersion := 12;
     UserVersion2 := 130;
+  end
+  else if aVersion = nfFO76 then begin
+    v := '20.2.0.7';
+    UserVersion := 12;
+    UserVersion2 := 155;
   end else
     Exit;
 
@@ -3417,6 +3483,7 @@ function EnBefore20005(const e: TdfElement): Boolean; begin Result := nif(e).Ver
 function EnSince20103(const e: TdfElement): Boolean; begin Result := nif(e).Version >= v20103; end;
 function EnSince20205(const e: TdfElement): Boolean; begin Result := nif(e).Version >= v20205; end;
 function EnSince20207(const e: TdfElement): Boolean; begin Result := nif(e).Version >= v20207; end;
+function EnSinceFO76(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 >= 155; end;
 function EnSSE(const e: TdfElement): Boolean; begin with nif(e) do Result := (Version = v20207) and (UserVersion2 = 100); end;
 
 // before save event to remove None links from Refs list
@@ -3916,6 +3983,14 @@ begin
     {9} dfArray('Bone Weights', dfFloat('Bone Weights', dtFloat16), 4, '', [DF_OnGetEnabled, @wbBSVertexData_EnSkinned]),
    {10} dfArray('Bone Indices', dfInteger('Bone Indices', dtU8), 4, '', [DF_OnGetEnabled, @wbBSVertexData_EnSkinned]),
    {11} dfFloat('Eye Data', [DF_OnGetEnabled, @wbBSVertexData_EnEyeData])
+  ]);
+end;
+
+function wbBoundingBox(const aName: string): TdfDef;
+begin
+  Result := dfStruct(aName, [
+    wbVector3('Center'),
+    wbVector3('Dimensions')
   ]);
 end;
 
@@ -5151,6 +5226,48 @@ begin
 end;
 
 //===========================================================================
+{ BSDistantObjectExtraData }
+procedure wbDefineBSDistantObjectExtraData;
+begin
+  wbNiObject(wbNifBlock('BSDistantObjectExtraData', [
+    dfInteger('Distant Object Flags', dtU32)
+  ]), 'NiExtraData', False);
+end;
+
+//===========================================================================
+{ BSDistantObjectInstancedNode }
+procedure wbDefineBSDistantObjectInstancedNode;
+begin
+  wbNiObject(wbNifBlock('BSDistantObjectInstancedNode', [
+    dfArray('Instances', dfStruct('Instance', [
+      dfStruct('Resource ID', [
+        dfInteger('File Hash', dtU32),
+        dfChars('Extension', 4, '', #0, False, []),
+        dfInteger('Directory Hash', dtU32)
+      ]),
+      dfArray('Unknown Data', dfStruct('Unknown Data', [
+        dfInteger('Unknown 1', dtU64),
+        dfInteger('Unknown 2', dtU32)
+      ]), -4),
+      dfArray('Transforms', wbMatrix44('Transform'), -4)
+    ]), -4),
+    dfArray('Texture Arrays', dfStruct('Texture Arrays', [
+      dfInteger('Unknown Byte', dtU8, '1'),
+      dfArray('Texture Arrays', dfArray('Texture Array', wbSizedString('Texture'), -4), -4)
+    ]), 3)
+  ]), 'BSMultiBoundNode', False);
+end;
+
+//===========================================================================
+{ BSCollisionQueryProxyExtraData }
+procedure wbDefineBSCollisionQueryProxyExtraData;
+begin
+  wbNiObject(wbNifBlock('BSCollisionQueryProxyExtraData', [
+    wbByteArray('Binary Data')
+  ]), 'BSExtraData', False);
+end;
+
+//===========================================================================
 { BSConnectPoint::Parents }
 procedure BSConnectPointParents_AfterLoad(const aElement: TdfElement; const aDataStart: Pointer; aDataSize: Integer);
 begin
@@ -5464,8 +5581,42 @@ end;
 
 //===========================================================================
 { BSEffectShaderProperty }
+function EnShaderData(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 < 155) or (e.EditValues['..\Name'] = ''); end;
+function EnShaderDataBeforeFO76(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 < 155; end;
+function EnShaderDataSinceFO76(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 >= 155) and (e.EditValues['..\Name'] = ''); end;
+
+{ the count of an array of flags that does not stand in front of it: the array follows it when it is set, and it follows the array when the file is saved }
+procedure ShaderFlagsCount_SetValue(const e: TdfElement; var aValue: Variant);
+begin
+  var lFlags := e.Elements['..\' + e.Name.Substring(4)];
+  if Assigned(lFlags) then
+    lFlags.Count := aValue;
+end;
+
+procedure ShaderFlagsCount_BeforeSave(const e: TdfElement);
+begin
+  var lFlags := e.Elements['..\' + e.Name.Substring(4)];
+  if Assigned(lFlags) then
+    e.NativeValue := lFlags.Count;
+end;
+
+function wbShaderFlagsCount(const aName: string; aOnGetEnabled: Pointer): TdfDef;
+begin
+  Result := dfInteger(aName, dtU32, [DF_OnGetEnabled, aOnGetEnabled, DF_OnSetValue, @ShaderFlagsCount_SetValue, DF_OnBeforeSave, @ShaderFlagsCount_BeforeSave]);
+end;
+
+function wbLuminance(const aName: string): TdfDef;
+begin
+  Result := dfStruct(aName, [
+    dfFloat('Lum Emittance', '100.0'),
+    dfFloat('Exposure Offset', '13.5'),
+    dfFloat('Final Exposure Min', '2.0'),
+    dfFloat('Final Exposure Max', '3.0')
+  ]);
+end;
+
 function BSEffectShaderProperty_DecideShaderFlags(const e: TdfElement): Integer; begin if nif(e).UserVersion2 <> 130 then Result := 0 else Result := 1; end;
-function BSEffectShaderProperty_EnEnvMap(const e: TdfElement): Boolean; begin with nif(e) do Result := (Version = v20207) and (UserVersion2 = 130); end;
+function BSEffectShaderProperty_EnEnvMap(const e: TdfElement): Boolean; begin with nif(e) do Result := (Version = v20207) and ((UserVersion2 = 130) or EnShaderDataSinceFO76(e)); end;
 
 procedure wbDefineBSEffectShaderProperty;
 begin
@@ -5473,51 +5624,73 @@ begin
     dfUnion([
       wbSkyrimShaderPropertyFlags1('Shader Flags 1', '2147483648', []),
       wbFallout4ShaderPropertyFlags1('Shader Flags 1', '2147483648', [])
-    ], [DF_OnDecide, @BSEffectShaderProperty_DecideShaderFlags]),
+    ], [DF_OnGetEnabled, @EnShaderDataBeforeFO76, DF_OnDecide, @BSEffectShaderProperty_DecideShaderFlags]),
     dfUnion([
       wbSkyrimShaderPropertyFlags2('Shader Flags 2', '32', []),
       wbFallout4ShaderPropertyFlags2('Shader Flags 2', '32', [])
-    ], [DF_OnDecide, @BSEffectShaderProperty_DecideShaderFlags]),
-    wbTexCoord('UV Offset'),
-    wbTexCoord('UV Scale', '1 1', []),
-    wbSizedString('Source Texture'),
-    dfInteger('Texture Clamp Mode', dtU8),
-    dfInteger('Lighting Influence', dtU8),
-    dfInteger('Env Map Min LOD', dtU8),
-    dfInteger('Unknown Byte', dtU8),
-    dfFloat('Falloff Start Angle', '1.0'),
-    dfFloat('Falloff Stop Angle', '1.0'),
-    dfFloat('Falloff Start Opacity'),
-    dfFloat('Falloff Stop Opacity'),
-    wbColor4('Emissive Color'),
-    dfFloat('Emissive Multiple'),
-    dfFloat('Soft Falloff Depth'),
-    wbSizedString('Grayscale Texture'),
+    ], [DF_OnGetEnabled, @EnShaderDataBeforeFO76, DF_OnDecide, @BSEffectShaderProperty_DecideShaderFlags]),
+    wbShaderFlagsCount('Num Shader Flags', @EnShaderDataSinceFO76),
+    wbShaderFlagsCount('Num Shader Flags 2', @EnShaderDataSinceFO76),
+    dfArray('Shader Flags', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags').SetOnEnabled(EnShaderDataSinceFO76),
+    dfArray('Shader Flags 2', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags 2').SetOnEnabled(EnShaderDataSinceFO76),
+    wbTexCoord('UV Offset', [DF_OnGetEnabled, @EnShaderData]),
+    wbTexCoord('UV Scale', '1 1', [DF_OnGetEnabled, @EnShaderData]),
+    wbSizedString('Source Texture', [DF_OnGetEnabled, @EnShaderData]),
+    dfInteger('Texture Clamp Mode', dtU8, [DF_OnGetEnabled, @EnShaderData]),
+    dfInteger('Lighting Influence', dtU8, [DF_OnGetEnabled, @EnShaderData]),
+    dfInteger('Env Map Min LOD', dtU8, [DF_OnGetEnabled, @EnShaderData]),
+    dfInteger('Unknown Byte', dtU8, [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Falloff Start Angle', '1.0', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Falloff Stop Angle', '1.0', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Falloff Start Opacity', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Falloff Stop Opacity', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Refraction Power', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbColor4('Emissive Color', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Emissive Multiple', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Soft Falloff Depth', [DF_OnGetEnabled, @EnShaderData]),
+    wbSizedString('Grayscale Texture', [DF_OnGetEnabled, @EnShaderData]),
     wbSizedString('Env Map Texture', [DF_OnGetEnabled, @BSEffectShaderProperty_EnEnvMap]),
     wbSizedString('Normal Texture', [DF_OnGetEnabled, @BSEffectShaderProperty_EnEnvMap]),
     wbSizedString('Env Mask Texture', [DF_OnGetEnabled, @BSEffectShaderProperty_EnEnvMap]),
-    dfFloat('Environment Map Scale', [DF_OnGetEnabled, @BSEffectShaderProperty_EnEnvMap])
+    dfFloat('Environment Map Scale', [DF_OnGetEnabled, @BSEffectShaderProperty_EnEnvMap]),
+    wbSizedString('Reflectance Texture', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbSizedString('Lighting Texture', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbColor3('Emittance Color', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbSizedString('Emit Gradient Texture', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbLuminance('Luminance').SetOnEnabled(EnShaderDataSinceFO76)
   ]), 'BSShaderProperty', False);
 end;
 
   //===========================================================================
 { BSLightingShaderProperty }
-function BSLightingShaderProperty_EnShaderType(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 >= 83; end;
+function BSLightingShaderProperty_EnShaderType(const e: TdfElement): Boolean; begin with nif(e) do Result := (UserVersion2 >= 83) and (UserVersion2 < 155); end;
 function BSLightingShaderProperty_DecideShaderFlags(const e: TdfElement): Integer; begin if nif(e).UserVersion2 <> 130 then Result := 0 else Result := 1; end;
 function BSLightingShaderProperty_EnOldShaderFlags(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 <= 130; end;
-function BSLightingShaderProperty_EnNewShaderFlags(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 >= 131; end;
-function BSLightingShaderProperty_EnWet(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 in [130, 132]; end;
+function BSLightingShaderProperty_EnNewShaderFlags(const e: TdfElement): Boolean; begin with nif(e) do Result := (UserVersion2 >= 131) and (UserVersion2 < 155); end;
+function BSLightingShaderProperty_EnWet(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 132]) or EnShaderDataSinceFO76(e); end;
+function BSLightingShaderProperty_EnRimlight(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 in [130, 132]; end;
+function BSLightingShaderProperty_EnTranslucency(const e: TdfElement): Boolean; begin Result := EnShaderDataSinceFO76(e) and (e.NativeValues['..\Do Translucency'] <> 0); end;
+function BSLightingShaderProperty_EnTextureArrays(const e: TdfElement): Boolean; begin Result := EnShaderDataSinceFO76(e) and (e.NativeValues['..\Has Texture Arrays'] <> 0); end;
+function BSLightingShaderProperty_IsType(const e: TdfElement; aBeforeFO76, aSinceFO76: Integer): Boolean;
+begin
+  if nif(e).UserVersion2 < 155 then
+    Result := e.NativeValues['..\Shader Type'] = aBeforeFO76
+  else
+    Result := EnShaderData(e) and (e.NativeValues['..\Shader Type'] = aSinceFO76);
+end;
 function BSLightingShaderProperty_EnLightingEffect(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 < 130); end;
 function BSLightingShaderProperty_EnBacklightPower(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 132]) and (e.EditValues['..\Rimlight Power'] = 'Max'); end;
-function BSLightingShaderProperty_EnEnvMapScale(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 1; end;
+function BSLightingShaderProperty_EnEnvMapScale(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 1, -1); end;
 function BSLightingShaderProperty_EnUnknownEnvMapShort(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 132]) and (e.NativeValues['..\Shader Type'] = 1); end;
-function BSLightingShaderProperty_EnSkinTintColor(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 5; end;
+function BSLightingShaderProperty_EnSkinTintColor(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 5, -1); end;
 function BSLightingShaderProperty_EnUnknownSkinTintInt(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 132]) and (e.NativeValues['..\Shader Type'] = 5); end;
-function BSLightingShaderProperty_EnHairTintColor(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 6; end;
-function BSLightingShaderProperty_EnMaxPasses(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 7; end;
-function BSLightingShaderProperty_EnParallax(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 11; end;
-function BSLightingShaderProperty_EnSparkleParameters(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 14; end;
-function BSLightingShaderProperty_EnEyes(const e: TdfElement): Boolean; begin Result := e.NativeValues['..\Shader Type'] = 16; end;
+function BSLightingShaderProperty_EnHairTintColor(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 6, 5); end;
+function BSLightingShaderProperty_EnMaxPasses(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 7, 7); end;
+function BSLightingShaderProperty_EnParallax(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 11, 11); end;
+function BSLightingShaderProperty_EnSparkleParameters(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 14, 14); end;
+function BSLightingShaderProperty_EnEyes(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, 16, 16); end;
+
+function BSLightingShaderProperty_EnSkinTintColorAlpha(const e: TdfElement): Boolean; begin Result := BSLightingShaderProperty_IsType(e, -1, 4); end;
 
 procedure wbDefineBSLightingShaderProperty;
 begin
@@ -5536,23 +5709,36 @@ begin
     dfArray('Shader Flags',
       wbNewShaderFlags('Shader Flag', dtU32),
     -4).SetOnEnabled(BSLightingShaderProperty_EnNewShaderFlags),
-    wbTexCoord('UV Offset'),
-    wbTexCoord('UV Scale', '1 1', []),
-    wbNiRef('Texture Set', 'BSShaderTextureSet'),
-    wbColor3('Emissive Color', '#000000', []),
-    dfFloat('Emissive Multiple'),
+    dfEnum('Shader Type', dtU32, [
+      0,  'Default',
+      2,  'Glow Shader',
+      3,  'Facegen',
+      4,  'Skin Tint',
+      5,  'Hair Tint',
+      12, 'Eye Envmap',
+      17, 'Terrain'
+    ], 'Default', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    wbShaderFlagsCount('Num Shader Flags', @EnShaderDataSinceFO76),
+    wbShaderFlagsCount('Num Shader Flags 2', @EnShaderDataSinceFO76),
+    dfArray('Shader Flags', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags').SetOnEnabled(EnShaderDataSinceFO76),
+    dfArray('Shader Flags 2', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags 2').SetOnEnabled(EnShaderDataSinceFO76),
+    wbTexCoord('UV Offset', [DF_OnGetEnabled, @EnShaderData]),
+    wbTexCoord('UV Scale', '1 1', [DF_OnGetEnabled, @EnShaderData]),
+    wbNiRef('Texture Set', 'BSShaderTextureSet', [DF_OnGetEnabled, @EnShaderData]),
+    wbColor3('Emissive Color', '#000000', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Emissive Multiple', [DF_OnGetEnabled, @EnShaderData]),
     wbString('Wet Material', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
-    wbTexClampMode('Texture Clamp Mode', '3', []),
-    dfFloat('Alpha', '1.0'),
-    dfFloat('Refraction Strength'),
+    wbTexClampMode('Texture Clamp Mode', '3', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Alpha', '1.0', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Refraction Strength', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Glossiness', '80.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnLightingEffect]),
     dfFloat('Smoothness', '1.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
-    wbColor3('Specular Color'),
-    dfFloat('Specular Strength', '1.0'),
+    wbColor3('Specular Color', [DF_OnGetEnabled, @EnShaderData]),
+    dfFloat('Specular Strength', '1.0', [DF_OnGetEnabled, @EnShaderData]),
     dfFloat('Lighting Effect 1', '0.3', [DF_OnGetEnabled, @BSLightingShaderProperty_EnLightingEffect]),
     dfFloat('Lighting Effect 2', '2.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnLightingEffect]),
-    dfFloat('Subsurface Rolloff', '0.3', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
-    dfFloat('Rimlight Power', 'Max', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
+    dfFloat('Subsurface Rolloff', '0.3', [DF_OnGetEnabled, @BSLightingShaderProperty_EnRimlight]),
+    dfFloat('Rimlight Power', 'Max', [DF_OnGetEnabled, @BSLightingShaderProperty_EnRimlight]),
     dfFloat('Backlight Power', [DF_OnGetEnabled, @BSLightingShaderProperty_EnBacklightPower]),
     dfFloat('Grayscale to Palette Scale', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
     dfFloat('Fresnel Power', '5.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
@@ -5560,13 +5746,28 @@ begin
       dfFloat('Spec Scale', '-1.0'),
       dfFloat('Spec Power', '-1.0'),
       dfFloat('Min Var', '-1.0'),
-      dfFloat('Env Map Scale', '-1.0'),
+      dfFloat('Env Map Scale', '-1.0', [DF_OnGetEnabled, @EnShaderDataBeforeFO76]),
       dfFloat('Fresnel Power', '-1.0'),
-      dfFloat('Metalness', '-1.0')
+      dfFloat('Metalness', '-1.0'),
+      dfFloat('Unknown 1', '-1.0', [DF_OnGetEnabled, @EnSinceFO76]),
+      dfFloat('Unknown 2', '-1.0', [DF_OnGetEnabled, @EnSinceFO76])
     ], [DF_OnGetEnabled, @BSLightingShaderProperty_EnWet]),
+    wbLuminance('Luminance').SetOnEnabled(EnShaderDataSinceFO76),
+    wbBool('Do Translucency', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    dfStruct('Translucency', [
+      wbColor3('Subsurface Color'),
+      dfFloat('Transmissive Scale'),
+      dfFloat('Turbulence'),
+      wbBool('Thick Object'),
+      wbBool('Mix Albedo')
+    ], [DF_OnGetEnabled, @BSLightingShaderProperty_EnTranslucency]),
+    wbBool('Has Texture Arrays', [DF_OnGetEnabled, @EnShaderDataSinceFO76]),
+    dfArray('Texture Arrays', dfArray('Texture Array', wbSizedString('Texture'), -4), -4)
+      .SetOnEnabled(BSLightingShaderProperty_EnTextureArrays),
     dfFloat('Environment Map Scale', '1.0', [DF_OnGetEnabled, @BSLightingShaderProperty_EnEnvMapScale]),
     dfInteger('Unknown EnvMap Short', dtU16, [DF_OnGetEnabled, @BSLightingShaderProperty_EnUnknownEnvMapShort]),
     wbColor3('Skin Tint Color', [DF_OnGetEnabled, @BSLightingShaderProperty_EnSkinTintColor]),
+    wbColor4('Skin Tint Color', [DF_OnGetEnabled, @BSLightingShaderProperty_EnSkinTintColorAlpha]),
     dfInteger('Unknown SkinTint Int', dtU32, [DF_OnGetEnabled, @BSLightingShaderProperty_EnUnknownSkinTintInt]),
     wbColor3('Hair Tint Color', [DF_OnGetEnabled, @BSLightingShaderProperty_EnHairTintColor]),
     dfFloat('Max Passes', [DF_OnGetEnabled, @BSLightingShaderProperty_EnMaxPasses]),
@@ -5591,8 +5792,12 @@ end;
 procedure wbDefineBSSkyShaderProperty;
 begin
   wbNiObject(wbNifBlock('BSSkyShaderProperty', [
-    wbSkyrimShaderPropertyFlags1('Shader Flags 1', '', []),
-    wbSkyrimShaderPropertyFlags2('Shader Flags 2', '', []),
+    wbSkyrimShaderPropertyFlags1('Shader Flags 1', '', [DF_OnGetEnabled, @EnShaderDataBeforeFO76]),
+    wbSkyrimShaderPropertyFlags2('Shader Flags 2', '', [DF_OnGetEnabled, @EnShaderDataBeforeFO76]),
+    wbShaderFlagsCount('Num Shader Flags', @EnSinceFO76),
+    wbShaderFlagsCount('Num Shader Flags 2', @EnSinceFO76),
+    dfArray('Shader Flags', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags').SetOnEnabled(EnSinceFO76),
+    dfArray('Shader Flags 2', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags 2').SetOnEnabled(EnSinceFO76),
     wbTexCoord('UV Offset'),
     wbTexCoord('UV Scale', '1 1', []),
     wbSizedString('Source Texture'),
@@ -5605,8 +5810,12 @@ end;
 procedure wbDefineBSWaterShaderProperty;
 begin
   wbNiObject(wbNifBlock('BSWaterShaderProperty', [
-    wbSkyrimShaderPropertyFlags1('Shader Flags 1', '', []),
-    wbSkyrimShaderPropertyFlags2('Shader Flags 2', '', []),
+    wbSkyrimShaderPropertyFlags1('Shader Flags 1', '', [DF_OnGetEnabled, @EnShaderDataBeforeFO76]),
+    wbSkyrimShaderPropertyFlags2('Shader Flags 2', '', [DF_OnGetEnabled, @EnShaderDataBeforeFO76]),
+    wbShaderFlagsCount('Num Shader Flags', @EnSinceFO76),
+    wbShaderFlagsCount('Num Shader Flags 2', @EnSinceFO76),
+    dfArray('Shader Flags', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags').SetOnEnabled(EnSinceFO76),
+    dfArray('Shader Flags 2', wbNewShaderFlags('Shader Flag', dtU32), 0, 'Num Shader Flags 2').SetOnEnabled(EnSinceFO76),
     wbTexCoord('UV Offset'),
     wbTexCoord('UV Scale', '1 1', []),
     wbSkyrimWaterShaderFlags('Water Shader Flags', '', []),
@@ -5750,11 +5959,14 @@ function NiGeometry_EnMaterialData(const e: TdfElement): Boolean; begin with nif
 function NiGeometry_EnMaterialUpdateFlag(const e: TdfElement): Boolean; begin with nif(e) do Result := (Version = v20207) and ( (UserVersion2 < 100) or ( (UserVersion2 >= 100) and not wbIsNiObject(e, 'NiParticleSystem') ) ); end;
 function NiGeometry_EnBSProperties(const e: TdfElement): Boolean; begin with nif(e) do Result := (Version >= v20207) and (UserVersion = 12); end;
 
+function NiGeometry_EnBoundingBox(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 = 155) and NiGeometry_EnBSParticles(e); end;
+
 procedure wbDefineNiGeometry;
 begin
   wbNiObject(wbNifBlock('NiGeometry', [
     // BSGeometry: Used by Bethesda Stream 100+ NiParticleSystem
     wbNiBound('Bound', [DF_OnGetEnabled, @NiGeometry_EnBSParticles]),
+    wbBoundingBox('Bounding Box').SetOnEnabled(NiGeometry_EnBoundingBox),
     wbNiRef('Skin', 'NiObject', [DF_OnGetEnabled, @NiGeometry_EnBSParticles]),
     // NiGeometry: excluding NiParticleSystem for Bethesda Stream 100+
     wbNiRef('Data', 'NiGeometryData', [DF_OnGetEnabled, @NiGeometry_EnBSNoParticles]),
@@ -5997,11 +6209,12 @@ end;
 
 //===========================================================================
 { BSTriShape }
-function BSTriShape_DecideNumTriangles(const e: TdfElement): Integer; begin if nif(e).UserVersion2 in [130, 132] then Result := 0 else Result := 1; end;
+function BSTriShape_EnBoundingBox(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 >= 155; end;
+function BSTriShape_DecideNumTriangles(const e: TdfElement): Integer; begin if nif(e).UserVersion2 in [130, 132, 155] then Result := 0 else Result := 1; end;
 
 function BSTriShape_EnVertexData(const e: TdfElement): Boolean;
 begin
-  Result := (nif(e).UserVersion2 in [100, 130, 132]) and (e.NativeValues['..\Data Size'] > 0);
+  Result := (nif(e).UserVersion2 in [100, 130, 132, 155]) and (e.NativeValues['..\Data Size'] > 0);
   if Result then e.UserData := e.NativeValues['..\VertexDesc\VF']; // cache VF here
 end;
 
@@ -6034,6 +6247,7 @@ procedure wbDefineBSTriShape;
 begin
   wbNiObject(wbNifBlock('BSTriShape', [
     wbNiBound('Bounding Sphere'),
+    wbBoundingBox('Bounding Box').SetOnEnabled(BSTriShape_EnBoundingBox),
     wbNiRef('Skin', 'NiObject'),
     wbNiRef('Shader Property', 'BSShaderProperty'),
     wbNiRef('Alpha Property', 'NiAlphaProperty'),
@@ -6090,11 +6304,11 @@ end;
 
 //===========================================================================
 { BSSubIndexTriShape }
-function BSSubIndexTriShape_EnFO4HasData(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 = 130) and (e.NativeValues['..\Data Size'] > 0); end;
+function BSSubIndexTriShape_EnFO4HasData(const e: TdfElement): Boolean; begin Result := (nif(e).UserVersion2 in [130, 155]) and (e.NativeValues['..\Data Size'] > 0); end;
 
 function BSSubIndexTriShape_EnFO4SubSegmentData(const e: TdfElement): Boolean;
 begin
-   Result := (nif(e).UserVersion2 = 130) and (e.NativeValues['..\Data Size'] > 0) and (e.NativeValues['..\Num Segments'] < e.NativeValues['..\Total Segments']);
+   Result := (nif(e).UserVersion2 in [130, 155]) and (e.NativeValues['..\Data Size'] > 0) and (e.NativeValues['..\Num Segments'] < e.NativeValues['..\Total Segments']);
 end;
 
 function BSSubIndexTriShape_EnSegmentSSE(const e: TdfElement): Boolean; begin Result := nif(e).UserVersion2 = 100; end;
@@ -8013,6 +8227,11 @@ end;
 
 //===========================================================================
 { NiPSysInitialRotSpeedCtlr }
+procedure wbDefineNiPSysRotDampeningCtlr;
+begin
+  wbNiObject(wbNifBlock('NiPSysRotDampeningCtlr'), 'NiPSysModifierFloatCtlr', False);
+end;
+
 procedure wbDefineNiPSysInitialRotSpeedCtlr;
 begin
   wbNiObject(wbNifBlock('NiPSysInitialRotSpeedCtlr'), 'NiPSysModifierFloatCtlr', False);
@@ -8695,6 +8914,7 @@ begin
       dfFloat('Unknown Float 3', '3.0'),
       dfInteger('Unknown Int', dtS32)
     ]), 0, 'Num Vertices', [DF_OnGetEnabled, @NiPSysData_EnDescriptions]),
+    wbVector3('Unknown Vector', [DF_OnGetEnabled, @EnSinceFO76]),
     wbBool('Has Rotation Speeds', [DF_OnGetEnabled, @EnSince20004]),
     dfArray('Rotation Speeds', dfFloat('Unknown Floats 3'), 0, 'Num Vertices', [DF_OnGetEnabled, @NiPSysData_EnRotationSpeeds]),
     dfInteger('Num Added Particles', dtU16, [DF_OnGetEnabled, @NiPSysData_EnParticles]),
@@ -8846,6 +9066,8 @@ begin
   wbNiObject(wbNifBlock('NiPSysRotationModifier', [
     dfFloat('Rotation Speed'),
     dfFloat('Rotation Speed Variation', [DF_OnGetEnabled, @EnSince20004]),
+    wbVector4('Unknown Vector', [DF_OnGetEnabled, @EnSinceFO76]),
+    dfInteger('Unknown Byte', dtU8, [DF_OnGetEnabled, @EnSinceFO76]),
     dfFloat('Rotation Angle', [DF_OnGetEnabled, @EnSince20004]),
     dfFloat('Rotation Angle Variation', [DF_OnGetEnabled, @EnSince20004]),
     wbBool('Random Rot Speed Sign', [DF_OnGetEnabled, @EnSince20004]),
@@ -9018,7 +9240,8 @@ begin
     dfFloat('Color 1 Start Percent'),
     dfFloat('Color 2 End Percent'),
     dfFloat('Color 2 Start Percent'),
-    dfArray('Colors', wbColor4('Colors'), 3)
+    dfArray('Colors', wbColor4('Colors'), 3),
+    dfArray('Unknown Shorts', dfInteger('Unknown Shorts', dtU16), 26).SetOnEnabled(EnSinceFO76)
   ]), 'NiPSysModifier', False);
 end;
 
@@ -9291,6 +9514,9 @@ begin
   wbDefineBSPackedCombinedSharedGeomDataExtra;
   wbDefineBSPackedCombinedGeomDataExtra;
   wbDefineBSPositionData;
+  wbDefineBSDistantObjectExtraData;
+  wbDefineBSDistantObjectInstancedNode;
+  wbDefineBSCollisionQueryProxyExtraData;
   wbDefineBSConnectPoint__Parents;
   wbDefineBSConnectPoint__Children;
   wbDefineBSAnimNote;
@@ -9496,6 +9722,7 @@ begin
   wbDefineNiPSysEmitterDeclinationVarCtlr;
   wbDefineNiPSysEmitterInitialRadiusCtlr;
   wbDefineNiPSysEmitterLifeSpanCtlr;
+  wbDefineNiPSysRotDampeningCtlr;
   wbDefineNiPSysInitialRotSpeedCtlr;
   wbDefineNiPSysInitialRotVarSpeedCtlr;
   wbDefineNiPSysInitialRotAngleCtlr;

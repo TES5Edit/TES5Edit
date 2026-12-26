@@ -112,8 +112,11 @@ function CreateFormat(const aName: string): TdfElement;
 begin
   Result := nil;
   var lExt := ExtractFileExt(aName).ToLowerInvariant;
-  if (lExt = '.nif') or (lExt = '.kf') or (lExt = '.btr') or (lExt = '.bto') then
-    Result := TwbNifFile.Create
+  if (lExt = '.nif') or (lExt = '.kf') or (lExt = '.btr') or (lExt = '.bto') then begin
+    var lNif := TwbNifFile.Create;
+    lNif.LaterGames := True;
+    Result := lNif;
+  end
   else if lExt = '.dds' then
     Result := TwbDDSFile.Create
   else if lExt = '.bgsm' then
