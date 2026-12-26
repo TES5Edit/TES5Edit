@@ -1010,7 +1010,7 @@ begin
 
       if (aInt and $80) = 0 then
         Result := Result + ', Must return a file';
-      if (aInt and $40) = 1 then
+      if (aInt and $40) <> 0 then
         Result := Result + ', Loose Idle';
     end;
     ctToSortKey: begin
