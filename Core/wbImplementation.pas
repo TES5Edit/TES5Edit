@@ -32753,7 +32753,7 @@ end;
 
 function TwbElement.GetSummary: string;
 begin
-  Result := GetSummaryAndLink(eSummaryLinksTo, True);
+  Result := SingleLineText(GetSummaryAndLink(eSummaryLinksTo, True));
 end;
 
 function TwbElement.GetSummaryAndLink(var aLinksTo: IwbElement; aIntoField: Boolean): string;

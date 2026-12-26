@@ -6546,6 +6546,9 @@ procedure wbVCI1ToStrBeforeFO4(var aValue:string; aBasePtr: Pointer; aEndPtr: Po
 procedure wbVCI1ToStrAfterFO4(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbTimeStampToString(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 
+/// <summary>The given text in one line: each run of line breaks and tabs is one space.</summary>
+function SingleLineText(const aText: string): string;
+
 /// <summary>Collapse and truncate the given text to fit in the given width.</summary>
 function ShortenText(const aText: string; const aWidth: Integer = 64; const aPlaceholder: string = #$2026): string;
 
@@ -6575,7 +6578,6 @@ implementation
 uses
   System.IniFiles,
   System.Math,
-  System.RegularExpressions,
   System.TypInfo,
   System.Variants,
   System.Win.Registry,
@@ -30774,10 +30776,28 @@ begin
   end;
 end;
 
+function SingleLineText(const aText: string): string;
+const
+  cBreaks : array[0..7] of Char = (#9, #10, #11, #12, #13, #$0085, #$2028, #$2029);
+begin
+  if aText.IndexOfAny(cBreaks) < 0 then
+    Exit(aText);
+
+  var lLines := aText.Split(cBreaks);
+  var lCount := 0;
+  for var i := 0 to High(lLines) do begin
+    var lText := lLines[i].Trim;
+    if lText <> '' then begin
+      lLines[lCount] := lText;
+      Inc(lCount);
+    end;
+  end;
+  Result := string.Join(' ', lLines, 0, lCount);
+end;
+
 function ShortenText(const aText: string; const aWidth: Integer; const aPlaceholder: string): string;
 begin
-  // collapse whitespace (all whitespace is replaced by single spaces)
-  Result := TRegEx.Replace(aText, '\t\n\v\f\r', ' ');
+  Result := SingleLineText(aText);
 
   if Length(Result) > aWidth then
   begin
