@@ -17148,6 +17148,13 @@ begin
     for i := Low(cntElements) to High(cntElements) do
       if cntElements[i].CanContainFormIDs then
         cntElements[i].ReportRequiredMasters(aMasters, aAsNew, Recursive);
+
+  var lArray: IwbArray;
+  if Recursive and Assigned(eContainer) and (IwbContainer(eContainer).ElementType = etArray) and Supports(IwbContainer(eContainer), IwbArray, lArray) then begin
+    var lLinkedEntry := lArray.LinkedEntry[Self];
+    if Assigned(lLinkedEntry) then
+      lLinkedEntry.ReportRequiredMasters(aMasters, aAsNew);
+  end;
 end;
 
 function TwbContainer.RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement;
