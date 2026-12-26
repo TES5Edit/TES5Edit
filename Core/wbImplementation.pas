@@ -28865,13 +28865,13 @@ begin
   end;
 
   SelfRef := IwbContainerElementRef(Self);
-  if not Assigned(srDef) then
+  DoInit(False);
+
+  if not Assigned(srValueDef) then
     if Assigned(aValue) then
       raise Exception.Create(GetName + ' can not be edited')
     else
       Exit;
-
-  DoInit(False);
 
   BeginUpdate;
   try
@@ -28879,14 +28879,11 @@ begin
     if (dfCanContainNameReference in srValueDef.DefFlags) and
        Supports(Resolve(srValueDef, dcDataBasePtr, dcDataEndPtr, Self), IwbNameReferenceDef) or
        (OldLinksTo <> aValue) and (not Assigned(OldLinksTo) or not OldLinksTo.Equals(aValue)) then begin
-      if Assigned(srValueDef) then begin
-        OldValue := GetNativeValue;
-        srValueDef.LinksTo[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
-        SetModified(True);
-        NewValue := GetNativeValue;
-        DoAfterSet(OldValue, NewValue);
-      end else
-        raise Exception.Create(GetName + ' can not be edited');
+      OldValue := GetNativeValue;
+      srValueDef.LinksTo[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
+      SetModified(True);
+      NewValue := GetNativeValue;
+      DoAfterSet(OldValue, NewValue);
       if (srsIsFlags in srStates) and (csInit in cntStates) then
         RecreateFlags;
       NotifyChanged(eContainer);
