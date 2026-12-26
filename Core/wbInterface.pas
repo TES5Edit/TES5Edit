@@ -6421,6 +6421,10 @@ function wbSuspendForcedInternalEditsForRecord(aRecord: TObject): Integer;
 function wbSuspendForcedInternalEditsFor(const aElement: IwbElement): Integer;
 procedure wbResumeForcedInternalEdits(aSuspended: Integer);
 
+procedure wbBeginWholeAssign;
+procedure wbEndWholeAssign;
+function wbIsWholeAssign: Boolean;
+
 function StrToSignature(const s: string): TwbSignature;
 function IntToSignature(aInt: Cardinal): TwbSignature; inline;
 
@@ -6818,6 +6822,7 @@ end;
 threadvar
   _ForcedInternalEditCount: Integer;
   _ForcedRecord: TObject;
+  _WholeAssignCount: Integer;
 
 function TwbGameContext.BeginInternalEdit(aForce: Boolean): Boolean;
 begin
@@ -6876,6 +6881,21 @@ procedure wbResumeForcedInternalEdits(aSuspended: Integer);
 begin
   if aSuspended > 0 then
     _ForcedInternalEditCount := aSuspended;
+end;
+
+procedure wbBeginWholeAssign;
+begin
+  Inc(_WholeAssignCount);
+end;
+
+procedure wbEndWholeAssign;
+begin
+  Dec(_WholeAssignCount);
+end;
+
+function wbIsWholeAssign: Boolean;
+begin
+  Result := _WholeAssignCount > 0;
 end;
 
 var
@@ -14091,7 +14111,7 @@ end;
 
 function TwbDef.defInternalEditOnly: Boolean;
 begin
-  Result := dfInternalEditOnly in defFlags;
+  Result := (dfInternalEditOnly in defFlags) and not wbIsWholeAssign;
 end;
 
 function TwbDef.defIsLocked: Boolean;
