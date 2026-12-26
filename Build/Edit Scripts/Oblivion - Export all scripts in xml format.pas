@@ -9,7 +9,7 @@ var
 function Initialize: integer;
 begin
   sl := TStringList.Create;
-  sl.Add('<?xml version="1.0" encoding="Windows-1252"?>');
+  sl.Add('<?xml version="1.0" encoding="UTF-8"?>');
   sl.Add('<scripts>');
   AddMessage('Building scripts list, please wait');
 end;
@@ -37,7 +37,7 @@ begin
   dlgSave.FileName := 'scripts.xml';
   if dlgSave.Execute then begin
     AddMessage('Saving ' + dlgSave.FileName);
-    sl.SaveToFile(dlgSave.FileName);
+    sl.SaveToFile(dlgSave.FileName, TEncoding.UTF8);
   end;
   dlgSave.Free;
   sl.Free;

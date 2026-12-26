@@ -660,7 +660,7 @@ begin
       Delete(s, i, 1);
     end else if s[i] = '"' then
       s[i] := ''''
-    else if s[i] = ':' then
+    else if CharInSet(s[i], [#0..#31, ':', '<', '>', '|', '?', '*']) then
       s[i] := '-'
     else if s[i] = '/' then
       s[i] := ' ';

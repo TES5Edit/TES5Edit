@@ -290,7 +290,7 @@ begin
         sl.Add(slLang2[i]);
       end;
       AddMessage('Saving dictionary to ' + DictionaryFile);
-      sl.SaveToFile(DictionaryFile);
+      sl.SaveToFile(DictionaryFile, TEncoding.UTF8);
     end;
   end;
   sl.Free;

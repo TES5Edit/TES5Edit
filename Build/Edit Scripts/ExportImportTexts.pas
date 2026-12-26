@@ -10,22 +10,10 @@ var
   debug: boolean;
     
 //=========================================================================
-// the folders and the file an element's path stands for
-function FileNameOf(aPath: string): string;
-var
-  i: integer;
-begin
-  Result := FullPathToFilename(aPath);
-  // what a name can hold and a file's name can not
-  for i := 1 to 5 do
-    Result := StringReplace(Result, Copy('<>|?*', i, 1), '-', [rfReplaceAll]);
-end;
-
-//=========================================================================
 procedure SaveText(aFileName: string);
 begin
   try
-    slText.SaveToFile(aFileName);
+    slText.SaveToFile(aFileName, TEncoding.UTF8);
   except
     on X: Exception do
       AddMessage('Can not write ' + aFileName + ': ' + X.Message);
@@ -330,8 +318,7 @@ begin
     doThisOne := ((DefType(e) = dtString) or (DefType(e) = dtLString) or (DefType(e) = dtLenString));
     
   if doThisOne then begin
-    x := PathName(e);
-    x := FileNameOf(x);
+    x := FullPathToFilename(PathName(e));
     // the folder may end with the delimiter this one starts with
     if Copy(basePath, Length(basePath), 1) = '\' then
       Delete(x, 1, 1);

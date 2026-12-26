@@ -53,14 +53,15 @@ procedure IwbFile_AddMasters(var Value: Variant; Args: TJvInterpreterArgs);
 var
   _File: IwbFile;
 begin
+  if Args.Count < 2 then
+    JvInterpreterError(ieNotEnoughParams, -1);
+  if Args.Count > 3 then
+    JvInterpreterError(ieTooManyParams, -1);
   if Supports(IInterface(Args.Values[0]), IwbFile, _File) then
-    case Args.Count of
-    0, 1: JvInterpreterError(ieNotEnoughParams, -1);
-    3: _File.AddMasters(TStrings(ObjectArgument(Args.Values[1], TStrings, 1)), Boolean(Args.Values[2]));
-    2: _File.AddMasters(TStrings(ObjectArgument(Args.Values[1], TStrings, 1)));
+    if Args.Count = 3 then
+      _File.AddMasters(TStrings(ObjectArgument(Args.Values[1], TStrings, 1)), Boolean(Args.Values[2]))
     else
-     JvInterpreterError(ieTooManyParams, -1);
-    end;
+      _File.AddMasters(TStrings(ObjectArgument(Args.Values[1], TStrings, 1)));
 end;
 
 procedure IwbFile_AddMastersIfMissing(var Value: Variant; Args: TJvInterpreterArgs);
@@ -458,7 +459,7 @@ begin
   with JvInterpreterAdapter do begin
     { IwbFile }
     AddFunction(cUnit, 'AddMasterIfMissing', IwbFile_AddMasterIfMissing, -1, [varEmpty, varString], varEmpty);
-    AddFunction(cUnit, 'AddMasters', IwbFile_AddMasters, 2, [varEmpty, varEmpty], varEmpty);
+    AddFunction(cUnit, 'AddMasters', IwbFile_AddMasters, -1, [varEmpty, varEmpty], varEmpty);
     AddFunction(cUnit, 'AddMastersIfMissing', IwbFile_AddMastersIfMissing, -1, [varEmpty, varString], varEmpty);
     AddFunction(cUnit, 'CanBeESL', IwbFile_CanBeLight, 1, [varEmpty], varEmpty);
     AddFunction(cUnit, 'IsDeltaPatch', IwbFile_IsDeltaPatch, 1, [varEmpty], varEmpty);

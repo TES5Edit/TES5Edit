@@ -327,7 +327,13 @@ end;
 
 procedure JvInterpreter_IsZero(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := IsZero(Args.Values[0], Args.Values[1]);
+  case Args.Count of
+    0: JvInterpreterError(ieNotEnoughParams, -1);
+    1: Value := IsZero(Double(Args.Values[0]));
+    2: Value := IsZero(Double(Args.Values[0]), Args.Values[1]);
+  else
+    JvInterpreterError(ieTooManyParams, -1);
+  end;
 end;
 
 procedure JvInterpreter_Lerp(var Value: Variant; Args: TJvInterpreterArgs);
@@ -544,18 +550,15 @@ begin
 end;
 
 procedure TStrings_AddPair(var Value: Variant; Args: TJvInterpreterArgs);
-var
-  Strings: TStrings;
-  Name, Val: string;
 begin
-  Strings := TStrings(Args.Obj);
-  Name := string(Args.Values[0]);
-  Val := string(Args.Values[1]);
-
-  if Args.Count = 3 then
-    Strings.AddPair(Name, Val, TObject(V2O(Args.Values[2])))
+  var Strings := TStrings(Args.Obj);
+  case Args.Count of
+    0, 1: JvInterpreterError(ieNotEnoughParams, -1);
+    2: Strings.AddPair(string(Args.Values[0]), string(Args.Values[1]));
+    3: Strings.AddPair(string(Args.Values[0]), string(Args.Values[1]), TObject(V2O(Args.Values[2])));
   else
-    Strings.AddPair(Name, Val);
+    JvInterpreterError(ieTooManyParams, -1);
+  end;
 
   Value := O2V(Strings);  // Return TStrings for method chaining
 end;
@@ -582,18 +585,24 @@ end;
 
 procedure TStrings_LoadFromFile(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  if Args.Count = 2 then
-    TStrings(Args.Obj).LoadFromFile(string(Args.Values[0]), TEncoding(ObjectArgument(Args.Values[1], TEncoding, 1)))
+  case Args.Count of
+    0: JvInterpreterError(ieNotEnoughParams, -1);
+    1: TStrings(Args.Obj).LoadFromFile(string(Args.Values[0]));
+    2: TStrings(Args.Obj).LoadFromFile(string(Args.Values[0]), TEncoding(ObjectArgument(Args.Values[1], TEncoding, 1)));
   else
-    TStrings(Args.Obj).LoadFromFile(string(Args.Values[0]));
+    JvInterpreterError(ieTooManyParams, -1);
+  end;
 end;
 
 procedure TStrings_SaveToFile(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  if Args.Count = 2 then
-    TStrings(Args.Obj).SaveToFile(string(Args.Values[0]), TEncoding(ObjectArgument(Args.Values[1], TEncoding, 1)))
+  case Args.Count of
+    0: JvInterpreterError(ieNotEnoughParams, -1);
+    1: TStrings(Args.Obj).SaveToFile(string(Args.Values[0]));
+    2: TStrings(Args.Obj).SaveToFile(string(Args.Values[0]), TEncoding(ObjectArgument(Args.Values[1], TEncoding, 1)));
   else
-    TStrings(Args.Obj).SaveToFile(string(Args.Values[0]));
+    JvInterpreterError(ieTooManyParams, -1);
+  end;
 end;
 
 procedure TStrings_SetStrings(var Value: Variant; Args: TJvInterpreterArgs);
@@ -942,7 +951,7 @@ begin
     AddFunction('Math', 'GetPrecisionMode', JvInterpreter_GetPrecisionMode, 0, [varEmpty], varEmpty);
     AddFunction('Math', 'GetRoundMode', JvInterpreter_GetRoundMode, 0, [varEmpty], varEmpty);
     AddFunction('Math', 'InRange', JvInterpreter_InRange, 3, [varEmpty, varEmpty, varEmpty], varEmpty);
-    AddFunction('Math', 'IsZero', JvInterpreter_IsZero, 1, [varEmpty], varEmpty);
+    AddFunction('Math', 'IsZero', JvInterpreter_IsZero, -1, [varEmpty], varEmpty);
     AddFunction('Math', 'InverseLerp', JvInterpreter_LerpInverse, 3, [varEmpty, varEmpty, varEmpty], varEmpty);
     AddFunction('Math', 'Lerp', JvInterpreter_Lerp, 3, [varEmpty, varEmpty, varEmpty], varEmpty);
     AddFunction('Math', 'LerpUnclamped', JvInterpreter_LerpUnclamped, 3, [varEmpty, varEmpty, varEmpty], varEmpty);
@@ -965,13 +974,14 @@ begin
     { TStringList }
     AddGet(TStrings, 'CaseSensitive', TStringList_Read_CaseSensitive, 0, [varEmpty], varEmpty);
     AddSet(TStrings, 'CaseSensitive', TStringList_Write_CaseSensitive, 0, [varEmpty]);
-    AddGet(TStrings, 'AddPair', TStrings_AddPair, 2, [varEmpty, varEmpty, varEmpty], varEmpty);
+    AddGet(TStrings, 'AddPair', TStrings_AddPair, -1, [varEmpty, varEmpty, varEmpty], varEmpty);
     AddGet(TStrings, 'Contains', TStrings_Contains, 1, [varEmpty], varEmpty);
     AddGet(TStrings, 'ContainsName', TStrings_ContainsName, 1, [varEmpty], varEmpty);
     AddGet(TStrings, 'ContainsObject', TStrings_ContainsObject, 1, [varEmpty], varEmpty);
     AddGet(TStrings, 'InsertObject', TStrings_InsertObject, 3, [varEmpty, varEmpty, varEmpty], varEmpty);
-    AddGet(TStrings, 'LoadFromFile', TStrings_LoadFromFile, 1, [varEmpty, varEmpty], varEmpty);
-    AddGet(TStrings, 'SaveToFile', TStrings_SaveToFile, 1, [varEmpty, varEmpty], varEmpty);
+    // not for TStrings: JvInterpreter_Classes has its own two for that class, which take the name alone, and a method of the nearer class comes first
+    AddGet(TStringList, 'LoadFromFile', TStrings_LoadFromFile, -1, [varEmpty, varEmpty], varEmpty);
+    AddGet(TStringList, 'SaveToFile', TStrings_SaveToFile, -1, [varEmpty, varEmpty], varEmpty);
     AddGet(TStrings, 'SetStrings', TStrings_SetStrings, 1, [varEmpty], varEmpty);
     AddGet(TStrings, 'Difference', TStringList_Difference, 1, [varEmpty], varEmpty);
     AddGet(TStrings, 'Intersection', TStringList_Intersection, 1, [varEmpty], varEmpty);
