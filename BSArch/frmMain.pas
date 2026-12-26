@@ -331,7 +331,7 @@ end;
 
 function TAsset.GetCompressed: Boolean;
 begin
-  Result := FCompressed and not TwbAsset.NeverCompress(AssetName);
+  Result := FCompressed;
 end;
 
 //============================================================================
@@ -801,11 +801,7 @@ begin
   Data := Sender.GetNodeData(Node);
   Data.Asset := FilteredAssets[Node.Index];
 
-  Node.CheckType :=
-  if TwbAsset.NeverCompress(Data.Asset.AssetName) then
-    TCheckType.ctNone
-  else
-    ctTriStateCheckBox;
+  Node.CheckType := ctTriStateCheckBox;
 
   Node.CheckState :=
   if Data.Asset.Compressed then

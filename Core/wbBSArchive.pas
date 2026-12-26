@@ -541,7 +541,6 @@ type
     class function IsValidAssetName(const aName: string): Boolean;
     class function DoNotPack(const aFileName: string): Boolean;
     class function DoNotCompress(const aFileName: string): Boolean;
-    class function NeverCompress(const aFileName: string): Boolean;
   end;
 
 function FormatSize(Bytes: Int64): string;
@@ -658,11 +657,6 @@ begin
     if s[Result] = Chr then
       Exit;
   Result := 0;
-end;
-
-class function TwbAsset.NeverCompress(const aFileName: string): Boolean;
-begin
-  Result := aFileName.EndsWith('.btd', True);
 end;
 
 class function TwbAsset.SplitDirName(const aFileName: string; var Dir, Name: string): Integer;
@@ -829,8 +823,8 @@ end;
 
 class function TwbAsset.DoNotCompress(const aFileName: string): Boolean;
 begin
-  Result := NeverCompress(aFileName) or (
-    (AssetTypeByFolder(aFileName) in [atSound, atVoice, atMusic, atStrings])
+  Result := (
+    (AssetTypeByFolder(aFileName) in [atSound, atVoice, atMusic, atStrings, atTerrain])
     and not aFileName.EndsWith('.fuz', True)
     and not aFileName.EndsWith('.hkx', True)); // anims for dialogue lines in sounds\voice folder
 end;
@@ -1711,7 +1705,7 @@ procedure TwbBSArchive.CreateArchive(const aFileName: string; aType: TwbBSArchiv
   function FileCompression(i: Integer): Boolean;
   begin
     if i < Length(aFilesCompression) then
-      Result := aFilesCompression[i] and not TwbAsset.NeverCompress(aFilesList[I])
+      Result := aFilesCompression[i]
     else
       Result := False;
   end;
@@ -2669,7 +2663,7 @@ begin
 
     f.Compress :=
     if i < Length(aFilesCompression) then
-      aFilesCompression[i] and not TwbAsset.NeverCompress(f.FileName)
+      aFilesCompression[i]
     else
       False;
 
