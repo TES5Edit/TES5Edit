@@ -618,12 +618,56 @@ begin
 end;
 
 //==========================================================================
+// does a name fit one with wildcards
+function FitsWildcard(aName, aMask: string): Boolean;
+var
+  i: integer;
+begin
+  i := Pos('*', aMask);
+  Result := (i = 0) and SameText(aName, aMask);
+  if (i = 0) or not SameText(Copy(aName, 1, i - 1), Copy(aMask, 1, i - 1)) then
+    Exit;
+  aName := Copy(aName, i, Length(aName));
+  aMask := Copy(aMask, i + 1, Length(aMask));
+  Result := (aMask = '') and (Pos('\', aName) = 0);
+  while not Result do begin
+    Result := FitsWildcard(aName, aMask);
+    // a wildcard stands for a part of one name, never for a folder
+    if (aName = '') or (Copy(aName, 1, 1) = '\') then
+      Break;
+    aName := Copy(aName, 2, Length(aName));
+  end;
+end;
+
+//==========================================================================
+// the files a name with wildcards stands for, the name itself where there are none
+procedure ListWildcard(aName: string; aList: TStringList);
+var
+  sl: TStringList;
+  i: integer;
+begin
+  sl := TStringList.Create;
+  sl.Sorted := True;
+  sl.Duplicates := dupIgnore;
+  ResourceList('', sl, ExtractFilePath(aName));
+  for i := 0 to Pred(sl.Count) do
+    if FitsWildcard(sl[i], aName) then
+      aList.Add(sl[i]);
+  if aList.Count = 0 then
+    aList.Add(aName);
+  sl.Free;
+end;
+
+//==========================================================================
 // process resource by value and type
 procedure ProcessAssetEx(el: IInterface; value, valuedescr: string; atype: integer);
 var
   rescont: string;
+  files: TStringList;
+  i: integer;
 begin
-  if value = '' then
+  // $(Subgraph) stands for a folder of the actor that plays the animation, a lone * for no name at all
+  if (value = '') or (value = '*') or (Pos('$(', value) > 0) then
     Exit;
 
   if IsOblivion then
@@ -637,6 +681,18 @@ begin
 
   if atype <> atNone then
     value := wbNormalizeResourceName(value, atype);
+
+  if Pos('*', value) > 0 then begin
+    files := TStringList.Create;
+    ListWildcard(value, files);
+    if files[0] <> value then begin
+      for i := 0 to Pred(files.Count) do
+        ProcessAssetEx(el, files[i], valuedescr, atype);
+      files.Free;
+      Exit;
+    end;
+    files.Free;
+  end;
 
   if valuedescr = '' then
     if ResDescrPrefix = '' then
@@ -1016,6 +1072,12 @@ begin
     ProcessAsset(ElementByPath(e, 'Female\MIC2'), atTexture);
   end
 
+  else if (sig = 'BPTD') then begin
+    ents := ElementByName(e, 'Body Parts');
+    for i := 0 to Pred(ElementCount(ents)) do
+      ProcessAsset(ElementBySignature(ElementByIndex(ents, i), 'NAM1'), atMesh);
+  end
+
   else if (sig = 'CCRD') then begin
     ents := ElementByName(e, 'High Res Image');
     for i := 0 to Pred(ElementCount(ents)) do
@@ -1074,6 +1136,9 @@ begin
 
   else if (sig = 'MUSC') then
     ProcessAsset(ElementByPath(e, 'FNAM'), atMusic)
+
+  else if (sig = 'NOTE') then
+    ProcessAsset(ElementBySignature(e, 'XNAM'), atTexture)
 
   else if (sig = 'PROJ') then
     ProcessAsset(ElementByPath(e, 'Muzzle Flash Model\NAM1'), atMesh)
@@ -1501,7 +1566,7 @@ begin
 
   else if (sig = 'IDLE') then begin
     ProcessAsset(ElementBySignature(e, 'DNAM'), atMesh);
-    ProcessAsset(ElementBySignature(e, 'GNAM'), atMesh); //May need a special handling function, not always a straight file path
+    ProcessAsset(ElementBySignature(e, 'GNAM'), atMesh);
   end
 
   else if sig = 'IMGS' then
@@ -1707,7 +1772,7 @@ begin
         slNoDups := TStringList.Create;
         slNoDups.Sorted := True;
         slNoDups.Duplicates := dupIgnore;
-        slNoDups.Assign(slDump);
+        slNoDups.AddStrings(slDump);
         json := TJSONArray.Create;
         for i := 0 to slNoDups.Count - 1 do
           json.Add('Data\' + slNoDups[i]);
