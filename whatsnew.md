@@ -195,6 +195,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A compressed record whose data is complete but does not match its checksum is read, with a warning in the Messages tab. It was shown as empty, and a copy of it lost its data. FalloutNV.esm has one, the landscape 00150FC0 in The Strip (contributed by robertgk2017)
 * Oblivion: Check for Errors no longer reports creatures without Model List Textures, which older versions of the Construction Set did not write (contributed by robertgk2017)
 * Starfield: a terminal menu item whose Type does not match its Submenu or Display Text, as plugins made with SF1Edit before 4.1.5d can have, no longer makes the rest of the menu unreadable. A copy of such a menu lost those items, and Clean Masters did not renumber their FormIDs. Check for Errors reports the Type, and correcting it keeps the submenu (contributed by robertgk2017)
+* A drop in the View tab, and Copy to selected records, no longer puts data on a scene action, a package, a perk entry point, a gameplay option or a terminal menu item that does not fit its type, such as a package block on a dialogue action. Items that are already wrong can still be copied as a whole (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

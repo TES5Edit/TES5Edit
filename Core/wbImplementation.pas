@@ -34590,11 +34590,37 @@ begin
 end;
 
 function TwbSubRecordStruct.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
+
+  function CheckDecided(const aUnionDef: IwbSubRecordUnionDef; const aContainer: IwbContainer): Boolean;
+  begin
+    Result := not aUnionDef.HasDecider;
+    if Result then
+      Exit;
+
+    var lContainerRef: IwbContainerElementRef;
+    if not Supports(aContainer, IwbContainerElementRef, lContainerRef) then
+      Exit;
+
+    var lDecided := aUnionDef.GetDecidedMember(lContainerRef);
+    if not Assigned(lDecided) then
+      Exit;
+
+    if aUnionDef.Equals(aElement.Def.Parent) then
+      Exit(lDecided.Equals(aElement.Def));
+
+    var lSignatureDef: IwbSignatureDef;
+    Result :=
+      Supports(aElement.Def, IwbSignatureDef, lSignatureDef) and
+      (lSignatureDef.DefaultSignature = lDecided.DefaultSignature) and
+      lDecided.CanAssign(aContainer, wbAssignThis, aElement.Def);
+  end;
+
 begin
   Result := False;
   if not wbIsInternalEdit then begin
     if not ContextObj.Settings.EditAllowed then
       Exit;
+
     if dfInternalEditOnly in srcDef.DefFlags then
       Exit;
   end;
@@ -34612,12 +34638,14 @@ begin
   if Assigned(srcDef) then begin
     if not Assigned(aElement) then begin
       Result := (aIndex >= 0) and (aIndex < srcDef.MemberCount) and (GetElementBySortOrder(aIndex + GetAdditionalElementCount) = nil);
+
       if Result and aCheckDontShow then
         if srcDef.Members[aIndex].DontShow[Self] then
           Result := False;
-        if Result and not wbIsInternalEdit then
-          if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
-            Result := False;
+
+      if Result and not wbIsInternalEdit then
+        if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
+          Result := False;
       Exit;
     end;
 
@@ -34626,20 +34654,27 @@ begin
       if not Result then begin
         var lTargetUnionParent: IwbSubRecordUnionDef;
         var lSourceUnionParent: IwbSubRecordUnionDef;
+
         if Assigned(srcDef) and
            Assigned(aElement.Def) and
            Supports(srcDef.Parent, IwbSubRecordUnionDef, lTargetUnionParent) and
            Supports(aElement.Def.Parent, IwbSubRecordUnionDef, lSourceUnionParent) and
            lTargetUnionParent.Equals(lSourceUnionParent)
         then
-          Result := True;
+          Result := CheckDecided(lTargetUnionParent, GetContainer);
       end;
     end else begin
       Result := (aIndex >= 0) and (aIndex < srcDef.MemberCount) and
         srcDef.Members[aIndex].CanAssign(Self, wbAssignThis, aElement.Def);
+
+      var lUnionDef: IwbSubRecordUnionDef;
+      if Result and Supports(srcDef.Members[aIndex], IwbSubRecordUnionDef, lUnionDef) then
+        Result := CheckDecided(lUnionDef, Self);
+
       if Result and aCheckDontShow then
         if srcDef.Members[aIndex].DontShow[Self] then
           Result := False;
+
       if Result and not wbIsInternalEdit then
         if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
           Result := False;
