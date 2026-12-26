@@ -842,6 +842,7 @@ const
   MAGA : TwbSignature = 'MAGA'; { New To Fallout 76 }
   MAGF : TwbSignature = 'MAGF'; { New To Fallout 76 }
   MAGG : TwbSignature = 'MAGG'; { New To Fallout 76 }
+  MAPC : TwbSignature = 'MAPC';
   MAPD : TwbSignature = 'MAPD'; { Morrowind saves }
   MAPH : TwbSignature = 'MAPH'; { Morrowind saves }
   MASE : TwbSignature = 'MASE'; { New To Fallout 4 }

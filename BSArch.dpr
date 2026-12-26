@@ -404,7 +404,7 @@ begin
     -z:type      Compress files in archive using provided compression type:
                  zlib, lz4 or lz4f
                  When type is omitted use default compression for the game
-                 Strings and audio files (except .fuz) are not compressed
+                 Strings, audio files (except .fuz) and terrain (.btd) are not compressed
     -f:filters   Pack files only matching provided mask(s) separated by comma
     -share:yes|no Identical files will share the same data in archive to preserve space
                  "no" to disable sharing, default: yes

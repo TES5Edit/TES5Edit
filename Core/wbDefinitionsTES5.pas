@@ -10238,7 +10238,7 @@ begin
     wbByteArray(SCRN, 'Screenshot'),
     wbUnknown(INTV),
     wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly),
-    wbInteger(INCC, 'Interior Cell Count', itU32).SetRequired
+    wbInteger(INCC, 'Interior Cell Count', itU32).IncludeFlag(dfInNewRecord)
   ], cpNormal, True).SetUnordered;
 
   RegisterRecordDef(PLYR, 'Player Reference', [

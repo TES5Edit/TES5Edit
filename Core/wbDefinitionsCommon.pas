@@ -5235,8 +5235,15 @@ begin
     Exit;
 
   var ActorValueData := Container.ElementByName['Value'];
+  if not Assigned(ActorValueData) then
+    Exit;
 
-  aValue := MainRecord.EditorID + ' = ' + Format('%.*g', [5, StrToFloat(ActorValueData.Value)]);
+  var lValueText := ActorValueData.EditValue;
+  var lValue: Double;
+  if TryStrToFloat(lValueText, lValue) then
+    lValueText := Format('%.*g', [5, lValue]);
+
+  aValue := MainRecord.EditorID + ' = ' + lValueText;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;
@@ -5776,7 +5783,8 @@ begin
   var lNumRanksInt : Integer := lNumRanks.NativeValue;
   if lNumRanksInt < 1 then
     lNumRanksInt := 1;
-  if StrToInt(aElement.EditValue) <= lNumRanksInt then
+
+  if StrToIntDef(aElement.EditValue, 0) <= lNumRanksInt then
     Exit;
 
   case aType of
@@ -5798,8 +5806,15 @@ begin
     Exit;
 
   var ActorValueData := Container.ElementByName['Value'];
+  if not Assigned(ActorValueData) then
+    Exit;
 
-  aValue := MainRecord.EditorID + ' = ' + Format('%.*g', [5, StrToFloat(ActorValueData.Value)]);
+  var lValueText := ActorValueData.EditValue;
+  var lValue: Double;
+  if TryStrToFloat(lValueText, lValue) then
+    lValueText := Format('%.*g', [5, lValue]);
+
+  aValue := MainRecord.EditorID + ' = ' + lValueText;
 
   if not (gcCurveTableProperties in aElement.GameDefObj.Capabilities) then
     Exit;
@@ -5848,10 +5863,13 @@ begin
 
   if lAlias.Name = 'Location Alias' then begin
     if Assigned(lAlias.ElementBySignature[ALFL]) or
+       Assigned(lAlias.ElementBySignature[ALPN]) or
+       Assigned(lAlias.ElementBySignature[ALSY]) or
        Assigned(lAlias.ElementByName['Reference Alias Location']) or
        Assigned(lAlias.ElementByName['External Alias Location']) or
        Assigned(lAlias.ElementByName['Find Matching Location']) or
-       Assigned(lAlias.ElementByName['Match Conditions'])
+       Assigned(lAlias.ElementByName['Match Conditions']) or
+       Assigned(lAlias.ElementByName['Planet Content Request'])
     then
       Exit;
   end;

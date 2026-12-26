@@ -14,10 +14,11 @@ interface
 
 uses
   wbDefinitionsCommon,
+  wbDefinitionsReflection,
   wbInterface;
 
 type
-  TwbGameDefSF1 = class(TwbGameDefCommon)
+  TwbGameDefSF1 = class(TwbGameDefReflection)
   protected
     gdEventFunctionEnum : IwbEnumDef;
     gdEventMemberEnum   : IwbEnumDef;
@@ -43,7 +44,6 @@ uses
 
   JsonDataObjects,
 
-  wbDefinitionsReflection,
   wbDefinitionsSignatures,
   wbHelpers;
 
@@ -1307,29 +1307,71 @@ begin
 end;
 
 procedure wbTMLMTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
-var
-  lContainer: IwbContainerElementRef;
-  lTemplate: TwbTemplateElements;
-  lElement: IwbElement;
 begin
   if not (VarIsOrdinal(aOldValue) and VarIsOrdinal(aNewValue)) then
     Exit;
+
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
+
+  var lContainer: IwbContainerElementRef;
   if not Assigned(aElement) or not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
     Exit;
+
   if not Assigned(lContainer.Container)  then
     Exit;
-  var lSettingData := lContainer.Container.ElementBySortOrder[5];
-  if Assigned(lSettingData) then
-    lSettingData.Remove;
 
-  if (aElement.NativeValue = 0) or (aElement.NativeValue = 1) or (aElement.NativeValue = 5) then
-  begin
-    lTemplate := lContainer.Container.GetAssignTemplates(5);
-    Supports(IInterface(lTemplate[0]), IwbElement, lElement);
-    lContainer.Container.Assign(5, lElement, False);
+  var lElement: IwbElement;
+
+  var lType := aElement.NativeValue;
+
+  case lType of
+    0,1,5: begin
+      var lTemplate := lContainer.Container.GetAssignTemplates(5);
+      Supports(IInterface(lTemplate[0]), IwbElement, lElement);
+    end;
   end;
+
+  var lSettingData := lContainer.Container.ElementBySortOrder[5];
+  if Assigned(lSettingData) then begin
+    if Assigned(lElement) and lSettingData.Def.Equals(lElement.Def) then
+      Exit;
+    lSettingData.Remove;
+  end;
+
+  if Assigned(lElement) then
+    lContainer.Container.Assign(5, lElement, False);
+end;
+
+procedure wbTMLMTypeToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType = ctCheck)) then
+    Exit;
+
+  var lType := aElement.NativeValue;
+  if not VarIsOrdinal(lType) then
+    Exit;
+
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
+
+  if not Assigned(lContainer.Container) then
+    Exit;
+
+  var lSettingData: IwbHasSignature;
+  if not Supports(lContainer.Container.ElementBySortOrder[5], IwbHasSignature, lSettingData) then
+    Exit;
+
+  var lMatches := False;
+  case lType of
+    0: lMatches := lSettingData.Signature = UNAM;
+    1: lMatches := lSettingData.Signature = TNAM;
+    5: lMatches := lSettingData.Signature = BNAM;
+  end;
+
+  if not lMatches then
+    aValue := '<Warning: Type does not match the ' + lSettingData.Name + ' of this item>';
 end;
 
 procedure wbGPOFTypeAfterSetCallback(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -4028,19 +4070,29 @@ begin
         ])
       ]).SetSummaryKey([2,1])
         .IncludeFlag(dfSummaryMembersNoName),
-      IfThen(DefineOptions.SimpleRecords,
-        wbArray('Vertices',
-          wbByteArray('Vertex', 16),
-        -1).IncludeFlag(dfNotAlignable),
-        wbArray('Vertices',
-          wbStruct('Vertex', [
-            wbFloat('X'),
-            wbFloat('Y'),
-            wbFloat('Z'),
-            wbUnknown(4)
-          ]).SetToStr(wbVec3ToStr).IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
-        -1).IncludeFlag(dfNotAlignable)
-      ),
+      wbUnion('Vertices', wbFormVersionDecider(477), [
+        IfThen(DefineOptions.SimpleRecords,
+          wbArray('Vertices',
+            wbByteArray('Vertex', 12),
+          -1).IncludeFlag(dfNotAlignable),
+          wbArray('Vertices',
+            wbVec3('Vertex'),
+          -1).IncludeFlag(dfNotAlignable)
+        ),
+        IfThen(DefineOptions.SimpleRecords,
+          wbArray('Vertices',
+            wbByteArray('Vertex', 16),
+          -1).IncludeFlag(dfNotAlignable),
+          wbArray('Vertices',
+            wbStruct('Vertex', [
+              wbFloat('X'),
+              wbFloat('Y'),
+              wbFloat('Z'),
+              wbUnknown(4)
+            ]).SetToStr(wbVec3ToStr).IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
+          -1).IncludeFlag(dfNotAlignable)
+        )
+      ]).IncludeFlag(dfUnionStaticResolve),
       IfThen(DefineOptions.SimpleRecords,
         wbArray('Triangles',
           wbByteArray('Triangle', 21),
@@ -6076,6 +6128,7 @@ begin
         'LensFlareAttachmentFormComponent',
         'LightAnimFormComponent',
         'LightAttachmentFormComponent',
+        'ObjectAttachmentFormComponent',
         'ParticleSystem_Component',
         'ReflectionProbes_Component',
         'SurfaceTreePatternSwapInfo_Component',
@@ -6640,11 +6693,11 @@ begin
           .IncludeFlag(dfStructFirstNotRequired),
         //HoudiniData_Component
         wbRStruct('Component Data - Houdini Data', [
-          wbReflection(Self, PCCC)
+          wbReflection(PCCC, wbReflectionPCCC)
         ]),
         //ParticleSystem_Component
         wbRStruct('Component Data - Particle System', [
-          wbReflection(Self, PTCL)
+          wbReflection(PTCL, wbReflectionPTCL)
         ]),
         //TESFullName_Component
         wbRStruct('Component Data - Fullname', [
@@ -6858,10 +6911,13 @@ begin
         //BGSEffectSequenceComponent
         //BGSLodOwner_Component
         //BGSMaterialPropertyComponent
+        //BGSSpacePhysicsComponent
         //LensFlareAttachmentFormComponent
         //LightAttachmentFormComponent
-        wbRStruct('Component Data - REFL', [ // Needs Union
-          wbReflection(Self, REFL)
+        //ObjectAttachmentFormComponent
+        //ReflectionProbes_Component
+        wbRStruct('Component Data - REFL', [
+          wbReflection(REFL, wbReflectionBaseForms)
         ])
       ]),
       wbEmpty(BFCE, 'End Marker', cpIgnore, True)
@@ -8129,7 +8185,7 @@ begin
             wbInteger(ALCM, 'Source Created Alias', itS32, wbQuestAliasToStr, wbAliasToInt)
               .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
             wbStruct(ALCA, 'Target Ref Alias', [
-              wbInteger('Alias', itS32, wbQuestAliasToStr, wbAliasToInt)
+              wbInteger('Alias', itS16, wbQuestAliasToStr, wbAliasToInt)
                 .SetLinksToCallback(wbSameQuestAliasLinksTo),
               wbInteger('Create', itU16,
                 wbEnum([] ,[
@@ -9059,7 +9115,7 @@ begin
       wbInteger('Wind - Detached End', itU8, wbBoolEnum),
       wbUnused(3)
     ]).SetOptionalFrom(5),
-    wbReflection(Self, XNSE),
+    wbReflection(XNSE, wbReflectionXNSE),
     wbFormIDCk(XATR, 'Attach Ref', sigReferences),
     wbArray(XLRT, 'Location Ref Type', wbFormIDCk('Ref', [LCRT, NULL])),
     wbInteger(XHLT, 'Health %', itU32),
@@ -9118,7 +9174,7 @@ begin
     wbString(BNAM, 'Branch'),
     wbInteger(INTV, 'Unknown', itU32),                                // Ignored by the runtime, 4 bytes loaded in CK
     wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly),
-    wbInteger(INCC, 'Interior Cell Count', itU32).SetRequired,
+    wbInteger(INCC, 'Interior Cell Count', itU32).IncludeFlag(dfInNewRecord),
     wbUnknown(CHGL)
   ], cpNormal, True).SetUnordered;
 
@@ -9323,7 +9379,7 @@ begin
     wbGenericModel(True),
     wbInteger(DATA, 'Index', itU32).SetRequired,
     wbFormIDCk(LNAM, 'Light', [LIGH]),
-    wbReflection(Self, PSDF),
+    wbReflection(PSDF, wbReflectionPSDF),
     wbStruct(DNAM, 'Data', [
       wbInteger('Master Particle System Cap', itU16),
       wbInteger('Flags', itU16, wbEnum([
@@ -9907,10 +9963,11 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL),
-    wbFormIDCk(RFDP, 'Reflection Parent', [ATMO]),
-    wbReflection(Self, RDIF)
-  ]);
+    wbReflection(REFL, wbReflectionATMO),
+    wbFormIDCk(RFDP, 'Reflection Parent', [ATMO])
+      .SetAfterSet(wbREFLParentAfterSet),
+    wbReflection(RDIF, wbReflectionATMODiff)
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(AVIF, 'Actor Value Information',
@@ -10838,7 +10895,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCLDF)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11291,7 +11348,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCUR3)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11314,7 +11371,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionCURV)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -11770,7 +11827,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionEFSQ)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12016,7 +12073,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFFKW)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12095,7 +12152,7 @@ begin
   RegisterRecordDef(FOGV, 'Fog Volume', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFOGV)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12118,7 +12175,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionFORC)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12563,7 +12620,7 @@ begin
     wbEDID,
     wbVMAD,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionGWED)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -12744,16 +12801,17 @@ begin
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(IMAD, 'Image Space Adapter', [
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionIMAD)
   ]);
 
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(IMGS, 'Image Space', [
     wbEDID,
-    wbReflection(Self, REFL),
-    wbFormIDCk(RFDP, 'Reflection Parent', [IMGS]),
-    wbReflection(Self, RDIF)
-  ]);
+    wbReflection(REFL, wbReflectionIMGS),
+    wbFormIDCk(RFDP, 'Reflection Parent', [IMGS])
+      .SetAfterSet(wbREFLParentAfterSet),
+    wbReflection(RDIF, wbReflectionIMGSDiff)
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   {still exists in game code, but not in Starfield.esm}
   RegisterRecordDef(INGR, 'Ingredient', [
@@ -13957,7 +14015,7 @@ begin
     wbEDID,
     wbVMAD,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionLMSW)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -14817,7 +14875,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionMTPT)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -15245,7 +15303,7 @@ begin
     wbKeywords,
     wbAPPR,
     wbObjectTemplate,
-    wbMarkerReq(STOP),
+    wbMarker(STOP).IncludeFlag(dfInNewRecord),
     wbFormIDCk(CNAM, 'Class', [CLAS], False),
     wbFULL,
     wbLStringKC(SHRT, 'Short Name', 0, cpTranslate),
@@ -16384,7 +16442,7 @@ begin
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(PSDC, 'Particle System Define Collection', [ //PSDC -> EDID REFL  (9)
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionPSDC)
   ]);
 
   {subrecords checked against Starfield.esm}
@@ -17350,6 +17408,20 @@ begin
               wbInteger(LVLO, 'Alias', itS32, wbSceneAliasToStr, wbAliasToInt)     //LVLO  uint32 // +0x84
                 .SetDefaultNativeValue(-1)
                 .SetLinksToCallbackOnValue(wbSCENAliasLinksTo)
+                .SetDontShow(function(const aElement: IwbElement): Boolean
+                  begin
+                    Result := False;
+                    var lContainer: IwbContainerElementRef;
+                    if not Supports(aElement, IwbContainerElementRef, lContainer) then
+                      Exit;
+
+                    var lFlagsValue := lContainer.ElementNativeValues['...\FLMV'];
+                    if not VarIsOrdinal(lFlagsValue) then
+                      Exit;
+
+                    var lFlags: Int64 := lFlagsValue;
+                    Result := (lFlags and $200) = 0; // Use Alias
+                  end)
                 .SetRequired
             ]),
         {9} wbRStruct('Animation', [
@@ -17668,7 +17740,7 @@ begin
     wbStruct(BNAM, 'Surface Blocks', [
       wbArray('Data',
         wbArray('Row',
-          wbFormIDCk('Column', [SFBK]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
+          wbFormIDCk('Column', [SFBK,NULL]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
         16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ]).SetSummaryKeyOnValue([0])
@@ -18120,10 +18192,11 @@ begin
 
   RegisterRecordDef(SUNP, 'Sun Preset', [
     wbEDID,
-    wbReflection(Self, REFL),
-    wbFormIDCk(RFDP, 'Reflection Parent', [SUNP]),
-    wbReflection(Self, RDIF)
-  ]);
+    wbReflection(REFL, wbReflectionSUNP),
+    wbFormIDCk(RFDP, 'Reflection Parent', [SUNP])
+      .SetAfterSet(wbREFLParentAfterSet),
+    wbReflection(RDIF, wbReflectionSUNPDiff)
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   RegisterRecordDef(TACT, 'Talking Activator',
     wbFlags(wbFlagsList([
@@ -18206,7 +18279,7 @@ begin
          .SetFlagHasDontShow(29, wbFlagNavmeshIgnoreErosionDontShow)
          .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionTDED)
   ]);
 
   RegisterRecordDef(TERM, 'Terminal',
@@ -18308,7 +18381,7 @@ begin
   RegisterRecordDef(TODD, 'Time Of Day Data', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionTODD)
   ]);
 
   RegisterRecordDef(TMLM, 'Terminal Menu',
@@ -18372,6 +18445,7 @@ begin
             {5} 'DataSlate - BOOK'
             ])
           ).SetAfterSet(wbTMLMTypeAfterSet)
+           .SetToStr(wbTMLMTypeToStr)
            .SetDefaultEditValue('Submenu - TerminalMenu'),
           wbUnused(2),
           wbInteger('Flags', itU8,
@@ -18539,7 +18613,7 @@ begin
       .SetFlagHasDontShow(30, wbFlagNavmeshGroundDontShow), [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL)
+    wbReflection(REFL, wbReflectionVOLI)
   ]);
 
   RegisterRecordDef(VTYP, 'Voice Type', [
@@ -18988,11 +19062,12 @@ begin
   RegisterRecordDef(WTHS, 'Weather Settings', [
     wbEDID,
     wbBaseFormComponents,
-    wbReflection(Self, REFL),
-    wbFormIDCk(RFDP, 'Reflection Parent', [WTHS]),
-    wbReflection(Self, RDIF),
+    wbReflection(REFL, wbReflectionWTHS),
+    wbFormIDCk(RFDP, 'Reflection Parent', [WTHS])
+      .SetAfterSet(wbREFLParentAfterSet),
+    wbReflection(RDIF, wbReflectionWTHSDiff),
     wbConditions
-  ]);
+  ]).SetAfterSet(wbREFLRecordAfterSet);
 
   RegisterRecordDef(WRLD, 'Worldspace',
     wbFlags(wbFlagsList([

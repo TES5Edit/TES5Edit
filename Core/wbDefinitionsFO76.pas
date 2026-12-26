@@ -8723,6 +8723,7 @@ begin
     ]),
     wbPLVD,
     wbCITC,
+    wbConditions,
     wbRArray('Entry Checks',
       wbRStruct('Entry Check', [
         wbEmpty(FCNR, 'Start Marker'),
@@ -8737,10 +8738,8 @@ begin
            {0x2} //'Unknown 2',
            {0x4} //'Blocked'
         //])).IncludeFlag(dfCollapsed, wbCollapseFlags)
-      ], [])
-    ),
-    wbCITC,
-    wbConditions
+      ])
+    )
   ]);
 
   RegisterRecordDef(FISH, 'Fish',
@@ -15393,7 +15392,7 @@ begin
     ])).IncludeFlag(dfExcludeFromBuildRef),          // Ignored by the runtime
     wbInteger(INTV, 'Unknown', itU32),                    // Ignored by the runtime, 4 bytes loaded in CK   Possibly a version
     wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly),
-    wbInteger(INCC, 'Interior Cell Count', itU32).SetRequired
+    wbInteger(INCC, 'Interior Cell Count', itU32).IncludeFlag(dfInNewRecord)
   ], cpNormal, True).SetUnordered;
 
   RegisterRecordDef(PLYR, 'Player Reference', [

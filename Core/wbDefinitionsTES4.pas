@@ -2064,7 +2064,7 @@ begin
     wbCNTOs,
     wbSPLOs,
     wbArrayS(NIFZ, 'Model List', wbStringLC('Model')),
-    wbModelInfos(NIFT, 'Model List Textures').SetRequired,
+    wbModelInfos(NIFT, 'Model List Textures').IncludeFlag(dfInNewRecord),
     wbStruct(ACBS, 'Configuration', [
       wbInteger('Flags', itU32,
         wbFlags(wbSparseFlags([

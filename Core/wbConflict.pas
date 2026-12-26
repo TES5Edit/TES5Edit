@@ -812,6 +812,7 @@ var
   ParentData                  : PwbConflictNodeData;
   Container                   : IwbContainerElementRef;
   i                           : Integer;
+  lMember                     : IwbContainerElementRef;
 begin
   for i := 0 to Pred(aNodeCount) do begin
     NodeData := @aNodeDatas[i];
@@ -852,8 +853,8 @@ begin
 
       if not Assigned(Container) then
         if Supports(Element, IwbContainerElementRef, Container) then begin
-          //          if Container.ElementCount = 0 then
-          //            Container := nil;
+          while Container.TryGetUnionMember(lMember) do
+            Container := lMember;
         end;
 
       if Assigned(Container) then
@@ -899,8 +900,20 @@ var
   LeftKeys,RightKeys          : array of integer;
   KeyedElements               : array of array of Pointer;{skip the ref counting}
   RecordRowCount              : Integer;
+  StructDef                   : IwbValueDef;
+  FieldsDiffer                : Boolean;
+
+  function AlignKey(const aElement: IwbElement): string;
+  begin
+    if FieldsDiffer then
+      Result := aElement.Name
+    else
+      Result := aElement.DisplaySortKey[False];
+  end;
+
 begin
   RecordRowCount := -1;
+  FieldsDiffer := False;
   SortedCount := 0;
   NonSortedCount := 0;
   AlignableCount := 0;
@@ -918,8 +931,14 @@ begin
           Inc(SortedCount)
         else if SortableContainer.Alignable then
           Inc(AlignableCount)
-      end else
+      end else begin
         Inc(NonSortedCount);
+        if Container.ElementType = etStruct then
+          if not Assigned(StructDef) then
+            StructDef := Container.ValueDef
+          else if not StructDef.Equals(Container.ValueDef) then
+            FieldsDiffer := True;
+      end;
   end;
 
   i := 0;
@@ -997,7 +1016,7 @@ begin
     end;
 
   end else begin
-    if aView.AlignArrayElements and (AlignableCount > 1) then
+    if FieldsDiffer or (aView.AlignArrayElements and (AlignableCount > 1)) then
       AllKeys := TwbFastStringListCS.Create
     else
       AllKeys := nil;
@@ -1030,14 +1049,18 @@ begin
                   FreeAndNil(AllKeys);
                 if Assigned(AllKeys) then
                   for j := 0 to Pred(ElementCount) do
-                    AllKeys.Add(Elements[j].DisplaySortKey[False]);
+                    AllKeys.Add(AlignKey(Elements[j]));
               end;
               if aChildCount < Cardinal(Container.ElementCount) then
                 aChildCount := Container.ElementCount;
             end;
-            etStruct, etValue, etUnion, etStructChapter:
+            etStruct, etValue, etUnion, etStructChapter: begin
+              if FieldsDiffer and Assigned(AllKeys) then
+                for j := 0 to Pred(Container.ElementCount) do
+                  AllKeys.Add(AlignKey(Container.Elements[j]));
               if aChildCount < Cardinal(Container.ElementCount) then
                 aChildCount := Container.ElementCount;
+            end;
           end;
         end;
       end;
@@ -1059,7 +1082,7 @@ begin
                     SetLength(LeftKeys, ElementCount);
                     SetLength(KeyedElements[i], ElementCount);
                     for j := 0 to Pred(ElementCount) do begin
-                      if not AllKeys.Find(Elements[j].DisplaySortKey[False], LeftKeys[j]) then
+                      if not AllKeys.Find(AlignKey(Elements[j]), LeftKeys[j]) then
                         Assert(False);
                       KeyedElements[i, j] := Elements[j];
                     end;
@@ -1068,7 +1091,7 @@ begin
                   with Container do begin
                     SetLength(RightKeys, ElementCount);
                     for j := 0 to Pred(ElementCount) do
-                      if not AllKeys.Find(Elements[j].DisplaySortKey[False], RightKeys[j]) then
+                      if not AllKeys.Find(AlignKey(Elements[j]), RightKeys[j]) then
                         Assert(False);
                   end;
 
@@ -1116,7 +1139,8 @@ begin
             for i := 0 to Pred(aNodeCount) do begin
               NodeData := @aNodeDatas[i];
               Include(NodeData.ViewNodeFlags, vnfUseSortOrder);
-              Include(NodeData.ViewNodeFlags, vnfIsAligned);
+              if not FieldsDiffer then
+                Include(NodeData.ViewNodeFlags, vnfIsAligned);
               if Assigned(NodeData.Container) then begin
                 SetLength(NodeData.RowElements, aChildCount);
                 for j := Low(KeyedElements[i]) to High(KeyedElements[i]) do
@@ -1204,6 +1228,13 @@ begin
     aContent.ReportRequiredMasters(aMasters, False)
   else
     Walk(aContent);
+
+  var lArray: IwbArray;
+  if Supports(aContent.Container, IwbArray, lArray) then begin
+    var lLinkedEntry := lArray.LinkedEntry[aContent];
+    if Assigned(lLinkedEntry) then
+      ReportContentMasters(aTarget, lLinkedEntry, aMasters);
+  end;
 end;
 
 function wbRequiredMastersForAssign(const aTarget: IwbElement; aIndex: Integer; const aSource: IwbElement): TwbFiles;

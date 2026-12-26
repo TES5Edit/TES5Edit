@@ -460,7 +460,7 @@ type
 
   TwbAssetType = (
     atNone,
-    atMesh, atTexture, atMaterial, atGeometry,
+    atMesh, atTexture, atMaterial, atGeometry, atTerrain,
     atSound, atVoice, atMusic,
     atScript, atSource, atSourceSSE,
     atStrings, atSpeedTree, atVideo, atLODSettings, atDistantLOD,
@@ -487,11 +487,12 @@ type
     end;
   const
     cDataFolders: array [0..1] of string = ('data', 'data files');
-    cBSAssets: array [0..29] of TAssetDesc = (
+    cBSAssets: array [0..30] of TAssetDesc = (
       (Typ: atMesh;           Root: 'meshes';         Ext: ['.nif', '.kf', '.kfm', '.egm', '.egt', '.tri', '.psa', '.hkt', '.hkx', '.ssf', '.btr', '.bto', '.btt', '.dtl']),
       (Typ: atTexture;        Root: 'textures';       Ext: ['.dds', '.tga', '.png']),
       (Typ: atMaterial;       Root: 'materials';      Ext: ['.bgsm', '.bgem']),
       (Typ: atGeometry;       Root: 'geometries';     Ext: ['.mesh']),
+      (Typ: atTerrain;        Root: 'terrain';        Ext: ['.btd']),
       (Typ: atVoice;          Root: 'sound\voice';    Ext: ['.lip', '.wav', '.xwm', '.mp3', '.ogg', '.fuz']),
       (Typ: atSound;          Root: 'sound';          Ext: ['.wav', '.xwm', '.ogg']),
       (Typ: atMusic;          Root: 'music';          Ext: ['.xwm', '.mp3']),
@@ -822,12 +823,11 @@ end;
 
 class function TwbAsset.DoNotCompress(const aFileName: string): Boolean;
 begin
-  Result :=
-    (AssetTypeByFolder(aFileName) in [atSound, atVoice, atMusic, atStrings])
+  Result := (
+    (AssetTypeByFolder(aFileName) in [atSound, atVoice, atMusic, atStrings, atTerrain])
     and not aFileName.EndsWith('.fuz', True)
-    and not aFileName.EndsWith('.hkx', True); // anims for dialogue lines in sounds\voice folder
+    and not aFileName.EndsWith('.hkx', True)); // anims for dialogue lines in sounds\voice folder
 end;
-
 
 { TwbSameData }
 
@@ -2660,10 +2660,13 @@ begin
     f.Next := nil;
     f.FileName := aFilesList[i];
     f.FileObject := aFilesList.Objects[i];
+
+    f.Compress :=
     if i < Length(aFilesCompression) then
-      f.Compress := aFilesCompression[i]
+      aFilesCompression[i]
     else
-      f.Compress := False;
+      False;
+
     if fType = baTES3 then
       f.Compress := False;
 

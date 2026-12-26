@@ -344,6 +344,7 @@ type
     procedure EndResolve;
     function ElementObj: TwbElement;
 
+    procedure MarkContainersModified;
     procedure NotifyChanged(aContainer: Pointer); virtual;
     procedure NotifyChangedInternal(aContainer: Pointer); virtual;
 
@@ -486,9 +487,9 @@ type
 
     function CanCopy: Boolean; virtual;
 
-    function NextMember: IwbElement;
-    function PreviousMember: IwbElement;
-    function CanChangeMember: Boolean;
+    function NextMember: IwbElement; virtual;
+    function PreviousMember: IwbElement; virtual;
+    function CanChangeMember: Boolean; virtual;
 
     procedure Tag;
     procedure ResetTags; virtual;
@@ -559,6 +560,7 @@ type
     function RefMainObj: TObject;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer);
+    procedure ElementAssigned(const aElement, aSource: IwbElement);
     procedure CreatedEmpty;
 
     procedure MoveElementUp(const aElement: IwbElement);
@@ -591,6 +593,9 @@ type
 
     function ContainsReflection: Boolean; override; final;
     function ContainsUnmappedFormID: Boolean; override; final;
+
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; virtual;
 
     {---IwbContainerElementRef---}
     function ElementAddRef: Integer; stdcall;
@@ -706,6 +711,7 @@ type
     function ElementAt(aIndex: Integer): IwbElement;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); virtual;
+    procedure ElementAssigned(const aElement, aSource: IwbElement); virtual;
     procedure NotifyChanged(aContainer: Pointer); override; final;
     procedure NotifyChangedInternal(aContainer: Pointer); override;
 
@@ -1263,6 +1269,8 @@ type
     function GetEditInfo: TArray<string>; override; final;
 
     function GetConflictPriority: TwbConflictPriority; override; final;
+
+    procedure WritePrefix(aDest: Pointer; aPayloadSize: Integer); virtual;
 
     {---IwbElement---}
     function GetRawDataAsString: string; override; final;
@@ -1982,6 +1990,14 @@ type
 
     function MergeMultiple(const aElement: IwbElement): Boolean; override; final;
 
+    procedure UpdateReflectionChunkCount;
+
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
+
+    {--- IwbDataContainerInternal ---}
+    procedure UpdateStorageFromElements; override; final;
+
     {--- IwbSubRecord ---}
     function GetSubRecordHeaderSize: Integer;
     function GetContainingSubRecord: IwbSubRecord; Override; final;
@@ -2012,7 +2028,7 @@ type
 
     function GetName: string; override; final;
     function GetBaseName: string; override; final;
-    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+    function GetDisplayName(aUseSuffix: Boolean): string; override;
 
     function GetCheck: string; override; final;
     function CheckIn(const aRun: TwbCheckRun): string; override; final;
@@ -2021,7 +2037,7 @@ type
     function GetSortKeyInternal(aExtended: Boolean): string; override; final;
 
     function GetIsEditable: Boolean; override;
-    function CanElementReset: Boolean; override; final;
+    function CanElementReset: Boolean; override;
 
     function GetEditValue: string; override; final;
     procedure SetEditValue(const aValue: string); override;
@@ -2066,7 +2082,12 @@ type
     procedure UpdateSortedAfterCopy;
     function AtMaxCount: Boolean;
     procedure RefuseEntryAtMaxCount;
+    function LinkedArray: TwbArray;
+    procedure FillLinkedArray(aCount: Integer);
+    procedure RecheckLinkedEntry(const aLinkedEntry: IwbElement);
+    procedure TakeOrder(const aOldOrder: TArray<Integer>);
   protected
+    function CanElementReset: Boolean; override; final;
     procedure DoInit(aNeedSorted: Boolean); override; final;
     procedure Init; override; final;
     procedure Reset; override; final;
@@ -2083,6 +2104,8 @@ type
     function IsElementRemovable(const aElement: IwbElement): Boolean; override; final;
     procedure SetModified(aValue: Boolean); override; final;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); override; final;
+    procedure ElementAssigned(const aElement, aSource: IwbElement); override; final;
+    procedure ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false); override; final;
 
     function CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean; override; final;
     function AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
@@ -2106,6 +2129,9 @@ type
     {--- IwbSortableContainer ---}
     function GetSorted: Boolean;
     function GetAlignable: Boolean;
+
+    {--- IwbArray ---}
+    function GetLinkedEntry(const aEntry: IwbElement): IwbElement;
   end;
 
   TwbStruct = class(TwbValueBase, IwbStruct)
@@ -2114,6 +2140,7 @@ type
     szUncompressedSize : Cardinal;
     szCompressedType   : TwbStructCompression;
   protected
+    function CanElementReset: Boolean; override; final;
     procedure Init; override; final;
     procedure Reset; override; final;
 
@@ -2145,6 +2172,17 @@ type
                        const aNameSuffix : string);  reintroduce; overload;
   end;
 
+  TwbChunk = class(TwbStruct, IwbChunk)
+  protected
+    {---IwbElement---}
+    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+
+    {---TwbDataContainer---}
+    function GetDataPrefixSize: Integer; override; final;
+
+    procedure WritePrefix(aDest: Pointer; aPayloadSize: Integer); override; final;
+  end;
+
   TwbUnion = class(TwbValueBase, IwbUnion)
   protected
     unResolvedDef: IwbValueDef;
@@ -2157,6 +2195,20 @@ type
     function GetElementType: TwbElementType; override; final;
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
+
+    function ChangeMember(aPrevious: Boolean): IwbElement;
+
+    {---IwbElement---}
+    function CanChangeMember: Boolean; override; final;
+
+    function GetDisplayName(aUseSuffix: Boolean): string; override; final;
+
+    function NextMember: IwbElement; override; final;
+
+    function PreviousMember: IwbElement; override; final;
+
+    {---IwbContainerBase---}
+    function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; override; final;
 
     {---IwbUnion---}
     procedure RecheckDecider;
@@ -12743,7 +12795,7 @@ begin
         raise Exception.Create('Saving blueprint modules is not currently supported.');
 
       if HasBlueprintMaster then
-        raise Exception.CreateFmt('%s modules must never have any blueprint masters.', [flContextObj.GameDefObj.GameName]);
+        raise Exception.CreateFmt('%s modules must never have any blueprint masters.  Use Clean Masters to remove the ones this module does not use.', [flContextObj.GameDefObj.GameName]);
     end;
 
     inherited;
@@ -15173,6 +15225,7 @@ begin
   end;
 
   cntElements[aPosition] := aElement as IwbElementInternal;
+  cntElements[aPosition].MemoryOrder := High(cntElements);
   ResetMemoryOrder(aPosition);
   cntElements[aPosition].SetContainer(Self);
   NotifyChanged(eContainer);
@@ -15183,7 +15236,7 @@ var
   Def      : IwbNamedDef;
   ValueDef : IwbValueDef;
 begin
-  if not wbIsInternalEdit then begin
+  if not (wbIsInternalEdit or wbIsWholeAssign) then begin
     Def := GetDef;
     if Assigned(Def) and (dfInternalEditOnly in Def.DefFlags) then
         Exit(False);
@@ -15320,7 +15373,7 @@ begin
       raise Exception.Create(GetName + ' can not be assigned.');
 
     Def := GetDef;
-    if Assigned(Def) and (dfInternalEditOnly in Def.DefFlags) then
+    if Assigned(Def) and (dfInternalEditOnly in Def.DefFlags) and not wbIsWholeAssign then
       Exit;
   end;
 
@@ -15363,6 +15416,7 @@ begin
                 j := i;
 
               // if we have a union, we cannot progress until the union has been resolved and its cntElements is populated
+              var lIsNewUnion := False;
               sElement := Container.Elements[i];
               if (sElement.ElementType = etUnion) and
                  Supports(cntElements[j], IwbContainerElementRef, uContainer) and
@@ -15374,12 +15428,15 @@ begin
                   BasePtr := nil;
                   var lResolvedDef: IwbValueDef;
                   UnionDoInit(ResolvableDef, uContainer as IwbContainer, BasePtr, nil, lResolvedDef);
+                  lIsNewUnion := True;
                 end;
               end;
               if (not aOnlySK or GetIsInSK(cntElements[j].SortOrder)) then begin
-                if cntElements[j].CanAssign(wbAssignThis, sElement, False) then
-                  cntElements[j].Assign(wbAssignThis, sElement, aOnlySK)
-                else if Supports(sElement.ValueDef, IwbEmptyDef) then begin
+                if cntElements[j].CanAssign(wbAssignThis, sElement, False) then begin
+                  if lIsNewUnion then
+                    uContainer.SetToDefault;
+                  cntElements[j].Assign(wbAssignThis, sElement, aOnlySK);
+                end else if Supports(sElement.ValueDef, IwbEmptyDef) then begin
                   // this might be a case the source begin a struct
                   // with "OptionalFromElement" empty elements at the end
                   If Supports(Container.ResolvedValueDef, IwbStructDef, StructDef) then
@@ -15476,6 +15533,16 @@ begin
 end;
 
 function TwbContainer.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
+
+  function IsLinked(const aTarget, aSource: IwbElement): Boolean;
+  begin
+    var lDef := aTarget.ValueDef;
+    Result := Assigned(lDef) and
+              ([dfArrayLinked, dfUnionLinked] * lDef.DefFlags <> []) and
+              (Supports(aSource.ResolvedValueDef, IwbEmptyDef) or
+               lDef.CanAssign(aTarget, wbAssignThis, aSource.ResolvedValueDef));
+  end;
+
 var
   Container : IwbContainer;
   i         : Integer;
@@ -15490,7 +15557,7 @@ begin
       Exit;
 
     Def := GetDef;
-    if Assigned(Def) and (dfInternalEditOnly in Def.DefFlags) then
+    if Assigned(Def) and (dfInternalEditOnly in Def.DefFlags) and not wbIsWholeAssign then
       Exit;
   end;
 
@@ -15525,6 +15592,7 @@ begin
         Result :=
           (cntElements[i].ConflictPriority = cpIgnore) or
           (Container.Elements[i].ConflictPriority = cpIgnore) or
+          IsLinked(cntElements[i], Container.Elements[i]) or
           cntElements[i].CanAssign(wbAssignThis, Container.Elements[i], aCheckDontShow);
         if not Result then
           Exit;
@@ -15665,18 +15733,16 @@ end;
 
 function TwbContainer.ContainsReflection: Boolean;
 begin
-  Result := inherited ContainsReflection;
-  if Result then
-    Exit;
+  Result := False;
 
   var lDef := GetDef;
   if not Assigned(lDef) or not (dfCanContainReflection in lDef.DefFlags) then
     Exit;
 
-  if dfIsReflection in lDef.DefFlags then
-    Exit(True);
-
   var SelfRef := IwbContainerElementRef(Self);
+
+  if GetElementCount < 1 then
+    Exit(inherited ContainsReflection);
 
   for var lElementIdx := 0 to Pred(GetElementCount) do begin
     Result := cntElements[lElementIdx].ContainsReflection;
@@ -15894,6 +15960,11 @@ begin
   Result := inherited _AddRef;
 end;
 {$D+}
+
+procedure TwbContainer.ElementAssigned(const aElement, aSource: IwbElement);
+begin
+  { can be overriden }
+end;
 
 procedure TwbContainer.ElementChanged(const aElement: IwbElement; aContainer: Pointer);
 begin
@@ -17449,6 +17520,13 @@ begin
   Include(cntStates, csSortedBySortOrder);
 end;
 
+function TwbContainer.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+begin
+  aMember := nil;
+  Result := False;
+end;
+
 function TwbContainer.UpdateMemoryOrder(out aMemoryOrderElements: TArray<Pointer>): Boolean;
 var
   i: Integer;
@@ -18129,6 +18207,7 @@ begin
         end;
 
         Include(mrStates, mrsAssigningWhole);
+        wbBeginWholeAssign;
         try
           if Assigned(aElement) then begin
             for i := 0 to Pred(Container.ElementCount) do begin
@@ -18160,6 +18239,7 @@ begin
           if lHeldIndex >= 0 then
             TakeIndexInFile(lHeldIndex);
         finally
+          wbEndWholeAssign;
           Exclude(mrStates, mrsAssigningWhole);
         end;
 
@@ -19320,6 +19400,8 @@ var
 begin
   InitDataPtr; // reset...
 
+  var lChecksumMismatch := False;
+
   if GetIsCompressed then try
     if mrStruct.mrsDataSize < SizeOf(Cardinal) then
       raise Exception.CreateFmt('compressed data of %d bytes is too short to hold its uncompressed length', [mrStruct.mrsDataSize]);
@@ -19332,7 +19414,9 @@ begin
         PByte(dcDataBasePtr) + SizeOf(Cardinal),
         mrStruct.mrsDataSize - SizeOf(Cardinal),
         @mrDataStorage[0],
-        UncompressedLength
+        UncompressedLength,
+        False,
+        @lChecksumMismatch
       );
 
       dcDataBasePtr := @mrDataStorage[0];
@@ -19349,6 +19433,9 @@ begin
       dcDataEndPtr := nil;
     end;
   end;
+
+  if lChecksumMismatch then
+    wbProgress('<Warning: The compressed data of [%s:%s] does not match its checksum, a value in it may be wrong>', [string(GetSignature), GetFormID.ToString]);
 
   {
   var lPath := wbDataPath + 'Dump\' + GetFile.FileName + '\' + Self.GetSignature + '\';
@@ -26925,7 +27012,7 @@ begin
   if Supports(aValueDef, IwbUnionDef, UnionDef)
     and
     (
-      (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtUnion] <> [])
+      (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtStructChunk, dtUnion] <> [])
       or
       (dfMustBeUnion in UnionDef.DefFlags)
     )
@@ -26944,7 +27031,7 @@ var
   UnionDef: IwbUnionDef;
 begin
   if Supports(aValueDef, IwbUnionDef, UnionDef) and
-    (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtUnion] <> []) then
+    (UnionDef.MemberTypes * [dtArray, dtStruct, dtStructChapter, dtStructChunk, dtUnion] <> []) then
       Exit(TwbUnion.Create(aContainer, aValueDef, aSource, aOnlySK, aNameSuffix));
 
   Result := TwbValue.Create(aContainer, aValueDef, aSource, aOnlySK, aNameSuffix);
@@ -27045,6 +27132,7 @@ begin
               dtArray: Result := TwbArray.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtStruct: Result := TwbStruct.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtStructChapter: Result := TwbChapter.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
+              dtStructChunk: Result := TwbChunk.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
               dtUnion: Result := wbUnionCreate(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
             else
               Result := TwbValue.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
@@ -27135,6 +27223,46 @@ var
       aElement.NativeValue := 0;
   end;
 
+  function StoredOrder(const aContainer: IwbContainer): TDynElements;
+  begin
+    var lContainer := aContainer as TObject as TwbContainer;
+    lContainer.DoInit(True);
+
+    var lStored: TArray<Pointer>;
+    var lIsSorted := lContainer.UpdateMemoryOrder(lStored);
+
+    SetLength(Result, aContainer.ElementCount);
+    for var lIndex := Low(Result) to High(Result) do
+      if lIsSorted then
+        Result[lIndex] := IwbElementInternal(lStored[lIndex]).ElementObj
+      else
+        Result[lIndex] := aContainer.Elements[lIndex];
+  end;
+
+  procedure RemapFormIDs(const aTarget, aSource: IwbElement);
+  var
+    lTarget, lSource: IwbContainer;
+  begin
+    if not aSource.CanContainFormIDs then
+      Exit;
+
+    if Supports(aTarget, IwbContainer, lTarget) and (lTarget.ElementCount > 0) then
+    begin
+      lSource := aSource as IwbContainer;
+      Assert(lTarget.ElementCount = lSource.ElementCount);
+
+      var lTargets := StoredOrder(lTarget);
+      var lSources := StoredOrder(lSource);
+      for var lIndex := Low(lTargets) to High(lTargets) do
+        RemapFormIDs(lTargets[lIndex], lSources[lIndex]);
+
+      Exit;
+    end;
+
+    ClearFormIDs(aTarget);
+    aTarget.Assign(wbAssignThis, aSource, False);
+  end;
+
 begin
   Result := nil;
 
@@ -27145,6 +27273,43 @@ begin
 
   SelfRef := IwbContainerElementRef(Self);
   DoInit(True);
+
+  if (aIndex = wbAssignThis) and
+     not aOnlySK and
+     Assigned(aElement) and
+     Assigned(srDef) and
+     (dfIsReflection in srDef.DefFlags) and
+     srDef.Equals(aElement.Def) then
+  begin
+    var lSource: IwbDataContainer;
+    if Supports(aElement, IwbDataContainer, lSource) and ContextObj.BeginInternalEdit(True) then try
+      if aElement.Modified then
+        (aElement as IwbElementInternal).PrepareSave;
+
+      SetModified(True);
+      InvalidateStorage;
+      ReleaseElements;
+      dcDataStorage := nil;
+      dcDataBasePtr := @EmptyPtr;
+      dcDataEndPtr := @EmptyPtr;
+      Exclude(dcFlags, dcfStorageInvalid);
+
+      var lSize := lSource.DataSize;
+
+      RequestStorageChange(p, q, lSize);
+      Move(lSource.DataBasePtr^, dcDataBasePtr^, lSize);
+      DoReset(True);
+
+      if CanContainFormIDs and not SameFileFormIDs(aElement) then
+        RemapFormIDs(Self as IwbElement, aElement);
+
+      NotifyChanged(eContainer);
+
+      Exit(Self);
+    finally
+      wbEndInternalEdit;
+    end;
+  end;
 
   var lVtexRecord := GetContainingMainRecord;
   if (aIndex = wbAssignThis) and Assigned(srDef) and (dfLandTextureIndices in srDef.DefFlags) and Assigned(aElement) and
@@ -27305,6 +27470,7 @@ begin
                     dtArray: Element := TwbArray.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtStruct: Element := TwbStruct.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtStructChapter: Element := TwbChapter.Create(Self, ValueDef, aElement, aOnlySK, s);
+                    dtStructChunk: Element := TwbChunk.Create(Self, ValueDef, aElement, aOnlySK, s);
                     dtUnion: Element := wbUnionCreate(Self, ValueDef, aElement, aOnlySK, s);
                   else
                     Element := TwbValue.Create(Self, ValueDef, aElement, aOnlySK, s);
@@ -27647,6 +27813,31 @@ begin
     TwbMainRecord(IwbContainer(eContainer).ElementID).TakePlacedPosition(dcDataBasePtr, NativeUInt(dcDataEndPtr) - NativeUInt(dcDataBasePtr), aReplace);
 end;
 
+function TwbSubRecord.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+var
+  lUnionDef: IwbUnionDef;
+begin
+  Result := False;
+
+  var lSelfRef := Self as IwbContainerElementRef;
+
+  DoInit(False);
+
+  if (Length(cntElements) <> 1) or
+     not Assigned(srDef) or
+     not Supports(srDef.Value, IwbUnionDef, lUnionDef) or
+     not Supports(cntElements[0], IwbContainerElementRef, aMember)
+  then
+    Exit;
+
+  for var lIndex := 0 to Pred(lUnionDef.MemberCount) do
+    if lUnionDef.Members[lIndex].Equals(aMember.ValueDef) then
+      Exit(True);
+
+  aMember := nil;
+end;
+
 procedure TwbSubRecord.DoInit(aNeedSorted: Boolean);
 begin
   inherited;
@@ -27712,7 +27903,9 @@ begin
   srResolvedDef := nil;
 
   if Assigned(ValueDef) then
-    if (ValueDef.Name = '') or (dfUnionStaticResolve in srDef.Value.DefFlags) then begin
+    if ((ValueDef.Name = '') or (dfUnionStaticResolve in srDef.Value.DefFlags)) and
+       (ValueDef.DefType <> dtStructChunk)
+    then begin
       srValueDef := ValueDef;
       case ValueDef.DefType of
         dtArray: begin
@@ -27750,6 +27943,7 @@ begin
         dtArray: Element := TwbArray.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtStruct: Element := TwbStruct.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtStructChapter: Element := TwbChapter.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
+        dtStructChunk: Element := TwbChunk.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
         dtUnion: Element := wbUnionCreate(Self, BasePtr, dcDataEndPtr, ValueDef, '');
       else
         Element := TwbValue.Create(Self, BasePtr, dcDataEndPtr, ValueDef, '');
@@ -27899,6 +28093,20 @@ begin
 
   Result := inherited GetName;
 
+  var lMember: IwbContainerElementRef;
+  if TryGetUnionMember(lMember) then
+  begin
+    s := lMember.DisplayName[False];
+    if s <> '' then
+    begin
+      Result := Result + ' - ' + s;
+      if aUseSuffix and (GetNameSuffix <> '') then
+        Result := Result + ' ' + eNameSuffix;
+
+      Exit;
+    end;
+  end;
+
   ValueDef := Resolve(srValueDef, GetDataBasePtr, GetDataEndPtr, Self);
 
   if Assigned(ValueDef) then begin
@@ -27964,7 +28172,7 @@ begin
   if not Assigned(srDef) then
     Exit;
 
-  if dfInternalEditOnly in srDef.DefFlags then
+  if (dfInternalEditOnly in srDef.DefFlags) and not wbIsWholeAssign then
     Exit;
 
   if Assigned(eContainer) and not IwbContainer(eContainer).IsElementEditable(SelfRef) then
@@ -28681,6 +28889,44 @@ begin
 
     lCounterElement.NativeValue := lElementCount;
   end;
+end;
+
+procedure TwbSubRecord.UpdateReflectionChunkCount;
+begin
+  var lPtr: PByte := dcDataBasePtr;
+  var lEnd: PByte := dcDataEndPtr;
+
+  if not Assigned(lPtr) or (NativeUInt(lEnd) - NativeUInt(lPtr) < SizeOf(TwbChunkHeader) + 8) then
+    Exit;
+
+  var lBeth := PwbChunkHeader(lPtr);
+  if (lBeth.chSignature <> 'BETH') OR (lBeth.chDataSize < 8) then
+    Exit;
+
+  var lCount: Cardinal := 0;
+  while NativeUInt(lEnd) - NativeUInt(lPtr) >= SizeOf(TwbChunkHeader) do
+  begin
+    var lSize := PwbChunkHeader(lPtr).chDataSize;
+    if lSize > NativeUInt(lEnd) - NativeUint(lPtr) - SizeOf(TwbChunkHeader) then
+      Break;
+
+    Inc(lCount);
+    Inc(lPtr, SizeOf(TwbChunkHeader) + lSize);
+  end;
+
+  var lCountPtr := PCardinal(PByte(dcDataBasePtr) + SizeOf(TwbChunkHeader) + 4);
+  if lCountPtr^ <> lCount then
+    lCountPtr^ := lCount;
+end;
+
+procedure TwbSubRecord.UpdateStorageFromElements;
+begin
+  var lWasInvalid := dcfStorageInvalid in dcFlags;
+
+  inherited;
+
+  if lWasInvalid and Assigned(srDef) and (dfIsReflection in srDef.DefFlags) then
+    UpdateReflectionChunkCount;
 end;
 
 procedure TwbSubRecord.WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified);
@@ -31370,6 +31616,9 @@ begin
       end;
 
       Result := AssignInternal(aIndex, aElement, aOnlySK);
+
+      if (aIndex = wbAssignThis) and not aOnlySK and Assigned(aElement) and Assigned(eContainer) then
+        IwbContainerInternal(eContainer).ElementAssigned(Self, aElement);
     except
       on E: Exception do begin
         var lSourceName := 'nil';
@@ -31413,7 +31662,7 @@ begin
     raise Exception.Create(GetName + ' can not be assigned');
 
   if not wbIsInternalEdit then
-    if dfInternalEditOnly in TargetValueDef.DefFlags then
+    if (dfInternalEditOnly in TargetValueDef.DefFlags) and not wbIsWholeAssign then
       raise Exception.Create(GetName + ' can not be assigned');
 
   Result := TargetValueDef.Assign(Self, aIndex, aElement, aOnlySK);;
@@ -31540,7 +31789,7 @@ begin
   end;
 
   if not wbIsInternalEdit then
-    if dfInternalEditOnly in TargetDef.DefFlags then
+    if (dfInternalEditOnly in TargetDef.DefFlags) and not wbIsWholeAssign then
       Exit;
 
   SourceDef := aElement.GetValueDef;
@@ -32563,6 +32812,22 @@ begin
   Result := 0;
 end;
 
+procedure TwbElement.MarkContainersModified;
+begin
+  var lContainer := eContainer;
+  while Assigned(lContainer) do begin
+    var lElement := IwbContainerInternal(lContainer).ContainerObj;
+    if esModified in lElement.eStates then
+      Exit;
+
+    Include(lElement.eStates, esModified);
+    if wbIsInternalEdit or (esInternalModified in eStates) then
+      Include(lElement.eStates, esInternalModified);
+
+    lContainer := lElement.eContainer;
+  end;
+end;
+
 procedure TwbElement.MarkModifiedRecursive(const aElementTypes: TwbElementTypes);
 begin
   if not (GetElementType in aElementTypes) then
@@ -33052,23 +33317,28 @@ procedure TwbElement.UpdateEnded;
 var
   IsInternal: Boolean;
 begin
-  while esChangeNotified in eStates do begin
-    Exclude(eStates, esChangeNotified);
-    NotifyChangedInternal(eContainer);
-  end;
-  if esModifiedUpdated in eStates then begin
-    Exclude(eStates, esModifiedUpdated);
-    if esModified in eStates then begin
-      if esInternalModified in eStates then begin
-        IsInternal := ContextObj.BeginInternalEdit(True);
-        try
+  try
+    while esChangeNotified in eStates do begin
+      Exclude(eStates, esChangeNotified);
+      if [esModified, esModifiedUpdated] * eStates = [esModified, esModifiedUpdated] then
+        MarkContainersModified;
+      NotifyChangedInternal(eContainer);
+    end;
+  finally
+    if esModifiedUpdated in eStates then begin
+      Exclude(eStates, esModifiedUpdated);
+      if esModified in eStates then begin
+        if esInternalModified in eStates then begin
+          IsInternal := ContextObj.BeginInternalEdit(True);
+          try
+            SetParentModified;
+          finally
+            if IsInternal then
+              wbEndInternalEdit;
+          end;
+        end else
           SetParentModified;
-        finally
-          if IsInternal then
-            wbEndInternalEdit;
-        end;
-      end else
-        SetParentModified;
+      end;
     end;
   end;
 end;
@@ -34320,11 +34590,37 @@ begin
 end;
 
 function TwbSubRecordStruct.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
+
+  function CheckDecided(const aUnionDef: IwbSubRecordUnionDef; const aContainer: IwbContainer): Boolean;
+  begin
+    Result := not aUnionDef.HasDecider;
+    if Result then
+      Exit;
+
+    var lContainerRef: IwbContainerElementRef;
+    if not Supports(aContainer, IwbContainerElementRef, lContainerRef) then
+      Exit;
+
+    var lDecided := aUnionDef.GetDecidedMember(lContainerRef);
+    if not Assigned(lDecided) then
+      Exit;
+
+    if aUnionDef.Equals(aElement.Def.Parent) then
+      Exit(lDecided.Equals(aElement.Def));
+
+    var lSignatureDef: IwbSignatureDef;
+    Result :=
+      Supports(aElement.Def, IwbSignatureDef, lSignatureDef) and
+      (lSignatureDef.DefaultSignature = lDecided.DefaultSignature) and
+      lDecided.CanAssign(aContainer, wbAssignThis, aElement.Def);
+  end;
+
 begin
   Result := False;
   if not wbIsInternalEdit then begin
     if not ContextObj.Settings.EditAllowed then
       Exit;
+
     if dfInternalEditOnly in srcDef.DefFlags then
       Exit;
   end;
@@ -34342,12 +34638,14 @@ begin
   if Assigned(srcDef) then begin
     if not Assigned(aElement) then begin
       Result := (aIndex >= 0) and (aIndex < srcDef.MemberCount) and (GetElementBySortOrder(aIndex + GetAdditionalElementCount) = nil);
+
       if Result and aCheckDontShow then
         if srcDef.Members[aIndex].DontShow[Self] then
           Result := False;
-        if Result and not wbIsInternalEdit then
-          if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
-            Result := False;
+
+      if Result and not wbIsInternalEdit then
+        if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
+          Result := False;
       Exit;
     end;
 
@@ -34356,20 +34654,27 @@ begin
       if not Result then begin
         var lTargetUnionParent: IwbSubRecordUnionDef;
         var lSourceUnionParent: IwbSubRecordUnionDef;
+
         if Assigned(srcDef) and
            Assigned(aElement.Def) and
            Supports(srcDef.Parent, IwbSubRecordUnionDef, lTargetUnionParent) and
            Supports(aElement.Def.Parent, IwbSubRecordUnionDef, lSourceUnionParent) and
            lTargetUnionParent.Equals(lSourceUnionParent)
         then
-          Result := True;
+          Result := CheckDecided(lTargetUnionParent, GetContainer);
       end;
     end else begin
       Result := (aIndex >= 0) and (aIndex < srcDef.MemberCount) and
         srcDef.Members[aIndex].CanAssign(Self, wbAssignThis, aElement.Def);
+
+      var lUnionDef: IwbSubRecordUnionDef;
+      if Result and Supports(srcDef.Members[aIndex], IwbSubRecordUnionDef, lUnionDef) then
+        Result := CheckDecided(lUnionDef, Self);
+
       if Result and aCheckDontShow then
         if srcDef.Members[aIndex].DontShow[Self] then
           Result := False;
+
       if Result and not wbIsInternalEdit then
         if dfInternalEditOnly in srcDef.Members[aIndex].DefFlags then
           Result := False;
@@ -34967,6 +35272,7 @@ begin
         dtArray: Element := TwbArray.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
+        dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, ValueDef, t);
         dtString: begin
           if Assigned(aBasePtr) and (PAnsiChar(aBasePtr)^ = #0) and (ValueDef.IsVariableSize) and not (dfNoStringListTerminator in ArrayDef.DefFlags) then begin
@@ -35010,6 +35316,11 @@ begin
 end;
 
 { TwbArray }
+
+function TwbArray.CanElementReset: Boolean;
+begin
+  Result := inherited CanElementReset and not (dfArrayLinked in vbValueDef.DefFlags);
+end;
 
 procedure TwbArray.Init;
 var
@@ -35087,6 +35398,7 @@ begin
       dtArray: Result := TwbArray.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtStruct: Result := TwbStruct.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtStructChapter: Result := TwbChapter.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
+      dtStructChunk: Result := TwbChunk.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
       dtUnion: Result := wbUnionCreate(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
     else
       Result := TwbValue.Create(Self, ValueDef, aElement, not (cfDeepCopy in aFlags), s);
@@ -35129,8 +35441,7 @@ begin
 
     Container := aElement as IwbContainer;
 
-    if ArrayDef.IsVariableSize then begin
-      Assert(ArrayDef.ElementCount <= 0);
+    if ArrayDef.IsVariableSize and (ArrayDef.ElementCount <= 0) then begin
       SetModified(True);
       InvalidateStorage;
       ReleaseElements;
@@ -35149,8 +35460,18 @@ begin
           RequestStorageChange(p, q, ArrayDef.PrefixSize[nil]);
       NotifyChanged(eContainer);
 
-      for i := 0 to Pred(EntriesToCopy(ArrayDef.MaxCount, Container.ElementCount)) do
-        Assign(i, Container.Elements[i], aOnlySK);
+      var lLinkedArray := LinkedArray;
+      if Assigned(lLinkedArray) then begin
+        lLinkedArray.BeginUpdate;
+        lLinkedArray.TakeOrder(nil);
+      end;
+      try
+        for i := 0 to Pred(EntriesToCopy(ArrayDef.MaxCount, Container.ElementCount)) do
+          Assign(i, Container.Elements[i], aOnlySK);
+      finally
+        if Assigned(lLinkedArray) then
+          lLinkedArray.EndUpdate;
+      end;
     end else begin
       Assert(Container.ElementCount = ArrayDef.ElementCount);
       Assert(GetElementCount = ArrayDef.ElementCount);
@@ -35184,6 +35505,7 @@ begin
           dtArray: Element := TwbArray.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtStruct: Element := TwbStruct.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtStructChapter: Element := TwbChapter.Create(Self, ValueDef, aElement, aOnlySK, s);
+          dtStructChunk: Element := TwbChunk.Create(Self, ValueDef, aElement, aOnlySK, s);
           dtUnion: Element := wbUnionCreate(Self, ValueDef, aElement, aOnlySK, s);
         else
           Element := TwbValue.Create(Self, ValueDef, aElement, aOnlySK, s);
@@ -35230,7 +35552,7 @@ begin
   if not wbIsInternalEdit then begin
     if not ContextObj.Settings.EditAllowed then
       Exit;
-    if Assigned(vbValueDef) and (dfInternalEditOnly in vbValueDef.DefFlags) then
+    if Assigned(vbValueDef) and (dfInternalEditOnly in vbValueDef.DefFlags) and not wbIsWholeAssign then
       Exit;
   end;
 
@@ -35242,14 +35564,24 @@ begin
     Exit;
 
   ArrayDef := vbValueDef as IwbArrayDef;
+  if dfArrayLinked in ArrayDef.DefFlags then
+    Exit;
+
   if not Assigned(aElement) then begin
     if aIndex = wbAssignAdd then
       Result := (ArrayDef.ElementCount <= 0) and not AtMaxCount and not (dfElementsFixed in ArrayDef.DefFlags);
+
     Exit;
   end;
+
   Result :=
      ArrayDef.CanAssign(Self, aIndex, aElement.ValueDef) or
-     ( (ArrayDef.ElementCount <= 0) and not AtMaxCount and ArrayDef.Element.CanAssign(Self, wbAssignThis, aElement.ValueDef) );
+     (
+       (ArrayDef.ElementCount <= 0) and
+       not AtMaxCount and
+       not (dfElementsFixed in ArrayDef.DefFlags) and
+       ArrayDef.Element.CanAssign(Self, wbAssignThis, aElement.ValueDef)
+     );
 end;
 
 function TwbArray.AtMaxCount: Boolean;
@@ -35271,7 +35603,7 @@ end;
 
 function TwbArray.CanReverseElements: Boolean;
 begin
-  Result := not (dfNoMove in vbValueDef.DefFlags);
+  Result := [dfNoMove, dfArrayLinked] * vbValueDef.DefFlags = [];
 end;
 
 procedure TwbArray.CheckCount;
@@ -35342,10 +35674,22 @@ begin
 
   inherited;
 
-  for var lElementIdx := Pred(GetElementCount) downto 0 do begin
-    var lElement := GetElement(lElementIdx);
-    if lElement.IsRemovable then
-      lElement.Remove;
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    BeginUpdate;
+    lLinkedArray.BeginUpdate;
+  end;
+  try
+    for var lElementIdx := Pred(GetElementCount) downto 0 do begin
+      var lElement := GetElement(lElementIdx);
+      if lElement.IsRemovable then
+        lElement.Remove;
+    end;
+  finally
+    if Assigned(lLinkedArray) then begin
+      lLinkedArray.EndUpdate;
+      EndUpdate;
+    end;
   end;
 end;
 
@@ -35383,11 +35727,42 @@ begin
       end;
 end;
 
+procedure TwbArray.ElementAssigned(const aElement, aSource: IwbElement);
+begin
+  inherited;
+
+  var lSourceArray: IwbArray;
+  if not Supports(aSource.Container, IwbArray, lSourceArray) then
+    Exit;
+
+  var lSourceEntry := lSourceArray.LinkedEntry[aSource];
+  if not Assigned(lSourceEntry) then
+    Exit;
+
+  FillLinkedArray(Length(cntElements));
+  var lLinkedEntry := GetLinkedEntry(aElement);
+  if Assigned(lLinkedEntry) then begin
+    RecheckLinkedEntry(lLinkedEntry);
+    lLinkedEntry.Assign(wbAssignThis, lSourceEntry, False);
+  end;
+end;
+
 procedure TwbArray.ElementChanged(const aElement: IwbElement; aContainer: Pointer);
 begin
+  RecheckLinkedEntry(GetLinkedEntry(aElement));
+
   inherited;
   if arrSorted then
     arrSortInvalid := True;
+end;
+
+procedure TwbArray.FillLinkedArray(aCount: Integer);
+begin
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then
+    while lLinkedArray.GetElementCount < aCount do
+      if not Assigned(lLinkedArray.Assign(wbAssignAdd, nil, False)) then
+        Break;
 end;
 
 function TwbArray.GetAlignable: Boolean;
@@ -35437,6 +35812,15 @@ begin
       Exit(False);
 end;
 
+function TwbArray.GetLinkedEntry(const aEntry: IwbElement): IwbElement;
+begin
+  Result := nil;
+
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then
+    Result := lLinkedArray.GetElement(aEntry.MemoryOrder);
+end;
+
 function TwbArray.GetSorted: Boolean;
 begin
   if ContextObj.Settings.CompareRawData then
@@ -35449,6 +35833,7 @@ end;
 function TwbArray.IsElementRemovable(const aElement: IwbElement): Boolean;
 begin
   Result := IsElementEditable(aElement)
+    and not (dfArrayLinked in vbValueDef.DefFlags)
     and not (dfArrayStaticSize in vbValueDef.DefFlags)
     and not (dfElementsFixed in vbValueDef.DefFlags)
     and ((vbValueDef as IwbArrayDef).ElementCount <= 0)
@@ -35458,11 +35843,32 @@ begin
     Result := cntElements[High(cntElements)].Equals(aElement);
 end;
 
+function TwbArray.LinkedArray: TwbArray;
+begin
+  Result := nil;
+
+  var lPath := (vbValueDef as IwbArrayDef).LinkedArrayPath;
+  if lPath = '' then
+    Exit;
+
+  var lContainer := GetContainer as IwbContainerElementRef;
+  if not Assigned(lContainer) then
+    Exit;
+
+  var lElement := lContainer.ElementByPath[lPath];
+  if not Supports(lElement, IwbArray) then
+    Exit;
+
+  Result := lElement as TObject as TwbArray;
+  Assert(dfArrayLinked in Result.vbValueDef.DefFlags, GetName + ': dfArrayLinked is missing on ' + lPath);
+end;
+
 procedure TwbArray.NotifyChangedInternal(aContainer: Pointer);
 begin
   if esModified in eStates then begin
     CheckCount;
     CheckTerminator;
+    FillLinkedArray(Length(cntElements));
   end;
   inherited;
 end;
@@ -35472,6 +35878,29 @@ begin
   CheckCount;
   CheckTerminator;
   inherited;
+end;
+
+procedure TwbArray.RecheckLinkedEntry(const aLinkedEntry: IwbElement);
+begin
+  var lUnion: IwbUnion;
+  var lContainer: IwbContainerElementRef;
+  if Supports(aLinkedEntry, IwbUnion, lUnion) then
+    lUnion.RecheckDecider
+  else if Supports(aLinkedEntry, IwbContainerElementRef, lContainer) then
+    for var lIndex := 0 to Pred(lContainer.ElementCount) do
+      if Supports(lContainer.Elements[lIndex], IwbUnion, lUnion) then
+        lUnion.RecheckDecider;
+end;
+
+procedure TwbArray.ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false);
+begin
+  inherited;
+
+  if Recursive then begin
+    var lLinkedArray := LinkedArray;
+    if Assigned(lLinkedArray) then
+      lLinkedArray.ReportRequiredMasters(aMasters, aAsNew, Recursive);
+  end;
 end;
 
 procedure TwbArray.Reset;
@@ -35495,10 +35924,26 @@ begin
   var lArrayDef: IwbArrayDef;
   SetSuffix := SetSuffix and Supports(vbValueDef, IwbArrayDef, lArrayDef);
 
+  var lOldOrder: TArray<Integer>;
+  var lOldCount := 0;
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    SetLength(lOldOrder, Length(cntElements));
+    for i := Low(cntElements) to High(cntElements) do begin
+      lOldOrder[i] := cntElements[i].MemoryOrder;
+      lOldCount := Max(lOldCount, Succ(lOldOrder[i]));
+    end;
+  end;
+
   for i := aFrom to aTo do begin
     cntElements[i].MemoryOrder := i;
     if SetSuffix then
       cntElements[i].NameSuffix := lArrayDef.ElementNameSuffix[i];
+  end;
+
+  if Assigned(lLinkedArray) then begin
+    FillLinkedArray(lOldCount);
+    lLinkedArray.TakeOrder(lOldOrder);
   end;
 end;
 
@@ -35518,6 +35963,12 @@ var
 begin
   SelfRef := IwbContainerElementRef(Self);
 
+  if dfArrayLinked in vbValueDef.DefFlags then begin
+    for i := 0 to Pred(GetElementCount) do
+      cntElements[i].SetToDefault;
+    Exit;
+  end;
+
   inherited;
 
   if Supports(vbValueDef, IwbArrayDef, ArrayDef) then begin
@@ -35525,7 +35976,52 @@ begin
     for i := 0 to Pred(Min(Length(DefaultEditValues), GetElementCount)) do
       cntElements[i].EditValue := DefaultEditValues[i];
   end;
+
+  var lLinkedArray := LinkedArray;
+  if Assigned(lLinkedArray) then begin
+    lLinkedArray.TakeOrder(nil);
+    FillLinkedArray(Length(cntElements));
+  end;
+
   UpdateCountViaPath;
+end;
+
+procedure TwbArray.TakeOrder(const aOldOrder: TArray<Integer>);
+var
+  SelfRef      : IwbContainerElementRef;
+  lOldElements : TDynElementInternals;
+  i            : Integer;
+begin
+  SelfRef := IwbContainerElementRef(Self);
+  DoInit(False);
+
+  i := 0;
+  while (i < Length(cntElements)) and (i < Length(aOldOrder)) and (aOldOrder[i] = i) do
+    Inc(i);
+  if i = Length(cntElements) then
+    Exit;
+
+  SetModified(True);
+  InvalidateStorage;
+
+  lOldElements := cntElements;
+  cntElements := nil;
+  SetLength(cntElements, Length(aOldOrder));
+  var lCount := 0;
+  for var lOldIndex in aOldOrder do
+    if InRange(lOldIndex, Low(lOldElements), High(lOldElements)) and Assigned(lOldElements[lOldIndex]) then begin
+      cntElements[lCount] := lOldElements[lOldIndex];
+      lOldElements[lOldIndex] := nil;
+      Inc(lCount);
+    end;
+  SetLength(cntElements, lCount);
+
+  for i := Low(lOldElements) to High(lOldElements) do
+    if Assigned(lOldElements[i]) then
+      lOldElements[i].SetContainer(nil);
+
+  ResetMemoryOrder;
+  NotifyChanged(eContainer);
 end;
 
 procedure TwbArray.UpdateCountViaPath;
@@ -35612,6 +36108,7 @@ begin
       dtArray: Element := TwbArray.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
+      dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
       dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, ValueDef, '');
     else
       Element := TwbValue.Create(aContainer, aBasePtr, aEndPtr, ValueDef, '');
@@ -35634,6 +36131,17 @@ begin
   StructDef.AfterLoad(aContainer);
 end;
 
+function TwbStruct.CanElementReset: Boolean;
+begin
+  Result := inherited;
+  if not Result or not Assigned(eContainer) then
+    Exit;
+
+  var lContainer := IwbContainerInternal(eContainer).ContainerObj;
+  if lContainer is TwbArray then
+    Result := not (dfArrayLinked in TwbArray(lContainer).vbValueDef.DefFlags);
+end;
+
 procedure TwbStruct.Init;
 var
   BasePtr: Pointer;
@@ -35646,6 +36154,10 @@ begin
   DecompressIfNeeded;
 
   BasePtr := GetDataBasePtr;
+
+  if Assigned(BasePtr) then
+    Inc(PByte(BasePtr), GetDataPrefixSize);
+
   StructDoInit(vbValueDef, Self, BasePtr, dcDataEndPtr);
 end;
 
@@ -35748,6 +36260,7 @@ begin
       end;
       dtStruct: Element := TwbStruct.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
       dtStructChapter: Element := TwbChapter.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
+      dtStructChunk: Element := TwbChunk.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
       dtUnion: Element := wbUnionCreate(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
     else
       Element := nil; // >>> so that simple union behave as they did <<< TwbValue.Create(aContainer, aBasePtr, aEndPtr, aResolvedDef, '');
@@ -35760,6 +36273,83 @@ begin
   end;
 
   ResolvableDef.AfterLoad(aContainer);
+end;
+
+function TwbUnion.CanChangeMember: Boolean;
+begin
+  var lUnionDef: IwbUnionDef;
+  if not Supports(vbValueDef, IwbUnionDef, lUnionDef) or lUnionDef.HasDecider then
+    Exit(inherited);
+
+  Result := (lUnionDef.MemberCount > 1) and
+            Assigned(eContainer) and IwbContainer(eContainer).IsElementEditable(Self);
+end;
+
+function TwbUnion.ChangeMember(aPrevious: Boolean): IwbElement;
+begin
+  Result := Self;
+  if not CanChangeMember then
+    Exit;
+
+  var lSelfRef := Self as IwbContainerElementRef;
+  var lUnionDef := vbValueDef as IwbUnionDef;
+  var lCurrent := GetResolvedValueDef;
+
+  var lIndex := -1;
+  for var i := 0 to Pred(lUnionDef.MemberCount) do
+    if lUnionDef.Members[i].Equals(lCurrent) then begin
+      lIndex := i;
+      Break;
+    end;
+
+  if lIndex < 0 then
+    Exit;
+
+  lIndex :=
+  if aPrevious then
+    (lIndex + Pred(lUnionDef.MemberCount)) mod lUnionDef.MemberCount
+  else
+    Succ(lIndex) mod lUnionDef.MemberCount;
+
+  var lNewDef := lUnionDef.Members[lIndex];
+
+  var lBase: Pointer := nil;
+  var lDefault: IwbElement;
+  case lNewDef.DefType of
+    dtStructChunk: lDefault := TwbChunk.CreateDetached(ContextObj, lBase, nil, lNewDef);
+    dtStruct:      lDefault := TwbStruct.CreateDetached(ContextObj, lBase, nil, lNewDef);
+    dtArray:       lDefault := TwbArray.CreateDetached(ContextObj, lBase, nil, lNewDef);
+  else
+    lDefault := TwbValue.CreateDetached(ContextObj, lBase, nil, lNewDef);
+  end;
+
+  lDefault.SetToDefault;
+
+  var lBytes := (lDefault as TObject as TwbDataContainer).GetDataBytes;
+
+  BeginUpdate;
+  try
+    SetModified(True);
+    InvalidateStorage;
+    ReleaseElements;
+    dcDataStorage := nil;
+    dcDataBasePtr := @EmptyPtr;
+    dcDataEndPtr := @EmptyPtr;
+    Exclude(dcFlags, dcfStorageInvalid);
+
+    var p, q: Pointer;
+
+    RequestStorageChange(p, q, Length(lBytes));
+
+    if Length(lBytes) > 0 then
+      Move(lBytes[0], dcDataBasePtr^, Length(lBytes));
+
+    DoReset(True);
+  finally
+    EndUpdate;
+  end;
+
+  Assert(lNewDef.Equals(GetResolvedValueDef), 'Union decider did not follow the member change');
 end;
 
 function TwbUnion.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
@@ -35794,6 +36384,20 @@ begin
   end;
 end;
 
+function TwbUnion.GetDisplayName(aUseSuffix: Boolean): string;
+begin
+  var lMember: IwbContainerElementRef;
+  if not TryGetUnionMember(lMember) then
+    Exit(inherited);
+
+  Result := lMember.DisplayName[False];
+  if Result = '' then
+    Exit(inherited);
+
+  if aUseSuffix and (GetNameSuffix <> '') then
+    Result := Result + ' ' + eNameSuffix;
+end;
+
 function TwbUnion.GetElementType: TwbElementType;
 begin
   Result := etUnion;
@@ -35826,8 +36430,10 @@ begin
       var lFile := GetFile;
       if not Assigned(lFile) or lFile.IsElementEditable(Self) then
         SetToDefault;
-    end else
-      Reset;
+    end else begin
+      DoReset(True);
+      DoInit(True);
+    end;
   end;
 end;
 
@@ -35869,6 +36475,24 @@ begin
   end;
 end;
 
+function TwbUnion.NextMember: IwbElement;
+begin
+  Result :=
+  if (vbValueDef as IwbUnionDef).HasDecider then
+    inherited NextMember
+  else
+    ChangeMember(False);
+end;
+
+function TwbUnion.PreviousMember: IwbElement;
+begin
+  Result :=
+  if (vbValueDef as IwbUnionDef).HasDecider then
+    inherited PreviousMember
+  else
+    ChangeMember(True);
+end;
+
 procedure TwbUnion.FindUsedMasters(aMasters: PwbUsedMasters);
 var
   SelfRef    : IwbContainerElementRef;
@@ -35894,6 +36518,16 @@ procedure TwbUnion.Reset;
 begin
   ReleaseElements;
   inherited;
+end;
+
+function TwbUnion.TryGetUnionMember(
+  out aMember: IwbContainerElementRef): Boolean;
+begin
+  var lSelfRef := Self as IwbContainerElementRef;
+
+  DoInit(False);
+
+  Result := (Length(cntElements) = 1) and Supports(cntElements[0], IwbContainerElementRef, aMember);
 end;
 
 { TwbValue }
@@ -36186,8 +36820,10 @@ begin
       var lFile := GetFile;
       if not Assigned(lFile) or lFile.IsElementEditable(Self) then
         SetToDefault;
-    end else
-      Reset;
+    end else begin
+      DoReset(True);
+      DoInit(True);
+    end;
   end;
 end;
 
@@ -38352,7 +38988,7 @@ begin
     BasePtr := aBasePtr;
     PrefixSize := GetDataPrefixSize;
     if (PrefixSize > 0) then begin
-      Move(dcDataBasePtr^, aBasePtr^, PrefixSize);
+      WritePrefix(BasePtr, inherited GetDataSize);
       Inc(PByte(aBasePtr), PrefixSize);
     end;
     inherited;
@@ -38547,7 +39183,7 @@ begin
       EndPtr := PByte(BasePtr) + Length(NewStorage);
       PrefixSize := GetDataPrefixSize;
       if (PrefixSize > 0) then
-        Move(dcDataBasePtr^, BasePtr^, PrefixSize);
+        WritePrefix(BasePtr, inherited GetDataSize);
       Inc(PByte(BasePtr), PrefixSize);
       inherited MergeStorageInternal(BasePtr, EndPtr);
 
@@ -38565,6 +39201,11 @@ begin
   finally
     Exclude(dcFlags, dcfUpdatingStorage);
   end;
+end;
+
+procedure TwbDataContainer.WritePrefix(aDest: Pointer; aPayloadSize: Integer);
+begin
+  Move(dcDataBasePtr^, aDest^, GetDataPrefixSize);
 end;
 
 procedure TwbDataContainer.WriteToStreamInternal(aStream: TStream; aResetModified: TwbResetModified);
@@ -39839,6 +40480,7 @@ begin
       dtArray: Element := TwbArray.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtStruct: Element := TwbStruct.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtStructChapter: Element := TwbChapter.Create(Self, currentPtr, flEndPtr, ValueDef, '');
+      dtStructChunk: Element := TwbChunk.Create(Self, currentPtr, flEndPtr, ValueDef, '');
       dtUnion: Element := wbUnionCreate(Self, currentPtr, flEndPtr, ValueDef, '');
     else
       Element := TwbValue.Create(Self, currentPtr, flEndPtr, ValueDef, '');
@@ -39922,6 +40564,35 @@ end;
 function TwbChapter.GetSkipped: Boolean;
 begin
   Result := cChapterSkipped;
+end;
+
+{ TwbChunk }
+
+function TwbChunk.GetDataPrefixSize: Integer;
+begin
+  Result := SizeOf(TwbChunkHeader);
+end;
+
+function TwbChunk.GetDisplayName(aUseSuffix: Boolean): string;
+begin
+  Result := inherited;
+
+  var lSignature: string := (vbValueDef as IwbChunkDef).ChunkSignature;
+
+  Result :=
+  if Result = '' then
+    lSignature
+  else
+    lSignature + ' - ' + Result;
+end;
+
+procedure TwbChunk.WritePrefix(aDest: Pointer; aPayloadSize: Integer);
+begin
+  with PwbChunkHeader(aDest)^ do
+  begin
+    chSignature := (vbValueDef as IwbChunkDef).ChunkSignature;
+    chDataSize  := aPayloadSize;
+  end;
 end;
 
 { TwbKeepAliveRoot }

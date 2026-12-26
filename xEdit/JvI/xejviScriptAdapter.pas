@@ -274,6 +274,7 @@ begin
     AddConst(cUnit, 'dtUnion', ord(dtUnion));
     AddConst(cUnit, 'dtEmpty', ord(dtEmpty));
     AddConst(cUnit, 'dtStructChapter', ord(dtStructChapter));
+    AddConst(cUnit, 'dtStructChunk', Ord(dtStructChunk));
 
     { TConflictThis }
     AddConst(cUnit, 'ctUnknown', ord(ctUnknown));
@@ -341,6 +342,7 @@ begin
     AddConst(cUnit, 'atSpeedTree',     ord(atSpeedTree));
     AddConst(cUnit, 'atSplash',        ord(atSplash));
     AddConst(cUnit, 'atStrings',       ord(atStrings));
+    AddConst(cUnit, 'atTerrain',       ord(atTerrain));
     AddConst(cUnit, 'atTexture',       ord(atTexture));
     AddConst(cUnit, 'atVideo',         ord(atVideo));
     AddConst(cUnit, 'atVoice',         ord(atVoice));

@@ -223,7 +223,7 @@ end;
 
 procedure TwbIncludedEvent.BuildEvent(const aEvent: TJSONObject; var aCount: Integer; const aBankFilename: string);
 begin
-  var lArray := aEvent.A['ActionSetStates'];
+  var lArray := aEvent.A['ActionSetState'];
   if lArray.Count > 0 then
   begin
     var lArrayCount := lArray.Count;
@@ -251,7 +251,7 @@ begin
     //wbProgress('Processed [%d] ActionSetStates', [lArray.Count]);
   end;
 
-  lArray := aEvent.A['ActionPostEvents'];
+  lArray := aEvent.A['ActionPostEvent'];
   if lArray.Count > 0 then
   begin
     var lArrayCount := lArray.Count;

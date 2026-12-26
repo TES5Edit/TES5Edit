@@ -929,13 +929,9 @@ procedure wbHeadPartsAfterSet(const aElement: IwbElement; const aOldValue, aNewV
 var
   Container : IwbContainerElementRef;
 begin
-  if aElement.ContextObj.BeginInternalEdit(True) then try
-    if Supports(aElement, IwbContainerElementRef, Container) then
-      if (Container.Elements[0].NativeValue = 1) and (Container.ElementCount > 2) then
-        Container.RemoveElement(1);
-  finally
-    wbEndInternalEdit;
-  end;
+  if Supports(aElement, IwbContainerElementRef, Container) then
+    if (Container.Elements[0].NativeValue = 1) and (Container.ElementCount > 2) then
+      Container.Elements[1].Remove;
 end;
 
 procedure wbGMSTEDIDAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);

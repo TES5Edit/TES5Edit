@@ -207,7 +207,9 @@ begin
   vstCollapse := TVirtualStringTree.Create(Self);
   vstCollapse.Name := 'vstCollapse';
   vstCollapse.Parent := tsViewSettings;
-  vstCollapse.SetBounds(16, 39, 420, 296);
+  vstCollapse.AlignWithMargins := True;
+  vstCollapse.Margins.SetBounds(lblFieldsToCollapse.Margins.Left, 0, lblFieldsToCollapse.Margins.Right, 0);
+  vstCollapse.Align := alClient;
   vstCollapse.TabOrder := 0;
   vstCollapse.NodeDataSize := SizeOf(TCollapseNodeData);
   vstCollapse.DefaultNodeHeight := 40;
