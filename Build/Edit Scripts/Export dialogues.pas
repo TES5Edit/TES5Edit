@@ -196,88 +196,130 @@ begin
 end;
 
 //============================================================================
-// get voice types from conditions
+// what a condition asks of the speaker: 1 = that its function is true, -1 = that it is not, 0 = nothing
+function ConditionAsks(Condition: IInterface): integer;
+var
+  kind, asked: integer;
+  value: double;
+  bTrue, bFalse: Boolean;
+begin
+  Result := 0;
+  kind := GetElementNativeValues(Condition, 'CTDA\Type');
+  // subject and target can be swapped
+  asked := GetElementNativeValues(Condition, 'CTDA\Run On');
+  if (kind and $10 <> 0) and (asked < 2) then
+    asked := 1 - asked;
+  // it is asked of somebody else, or compared with a global variable
+  if (asked <> 0) or (kind and $04 <> 0) then
+    Exit;
+  value := GetElementNativeValues(Condition, 'CTDA\Comparison Value - Float');
+  // a whole number can come back a little off
+  if Abs(value - Round(value)) < 0.0001 then
+    value := Round(value);
+  case kind shr 5 of
+    0: begin bTrue := value = 1; bFalse := value = 0; end;
+    1: begin bTrue := value <> 1; bFalse := value <> 0; end;
+    2: begin bTrue := 1 > value; bFalse := 0 > value; end;
+    3: begin bTrue := 1 >= value; bFalse := 0 >= value; end;
+    4: begin bTrue := 1 < value; bFalse := 0 < value; end;
+    5: begin bTrue := 1 <= value; bFalse := 0 <= value; end;
+  end;
+  if bTrue and not bFalse then Result := 1;
+  if bFalse and not bTrue then Result := -1;
+end;
+
+//============================================================================
+// get the voice types a condition names
+procedure GetConditionVoiceTypes(Condition, Owner: IInterface; lstVoice: TStringList);
+var
+  Elem, Quest: IInterface;
+  ConditionFunction: string;
+begin
+  ConditionFunction := GetElementEditValues(Condition, 'CTDA\Function');
+  // NPC
+  if ConditionFunction = 'GetIsID' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'CTDA\Base Object')), lstVoice)
+  // Voice type of FLST list of voice types
+  else if ConditionFunction = 'GetIsVoiceType' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'CTDA\Voice Type')), lstVoice)
+  // Quest alias
+  else if ConditionFunction = 'GetIsAliasRef' then begin
+    if Signature(Owner) = 'INFO' then begin
+      Elem := LinksTo(ElementByName(Owner, 'Topic'));
+      Quest := LinksTo(ElementByName(Elem, 'QNAM - Quest'));
+    end
+    else if Signature(Owner) = 'QUST' then
+      Quest := Owner;
+    GetAliasVoiceTypes(Quest, GetElementNativeValues(Condition, 'CTDA\Alias'), lstVoice);
+  end
+  else if ConditionFunction = 'GetInFaction' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'CTDA\Faction')), lstVoice)
+  else if ConditionFunction = 'GetIsClass' then
+    GetRecordVoiceTypes(LinksTo(ElementByPath(Condition, 'CTDA\Class')), lstVoice);
+  if lstVoice.Count <> 0 then
+    InfoCONDITION := ConditionFunction;
+end;
+
+//============================================================================
+// get voice types from conditions: those joined by OR allow the voices of each of them, and all such groups have to allow a voice;
+// a voice type that a condition of its own rules out is left out
 procedure GetConditionsVoiceTypes(Conditions: IInterface; lstVoice: TStringList);
 var
-  Condition, Elem, Quest: IInterface;
-  ConditionFunction: string;
-  lstVoiceCondition: TStringList;
-  i, j, Alias: integer;
-  bFactionCondition, bGetIsID: Boolean;
+  Condition: IInterface;
+  lstCondition, lstGroup, lstNot: TStringList;
+  i, j, asks: integer;
+  bLimited, bAnyVoice: Boolean;
 begin
   AddDebug('GetConditionsVoiceTypes ' + FullPath(Conditions));
 
-  lstVoiceCondition := TStringList.Create; lstVoiceCondition.Duplicates := dupIgnore; lstVoiceCondition.Sorted := True;
-
-  // check all condition functions beforehand
-  // GetIsID has priority over everything else, if it is found ignore other functions
-  for i := 0 to Pred(ElementCount(Conditions)) do
-    if GetElementEditValues(ElementByIndex(Conditions, i), 'CTDA\Function') = 'GetIsID' then begin
-      bGetIsID := True;
-      Break;
-    end;
+  lstCondition := TStringList.Create; lstCondition.Duplicates := dupIgnore; lstCondition.Sorted := True;
+  lstGroup := TStringList.Create; lstGroup.Duplicates := dupIgnore; lstGroup.Sorted := True;
+  lstNot := TStringList.Create; lstNot.Duplicates := dupIgnore; lstNot.Sorted := True;
+  bLimited := False;
+  bAnyVoice := False;
 
   for i := 0 to Pred(ElementCount(Conditions)) do begin
     Condition := ElementByIndex(Conditions, i);
-    ConditionFunction := GetElementEditValues(Condition, 'CTDA\Function');
-    // NPC
-    if ConditionFunction = 'GetIsID' then begin
-      InfoCONDITION := ConditionFunction;
-      Elem := LinksTo(ElementByPath(Condition, 'CTDA\Base Object'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end else
-    // skip other functions
-    if not bGetIsID then 
-    // Voice type of FLST list of voice types
-    if ConditionFunction = 'GetIsVoiceType' then begin
-      InfoCONDITION := ConditionFunction;
-      Elem := LinksTo(ElementByPath(Condition, 'CTDA\Voice Type'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end
-    // Quest alias
-    else if ConditionFunction = 'GetIsAliasRef' then begin
-      Alias := GetElementNativeValues(Condition, 'CTDA\Alias');
-      Elem := ContainingMainRecord(Conditions);
-      if Signature(Elem) = 'INFO' then begin
-        Elem := LinksTo(ElementByName(Elem, 'Topic'));
-        Quest := LinksTo(ElementByName(Elem, 'QNAM - Quest'));
-      end
-      else if Signature(Elem) = 'QUST' then
-        Quest := Elem;
-      GetAliasVoiceTypes(Quest, Alias, lstVoiceCondition);
-    end else
-    if ConditionFunction = 'GetInFaction' then begin
-      // looks like GetInFaction is used only once by CK when exporting dialogues, i.e. 000D9513
-      if not bFactionCondition then begin
-        bFactionCondition := True;
-        Elem := LinksTo(ElementByPath(Condition, 'CTDA\Faction'));
-        GetRecordVoiceTypes(Elem, lstVoiceCondition);
-      end;
-    end
-    else if ConditionFunction = 'GetIsClass' then begin
-      Elem := LinksTo(ElementByPath(Condition, 'CTDA\Class'));
-      GetRecordVoiceTypes(Elem, lstVoiceCondition);
-    end;
-    
-    if lstVoiceCondition.Count = 0 then
+    lstCondition.Clear;
+    asks := ConditionAsks(Condition);
+    if asks = 1 then
+      GetConditionVoiceTypes(Condition, ContainingMainRecord(Conditions), lstCondition);
+    if lstCondition.Count = 0 then
+      bAnyVoice := True
+    else
+      lstGroup.AddStrings(lstCondition);
+
+    // the next condition is joined by OR
+    if (GetElementNativeValues(Condition, 'CTDA\Type') and 1 <> 0) and (i < Pred(ElementCount(Conditions))) then
       Continue;
-    
-    // not sure about how to combine voice types from several conditions, for now just OR
-    lstVoice.AddStrings(lstVoiceCondition);
-    
-    // if condition is ORed then combine voice lists
-    if GetElementNativeValues(Condition, 'CTDA\Type') and 1 > 0 then
-      lstVoice.AddStrings(lstVoiceCondition)
-    // otherwise intersect (AND)
-    else begin
-      for j := Pred(lstVoice.Count) downto 0 do
-        if lstVoiceCondition.IndexOf(lstVoice[j]) = -1 then
-          lstVoice.Delete(j);
+
+    if (asks = -1) and (lstGroup.Count = 0) and (GetElementEditValues(Condition, 'CTDA\Function') = 'GetIsVoiceType') then begin
+      if i = 0 then
+        GetConditionVoiceTypes(Condition, nil, lstNot)
+      else if GetElementNativeValues(ElementByIndex(Conditions, Pred(i)), 'CTDA\Type') and 1 = 0 then
+        GetConditionVoiceTypes(Condition, nil, lstNot);
     end;
-    lstVoiceCondition.Clear;
+
+    if not bAnyVoice then begin
+      if not bLimited then
+        lstVoice.AddStrings(lstGroup)
+      else
+        for j := Pred(lstVoice.Count) downto 0 do
+          if lstGroup.IndexOf(lstVoice[j]) = -1 then
+            lstVoice.Delete(j);
+      bLimited := True;
+    end;
+    lstGroup.Clear;
+    bAnyVoice := False;
   end;
-  
-  lstVoiceCondition.Free;
+
+  for j := Pred(lstVoice.Count) downto 0 do
+    if lstNot.IndexOf(lstVoice[j]) <> -1 then
+      lstVoice.Delete(j);
+
+  lstNot.Free;
+  lstGroup.Free;
+  lstCondition.Free;
 end;
 
 //============================================================================
@@ -295,6 +337,10 @@ begin
     Exit; 
     
   lstVoice.Clear;
+  InfoNPCID := '';
+  InfoSPEAKER := '';
+  InfoRACEID := '';
+  InfoCONDITION := '';
   
   // check Speaker
   Elem := ElementByName(Info, 'ANAM - Speaker');
