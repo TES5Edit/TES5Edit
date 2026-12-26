@@ -17740,7 +17740,7 @@ begin
     wbStruct(BNAM, 'Surface Blocks', [
       wbArray('Data',
         wbArray('Row',
-          wbFormIDCk('Column', [SFBK,NULL]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
+          wbFormIDCk('Column', [SFBK]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
         16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ]).SetSummaryKeyOnValue([0])
@@ -17748,7 +17748,7 @@ begin
     wbStruct(FNAM, 'Master - Surface Block Forms', [
       wbArray('Data',
         wbArray('Row',
-          wbFormIDCk('Column', [SFBK]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
+          wbFormIDCk('Column', [SFBK,NULL]).IncludeFlag(dfUnmappedFormID, DefineOptions.StarfieldIsABugInfestedHellhole),
         16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       16).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ]).SetSummaryKeyOnValue([0])

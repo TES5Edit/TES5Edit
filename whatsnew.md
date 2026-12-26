@@ -248,6 +248,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim, Fallout 4, Fallout 76: the closed row of a script's property that holds an object leaves "Alias[None]" out where the object is no alias. In Skyrim's older form an alias stood behind its quest; it reads "Alias[000 ErandurAlias] on DA16 [QUST:000242AF]" in both forms now.
 * Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a leveled list whose only entry has extra data (owner, condition) says "<1 leveled list entry>", as it does without that data. It showed the extra data and not the item.
 * In scripts, AddRequiredElementMasters for an entry of a list in Starfield's Reflection data also adds the masters that the rest of the entry needs, such as the file of the event of a weather's sound.
+* Starfield: Check for Errors no longer reports the empty blocks of a surface pattern's "Master - Surface Block Forms".
 
 # What's New in xEdit 4.1.5t?
 
