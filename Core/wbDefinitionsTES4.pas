@@ -724,6 +724,29 @@ begin
     Result := ParamInfo;
 end;
 
+procedure wbActorLevelToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary) and Supports(aElement.Container, IwbContainerElementRef, Container)) then
+    Exit;
+
+  if Int64(Container.ElementNativeValues['Flags']) and $80 <> 0 then
+    aValue := 'PC Level Offset ' + aElement.Value + ', Calc min ' + Container.ElementValues['Calc min'] + ', Calc max ' + Container.ElementValues['Calc max']
+  else
+    aValue := 'Level ' + aElement.Value;
+end;
+
+procedure wbScriptEffectNameToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+  Effect    : IwbMainRecord;
+begin
+  if Assigned(aElement) and (aType = ctToSummary) and Supports(aElement, IwbContainerElementRef, Container) and
+     Supports(Container.ElementLinksTo['..\..\EFID'], IwbMainRecord, Effect) and (Effect.Signature = 'MGEF') and SameText(aElement.Value, Effect.FullName) then
+    aValue := wbSummaryEmpty;
+end;
+
 function wbIdleAnam(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 begin
   Result := '';
@@ -1501,7 +1524,8 @@ begin
       wbRStructSK([0, 1], 'Effect', [
         wbInteger(EFID, 'Magic Effect Name', itU32, wbChar4)
           .SetDefaultEditValue('FIDG')
-          .SetRequired,
+          .SetRequired
+          .SetToStr(wbEffectNameToStr),
         wbStructSK(EFIT, [4, 5], '', [
           wbInteger('Magic Effect Name', itU32, wbChar4).SetDefaultEditValue('FIDG'),
           wbInteger('Magnitude', itU32),
@@ -1509,20 +1533,35 @@ begin
           wbInteger('Duration', itU32),
           wbInteger('Type', itU32, wbEffectTypeEnum),
           wbInteger('Actor Value', itS32, ActorValueEnum).SetDefaultNativeValue(8)
-        ]).SetAfterLoad(wbEFITAfterLoad)
+        ]).SetToStr(wbEFITToStr)
+          .SetAfterLoad(wbEFITAfterLoad)
           .SetRequired,
         wbRStructSK([0], 'Script Effect', [
           wbStructSK(SCIT, [0], 'Script Effect Data', [
-            wbFormIDCk('Script effect', [SCPT, NULL]),
+            wbFormIDCk('Script effect', [SCPT, NULL]).IncludeFlag(dfSummaryNoName),
             wbInteger('Magic school', itU32, wbMagicSchoolEnum),
-            wbInteger('Visual effect name', itU32, wbChar4),
-            wbInteger('Hostile', itU8, wbBoolEnum),
+            wbInteger('Visual effect name', itU32, wbChar4).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbEffectNameToStr),
+            wbInteger('Hostile', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
             wbUnused(3)
           ]).SetOptionalFrom(1)
+            .SetSummaryKeyOnValue([0, 1, 2, 3])
+            .IncludeFlagOnValue(dfSummaryMembersAsList)
             .SetRequired,
-          wbFULLReq
-        ])
-      ]));
+          wbStringKC(FULL, 'Name', 0, cpTranslate)
+            .SetRequired
+            .SetToStr(wbScriptEffectNameToStr)
+            .IncludeFlag(dfSummaryExcludeEmpty)
+        ]).SetSummaryKey([1, 0])
+          .SetSummaryMemberPrefixSuffix(1, '"', '"')
+          .SetSummaryMemberPrefixSuffix(0, '(', ')')
+          .SetSummaryDelimiter(' ')
+          .IncludeFlag(dfSummaryMembersNoName)
+          .IncludeFlag(dfSummaryNoSortKey)
+      ]).SetSummaryKey([0, 2, 1])
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpEffects in DefineOptions.Collapse));
 
   wbSCROs :=
     wbRArray('References',
@@ -1540,9 +1579,13 @@ begin
 
   wbXESP := wbStruct(XESP, 'Enable Parent', [
     wbFormIDCk('Reference', [ACHR, ACRE, PLYR, REFR], True),
-    wbInteger('Set Enable State To Opposite Of Parent', itU8, wbBoolEnum),
+    wbInteger('Set Enable State To Opposite Of Parent', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
     wbUnused(3)
-  ]);
+  ]).SetSummaryKeyOnValue([0, 1])
+    .SetSummaryPrefixSuffixOnValue(1, '{Set Enable State To Opposite Of Parent: ', '}')
+    .SetSummaryDelimiterOnValue(' ')
+    .IncludeFlagOnValue(dfSummaryMembersNoName)
+    .IncludeFlag(dfCollapsed, clpEnableParent in DefineOptions.Collapse);
 
 {>>> Record Defs <<<}
 
@@ -1643,7 +1686,11 @@ begin
           {1} 'Food Item'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbEffects.SetRequired
   ]);
 
@@ -1658,12 +1705,15 @@ begin
     wbEnchantment(True),
     wbStruct(DATA, 'Data', [
       wbFloat('Speed'),
-      wbInteger('Ignores Normal Weapon Resistance', itU8, wbBoolEnum),
+      wbInteger('Ignores Normal Weapon Resistance', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
       wbUnused(3),
       wbInteger('Value', itU32),
       wbFloat('Weight'),
       wbInteger('Damage', itU16)
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([5, 3, 4, 0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(ANIO, 'Animated Object', [
@@ -1688,11 +1738,14 @@ begin
           {1} 'Alembic',
           {2} 'Calcinator',
           {3} 'Retort'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbInteger('Value', itU32),
       wbFloat('Weight', cpNormal, False, 1, 4),
       wbFloat('Quality', cpNormal, False, 1, 0)
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 3, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(ARMO, 'Armor',
@@ -1704,7 +1757,7 @@ begin
     wbSCRI,
     wbEnchantment(True),
     wbStruct(BMDT, 'Flags', [
-      wbInteger('Biped Flags', itU16, wbBipedFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Biped Flags', itU16, wbBipedFlags).IncludeFlag(dfSummaryNoName).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('General Flags', itU8,
         wbFlags(wbSparseFlags([
           0, 'Hide Rings',
@@ -1714,25 +1767,38 @@ begin
         ], False, 8))
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(1)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbRStruct('Male', [
       wbTexturedModel('Biped Model', [MODL, MODB, MODT], []),
       wbTexturedModel('World Model', [MOD2, MO2B, MO2T], []),
       wbString(ICON, 'Icon Image')
-    ]).IncludeFlag(dfAllowAnyMember)
+    ]).SetSummaryKey([0, 1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse)
+      .IncludeFlag(dfAllowAnyMember)
       .IncludeFlag(dfStructFirstNotRequired),
     wbRStruct('Female', [
       wbTexturedModel('Biped Model', [MOD3, MO3B, MO3T], []),
       wbTexturedModel('World Model', [MOD4, MO4B, MO4T], []),
       wbString(ICO2, 'Icon Image')
-    ]).IncludeFlag(dfAllowAnyMember)
+    ]).SetSummaryKey([0, 1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse)
+      .IncludeFlag(dfAllowAnyMember)
       .IncludeFlag(dfStructFirstNotRequired),
     wbStruct(DATA, 'Data', [
       wbInteger('Armor', itU16, wbDiv(100)),
       wbInteger('Value', itU32),
       wbInteger('Health', itU32),
       wbFloat('Weight')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1, 3, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(BOOK, 'Book',
@@ -1755,7 +1821,11 @@ begin
       wbInteger('Teaches', itS8, wbSkillEnum).SetDefaultNativeValue(255),
       wbInteger('Value', itU32),
       wbFloat('Weight')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([1, 2, 3, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]).SetUnordered;
 
   RegisterRecordDef(BSGN, 'Birthsign', [
@@ -1801,7 +1871,9 @@ begin
         .SetNormalizer(wbNormalizeToRange(0, 10))
         .SetDefaultNativeValue(1),
       wbFloat('Fog Clip Dist', cpNormal, True, 1, 4).SetNormalizer(wbNormalizeToRange(-163840, 163840))
-    ]).SetDontShow(wbCellExteriorDontShow)
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetDontShow(wbCellExteriorDontShow)
       .SetIsRemovable(wbCellLightingIsRemovable),
     wbArrayS(XCLR, 'Regions',
       wbFormIDCk('Region', [REGN])
@@ -1838,7 +1910,10 @@ begin
     wbStruct(XCLC, 'Grid', [
       wbInteger('X', itS32),
       wbInteger('Y', itS32)
-    ]).SetDontShow(wbCellInteriorDontShow)
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetDontShow(wbCellInteriorDontShow)
       .SetIsRemovable(wbCellGridIsRemovable)
   ]).SetAddInfo(wbCellAddInfo)
     .SetUnordered
@@ -1853,7 +1928,10 @@ begin
       wbStruct('Primary Attributes', [
         wbInteger('Attribute #1', itU32, wbAttributeEnum),
         wbInteger('Attribute #2', itU32, wbAttributeEnum).SetDefaultNativeValue(1)
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryDelimiter(', ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse),
       wbInteger('Specialization', itU32, wbSpecializationEnum),
       wbStruct('Major Skills', [
         wbInteger('Skill #1', itS32, wbMajorSkillEnum).SetDefaultNativeValue(12),
@@ -1863,7 +1941,10 @@ begin
         wbInteger('Skill #5', itS32, wbMajorSkillEnum).SetDefaultNativeValue(16),
         wbInteger('Skill #6', itS32, wbMajorSkillEnum).SetDefaultNativeValue(17),
         wbInteger('Skill #7', itS32, wbMajorSkillEnum).SetDefaultNativeValue(18)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6])
+        .SetSummaryDelimiter(', ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse),
       wbInteger('Flags', itU32,
         wbFlags([
           {0} 'Playable',
@@ -1871,9 +1952,16 @@ begin
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Buys/Sells and Services', itU32, wbServiceFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Teaches', itS8, wbSkillEnum),
-      wbInteger('Maximum training level', itU8),
+      wbInteger('Maximum training level', itU8).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbTrainingLevelToStr),
       wbInteger('Unused', itU16)
     ]).SetOptionalFrom(5)
+      .SetSummaryKeyOnValue([1, 0, 2, 6, 3, 4])
+      .SetSummaryPrefixSuffixOnValue(0, '(', '):')
+      .SetSummaryPrefixSuffixOnValue(3, '{', '}')
+      .SetSummaryPrefixSuffixOnValue(4, 'Services {', '}')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
       .SetRequired
   ]);
 
@@ -1899,7 +1987,7 @@ begin
     wbSCRI,
     wbEnchantment(True),
     wbStruct(BMDT, 'Flags', [
-      wbInteger('Biped Flags', itU16, wbBipedFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Biped Flags', itU16, wbBipedFlags).IncludeFlag(dfSummaryNoName).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('General Flags', itU8,
         wbFlags(wbSparseFlags([
           0, 'Hide Rings',
@@ -1908,23 +1996,36 @@ begin
         ], False, 7))
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(1)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbRStruct('Male', [
       wbTexturedModel('Biped Model', [MODL, MODB, MODT], []),
       wbTexturedModel('World Model', [MOD2, MO2B, MO2T], []),
       wbString(ICON, 'Icon Image')
-    ]).IncludeFlag(dfAllowAnyMember)
+    ]).SetSummaryKey([0, 1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse)
+      .IncludeFlag(dfAllowAnyMember)
       .IncludeFlag(dfStructFirstNotRequired),
     wbRStruct('Female', [
       wbTexturedModel('Biped Model', [MOD3, MO3B, MO3T], []),
       wbTexturedModel('World Model', [MOD4, MO4B, MO4T], []),
       wbString(ICO2, 'Icon Image')
-    ]).IncludeFlag(dfAllowAnyMember)
+    ]).SetSummaryKey([0, 1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse)
+      .IncludeFlag(dfAllowAnyMember)
       .IncludeFlag(dfStructFirstNotRequired),
     wbStruct(DATA, 'Data', [
       wbInteger('Value', itU32),
       wbFloat('Weight')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(CONT, 'Container',
@@ -1943,7 +2044,11 @@ begin
         ], False, 2))
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbFloat('Weight')
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([1, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbFormIDCk(SNAM, 'Open Sound', [SOUN]),
     wbFormIDCk(QNAM, 'Close Sound', [SOUN])
   ]);
@@ -1986,10 +2091,14 @@ begin
       wbInteger('Base spell points', itU16).SetDefaultNativeValue(50),
       wbInteger('Fatigue', itU16).SetDefaultNativeValue(50),
       wbInteger('Barter gold', itU16),
-      wbInteger('Level (offset)', itS16).SetDefaultNativeValue(1),
+      wbInteger('Level (offset)', itS16).IncludeFlag(dfSummaryNoName).SetToStr(wbActorLevelToStr).SetDefaultNativeValue(1),
       wbInteger('Calc min', itU16),
       wbInteger('Calc max', itU16)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([4, 2, 1, 3, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+      .SetRequired,
     wbRArrayS('Factions', wbFaction),
     wbFormIDCk(INAM, 'Death item', [LVLI]),
     wbSCRI,
@@ -2000,9 +2109,13 @@ begin
       wbInteger('Responsibility', itU8).SetDefaultNativeValue(50),
       wbInteger('Buys/Sells and Services', itU32, wbServiceFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Teaches', itS8, wbSkillEnum),
-      wbInteger('Maximum training level', itU8),
+      wbInteger('Maximum training level', itU8).IncludeFlag(dfSummaryNoName).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbTrainingLevelToStr),
       wbUnused(2)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 6, 4])
+      .SetSummaryPrefixSuffixOnValue(4, 'Services {', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+      .SetRequired,
     wbRArray('AI Packages', wbFormIDCk(PKID, 'AI Package', [PACK])),
     wbArrayS(KFFZ, 'Animations', wbStringLC('Animation')),
     wbStruct(DATA, 'Creature Data', [
@@ -2014,7 +2127,7 @@ begin
           {3} 'Humanoid',
           {4} 'Horse',
           {5} 'Giant'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbInteger('Combat Skill', itU8).SetDefaultNativeValue(50),
       wbInteger('Magic Skill', itU8).SetDefaultNativeValue(50),
       wbInteger('Stealth Skill', itU8).SetDefaultNativeValue(50),
@@ -2024,14 +2137,18 @@ begin
       wbUnused(2),
       wbInteger('Attack Damage', itU16),
       wbInteger('Strength', itU8).SetDefaultNativeValue(50),
-      wbInteger('Intelligence', itU8).SetDefaultNativeValue(50),
-      wbInteger('Willpower', itU8).SetDefaultNativeValue(50),
-      wbInteger('Agility', itU8).SetDefaultNativeValue(50),
-      wbInteger('Speed', itU8).SetDefaultNativeValue(50),
-      wbInteger('Endurance', itU8).SetDefaultNativeValue(50),
-      wbInteger('Personality', itU8).SetDefaultNativeValue(50),
-      wbInteger('Luck', itU8).SetDefaultNativeValue(50)
-    ]).SetRequired,
+      wbInteger('Intelligence', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Willpower', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Agility', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Speed', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Endurance', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Personality', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Luck', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50)
+    ]).SetSummaryKeyOnValue([0, 6, 8, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16])
+      .SetSummaryPrefixSuffixOnValue(9, 'Attributes ', '')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+      .SetRequired,
     wbInteger(RNAM, 'Attack reach', itU8)
       .SetDefaultNativeValue(32)
       .SetRequired,
@@ -2097,7 +2214,9 @@ begin
         wbInteger('Back', itU8).SetDefaultNativeValue(20),
         wbInteger('Left', itU8).SetDefaultNativeValue(20),
         wbInteger('Right', itU8).SetDefaultNativeValue(20)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbUnused(3),
       wbFloat('Hold Timer Min').SetDefaultNativeValue(0.5),
       wbFloat('Hold Timer Max').SetDefaultNativeValue(1.5),
@@ -2126,6 +2245,9 @@ begin
       wbFloat('Rushing Attack Distance Mult').SetDefaultNativeValue(1),
       wbInteger('Do Not Acquire', itU32, wbBoolEnum)
     ]).SetOptionalFrom(25)
+      .SetSummaryKeyOnValue([0, 6, 7, 12, 20])
+      .SetSummaryPrefixSuffixOnValue(20, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
     wbStruct(CSAD, 'Advanced', [
       wbFloat('Dodge Fatigue Mod Mult').SetDefaultNativeValue(-20),
@@ -2145,17 +2267,22 @@ begin
         wbFloat('Skill Modifier Base'),
         wbFloat('While Under Attack Mult').SetDefaultNativeValue(2),
         wbFloat('Not Under Attack Mult').SetDefaultNativeValue(1)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Attack', [
         wbFloat('Skill Modifier Mult').SetDefaultNativeValue(20),
         wbFloat('Skill Modifier Base'),
         wbFloat('While Under Attack Mult').SetDefaultNativeValue(0.75),
         wbFloat('Not Under Attack Mult').SetDefaultNativeValue(1),
         wbFloat('During Block Mult').SetDefaultNativeValue(0.5)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbFloat('Power Attack Fatigue Mod Base').SetDefaultNativeValue(5),
       wbFloat('Power Attack Fatigue Mod Mult').SetDefaultNativeValue(-10)
-    ])
+    ]).SetSummaryKeyOnValue([0, 1, 7, 8])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
   ]);
 
   RegisterRecordDef(DIAL, 'Dialog Topic',
@@ -2285,12 +2412,15 @@ begin
           {1} 'Staff',
           {2} 'Weapon',
           {3} 'Apparel'
-        ])).SetDefaultNativeValue(2),
+        ])).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(2),
       wbInteger('Charge Amount', itU32),
       wbInteger('Enchant Cost', itU32),
-      wbInteger('No Autocalc Cost', itU8, wbBoolEnum),
+      wbInteger('No Autocalc Cost', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
       wbUnused(3)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbEffects
   ]);
 
@@ -2330,7 +2460,7 @@ begin
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
     wbSCRI,
     wbFormIDCk(PFIG, 'Ingredient', [INGR]),
-    wbSeasons
+    wbSeasons.IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
   ]);
 
   RegisterRecordDef(FURN, 'Furniture',
@@ -2386,7 +2516,7 @@ begin
           {5} 'Either - At Most',
           {6} 'Either - At Most Above',
           {7} 'Either - At Most Below'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbFloat('Position Range').SetDefaultNativeValue(32),
       wbFloat('Height Range').SetDefaultNativeValue(0.2),
       wbFloat('Color Range').SetDefaultNativeValue(0.5),
@@ -2399,7 +2529,10 @@ begin
         ])
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1, 2, 4, 6, 11])
+      .SetSummaryPrefixSuffixOnValue(11, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(HAIR, 'Hair', [
@@ -2425,13 +2558,16 @@ begin
     wbInteger(ANAM, 'Animation Group Section', itU8, wbIdleAnam).SetRequired,
     wbStruct(DATA, 'Animations', [
       wbFormIDCk('Parent', [IDLE, NULL], False, cpBenign),
-      wbFormIDCk('Previous', [IDLE, NULL], False, cpBenign)
-    ]).SetRequired
+      wbFormIDCk('Previous', [IDLE, NULL], False, cpBenign).IncludeFlag(dfSummaryExcludeNULL)
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(INFO, 'Dialog response', [
     wbStruct(DATA, 'Data', [
-      wbInteger('Type', itU8, wbDialogueTypeEnum),
+      wbInteger('Type', itU8, wbDialogueTypeEnum).IncludeFlag(dfSummaryNoName),
       wbNextSpeaker,
       wbInteger('Flags', itU8,
         wbFlags([
@@ -2445,6 +2581,10 @@ begin
         ])
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
     ]).SetOptionalFrom(2)
+      .SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       .SetRequired,
     wbFormIDCkNoReach(QSTI, 'Quest', [QUST]).SetRequired,
     wbFormIDCkNoReach(TPIC, 'Previous Topic', [DIAL]),
@@ -2465,12 +2605,13 @@ begin
             {4} 'Sad',
             {5} 'Happy',
             {6} 'Surprise'
-            ])),
+            ])).IncludeFlag(dfSummaryNoName),
           wbInteger('Emotion Value', itS32),
           wbUnused(4),
           wbInteger('Response Number', itU8),
           wbUnused(3)
-        ]),
+        ]).SetSummaryKeyOnValue([1, 2])
+          .IncludeFlagOnValue(dfSummaryMembersAsList),
         wbStringKC(NAM1, 'Response Text', 0, cpTranslate)
           .IncludeFlagOnValue(dfStringTrim)
           .SetRequired,
@@ -2502,7 +2643,11 @@ begin
           {1} 'Food Item'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbEffects
   ]);
 
@@ -2518,7 +2663,10 @@ begin
     wbStruct(DATA, 'Data', [
       wbInteger('Value', itS32),
       wbFloat('Weight')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(LAND, 'Landscape',
@@ -2554,7 +2702,7 @@ begin
     wbStruct(DATA, 'Data', [
       wbInteger('Time', itS32).SetDefaultNativeValue(-1),
       wbInteger('Radius', itU32).SetDefaultNativeValue(16),
-      wbByteColors('Color'),
+      wbByteColors('Color').IncludeFlag(dfSummaryNoName),
       wbInteger('Flags', itU32,
         wbFlags([
           {0}  'Dynamic',
@@ -2575,6 +2723,9 @@ begin
       wbInteger('Value', itU32),
       wbFloat('Weight')
     ]).SetOptionalFrom(6)
+      .SetSummaryKeyOnValue([1, 2, 3])
+      .SetSummaryPrefixSuffixOnValue(3, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
     wbFloat(FNAM, 'Fade value')
       .SetDefaultNativeValue(1.0)
@@ -2626,10 +2777,13 @@ begin
           {28} 'Chain Stairs',
           {29} 'Snow Stairs',
           {30} 'Elevator'
-        ])).SetDefaultNativeValue(2),
+        ])).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(2),
       wbInteger('Friction', itU8).SetDefaultNativeValue(30),
       wbInteger('Restitution', itU8).SetDefaultNativeValue(30)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired,
     wbInteger(SNAM, 'Texture Specular Exponent', itU8)
       .SetDefaultNativeValue(30)
       .SetRequired,
@@ -2757,6 +2911,9 @@ begin
       wbFloat('Constant Effect enchantment factor'),
       wbFloat('Constant Effect barter factor')
     ]).SetOptionalFrom(10)
+      .SetSummaryKeyOnValue([3, 1, 4, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
     wbArrayS(ESCE, 'Counter Effects', wbInteger('Counter Effect Code', itU32, wbChar4))
       .SetCountPathOnValue('DATA\Counter Effect Count', False)
@@ -2791,7 +2948,10 @@ begin
             $3F800000, 'Stat'
           ]))
       ])
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(NPC_, 'Non-Player Character',
@@ -2820,10 +2980,14 @@ begin
       wbInteger('Base spell points', itU16).SetDefaultNativeValue(50),
       wbInteger('Fatigue', itU16).SetDefaultNativeValue(50),
       wbInteger('Barter gold', itU16),
-      wbInteger('Level (offset)', itS16).SetDefaultNativeValue(1),
+      wbInteger('Level (offset)', itS16).IncludeFlag(dfSummaryNoName).SetToStr(wbActorLevelToStr).SetDefaultNativeValue(1),
       wbInteger('Calc min', itU16),
       wbInteger('Calc max', itU16)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([4, 2, 1, 3, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+      .SetRequired,
     wbRArrayS('Factions', wbFaction),
     wbFormIDCk(INAM, 'Death item', [LVLI]),
     wbFormIDCk(RNAM, 'Race', [RACE]).SetDefaultNativeValue($19)
@@ -2838,9 +3002,13 @@ begin
       wbInteger('Responsibility', itU8).SetDefaultNativeValue(50),
       wbInteger('Buys/Sells and Services', itU32, wbServiceFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Teaches', itS8, wbSkillEnum),
-      wbInteger('Maximum training level', itU8),
+      wbInteger('Maximum training level', itU8).IncludeFlag(dfSummaryNoName).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbTrainingLevelToStr),
       wbUnused(2)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 6, 4])
+      .SetSummaryPrefixSuffixOnValue(4, 'Services {', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+      .SetRequired,
     wbRArray('AI Packages', wbFormIDCk(PKID, 'AI Package', [PACK])),
     wbArrayS(KFFZ, 'Animations', wbString('Animation')),
     wbFormIDCk(CNAM, 'Class', [CLAS])
@@ -2871,14 +3039,17 @@ begin
       wbInteger('Health', itU16).SetDefaultNativeValue(50),
       wbUnused(2),
       wbInteger('Strength', itU8).SetDefaultNativeValue(50),
-      wbInteger('Intelligence', itU8).SetDefaultNativeValue(50),
-      wbInteger('Willpower', itU8).SetDefaultNativeValue(50),
-      wbInteger('Agility', itU8).SetDefaultNativeValue(50),
-      wbInteger('Speed', itU8).SetDefaultNativeValue(50),
-      wbInteger('Endurance', itU8).SetDefaultNativeValue(50),
-      wbInteger('Personality', itU8).SetDefaultNativeValue(50),
-      wbInteger('Luck', itU8).SetDefaultNativeValue(50)
-    ]).SetRequired,
+      wbInteger('Intelligence', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Willpower', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Agility', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Speed', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Endurance', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Personality', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50),
+      wbInteger('Luck', itU8).IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(50)
+    ]).SetSummaryKeyOnValue([21, 23, 24, 25, 26, 27, 28, 29, 30])
+      .SetSummaryPrefixSuffixOnValue(23, 'Attributes ', '')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbFormIDCk(HNAM, 'Hair', [HAIR]),
     wbFloat(LNAM, 'Hair length'),
     wbArray(ENAM, 'Eyes', wbFormIDCk('Eyes', [EYES])),
@@ -2927,10 +3098,12 @@ begin
         wbFormIDCkNoReach('Object ID', [ACTI, ALCH, AMMO, APPA, ARMO, BOOK, CLOT, CONT, CREA, DOOR, FLOR, FURN, INGR, KEYM, LIGH, MISC, NPC_, SGST, SLGM, SPEL, STAT, WEAP]),
         wbInteger('Object type', itU32)
       ]),
-      wbInteger('Radius', itS32)
-    ]).SetSummaryKeyOnValue([0, 1])
+      wbInteger('Radius', itS32).IncludeFlag(dfSummaryExcludeEmpty)
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '(radius ', ')')
+      .SetSummaryDelimiterOnValue(' ')
       .IncludeFlagOnValue(dfSummaryMembersNoName)
-      .IncludeFlag(dfSummaryMembersNoName),
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbStruct(PSDT, 'Schedule', [
       wbInteger('Month', itS8,
         wbPackagePSDTMonthValueToStr,
@@ -2942,7 +3115,9 @@ begin
         .SetAfterSet(wbPACKDateAfterSet),
       wbInteger('Time', itS8, wbPackageScheduleHoursEnum).SetDefaultNativeValue(-1),
       wbInteger('Duration (Hours)', itU32)
-    ], cpNormal, True),
+    ], cpNormal, True)
+      .SetToStr(wbPACKScheduleToStr)
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbStruct(PTDT, 'Target', [
       wbInteger('Type', itU32,
         wbEnum([
@@ -2993,10 +3168,12 @@ begin
             {35} 'Spells: School Restoration'
           ]))
       ]),
-      wbInteger('Count', itS32)
-    ]).SetSummaryKeyOnValue([0, 1])
+      wbInteger('Count', itS32).IncludeFlag(dfSummaryExcludeEmpty)
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '(count ', ')')
+      .SetSummaryDelimiterOnValue(' ')
       .IncludeFlagOnValue(dfSummaryMembersNoName)
-      .IncludeFlag(dfSummaryMembersNoName),
+      .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
     wbConditions
   ]).SetSummaryKey([1, 2, 4, 5])
     .SetSummaryMemberPrefixSuffix(5, 'if ', '')
@@ -3050,28 +3227,47 @@ begin
         ], False, 4))
       ).SetDefaultNativeValue(1).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Priority', itU8)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([1, 0])
+      .SetSummaryPrefixSuffixOnValue(0, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired,
     wbConditions,
     wbRArrayS('Stages',
       wbRStructSK([0], 'Stage', [
         wbInteger(INDX, 'Stage index', itS16),
         wbRArray('Log Entries',
           wbRStruct('Log Entry', [
-            wbInteger(QSDT, 'Complete Quest', itU8, wbBoolEnum),
+            wbInteger(QSDT, 'Complete Quest', itU8, wbBoolEnum).IncludeFlagOnValue(dfSummaryExcludeEmpty),
             wbConditions,
             wbStringKC(CNAM, 'Log Entry', 0, cpTranslate),
-            wbResultScript
-          ]).SetSummaryKey([2, 1]))
-      ]).SetSummaryKey([1])),
+            wbResultScript.IncludeFlag(dfSummaryExcludeEmpty)
+          ]).SetSummaryKey([2, 0, 3, 1])
+            .SetSummaryMemberPrefixSuffix(0, 'Complete Quest: ', '')
+            .SetSummaryMemberPrefixSuffix(3, 'Script: ', '')
+            .SetSummaryMemberPrefixSuffix(1, 'Conditions: [', ']')
+            .SetSummaryDelimiter(' ')
+            .IncludeFlag(dfSummaryMembersNoName))
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(0, '[', ']')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)),
     wbRArray('Targets',
       wbRStruct('Target', [
         wbStructSK(QSTA, [0], 'Target', [
           wbFormIDCkNoReach('Target', [ACHR, ACRE, REFR], True),
-          wbInteger('Compass Marker Ignores Locks', itU8, wbBoolEnum),
+          wbInteger('Compass Marker Ignores Locks', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
           wbUnused(3)
-        ]),
+        ]).SetSummaryKeyOnValue([0, 1])
+          .SetSummaryPrefixSuffixOnValue(1, '{Compass Marker Ignores Locks: ', '}')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
         wbConditions
-      ]).SetSummaryKey([0, 1]))
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, 'Conditions: [', ']')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpQuestObjectiveTarget in DefineOptions.Collapse))
   ]);
 
   RegisterRecordDef(RACE, 'Race', [
@@ -3090,23 +3286,30 @@ begin
           .SetSummaryMemberPrefixSuffix(0, '', '')
           .SetSummaryDelimiter(' ')
           .IncludeFlag(dfSummaryNoSortKey)
+          .IncludeFlag(dfSummaryMembersNoName)
           .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      7),
+      7).SetSummaryPassthroughMaxCount(7),
       wbUnused(2),
       wbFloat('Male Height').SetDefaultNativeValue(1),
       wbFloat('Female Height').SetDefaultNativeValue(1),
       wbFloat('Male Weight').SetDefaultNativeValue(1),
       wbFloat('Female Weight').SetDefaultNativeValue(1),
       wbInteger('Playable', itU32, wbBoolEnum)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 2, 3, 4, 5, 6])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbStruct(VNAM, 'Voice', [
       wbFormIDCk('Male', [RACE, NULL]),
       wbFormIDCk('Female', [RACE, NULL])
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbStruct(DNAM, 'Default Hair', [
       wbFormIDCk('Male', [HAIR]),
       wbFormIDCk('Female', [HAIR])
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbInteger(CNAM, 'Default Hair Color', itU8).SetRequired,
     wbFloat(PNAM, 'FaceGen - Main clamp').SetRequired,
     wbFloat(UNAM, 'FaceGen - Face clamp').SetRequired,
@@ -3120,7 +3323,9 @@ begin
         wbInteger('Endurance', itU8).SetDefaultNativeValue(50),
         wbInteger('Personality', itU8).SetDefaultNativeValue(50),
         wbInteger('Luck', itU8).SetDefaultNativeValue(50)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse),
       wbStruct('Female', [
         wbInteger('Strength', itU8).SetDefaultNativeValue(50),
         wbInteger('Intelligence', itU8).SetDefaultNativeValue(50),
@@ -3130,8 +3335,11 @@ begin
         wbInteger('Endurance', itU8).SetDefaultNativeValue(50),
         wbInteger('Personality', itU8).SetDefaultNativeValue(50),
         wbInteger('Luck', itU8).SetDefaultNativeValue(50)
-      ])
-    ]).SetRequired,
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpActorData in DefineOptions.Collapse)
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetRequired,
     wbRStruct('Face Data', [
       wbEmpty(NAM0, 'Face Data Marker'),
       wbRArrayS('Parts',
@@ -3182,11 +3390,14 @@ begin
         .SetFormIDFilter(wbREFRTeleportFilter)
         .SetToStr(wbREFRTeleportToStr),
       wbVec3PosRot
-    ]),
+    ]).SetSummaryKeyOnValue([0])
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpTeleport in DefineOptions.Collapse),
     wbStruct(XLOC, 'Lock information', [
       wbInteger('Lock Level', itU8),
       wbUnused(3),
-      wbFormIDCk('Key', [KEYM, NULL]),
+      wbFormIDCk('Key', [KEYM, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbUnion('Unused', wbXLOCFillerDecider, [
         wbUnused(),
         wbUnused(4)
@@ -3197,7 +3408,13 @@ begin
         ], False, 3))
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]),
+    ]).SetSummaryKeyOnValue([0, 2, 4])
+      .SetSummaryPrefixSuffixOnValue(0, 'Level ', '')
+      .SetSummaryPrefixSuffixOnValue(2, 'key ', '')
+      .SetSummaryPrefixSuffixOnValue(4, '{', '}')
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpLock in DefineOptions.Collapse),
     wbOwnership([XLOC]),
     wbXESP,
     wbFormIDCk(XTRG, 'Target', [ACHR, ACRE, REFR], True),
@@ -3243,8 +3460,16 @@ begin
             {12} 'Unknown? (door icon)'
           ])),
         wbUnused(1)
-      ]).SetRequired
-    ]),
+      ]).SetSummaryKeyOnValue([0])
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .SetRequired
+    ]).SetSummaryKey([2, 3, 1])
+      .SetSummaryMemberPrefixSuffix(3, '(', ')')
+      .SetSummaryMemberPrefixSuffix(1, '{', '}')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpMapMarker in DefineOptions.Collapse),
     wbEmpty(ONAM, 'Open by Default'),
     wbRagdoll,
     wbXSCL,
@@ -3284,7 +3509,7 @@ begin
           .SetRequired,
         wbArray(RDOT, 'Objects',
           wbStruct('Object', [
-            wbFormIDCk('Object', [FLOR, LTEX, STAT, TREE]),
+            wbFormIDCk('Object', [FLOR, LTEX, STAT, TREE]).IncludeFlag(dfSummaryNoName),
             wbInteger('Parent Index', itU16, wbHideFFFF),
             wbUnused(2),
             wbFloat('Density'),
@@ -3317,7 +3542,9 @@ begin
               .IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
             wbUnused(2),
             wbUnused(4)
-          ])),
+          ]).SetSummaryKey([0, 3, 5, 6, 9, 7])
+            .SetSummaryMemberPrefixSuffix(7, '{', '}')
+            .IncludeFlag(dfSummaryMembersAsList)),
         wbString(RDMP, 'Map Name', 0, cpTranslate),
         wbArrayS(RDGS, 'Grasses',
           wbStructSK([0], 'Grass', [
@@ -3348,7 +3575,9 @@ begin
       wbFloat('X').SetDefaultNativeValue(400),
       wbFloat('Y').SetDefaultNativeValue(400),
       wbFloat('Z').SetDefaultNativeValue(200)
-    ]).SetRequired
+    ]).SetToStr(wbVec3ToStr)
+      .IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse)
+      .SetRequired
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(SCPT, 'Script', [
@@ -3382,7 +3611,11 @@ begin
       wbInteger('Uses ', itU8),
       wbInteger('Value', itU32),
       wbFloat('Weight')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .SetSummaryPrefixSuffixOnValue(0, 'Uses ', '')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(SKIL, 'Skill', [
@@ -3394,8 +3627,11 @@ begin
       wbInteger('Action', itS32, wbMajorSkillEnum),
       wbInteger('Attribute', itU32, wbAttributeEnum),
       wbInteger('Specialization', itU32, wbSpecializationEnum),
-      wbArray('Use Values', wbFloat('Use Value'), 2)
-    ]).SetRequired,
+      wbArray('Use Values', wbFloat('Use Value'), 2).SetSummaryPassthroughMaxCount(2)
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired,
     wbString(ANAM, 'Apprentice Text', 0, cpTranslate).SetRequired,
     wbString(JNAM, 'Journeyman Text', 0, cpTranslate).SetRequired,
     wbString(ENAM, 'Expert Text', 0, cpTranslate).SetRequired,
@@ -3414,7 +3650,10 @@ begin
     wbStruct(DATA, 'Data', [
       wbInteger('Value', itU32),
       wbFloat('Weight')
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbInteger(SOUL, 'Contained Soul', itU8, wbSoulGemEnum).SetRequired,
     wbInteger(SLCP, 'Maximum Capacity', itU8, wbSoulGemEnum).SetRequired
   ]);
@@ -3422,7 +3661,11 @@ begin
   RegisterRecordDef(SOUN, 'Sound', [
     wbEDID,
     wbString(FNAM, 'Sound Filename'),
-    wbStruct(SNDX, 'Sound Data', wbSoundDataMembers).SetRequired,
+    wbStruct(SNDX, 'Sound Data', wbSoundDataMembers).SetSummaryKeyOnValue([0, 1, 2, 6, 7, 8, 4])
+      .SetSummaryPrefixSuffixOnValue(4, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+      .SetRequired,
     wbStruct(SNDD, 'Sound Data', wbSoundDataMembers)
       .SetOptionalFrom(6)
       .SetDontShow(wbAlwaysDontShow)
@@ -3441,7 +3684,7 @@ begin
           {3} 'Lesser Power',
           {4} 'Ability',
           {5} 'Poison'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbUnused(3),
       wbInteger('Cost', itU32),
       wbInteger('Level', itU8,
@@ -3451,7 +3694,7 @@ begin
           {2} 'Journeyman',
           {3} 'Expert',
           {4} 'Master'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbUnused(3),
       wbInteger('Flags', itU8,
         wbFlags([
@@ -3465,7 +3708,11 @@ begin
           {7} 'Touch Spell Explodes w/ no Target'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbUnused(3)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 3, 2, 5])
+      .SetSummaryPrefixSuffixOnValue(5, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired,
     wbEffects.SetRequired
   ]);
 
@@ -3504,7 +3751,10 @@ begin
     wbStruct(BNAM, 'Billboard Dimensions', [
       wbFloat('Width'),
       wbFloat('Height')
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(WATR, 'Water',
@@ -3537,7 +3787,9 @@ begin
       wbStruct('Fog Distance', [
         wbFloat('Near').SetDefaultNativeValue(27852.800782),
         wbFloat('Far').SetDefaultNativeValue(163840)
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbByteColors('Shallow Color', 0, 128, 128),
       wbByteColors('Deep Color', 0, 0, 25),
       wbByteColors('Reflection Color', 255, 255, 255),
@@ -3549,22 +3801,33 @@ begin
         wbFloat('Falloff').SetDefaultNativeValue(0.985),
         wbFloat('Dampner').SetDefaultNativeValue(2),
         wbFloat('Starting Size').SetDefaultNativeValue(0.01)
-      ]).SetOptionalFrom(0),
+      ]).SetOptionalFrom(0)
+        .SetSummaryKey([0, 1, 2, 3, 4])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Displacement Simulator', [
         wbFloat('Force').SetDefaultNativeValue(0.4),
         wbFloat('Velocity').SetDefaultNativeValue(0.6),
         wbFloat('Falloff').SetDefaultNativeValue(0.985),
         wbFloat('Dampner').SetDefaultNativeValue(10),
         wbFloat('Starting Size').SetDefaultNativeValue(0.05)
-      ]).SetOptionalFrom(0),
+      ]).SetOptionalFrom(0)
+        .SetSummaryKey([0, 1, 2, 3, 4])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbInteger('Damage', itU16)
     ]).SetOptionalFrom(0)
+      .SetSummaryKeyOnValue([0, 1, 2, 3, 17])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
     wbStruct(GNAM, 'Related Waters', [
       wbFormIDCk('Daytime', [WATR, NULL]),
       wbFormIDCk('Nighttime', [WATR, NULL]),
       wbFormIDCk('Underwater', [WATR, NULL])
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(WEAP, 'Weapon',
@@ -3586,16 +3849,19 @@ begin
           {3} 'Blunt Two Hand',
           {4} 'Staff',
           {5} 'Bow'
-        ])),
+        ])).IncludeFlag(dfSummaryNoName),
       wbUnused(3),
       wbFloat('Speed'),
       wbFloat('Reach'),
-      wbInteger('Ignores Normal Weapon Resistance', itU32, wbBoolEnum),
+      wbInteger('Ignores Normal Weapon Resistance', itU32, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
       wbInteger('Value', itU32),
       wbInteger('Health', itU32),
       wbFloat('Weight'),
       wbInteger('Damage', itU16)
-    ]).SetRequired
+    ]).SetSummaryKeyOnValue([0, 8, 2, 3, 5, 7, 6, 4])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+      .SetRequired
   ]);
 
   RegisterRecordDef(WTHR, 'Weather', [

@@ -569,6 +569,7 @@ procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEnd
 procedure wbCrowdPropertyToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbDIALQuestToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbEFITToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbEffectNameToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbFactionRelationToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbIdleScriptTopicToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbItemToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5337,11 +5338,27 @@ begin
     Exit;
 
   aValue := '';
-  Add(MemberSummary(Container, 'Actor Value', 'None'), '%s');
-  Add(MemberSummary(Container, 'Magnitude', '0'), '%s');
-  Add(MemberSummary(Container, 'Duration', '0'), 'for %s s');
-  Add(MemberSummary(Container, 'Area', '0'), '(area %s)');
+  var lEffect: IwbMainRecord;
+  var lFlags: Int64 := $180000;
+  if Supports(Container.ElementLinksTo['Magic Effect Name'], IwbMainRecord, lEffect) and (lEffect.Signature = 'MGEF') then
+    lFlags := lEffect.ElementNativeValues['DATA\Flags'];
+  if lFlags and $180000 <> 0 then
+    Add(MemberSummary(Container, 'Actor Value', 'None'), '%s');
+  if lFlags and $100 = 0 then
+    Add(MemberSummary(Container, 'Magnitude', '0'), '%s');
+  if lFlags and $80 = 0 then
+    Add(MemberSummary(Container, 'Duration', '0'), 'for %s s');
+  if lFlags and $200 = 0 then
+    Add(MemberSummary(Container, 'Area', '0'), '(area %s)');
   Add(MemberSummary(Container, 'Type', IfThen(aValue <> '', 'Self')), 'on %s');
+end;
+
+procedure wbEffectNameToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Effect : IwbMainRecord;
+begin
+  if Assigned(aElement) and (aType = ctToSummary) and Supports(aElement.LinksTo, IwbMainRecord, Effect) and (Effect.Signature = 'MGEF') then
+    aValue := Effect.FullName;
 end;
 
 procedure wbFactionRelationToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -9498,9 +9515,12 @@ begin
   if aCapacity then
     Result :=
       wbRStruct(aName, [
-        wbFormIDCk(aSig1, 'Effect', [ENCH]),
+        wbFormIDCk(aSig1, 'Effect', [ENCH]).IncludeFlag(dfSummaryNoName),
         wbInteger(aSig2, 'Capacity', itU16)
-      ]).IncludeFlag(dfAllowAnyMember)
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
+        .IncludeFlag(dfAllowAnyMember)
         .IncludeFlag(dfStructFirstNotRequired);
 end;
 
@@ -10212,7 +10232,10 @@ begin
       wbInteger('Summer ', itU8),
       wbInteger('Fall', itU8),
       wbInteger('Winter', itU8)
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .SetSummaryPrefixSuffixOnValue(1, 'Summer ', '')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired;
 end;
 
 function wbSoundDescriptorSounds: IwbRecordMemberDef;
