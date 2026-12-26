@@ -20,6 +20,11 @@ var
   slLOD: TStringList;
 
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 // getting _lod.nif file for a record
 function FalloutLODMesh(rec: IInterface): string;
 begin
@@ -60,7 +65,7 @@ end;
   
 function Initialize: integer;
 begin
-  if wbGameMode = gmTES4 then begin
+  if IsOblivion then begin
     AddMessage('Oblivion is not supported.');
     Result := 1;
     Exit;

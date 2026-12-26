@@ -27,18 +27,29 @@ var
 function GetLandscapeForCell(cell: IInterface; aAddIfMissing: Boolean; aPlugin: IInterface): IInterface;
 var
   cellchild, r: IInterface;
-  i: integer;
+  i, j: integer;
 begin
-  cellchild := FindChildGroup(ChildGroup(cell), 9, cell); // get Temporary group of cell
-  
-  for i := 0 to Pred(ElementCount(cellchild)) do begin
-    r := ElementByIndex(cellchild, i);
-    if Signature(r) <> 'LAND' then
-      Continue;
-    
+  // the landscape is with the plugin that has it, not with each one that changes the cell
+  r := nil;
+  for j := OverrideCount(MasterOrSelf(cell)) downto 0 do begin
+    if j > 0 then
+      cellchild := OverrideByIndex(MasterOrSelf(cell), j - 1)
+    else
+      cellchild := MasterOrSelf(cell);
+    cellchild := FindChildGroup(ChildGroup(cellchild), 9, cellchild); // get Temporary group of cell
+    for i := 0 to Pred(ElementCount(cellchild)) do
+      if Signature(ElementByIndex(cellchild, i)) = 'LAND' then
+        r := ElementByIndex(cellchild, i);
+    if Assigned(r) then
+      Break;
+  end;
+
+  if Assigned(r) then begin
+    r := WinningOverride(r);
     // copy land as override if new plugin is provided
     if Assigned(aPlugin) then begin
       AddRequiredElementMasters(cell, Plugin, False);
+      AddRequiredElementMasters(r, Plugin, False);
       Result := wbCopyElementToFile(r, aPlugin, False, True);
     end else
       Result := r;
@@ -50,11 +61,12 @@ begin
     Exit;
 
   // add a new one if missing
+  cell := WinningOverride(cell);
   // copy cell as override if new plugin is provided
   if Assigned(aPlugin) then begin
     AddRequiredElementMasters(cell, Plugin, False);
     cell := wbCopyElementToFile(cell, aPlugin, False, True);
-  end
+  end;
   Result := Add(cell, 'LAND', True);
 end;
 
@@ -94,6 +106,29 @@ begin
       Break;
     end;
     Break;
+  end;
+end;
+
+//============================================================================
+// the same in every plugin that changes the worldspace, the last one first
+function FindCell(Worldspace: IInterface; GridX, GridY: integer): IInterface;
+var
+  i: integer;
+  Grid: TwbGridCell;
+begin
+  Worldspace := MasterOrSelf(Worldspace);
+  for i := OverrideCount(Worldspace) downto 0 do begin
+    if i > 0 then
+      Result := GetCellFromWorldspace(OverrideByIndex(Worldspace, i - 1), GridX, GridY)
+    else
+      Result := GetCellFromWorldspace(Worldspace, GridX, GridY);
+    if not Assigned(Result) then
+      Continue;
+    // a later plugin may have moved it
+    Grid := GetGridCell(WinningOverride(Result));
+    if (Grid.x = GridX) and (Grid.y = GridY) and not GetIsDeleted(WinningOverride(Result)) then
+      Exit;
+    Result := nil;
   end;
 end;
 
@@ -308,12 +343,12 @@ begin
 
   for i := 0 to Pred(W) do
     for j := 0 to Pred(H) do begin
-      cell1 := GetCellFromWorldspace(World1, X1 + i, Y1 + j);
+      cell1 := FindCell(World1, X1 + i, Y1 + j);
       land1 := GetLandscapeForCell(cell1, False, nil);
       if not Assigned(land1) then
         Continue;
 
-      cell2 := GetCellFromWorldspace(World2, X2 + i, Y2 + j);
+      cell2 := FindCell(World2, X2 + i, Y2 + j);
       if not Assigned(cell2) then begin
         AddMessage(Format('Skipped: Destination cell not found %s <%d,%d>', [EditorID(World2), X2 + i, Y2 + j]));
         Continue;
@@ -329,9 +364,9 @@ begin
 
       SetElementNativeValues(land2, 'VHGT\Offset', GetElementNativeValues(land2, 'VHGT\Offset') + HeightAdjust / 8);
       
-      AddMessage(Format('Copied: %s <%d,%d> to %s <%d,%d>', [
+      AddMessage(Format('Copied: %s <%d,%d> to %s <%d,%d> in %s', [
         EditorID(World1), X1 + i, Y1 + j,
-        EditorID(World2), X2 + i, Y2 + j
+        EditorID(World2), X2 + i, Y2 + j, GetFileName(GetFile(land2))
       ]));
     end;
 end;

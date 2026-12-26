@@ -7,6 +7,11 @@ unit UserScript;
 var
   slList: TStringList;
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 function Initialize: integer;
 begin
   // list, ignore duplicated ones
@@ -51,7 +56,7 @@ var
 begin
   s := Signature(e);
   
-  if wbGameMode = gmTES4 then begin
+  if IsOblivion then begin
     // containers
     if s = 'CONT' then
       ListEntries(e, 'Items', 'Item')

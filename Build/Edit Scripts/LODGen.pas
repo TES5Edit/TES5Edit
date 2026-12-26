@@ -363,7 +363,7 @@ begin
       else
         slHeader.Add('AtlasTolerance=100000.0');
     end;
-    slHeader.Add('PathData=' + DataPath);
+    slHeader.Add('PathData=' + sDataPath);
     slHeader.Add('PathOutput=' + sDestination);
     // list of BSAs and meshes to ignore translation/rotation
     sl := TStringList.Create;

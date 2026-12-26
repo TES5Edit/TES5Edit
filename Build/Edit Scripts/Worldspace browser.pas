@@ -65,11 +65,16 @@ var
 
 
   
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 //============================================================================
 // name of LOD settings file for worldspace
 function LODSettingsFileName(wrld: IInterface): string;
 begin
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     Result := ''
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
     Result := 'lodsettings\' + EditorID(wrld) + '.dlodsettings'
@@ -85,7 +90,7 @@ var
   texname: string;
 begin
   // Oblivion
-  if aGame = gmTES4 then begin
+  if (aGame = gmTES4) or (aGame = gmTES4R) then begin
     if not aNormals then texname := 'textures\landscapelod\generated\%s.%.2d.%.2d.%d.dds'
                     else texname := 'textures\landscapelod\generated\%s.%.2d.%.2d.%d_fn.dds';
     Result := Format(texname, [IntToStr(aFormID and $FFFFFF), x, y, aLODLevel]);
@@ -115,7 +120,7 @@ end;
 function HasLOD(wrld: IInterface): boolean;
 begin
   // for Oblivion it is a presence of 0,0 quad lod texture
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     Result := ResourceExists(LODTextureFileName(wbGameMode, FormID(wrld), EditorID(wrld), 0, 0, 32, False))
   // for other games a presence of lod settings file
   else
@@ -137,7 +142,7 @@ begin
     Exit;
 
   // read from lod settings file
-  if wbGameMode <> gmTES4 then begin
+  if not IsOblivion then begin
     BytesStream := TBytesStream.Create(ResourceOpenData('', LODSettingsFileName(wrld)));
     lodsettings := TBinaryReader.Create(BytesStream);
     try
@@ -425,12 +430,12 @@ var
   parent: IInterface;
 begin
   ent := WinningOverride(ent);
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     parent := ElementBySignature(ent, 'WNAM')
   else
     parent := ElementByPath(ent, 'Parent Worldspace\WNAM');
   Result := GetLoadOrderFormID(wrld) = GetLoadOrderFormID(LinksTo(parent));
-  if Result and (wbGameMode <> gmTES4) then
+  if Result and not IsOblivion then
     Result := GetElementNativeValues(ent, 'Parent Worldspace\PNAM') and 1 = 1;
 end;
 
@@ -474,7 +479,7 @@ begin
         if ResourceExists(texName) then begin
           if wbDDSResourceToBitmap(texName, bmp) then begin
             Result := True;
-            if wbGameMode = gmTES4 then begin
+            if IsOblivion then begin
               bmpx := CellX2px(x);
               bmpy := CellY2px(-y-LODLevel);
             end
@@ -504,7 +509,7 @@ begin
 
   if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
     wbFlipBitmap(bmpMap, 0) // flip horizontal and vertical
-  else if wbGameMode = gmTES4 then
+  else if IsOblivion then
     wbFlipBitmap(bmpMap, 2); // flip vertical
 end;
   
@@ -750,8 +755,10 @@ begin
   for i := 0 to Pred(ReferencedByCount(loc)) do begin
     ref := ReferencedByIndex(loc, i);
     if Signature(ref) = 'CELL' then begin
-      // draw only exterior cells of the current worldspace
-      if GetElementEditValues(ref, 'Worldspace') <> Name(CurrentWorld) then
+      // draw only exterior cells of the current worldspace and of those that show its land
+      if GetIsPersistent(ref) or not ElementExists(ref, 'XCLC') then
+        Continue;
+      if slWorldspaces.IndexOf(IntToHex(GetLoadOrderFormID(LinksTo(ElementByName(ref, 'Worldspace'))), 8)) = -1 then
         Continue;
       //AddMessage(Name(ref));
       // calculate cell's rectangle on overlay
@@ -822,10 +829,8 @@ begin
   bmp := TBitmap.Create;
   try
     bmp.LoadFromFile(ImageFileName);
-    if bmp.Width = imgMap.Width then
-      imgMap.Canvas.Draw(0, 0, bmp)
-    else
-      imgMap.Canvas.StretchDraw(Rect(0, 0, imgMap.Width, imgMap.Height), bmp);
+    // the canvas is the map's own, whatever the zoom is
+    imgMap.Canvas.StretchDraw(Rect(0, 0, imgMap.Picture.Bitmap.Width, imgMap.Picture.Bitmap.Height), bmp);
   finally
     bmp.Free;
   end;
@@ -907,6 +912,29 @@ begin
 end;
 
 //============================================================================
+// name of the LOD mesh of a LOD texture <worldspace>.<level>.<x>.<y>.<extension>; a normal map has _n or _msn behind <y>
+// an empty string for any other file
+function LODMeshName(aTexture, aWorldspace: string): string;
+var
+  sl: TStringList;
+  y: string;
+begin
+  Result := '';
+  sl := TStringList.Create;
+  sl.Delimiter := '.';
+  sl.StrictDelimiter := True;
+  sl.DelimitedText := Copy(aTexture, Length(aWorldspace) + 2, Length(aTexture));
+  if (sl.Count = 4) and (Pos(' ' + LowerCase(sl[3]) + ' ', ' dds bmp tga png jpg ') > 0) then begin
+    y := sl[2];
+    if EndsText('_n', y) or EndsText('_msn', y) then
+      y := Copy(y, 1, Pos('_', y) - 1);
+    if (StrToIntDef(sl[0], HighInteger) <> HighInteger) and (StrToIntDef(sl[1], HighInteger) <> HighInteger) and (StrToIntDef(y, HighInteger) <> HighInteger) then
+      Result := LowerCase(aWorldspace + '.' + sl[0] + '.' + sl[1] + '.' + y + '.btr');
+  end;
+  sl.Free;
+end;
+
+//============================================================================
 // click event for filter LOD tiles menu
 procedure miWorldspaceFilterLODClick(Sender: TObject);
 var
@@ -935,10 +963,12 @@ begin
     try
       if FindFirst(texpath + texmask, faAnyFile, F) = 0 then begin
         repeat
-          lodmesh := LowerCase(lodpath + ChangeFileExt(F.Name, '.btr'));
-          if not ResourceExists(lodmesh) then
-            sl.Add(F.Name);
-          Inc(cnt);
+          lodmesh := LODMeshName(F.Name, edid);
+          if lodmesh <> '' then begin
+            if not ResourceExists(LowerCase(lodpath) + lodmesh) then
+              sl.Add(F.Name);
+            Inc(cnt);
+          end;
         until FindNext(F) <> 0;
       end
       else begin
@@ -1384,9 +1414,14 @@ end;
 //============================================================================
 // activate event for main form
 procedure frmMainFormActivate(Sender: TObject);
+var
+  wrld: IInterface;
 begin
-  if Assigned(StartWorld) and HasLOD(StartWorld) then
-    DrawMap(StartWorld);
+  // only once: the form is activated again whenever a dialog closes
+  wrld := StartWorld;
+  StartWorld := nil;
+  if Assigned(wrld) and HasLOD(wrld) then
+    DrawMap(wrld);
 end;
 
 //============================================================================
@@ -1570,7 +1605,7 @@ begin
   for i := 1 to 4 do
     for j := 1 to 4 do
       cmbMapSize.Items.Add(Format('%dx%d', [i*64, j*64]));
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     cmbLODLevel.Items.Text := '32' // Oblivion uses only 32
   else
     cmbLODLevel.Items.Text := '4'#13'8'#13'16'#13'32';
@@ -1616,7 +1651,7 @@ begin
   MapViewScale := 1;
   GridOpacity := 0;
   fMapNormals := False;
-  if wbGameMode = gmTES4 then begin
+  if IsOblivion then begin
     LODSize := 1024; // Oblivion uses 1024x1024 lod textures only
     MapViewScale := 0.25; // scale them down since they are huge
   end

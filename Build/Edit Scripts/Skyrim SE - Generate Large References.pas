@@ -28,6 +28,22 @@ var
   slLargeReferences: TwbFastStringList;
 
 //============================================================================
+// the version of a record a plugin sees: its own or that of the last of its masters
+function VersionFor(aPlugin, aRecord: IInterface): IInterface;
+var
+  i: integer;
+  m, o: IInterface;
+begin
+  m := MasterOrSelf(aRecord);
+  Result := m;
+  for i := 0 to Pred(OverrideCount(m)) do begin
+    o := OverrideByIndex(m, i);
+    if Equals(GetFile(o), aPlugin) or HasMaster(aPlugin, GetFileName(GetFile(o))) then
+      Result := o;
+  end;
+end;
+
+//============================================================================
 // name of LOD settings file for worldspace
 function LODSettingsFileName(wrld: IInterface): string;
 begin
@@ -87,7 +103,7 @@ begin
   if GetElementNativeValues(e, 'Record Header\Record Flags') and $00000800 = $00000800 then
     Exit;
 
-  stat := BaseRecord(e);
+  stat := VersionFor(GetFile(wrld), BaseRecord(e));
 
   // Marker
   if GetElementNativeValues(stat, 'Record Header\Record Flags') and $00800000 = $00800000 then

@@ -59,13 +59,21 @@ begin
 end;
   
 //===========================================================================
+// the containers of a file; ResourceCount adds to the list it is given
+procedure FindContainers(aFileName: string);
+begin
+  slResList.Clear;
+  ResourceCount(aFileName, slResList);
+end;
+
+//===========================================================================
 // open asset (unpack to temp file and execute)
 procedure AssetOpen(aContainerName, aFileName: string);
 var
   f: string;
 begin
   // unpack file if not present
-  ResourceCount(aFileName, slResList);
+  FindContainers(aFileName);
   if aContainerName = '' then
     aContainerName := slResList[slResList.Count - 1];
   if SimpleName(aContainerName) = 'Data' then
@@ -122,14 +130,14 @@ var
   i: integer;
 begin
   Item.Caption := slItems[Item.Index];
-  if ResourceCount(slItems[Item.Index], slResList) = 0 then
+  FindContainers(slItems[Item.Index]);
+  if slResList.Count = 0 then
     Exit;
   for i := Pred(slResList.Count) downto 0 do begin
     if cont <> '' then cont := cont + ', ';
     cont := cont + SimpleName(slResList[i]);
   end;
   Item.SubItems.Add(cont);
-  slResList.Clear;
 end;
 
 //===========================================================================
@@ -300,7 +308,7 @@ end;
 // on click event handler for "Open" popup menu
 procedure OpenClick(Sender: TObject);
 begin
-  ResourceCount(lvAssets.Selected.Caption, slResList);
+  FindContainers(lvAssets.Selected.Caption);
   AssetOpen(slResList[TMenuItem(Sender).Tag], lvAssets.Selected.Caption);
 end;
 
@@ -308,7 +316,7 @@ end;
 // on click event handler for "Save As" popup menu
 procedure SaveAsClick(Sender: TObject);
 begin
-  ResourceCount(lvAssets.Selected.Caption, slResList);
+  FindContainers(lvAssets.Selected.Caption);
   AssetSaveAs(slResList[TMenuItem(Sender).Tag], lvAssets.Selected.Caption);
 end;
 
@@ -326,16 +334,16 @@ begin
   // if container is selected, then copy files from that container
   aContainerName := SelectedContainer;
   AddMessage('Copying files, please wait...');
-  try
-    for i := 0 to Pred(slItems.Count) do
+  for i := 0 to Pred(slItems.Count) do
+    try
       // const aContainerName, aFileName, aPathOut: string
       // empty container means last (winning) container for each file
       ResourceCopy(aContainerName, slItems[i], aPath);
-    AddMessage('Done.');
-  except
-    on E: Exception do
-      AddMessage('Error copying file ' + slItems[i] + ': ' + E.Message);
-  end;
+    except
+      on E: Exception do
+        AddMessage('Error copying file ' + slItems[i] + ': ' + E.Message);
+    end;
+  AddMessage('Done.');
 end;
 
 //===========================================================================
@@ -356,7 +364,7 @@ begin
   mnPopup.Items.Clear;
   if not Assigned(lvAssets.Selected) then
     Exit;
-  ResourceCount(lvAssets.Selected.Caption, slResList);
+  FindContainers(lvAssets.Selected.Caption);
   for i := Pred(slResList.Count) downto 0 do begin
     MenuItem := TMenuItem.Create(mnPopup);
     MenuItem.Caption := 'Open (from ' + SimpleName(slResList[i]) + ')';

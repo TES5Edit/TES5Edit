@@ -33,6 +33,11 @@ var
   CountLightingColors: integer; // a total number of lighting colors
 
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 //============================================================================
 // weather records format for Skyrim, SSE and Fallout 4
 function IsFormat3: Boolean;
@@ -40,6 +45,16 @@ begin
   Result := (wbGameMode = gmTES5) or (wbGameMode = gmEnderal) or (wbGameMode = gmTES5VR) or (wbGameMode = gmSSE) or (wbGameMode = gmEnderalSE) or (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR);
 end;
   
+//============================================================================
+// where the textures of the cloud layers are
+function CloudTextures: string;
+begin
+  if IsOblivion then
+    Result := ''
+  else
+    Result := 'Cloud Textures\';
+end;
+
 //============================================================================
 function CheckEditable(e: IInterface): Boolean;
 begin
@@ -225,7 +240,7 @@ begin
     Exit;
 
   Layer := lbCloudLayers.ItemIndex;
-  SetElementEditValues(Weather, 'Cloud Textures\' + slCloudSignatures[Layer], cmbCloudTexture.Text);
+  SetElementEditValues(Weather, CloudTextures + slCloudSignatures[Layer], cmbCloudTexture.Text);
 
   if IsFormat3 then begin
     SetElementEditValues(Weather, Format('Cloud Speeds\QNAM\Layer #%d', [Layer]), edCloudXSpeed.Text);
@@ -234,7 +249,7 @@ begin
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Day', [Layer]), edCloudAlpha2.Text);
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Sunset', [Layer]), edCloudAlpha3.Text);
     SetElementEditValues(Weather, Format('JNAM\Layer #%d\Night', [Layer]), edCloudAlpha4.Text);
-    if (wbGameMode = gmFO4) or (wbGameMode = gmFO4VR) then begin
+    if ((wbGameMode = gmFO4) or (wbGameMode = gmFO4VR)) and (GetElementNativeValues(Weather, 'Record Header\Form Version') >= 111) then begin
       SetEditValue(ElementByIndex(ElementByPath(Weather, Format('JNAM\Layer #%d', [Layer])), 4), edCloudAlpha5.Text);
       SetEditValue(ElementByIndex(ElementByPath(Weather, Format('JNAM\Layer #%d', [Layer])), 5), edCloudAlpha6.Text);
       SetEditValue(ElementByIndex(ElementByPath(Weather, Format('JNAM\Layer #%d', [Layer])), 6), edCloudAlpha7.Text);
@@ -243,7 +258,7 @@ begin
   end
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
     SetEditValue(ElementByIndex(ElementByPath(Weather, 'ONAM'), Layer), edCloudXSpeed.Text)
-  else if wbGameMode = gmTES4 then
+  else if IsOblivion then
     SetEditValue(ElementByIndex(ElementByPath(Weather, 'DATA'), Layer + 1), edCloudXSpeed.Text);
 
   ColorEditorWriteColor(0, Pred(CountTimes));
@@ -260,7 +275,7 @@ begin
   Layer := lbCloudLayers.ItemIndex;
   
   // show cloud texture
-  CloudTexture := LowerCase(GetElementEditValues(Weather, 'Cloud Textures\' + slCloudSignatures[Layer]));
+  CloudTexture := LowerCase(GetElementEditValues(Weather, CloudTextures + slCloudSignatures[Layer]));
   if SameText(Copy(CloudTexture, 1, 9), 'textures\') then
     Delete(CloudTexture, 1, 9);
   cmbCloudTexture.Text := CloudTexture;
@@ -286,7 +301,7 @@ begin
   end
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
     edCloudXSpeed.Text := GetEditValue(ElementByIndex(ElementByPath(Weather, 'ONAM'), Layer))
-  else if wbGameMode = gmTES4 then
+  else if IsOblivion then
     edCloudXSpeed.Text := GetEditValue(ElementByIndex(ElementByPath(Weather, 'DATA'), Layer + 1));
 
   // fill layer colors
@@ -295,7 +310,7 @@ begin
     elColors := ElementByIndex(ElementByPath(Weather, 'PNAM'), Layer)
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
     elColors := ElementByIndex(ElementByPath(Weather, 'PNAM'), Layer)
-  else if wbGameMode = gmTES4 then begin
+  else if IsOblivion then begin
     if Layer = 0 then
       elColors := ElementByIndex(ElementByPath(Weather, 'NAM0'), 2)
     else if Layer = 1 then
@@ -317,7 +332,7 @@ begin
   Layer := lbCloudLayers.ItemIndex;
 
   // can't disable cloud layers in games before Skyrim
-  if (wbGameMode = gmTES4) or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
+  if IsOblivion or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
     lbCloudLayers.Checked[Layer] := True;
     MessageDlg(Format('Can not disable cloud layer in %s', [wbGameName]), mtError, [mbOk], 0);
     Exit;
@@ -380,11 +395,13 @@ begin
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
     CopyElement(WeatherFrom, Weather, 'ONAM');
     CopyElement(WeatherFrom, Weather, 'PNAM');
-  end else if wbGameMode = gmTES4 then begin
+  end else if IsOblivion then begin
     ElementAssign(ElementByIndex(ElementByPath(Weather, 'NAM0'), 2), LowInteger, ElementByIndex(ElementByPath(WeatherFrom, 'NAM0'), 2), False);
     ElementAssign(ElementByIndex(ElementByPath(Weather, 'NAM0'), 9), LowInteger, ElementByIndex(ElementByPath(WeatherFrom, 'NAM0'), 9), False);
     SetElementEditValues(Weather, 'DATA\Cloud Speed (Lower)', GetElementEditValues(WeatherFrom, 'DATA\Cloud Speed (Lower)'));
     SetElementEditValues(Weather, 'DATA\Cloud Speed (Upper)', GetElementEditValues(WeatherFrom, 'DATA\Cloud Speed (Upper)'));
+    CopyElement(WeatherFrom, Weather, 'CNAM');
+    CopyElement(WeatherFrom, Weather, 'DNAM');
   end;
 
   // I'm too lazy to reload new data, just restart the script
@@ -397,6 +414,7 @@ end;
 procedure btnCopyWeatherColorsClick(Sender: TObject);
 var
   WeatherFrom: IInterface;
+  i: integer;
 begin
   if not CheckEditable(Weather) then
     Exit;
@@ -404,8 +422,15 @@ begin
   WeatherFrom := SelectRecord('WTHR', True);
   if not Assigned(WeatherFrom) or Equals(Weather, WeatherFrom) then
     Exit;
-  
-  CopyElement(WeatherFrom, Weather, 'NAM0');
+
+  if IsOblivion and ElementExists(Weather, 'NAM0') and ElementExists(WeatherFrom, 'NAM0') then begin
+    // the colors of the two cloud layers are among them, and are the clouds' own
+    for i := 0 to Pred(ElementCount(ElementByPath(Weather, 'NAM0'))) do
+      if (i <> 2) and (i <> 9) then
+        ElementAssign(ElementByIndex(ElementByPath(Weather, 'NAM0'), i), LowInteger, ElementByIndex(ElementByPath(WeatherFrom, 'NAM0'), i), False);
+  end
+  else
+    CopyElement(WeatherFrom, Weather, 'NAM0');
 
   MessageDlg('Please restart Weather Editor to see changes', mtInformation, [mbOk], 0);
   frm.Close;
@@ -502,7 +527,7 @@ begin
     DisabledClouds := GetElementNativeValues(Weather, 'NAM1');
     for i := 0 to Pred(CountCloudLayers) do begin
       // Oblivion has only 2 predefined cloud names
-      if wbGameMode = gmTES4 then begin
+      if IsOblivion then begin
         if i = 0 then s := 'Lower'
           else if i = 1 then s := 'Upper';
       end else
@@ -556,7 +581,7 @@ begin
 	edCloudXSpeed.Width := edCloudXSpeed.ScaleValue(50);
 
     // only one speed value per cloud layer and no alpha in games before Skyrim
-    if (wbGameMode = gmTES4) or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
+    if IsOblivion or (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then
       edCloudXSpeed.EditLabel.Caption := 'Speed'
     else begin
       edCloudYSpeed := TLabeledEdit.Create(frm);
@@ -662,7 +687,7 @@ begin
     e1 := ElementByPath(Weather, 'NAM0');
     for i := 0 to Pred(ElementCount(e1)) do begin
       // skip cloud colors that are stored together with weather colors in Oblivion
-      if (wbGameMode = gmTES4) and ((i = 2) or (i = 9)) then
+      if IsOblivion and ((i = 2) or (i = 9)) then
         Continue;
       e2 := ElementByIndex(e1, i);
       for j := 0 to Pred(CountTimes) do begin
@@ -832,7 +857,7 @@ begin
   else if (wbGameMode = gmFO3) or (wbGameMode = gmFNV) then begin
     sCloudLayerSignatures := 'DNAM,CNAM,ANAM,BNAM';
   end
-  else if wbGameMode = gmTES4 then begin
+  else if IsOblivion then begin
     sCloudLayerSignatures := 'CNAM,DNAM';
   end
   else begin

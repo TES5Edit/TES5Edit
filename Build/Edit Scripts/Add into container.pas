@@ -105,6 +105,23 @@ begin
   end;
 end;
 
+// the container's plugin has to know the plugin a record is from
+function AddMasterOf(e: IInterface): Boolean;
+begin
+  Result := True;
+  // an injected record's FormID is one of another plugin's
+  if IsInjected(e) then
+    Exit;
+  try
+    AddMasterIfMissing(GetFile(Container), GetFileName(MasterOrSelf(e)));
+  except
+    on X: Exception do begin
+      AddMessage('Skipped: ' + Name(e) + ' ' + X.Message);
+      Result := False;
+    end;
+  end;
+end;
+
 function Process(e: IInterface): integer;
 var
   f, items, item: IInterface;
@@ -133,6 +150,8 @@ begin
 
   items := ElementByName(Container, 'Items');
   if not Assigned(items) then begin
+    if not AddMasterOf(e) then
+      Exit;
     items := Add(Container, 'Items', False);
     item := ElementByIndex(items, 0);
   end
@@ -146,6 +165,8 @@ begin
         AddMessage('Skipped: ' + Name(e) + ' already exists in ' + Name(Container));
         Exit;
       end;
+    if not AddMasterOf(e) then
+      Exit;
     item := ElementAssign(items, HighInteger, nil, False);
   end;
   

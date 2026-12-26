@@ -79,6 +79,22 @@ begin
 end;
 
 //===========================================================================
+// the last of the selected containers that holds a file, an empty string for none: the file is read from the last container of all then
+function SelectedContainer(aResName: string): string;
+var
+  lst: TStringList;
+  i: integer;
+begin
+  Result := '';
+  lst := TStringList.Create;
+  ResourceCount(aResName, lst);
+  for i := 0 to Pred(lst.Count) do
+    if slContainers.IndexOf(lst[i]) <> -1 then
+      Result := lst[i];
+  lst.Free;
+end;
+
+//===========================================================================
 procedure GetTexturesFromMaterial(aFileName: string; sl: TStringList);
 var
   bgsm: TwbBGSMFile;
@@ -88,7 +104,7 @@ var
 begin
   if SameText(ExtractFileExt(aFileName), '.bgsm') then begin
     bgsm := TwbBGSMFile.Create;
-    bgsm.LoadFromResource(aFileName);
+    bgsm.LoadFromResource(SelectedContainer(aFileName), aFileName);
     el := bgsm.Elements['Textures'];
     if Assigned(el) then
       for i := 0 to Pred(el.Count) do
@@ -97,7 +113,7 @@ begin
   end
   else if SameText(ExtractFileExt(aFileName), '.bgem') then begin
     bgem := TwbBGEMFile.Create;
-    bgem.LoadFromResource(aFileName);
+    bgem.LoadFromResource(SelectedContainer(aFileName), aFileName);
     el := bgem.Elements['Textures'];
     if Assigned(el) then
       for i := 0 to Pred(el.Count) do
@@ -115,7 +131,7 @@ var
 begin
   nif := TwbNifFile.Create;
   try
-    nif.LoadFromResource(aFileName);
+    nif.LoadFromResource(SelectedContainer(aFileName), aFileName);
     nif.GetAssetsList(sl);
     cnt := sl.Count;
     for i := 0 to Pred(cnt) do begin
@@ -491,7 +507,8 @@ begin
     if (wbGameMode >= gmTES5) and EndsText('.wav', aResName) then begin
       aResName := ChangeFileExt(aResName, '.xwm');
       ResourceCount(aResName, slRes);
-      aResName := ChangeFileExt(aResName, '.wav');
+      if slRes.Count = 0 then
+        aResName := ChangeFileExt(aResName, '.wav');
     end;
 
   // dump everything regardless of asset existance in selected containers
@@ -527,8 +544,8 @@ begin
       i := slChecksum.IndexOfName(aResName);
       if i <> - 1 then
         if slChecksum.ValueFromIndex[i] = IntToHex(wbCRC32Data(ResourceOpenData(Result, aResName)), 8) then begin
+          // what is inside a mesh or a material is still looked at
           AddMessage('[Skipped] matching checksum: ' + aResName + '   <-- ' + aResDescr);
-          Result := '';
           Exit;
         end;
     end;
@@ -652,6 +669,23 @@ begin
     Exit;
 
   ProcessAssetEx(el, value, '', atype);
+end;
+
+//==========================================================================
+// a file whose name lacks the folder the game adds to it
+procedure ProcessAssetIn(el: IInterface; aFolder: string; atype: Integer);
+begin
+  if GetEditValue(el) <> '' then
+    ProcessAssetEx(el, aFolder + GetEditValue(el), '', atype);
+end;
+
+//==========================================================================
+// a file that goes with a record by its name alone, such as a LOD mesh: listed and copied where there is one, and not missed where there is none
+procedure ProcessGuess(e: IInterface; aFileName, aDescr: string; atype: integer);
+begin
+  if optMode <> wmCheck then
+    if ResourceExists(wbNormalizeResourceName(aFileName, atype)) then
+      ProcessAssetEx(e, aFileName, aDescr, atype);
 end;
 
 //==========================================================================
@@ -850,7 +884,7 @@ begin
   if sig = 'BSGN' then ProcessAsset(ElementByPath(e, 'TNAM'), atTexture) else
   if sig = 'LTEX' then ProcessAsset(ElementByPath(e, 'DATA'), atTexture) else
   if sig = 'MGEF' then ProcessAsset(ElementByPath(e, 'PTEX'), atTexture) else
-  if sig = 'SOUN' then ProcessAsset(ElementByPath(e, 'FNAM'), atTexture);
+  if sig = 'SOUN' then ProcessAsset(ElementByPath(e, 'FNAM'), atSound);
 end;
 
 //==========================================================================
@@ -863,13 +897,13 @@ begin
   sig := Signature(e);
   if Pos(sig, sNoModels) = 0 then
     if sig = 'TREE' then begin
-      ProcessAssetEx(ElementByPath(e, 'SPT File\MODL'), 'trees' + GetElementEditValues(e, 'SPT File\MODL'), '', atSpeedTree);
-      ProcessAssetEx(ElementBySignature(e, 'ICON'), 'textures\trees\leaves\' + GetElementEditValues(e, 'ICON'), '', atTexture);
+      ProcessAssetIn(ElementByPath(e, 'SPT File\MODL'), 'trees\', atSpeedTree);
+      ProcessAssetIn(ElementBySignature(e, 'ICON'), 'textures\trees\leaves\', atTexture);
     end
     else begin
       ProcessAsset(ElementByPath(e, 'Model\MODL'), atMesh);
       if sig = 'LTEX' then
-        ProcessAssetEx(ElementBySignature(e, 'ICON'), 'textures\landscape\' + GetElementEditValues(e, 'ICON'), '', atTexture)
+        ProcessAssetIn(ElementBySignature(e, 'ICON'), 'textures\landscape\', atTexture)
       else
         ProcessAsset(ElementBySignature(e, 'ICON'), atTexture);
     end;
@@ -931,12 +965,10 @@ begin
     ScanForSounds(ElementByPath(e, 'FNAM'))
 
   // Trees billboard LOD
-  else if (sig = 'TREE') and (optMode <> wmCheck) then begin
+  else if (sig = 'TREE') then begin
     s := ExtractFileName(GetElementEditValues(e, 'SPT File\MODL'));
-    if s <> '' then begin
-      s := 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds');
-      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
-    end;
+    if s <> '' then
+      ProcessGuess(e, 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds'), 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
   end
 
   else if (sig = 'WATR') then
@@ -959,11 +991,15 @@ begin
   sig := Signature(e);
   if Pos(sig, sNoModels) = 0 then
     if sig = 'TREE' then begin
-      ProcessAssetEx(ElementByPath(e, 'Model\MODL'), 'trees' + GetElementEditValues(e, 'Model\MODL'), '', atSpeedTree);
-      ProcessAssetEx(ElementByPath(e, 'Icon\ICON'), 'textures\trees\leaves\' + GetElementEditValues(e, 'Icon\ICON'), '', atTexture);
+      ProcessAssetIn(ElementByPath(e, 'Model\MODL'), 'trees\', atSpeedTree);
+      ProcessAssetIn(ElementByPath(e, 'Icon\ICON'), 'textures\trees\leaves\', atTexture);
     end
     else begin
       ProcessAsset(ElementByPath(e, 'Model\MODL'), atMesh);
+      ProcessAsset(ElementByPath(e, 'Icon\ICON'), atTexture);
+      ProcessAsset(ElementByPath(e, 'Icon\MICO'), atTexture);
+      if (sig = 'HAIR') or (sig = 'EYES') or (sig = 'EFSH') then
+        ProcessAsset(ElementBySignature(e, 'ICON'), atTexture);
       ents := ElementByPath(e, 'Destructible\Stages');
       for i := 0 to Pred(ElementCount(ents)) do
         ProcessAsset(ElementByPath(ElementByIndex(ents, i), 'Model\DMDL'), atMesh);
@@ -1076,22 +1112,17 @@ begin
     ScanForSounds(ElementBySignature(e, 'FNAM'))
 
   // Statics LOD
-  // we don't know if a mesh must have lod or not since it is not referenced directly from record, so skip it in "check missing" mode
-  else if (sig = 'STAT') and (optMode <> wmCheck) then begin
+  else if (sig = 'STAT') then begin
     s := GetElementEditValues(e, 'Model\MODL');
-    if s <> '' then begin
-      s := ChangeFileExt(s, '') + '_LOD.nif';
-      ProcessAssetEx(e, s, 'Static LOD Mesh for ' + Name(e), atMesh);
-    end;
+    if s <> '' then
+      ProcessGuess(e, ChangeFileExt(s, '') + '_LOD.nif', 'Static LOD Mesh for ' + Name(e), atMesh);
   end
 
   // Trees billboard LOD
-  else if (sig = 'TREE') and (optMode <> wmCheck) then begin
+  else if (sig = 'TREE') then begin
     s := ExtractFileName(GetElementEditValues(e, 'Model\MODL'));
-    if s <> '' then begin
-      s := 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds');
-      ProcessAssetEx(e, s, 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
-    end;
+    if s <> '' then
+      ProcessGuess(e, 'Textures\Trees\Billboards\' + ChangeFileExt(s, '.dds'), 'Tree Billboard LOD Texture For ' + Name(e), atTexture);
   end
 
   else if (sig = 'TXST') then begin
@@ -1300,18 +1331,15 @@ begin
   end
 
   // TREE LOD
-  // we don't know if a mesh must have lod or not since it is not referenced directly from record, so skip it in "check missing" mode
   else if (sig = 'TREE') then begin
-    if (optMode <> wmCheck) then begin
-      s := GetElementEditValues(e, 'Model\MODL');
-      if s <> '' then begin
-        s := ChangeFileExt(s, '') + '_LOD_%s.nif';
-        ProcessAssetEx(e, Format(s, ['Flat']), 'Tree LOD Mesh for ' + Name(e), atMesh);
-        ProcessAssetEx(e, Format(s, ['0']), 'xLODGen 0 Mesh for ' + Name(e), atMesh);
-        ProcessAssetEx(e, Format(s, ['1']), 'xLODGen 1 Mesh for ' + Name(e), atMesh);
-        ProcessAssetEx(e, Format(s, ['2']), 'xLODGen 2 Mesh for ' + Name(e), atMesh);
-        ProcessAssetEx(e, Format(s, ['3']), 'xLODGen 3 Mesh for ' + Name(e), atMesh);
-      end;
+    s := GetElementEditValues(e, 'Model\MODL');
+    if s <> '' then begin
+      s := ChangeFileExt(s, '') + '_LOD_%s.nif';
+      ProcessGuess(e, Format(s, ['Flat']), 'Tree LOD Mesh for ' + Name(e), atMesh);
+      ProcessGuess(e, Format(s, ['0']), 'xLODGen 0 Mesh for ' + Name(e), atMesh);
+      ProcessGuess(e, Format(s, ['1']), 'xLODGen 1 Mesh for ' + Name(e), atMesh);
+      ProcessGuess(e, Format(s, ['2']), 'xLODGen 2 Mesh for ' + Name(e), atMesh);
+      ProcessGuess(e, Format(s, ['3']), 'xLODGen 3 Mesh for ' + Name(e), atMesh);
     end;
   end
 

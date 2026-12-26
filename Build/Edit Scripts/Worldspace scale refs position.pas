@@ -10,9 +10,7 @@ const
   ScaleXY = 1.25;  // scale factor
 
 var
-  slCELL: TStringList;
-  Refs: array [0..50000] of IInterface;
-  RefsCount: integer;
+  slCELL, slRefs: TStringList;
 
 function RefusedForMorrowind: Boolean;
 begin
@@ -28,7 +26,7 @@ begin
     Exit;
   end;
   slCELL := TStringList.Create;
-  RefsCount := 0;
+  slRefs := TStringList.Create;
 end;
 
 function Process(e: IInterface): integer;
@@ -61,8 +59,7 @@ begin
      (Sig = 'PARW') or (Sig = 'PBAR') or (Sig = 'PBEA') or (Sig = 'PCON') or (Sig = 'PFLA') or
      (Sig = 'PHZD')
   then begin
-    Refs[RefsCount] := e;
-    Inc(RefsCount);
+    slRefs.AddObject('', e);
   end
 
   else
@@ -78,38 +75,41 @@ var
   i, idx, formid: integer;
   c: TwbGridCell;
   s: string;
+  ref: IInterface;
 begin
   // for each reference
-  for i := 0 to RefsCount - 1 do begin
+  for i := 0 to slRefs.Count - 1 do begin
+    ref := ObjectToElement(slRefs.Objects[i]);
     // skip references without position data, such as deleted ones
-    if not ElementExists(Refs[i], 'DATA') then
+    if not ElementExists(ref, 'DATA') then
       Continue;
     // update position
-    SetElementNativeValues(Refs[i], 'DATA\Position\X', (GetElementNativeValues(Refs[i], 'DATA\Position\X') - CenterX)*ScaleXY + CenterX);
-    SetElementNativeValues(Refs[i], 'DATA\Position\Y', (GetElementNativeValues(Refs[i], 'DATA\Position\Y') - CenterY)*ScaleXY + CenterY);
+    SetElementNativeValues(ref, 'DATA\Position\X', (GetElementNativeValues(ref, 'DATA\Position\X') - CenterX)*ScaleXY + CenterX);
+    SetElementNativeValues(ref, 'DATA\Position\Y', (GetElementNativeValues(ref, 'DATA\Position\Y') - CenterY)*ScaleXY + CenterY);
     // move temporary references to another cell if needed
-    if not GetIsPersistent(Refs[i]) then begin
+    if not GetIsPersistent(ref) then begin
       // new cell coordinates
-      c := wbPositionToGridCell(GetPosition(Refs[i]));
+      c := wbPositionToGridCell(GetPosition(ref));
       s := Format('%d,%d', [c.X, c.Y]);
       // find that cell in list
       idx := slCELL.IndexOf(s);
       if idx <> - 1 then begin
         // get FormID of the current cell
-        formid := GetElementNativeValues(Refs[i], 'Cell');
+        formid := GetElementNativeValues(ref, 'Cell');
         // move reference if current cell differs from new cell
         if formid <> Integer(slCELL.Objects[idx]) then
-          SetElementNativeValues(Refs[i], 'Cell', Integer(slCELL.Objects[idx]));
+          SetElementNativeValues(ref, 'Cell', Integer(slCELL.Objects[idx]));
       end else
         AddMessage(Format('No %s cell available for %s at new position (%s,%s)', [
           s,
-          Name(Refs[i]),
-          GetElementEditValues(Refs[i], 'DATA\Position\X'),
-          GetElementEditValues(Refs[i], 'DATA\Position\Y')
+          Name(ref),
+          GetElementEditValues(ref, 'DATA\Position\X'),
+          GetElementEditValues(ref, 'DATA\Position\Y')
         ]));
     end;
   end;
   
+  slRefs.Free;
   slCELL.Free;
 end;
 

@@ -15,6 +15,11 @@ unit BashTagsDetector;
 var
   slTags: TStringList;
   
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 function Initialize: integer;
 begin
   Result := 0;
@@ -35,22 +40,6 @@ begin
     slTags.Add(t);
 end;
 
-// helper function: get element from list by some value
-function GetElementByValue(el: IInterface; smth, somevalue: string): IInterface;
-var
-  i: integer;
-  entry: IInterface;
-begin
-  Result := nil;
-  for i := 0 to ElementCount(el) - 1 do begin
-    entry := ElementByIndex(el, i);
-    if GetElementEditValues(entry, smth) = somevalue then begin
-      Result := entry;
-      Exit;
-    end;
-  end;
-end;
-
 {==================================================================}
 // the name of an entry's object in a leveled list
 function LeveledObject(e: IInterface): string;
@@ -65,14 +54,53 @@ begin
     Result := 'Item';
 end;
 
+// the entries of a leveled list, a line for each object: its FormID = level, count, chance and extra data of all its entries
+function LeveledEntries(entries: IInterface; base, objectname: string): TStringList;
+var
+  i: integer;
+  ent, coed: IInterface;
+  s, previous: string;
+  sl: TStringList;
+  o: IInterface;
+begin
+  sl := TStringList.Create;
+  sl.Duplicates := dupAccept;
+  sl.Sorted := True;
+  for i := 0 to ElementCount(entries) - 1 do begin
+    ent := ElementByIndex(entries, i);
+    if GetElementNativeValues(ent, base + objectname) = 0 then
+      Continue;
+    o := LinksTo(ElementByPath(ent, base + objectname));
+    if Assigned(o) then
+      s := IntToHex(GetLoadOrderFormID(o), 8)
+    else
+      s := StringReplace(GetElementEditValues(ent, base + objectname), '=', '-', [rfReplaceAll]);
+    s := s + '=' + GetElementEditValues(ent, base + 'Level') + ' ' + GetElementEditValues(ent, base + 'Count') + ' ' + GetElementEditValues(ent, base + 'Chance None');
+    coed := ElementByName(ent, 'COED - Extra Data');
+    // sortkey is a compact text representation of element's values
+    if Assigned(coed) then
+      s := s + ' ' + SortKey(coed, True);
+    sl.Add(s);
+  end;
+  Result := TStringList.Create;
+  for i := 0 to sl.Count - 1 do begin
+    s := Copy(sl[i], 1, Pos('=', sl[i]));
+    if s = previous then
+      Result[Result.Count - 1] := Result[Result.Count - 1] + ' | ' + Copy(sl[i], Length(s) + 1, Length(sl[i]))
+    else
+      Result.Add(sl[i]);
+    previous := s;
+  end;
+  sl.Free;
+end;
+
 // Delev, Relev
 function CheckDelevRelev(e, m: IInterface): integer;
 var
-  i, matched: integer;
+  i, idx: integer;
   entries, entriesmaster: IInterface; // leveled list entries
-  ent, entm: IInterface; // leveled list entry
-  coed, coedm: IInterface; // extra data
-  base, s1, s2: string; // path to an entry's data, sortkeys for extra data, sortkey is a compact text representation of element's values
+  base: string; // path to an entry's data
+  sl, slmaster: TStringList;
 begin
   Result := 0;
 
@@ -84,39 +112,27 @@ begin
   entries := ElementByName(e, 'Leveled List Entries');
   entriesmaster := ElementByName(m, 'Leveled List Entries');
   
-  if not Assigned(entries) or not Assigned(entriesmaster) then
+  if not Assigned(entriesmaster) then
     Exit;
   
   // an Oblivion entry is the LVLO member itself
-  if wbGameMode = gmTES4 then
+  if IsOblivion then
     base := ''
   else
     base := 'LVLO\';
 
-  // count matched on reference entries
-  matched := 0;
-  // iterate through all entries
-  for i := 0 to ElementCount(entries) - 1 do begin
-    ent := ElementByIndex(entries, i);
-    // find the same entry in master
-    entm := GetElementByValue(entriesmaster, base + LeveledObject(e), GetElementEditValues(ent, base + LeveledObject(e)));
-    if Assigned(entm) then begin
-      Inc(matched);
-      // Relev check for changed level, count, extra data
-      coed := ElementByName(ent, 'COED - Extra Data');
-      coedm := ElementByName(entm, 'COED - Extra Data');
-      if Assigned(coed) then s1 := SortKey(coed, True) else s1 := '';
-      if Assigned(coedm) then s2 := SortKey(coedm, True) else s2 := '';
-      if (GetElementNativeValues(ent, base + 'Level') <> GetElementNativeValues(entm, base + 'Level')) or
-         (GetElementNativeValues(ent, base + 'Count') <> GetElementNativeValues(entm, base + 'Count')) or
-         (s1 <> s2) then
-        AddTag('Relev');
-    end;
+  // Wrye Bash goes by the object: Delev takes out those without an entry, Relev brings along all entries of one whose entries differ
+  sl := LeveledEntries(entries, base, LeveledObject(e));
+  slmaster := LeveledEntries(entriesmaster, base, LeveledObject(e));
+  for i := 0 to slmaster.Count - 1 do begin
+    idx := sl.IndexOfName(slmaster.Names[i]);
+    if idx = -1 then
+      AddTag('Delev')
+    else if sl[idx] <> slmaster[i] then
+      AddTag('Relev');
   end;
-  
-  // if number of matched entries less than in master list
-  if matched < ElementCount(entriesmaster) then
-    AddTag('Delev');
+  sl.Free;
+  slmaster.Free;
 end;
 
 {==================================================================}

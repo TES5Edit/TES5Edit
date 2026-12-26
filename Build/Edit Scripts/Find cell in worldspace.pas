@@ -5,6 +5,11 @@
 }
 unit userscript;
 
+function IsOblivion: Boolean;
+begin
+  Result := (wbGameMode = gmTES4) or (wbGameMode = gmTES4R);
+end;
+
 procedure FindCell(WrldEDID, XVal, YVal: string);
 var
   CellX, CellY, x, y: integer;
@@ -147,7 +152,7 @@ begin
     
     FillWorldspaces(lbWorld.Items);
     if lbWorld.Items.Count > 0 then begin
-      if (wbGameMode = gmTES4) or (wbGameMode = gmTES5) then lbWorld.ItemIndex := lbWorld.Items.IndexOf('Tamriel') else
+      if IsOblivion or (wbGameMode = gmTES5) then lbWorld.ItemIndex := lbWorld.Items.IndexOf('Tamriel') else
       if wbGameMode = gmFO3 then lbWorld.ItemIndex := lbWorld.Items.IndexOf('Wasteland') else
       if wbGameMode = gmFNV then lbWorld.ItemIndex := lbWorld.Items.IndexOf('WastelandNV') else
         lbWorld.ItemIndex := 0;
