@@ -28,7 +28,7 @@ begin
   slv := TStringList.Create;
   slv.Delimiter := ',';
   slv.StrictDelimiter := True;
-  sl.LoadFromFile(ProgramPath + 'Edit Scripts\' + aFileName);
+  sl.LoadFromFile(ScriptsPath + aFileName);
 
   // parse lookup file
   for i := 0 to sl.Count - 1 do begin

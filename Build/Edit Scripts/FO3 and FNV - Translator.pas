@@ -188,7 +188,7 @@ begin
   sl2 := TStringList.Create;
   slLang1 := TStringList.Create;
   slLang2 := TStringList.Create;
-  DictionaryFile := ProgramPath + 'Edit Scripts\TranslatorDictionary.txt';
+  DictionaryFile := ScriptsPath + 'TranslatorDictionary.txt';
   // load dictionary if already exists
   if FileExists(DictionaryFile) then begin
     sl.LoadFromFile(DictionaryFile);

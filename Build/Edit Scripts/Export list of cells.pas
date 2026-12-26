@@ -22,7 +22,7 @@ function Finalize: integer;
 var
   fname: string;
 begin
-  fname := ProgramPath + 'Edit Scripts\cells.txt';
+  fname := ScriptsPath + 'cells.txt';
   AddMessage('Saving list to ' + fname);
   sl.SaveToFile(fname);
   sl.Free;

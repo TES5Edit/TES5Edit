@@ -65,7 +65,7 @@ begin
       ListEntries(e, 'Leveled List Entries', 'Spell');
   end;
   
-  if (s = 'REFR') or (s = 'ACHR') then begin
+  if Pos(s, 'REFR ACHR ACRE PGRE PMIS PHZD PARW PBAR PBEA PCON PFLA') > 0 then begin
     formid := GetElementNativeValues(e, 'NAME');
     if (formid <> 0) and IsMasterRef(formid) then
       slList.Add(IntToHex64(formid, 8) + ';' + GetElementEditValues(e, 'NAME'));
@@ -76,7 +76,7 @@ end;
 function Finalize: integer;
 begin
   //AddMessage(slList.Text);
-  slList.SaveToFile(ProgramPath + 'Edit Scripts\masterrecords.txt');
+  slList.SaveToFile(ScriptsPath + 'masterrecords.txt');
   slList.Free;
 end;
 

@@ -62,7 +62,7 @@ begin
       slRep.Add(TStringList(slScripts.Objects[i]).Text);
     end;
     
-    fname := ProgramPath + 'Edit Scripts\Scripts report.txt';
+    fname := ScriptsPath + 'Scripts report.txt';
     AddMessage('Saving report to ' + fname);
     slRep.SaveToFile(fname);
     slRep.Free;

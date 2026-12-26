@@ -111,10 +111,13 @@ procedure MoveReference(aRef: IInterface);
 var
   cell: IInterface;
   c: TwbGridCell;
+  NewPos: TwbVector;
 begin
-  UpdateRefPosition(aRef, 'DATA\Position\');
   // find destination cell coordinates
-  c := wbPositionToGridCell(GetPosition(aRef));
+  NewPos := GetPosition(aRef);
+  NewPos.x := NewPos.x + fOffsetX;
+  NewPos.y := NewPos.y + fOffsetY;
+  c := wbPositionToGridCell(NewPos);
   // get cell from the current plugin
   cell := GetCellFromWorldspace(WinningOverride(DestWorld), c.X, c.Y);
   // if not found, try to get from master file
@@ -130,6 +133,7 @@ begin
   end;
   
   // move reference
+  UpdateRefPosition(aRef, 'DATA\Position\');
   SetElementEditValues(aRef, 'Cell', Name(cell));
 end;
 

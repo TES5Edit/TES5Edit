@@ -20,7 +20,7 @@ begin
   
   s := Signature(e);
   
-  if (s <> 'REFR') and (s <> 'ACHR') and (s <> 'PHZD') and (s <> 'PGRD') then
+  if Pos(s, 'REFR ACHR ACRE PGRE PMIS PHZD PARW PBAR PBEA PCON PFLA') = 0 then
     Exit;
 
   s := GetElementEditValues(e, 'NAME');

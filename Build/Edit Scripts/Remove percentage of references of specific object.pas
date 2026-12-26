@@ -6,7 +6,7 @@ unit RemovePercentageOfRefs;
 const
   iRemovePercents = 30; // percents of references to remove
   sBaseObjectID = 'CaveGBoulderL02'; // editor id of object
-  sRefSignatures = 'REFR,ACHR,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
+  sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
 
 var
   lst: TList;

@@ -11,7 +11,7 @@ var
   m: IInterface;
 begin
   s := Signature(e);
-  if (s <> 'REFR') and (s <> 'ACHR') and (s <> 'ACRE') and (s <> 'PGRE') and (s <> 'PMIS') and (s <> 'PHZD') then
+  if Pos(s, 'REFR ACHR ACRE PGRE PMIS PHZD PARW PBAR PBEA PCON PFLA') = 0 then
     Exit;
   
   m := Master(e);

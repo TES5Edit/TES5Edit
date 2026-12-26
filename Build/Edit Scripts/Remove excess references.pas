@@ -7,7 +7,7 @@ unit RemoveExcessRefs;
 
 const
   iMinRefs = 3;
-  sRefSignatures = 'REFR,ACHR,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
+  sRefSignatures = 'REFR,ACHR,ACRE,PGRE,PMIS,PHZD,PARW,PBAR,PBEA,PCON,PFLA';
 
 var
   lst: TList;

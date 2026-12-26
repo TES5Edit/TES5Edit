@@ -6,9 +6,36 @@
 unit UserScript;
 
 var
-  slWeap, slValues, slLookup: TStringList;
+  slWeap, slValues, slLookup, slVersions: TStringList;
   DoExport: boolean;
-  
+
+// what an import finds a weapon by: the plugin it is from and its number there, which are the same for each of its overrides
+function WeaponKey(aPlugin, aFormID: string): string;
+begin
+  Result := aPlugin + ' ' + Copy(aFormID, 3, 6);
+end;
+
+// create lookup lists (just to speed up the import process)
+procedure FillLookup;
+var
+  i: integer;
+  s: string;
+begin
+  for i := 0 to Pred(slWeap.Count) do begin
+    slValues.DelimitedText := slWeap[i];
+    s := '';
+    if slValues.Count > 0 then
+      s := Copy(slValues[0], 2, 8);
+    // a file without the columns of the plugins has the number alone
+    if slValues.Count = 11 then begin
+      s := WeaponKey(slValues[9], s);
+      slVersions.Add(s + ' ' + slValues[10]);
+    end else
+      slVersions.Add('');
+    slLookup.Add(s);
+  end;
+end;
+
 function Initialize: integer;
 var
   i: integer;
@@ -34,10 +61,11 @@ begin
 
   // lookup list to find formids when importing
   slLookup := TStringList.Create;
+  slVersions := TStringList.Create;
   
   if DoExport then begin
     // Export: add columns headers line
-    slWeap.Add('FormID;Name;Value;Weight;Damage;Speed;Reach;Crit.Damage;Crit.Mult');
+    slWeap.Add('FormID;Name;Value;Weight;Damage;Speed;Reach;Crit.Damage;Crit.Mult;Plugin;Exported from');
   end else begin
     // Import: select file name to import from
     dlgOpen := TOpenDialog.Create(nil);
@@ -46,9 +74,7 @@ begin
       slWeap.LoadFromFile(dlgOpen.FileName);
       // remove the first header line
       if slWeap.Count > 0 then slWeap.Delete(0);
-      // create lookup list (just to speed up the import process)
-      for i := 0 to slWeap.Count - 1 do
-        slLookup.Add(Copy(slWeap[i], 2, 8));
+      FillLookup;
     end;
     dlgOpen.Free;
     // nothing to import
@@ -65,6 +91,7 @@ end;
 function Process(e: IInterface): integer;
 var
   i: integer;
+  s: string;
 begin
   Result := 0;
   
@@ -74,26 +101,35 @@ begin
   
   if DoExport then begin
     // use square brackets [] on formid to prevent Excel from treating them as a numbers
-    slWeap.Add(Format('[%s];%s;%s;%s;%s;%s;%s;%s;%s', [
+    slWeap.Add(Format('[%s];%s;%s;%s;%s;%s;%s;%s;%s;%s;%s', [
       // FixedFormID depends only on explicit masters and not affected by plugin's load order
       IntToHex(FixedFormID(e), 8),
-      GetElementEditValues(e, 'FULL - Name'),
+      // it would be two columns
+      StringReplace(GetElementEditValues(e, 'FULL - Name'), ';', ',', [rfReplaceAll]),
       GetElementEditValues(e, 'DATA\Value'),
       GetElementEditValues(e, 'DATA\Weight'),
       GetElementEditValues(e, 'DATA\Damage'),
       GetElementEditValues(e, 'DNAM\Speed'),
       GetElementEditValues(e, 'DNAM\Reach'),
       GetElementEditValues(e, 'CRDT\Damage'),
-      GetElementEditValues(e, 'CRDT\% Mult')
+      GetElementEditValues(e, 'CRDT\% Mult'),
+      GetFileName(MasterOrSelf(e)),
+      GetFileName(e)
     ]));
   end else begin
-    i := slLookup.IndexOf(IntToHex(FixedFormID(e), 8));
+    // the line of this plugin's version of the weapon, of any other version, or one with the number alone
+    s := WeaponKey(GetFileName(MasterOrSelf(e)), IntToHex(FixedFormID(e), 8));
+    i := slVersions.IndexOf(s + ' ' + GetFileName(e));
+    if i = -1 then
+      i := slLookup.IndexOf(s);
+    if i = -1 then
+      i := slLookup.IndexOf(IntToHex(FixedFormID(e), 8));
     // we have a values to import
     if i <> -1 then begin
       // split string by ";" char
       slValues.DelimitedText := slWeap[i];
-      // there should be 9 columns in each line
-      if slValues.Count = 9 then begin
+      // there should be 11 columns in each line, or 9 without the plugins
+      if (slValues.Count = 9) or (slValues.Count = 11) then begin
         // uncomment if you want to import names
         //SetElementEditValues(e, 'FULL - Name', slValues[1]);
         SetElementEditValues(e, 'DATA\Value',  slValues[2]);
@@ -104,7 +140,7 @@ begin
         SetElementEditValues(e, 'CRDT\Damage', slValues[7]);
         SetElementEditValues(e, 'CRDT\% Mult', slValues[8]);
       end else
-        AddMessage(Format('Line %d doesn''t have 9 columns', [i+1]));
+        AddMessage(Format('Line %d doesn''t have 11 columns', [i+1]));
     end;
   end;
 end;
@@ -134,6 +170,7 @@ begin
   slWeap.Free;
   slValues.Free;
   slLookup.Free;
+  slVersions.Free;
   
  end;
 
