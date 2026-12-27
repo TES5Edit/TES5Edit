@@ -27193,7 +27193,7 @@ begin
             RefuseEntryAtMaxCount;
             ValueDef := ArrayDef.Element;
             if ValueDef.DefType = dtResolvable then
-              ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
+              ValueDef := Resolve(ValueDef, nil, nil, aElement);
             if dfUnionStaticResolve in ValueDef.DefFlags then
               ValueDef := Resolve(ValueDef, nil, nil, aElement);
             case ValueDef.DefType of
@@ -27272,7 +27272,7 @@ end;
 
 function TwbSubRecord.FormIDsAreInData: Boolean;
 begin
-  Result := IsReflection(srDef) and (not (esModified in eStates) or not ContainsUnreadableReflection);
+  Result := IsReflection(srDef) and not ContainsUnreadableReflection;
 end;
 
 procedure TwbSubRecord.ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false);
