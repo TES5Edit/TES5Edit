@@ -2162,7 +2162,8 @@ begin
 end;
 
 function wbResolveSnapTemplateNodeFromReference(const aReference    : IwbMainRecord;
-                                                      aNodeID       : Integer;
+                                                const aFile         : IwbFile; {the links are read as this file sees them}
+                                                      aNodeID       : Int64;
                                                   out aBaseRecord   : IwbMainRecord;
                                                   out aSnapTemplate : IwbMainRecord;
                                                   out aSnapNode     : IwbMainRecord)
@@ -2179,22 +2180,24 @@ begin
   aBaseRecord := aReference.BaseRecord;
   if not Assigned(aBaseRecord) then
     Exit;
+  aBaseRecord := aBaseRecord.HighestOverrideVisibleForFile[aFile];
 
   if not Supports(aBaseRecord.ElementLinksTo[SNTP], IwbMainRecord, aSnapTemplate) then
     Exit;
+  aSnapTemplate := aSnapTemplate.HighestOverrideVisibleForFile[aFile];
 
   var lNodes: IwbContainerElementRef;
-  if not Supports(aSnapTemplate.ElementByName['Nodes'], IwbContainerElementRef, lNodes) then
+  if not Supports(aSnapTemplate.ElementByName['Node Instancess'], IwbContainerElementRef, lNodes) then
     Exit;
 
   for var lNodeIdx := 0 to Pred(lNodes.ElementCount) do begin
     var lNode: IwbContainerElementRef;
     if not Supports(lNodes.Elements[lNodeIdx], IwbContainerElementRef, lNode) then
       Continue;
-    var lNodeID := lNode.ElementNativeValues['Node ID'];
+    var lNodeID := lNode.ElementNativeValues['Instance ID'];
     if VarIsOrdinal(lNodeID) and (lNodeID = aNodeID) then
     begin
-      Supports(lNode.ElementLinksTo['Node'], IwbMainRecord, aSnapNode);
+      Supports(lNode.ElementLinksTo['Template Node'], IwbMainRecord, aSnapNode);
       Exit(lNode);
     end;
   end;
@@ -2231,7 +2234,7 @@ begin
       var lSnapTemplate: IwbMainRecord;
       var lSnapNode: IwbMainRecord;
 
-      Result := wbResolveSnapTemplateNodeFromReference(lMainRecord, lNodeID, lBaseRecord, lSnapTemplate, lSnapNode);
+      Result := wbResolveSnapTemplateNodeFromReference(lMainRecord, aElement._File, lNodeID, lBaseRecord, lSnapTemplate, lSnapNode);
     end;
 end;
 

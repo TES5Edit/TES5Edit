@@ -279,6 +279,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76 and Starfield: the closed row of a place in a worldspace's Cell Water Height Locations showed the cell's Y as X and its X as Y, and that of a Region Editor Map's bounds called its north-west and south-east corners Min and Max.
 * New Vegas, Skyrim: the last two types of an actor's sounds were off by one. "PlayRandom/Loop" was shown as "Jump" and "Jump" as "Auxiliary 8", and choosing one of them stored the wrong number.
 * An error while a picture is saved or converted (the atlas of a LOD that another program holds open, for example) ended in an access violation or in a message without a text. It says what is wrong now.
+* Starfield: the fields Parent Node and Linked Node of a snap link, of a placed object as of a ship blueprint, show the snap node they lead to, and Ctrl and a click leads there. Since 4.1.5g they showed only its number.
 
 # What's New in xEdit 4.1.5t?
 
