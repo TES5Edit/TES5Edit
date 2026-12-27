@@ -6949,20 +6949,29 @@ begin
   Result := _WholeAssignCount > 0;
 end;
 
+type
+  TwbRoundToDigit = -15..0;
+
 var
   OnePi : Single = 3.1415927;//(2!) 653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067;
   TwoPi : Extended;
 
-function RoundToEx(const AValue: Extended; const ADigit: TRoundToRange): Extended;
+function RoundToEx(const AValue: Extended; const ADigit: TwbRoundToDigit): Extended;
 const
   cDoubleIsWholeFrom = 9007199254740992.0; // 2^53
-var
-  LFactor: Extended;
+  cPowersOfTen : array[TwbRoundToDigit] of Extended = (
+    1E15, 1E14, 1E13, 1E12, 1E11, 1E10, 1E9, 1E8, 1E7, 1E6, 1E5, 1E4, 1E3, 1E2, 1E1, 1E0);
+  cWholeFrom : array[TwbRoundToDigit] of Extended = (
+    cDoubleIsWholeFrom / 1E15, cDoubleIsWholeFrom / 1E14, cDoubleIsWholeFrom / 1E13, cDoubleIsWholeFrom / 1E12,
+    cDoubleIsWholeFrom / 1E11, cDoubleIsWholeFrom / 1E10, cDoubleIsWholeFrom / 1E9, cDoubleIsWholeFrom / 1E8,
+    cDoubleIsWholeFrom / 1E7, cDoubleIsWholeFrom / 1E6, cDoubleIsWholeFrom / 1E5, cDoubleIsWholeFrom / 1E4,
+    cDoubleIsWholeFrom / 1E3, cDoubleIsWholeFrom / 1E2, cDoubleIsWholeFrom / 1E1, cDoubleIsWholeFrom / 1E0);
 begin
-  LFactor := IntPower(10, ADigit);
-  if Abs(AValue) >= cDoubleIsWholeFrom * LFactor then
+  if Abs(AValue) >= cWholeFrom[ADigit] then
     Exit(AValue);
-  Result := Round(AValue / LFactor) * LFactor;
+  // a power of ten is exact in a double, its reciprocal is not
+  var lPower := cPowersOfTen[ADigit];
+  Result := Round(AValue * lPower) / lPower;
 end;
 
 function DoSingleSameValue(const A, B: Single): Boolean;
@@ -22097,6 +22106,7 @@ begin
         fkDouble: fdDigits := fdDigits * 2;
       end;
     end;
+  Assert(fdDigits <= -Low(TwbRoundToDigit));
   inherited Create(aPriority, aRequired, aName, aTerminator);
 end;
 
