@@ -2300,8 +2300,12 @@ begin
   if wbForceTerminate then
     Abort;
 
-  if FindFirst(LODPath + aWorldspace.EditorID + '*.lod', faAnyFile, F) = 0 then try
+  if FindFirst(LODPath + aWorldspace.EditorID + '_*.lod', faAnyFile, F) = 0 then try
     repeat
+      // <worldspace>_<x>_<y>.lod
+      var lName: string := F.Name;
+      if Length(lName.Substring(Succ(Length(aWorldspace.EditorID))).Split(['_'])) <> 2 then
+        Continue;
       System.SysUtils.DeleteFile(LODPath + F.Name);
       Inc(i);
 

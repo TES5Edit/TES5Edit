@@ -51,6 +51,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Oblivion: making the distant LOD of a worldspace deleted the files of other worldspaces whose names begin with the same letters.
 * Fallout 4: the LOD of objects takes "LOD Respects Enable State" of an enable parent from the plugin that overrides it last; such a plugin was not asked.
 * Splitting the tree LOD of a worldspace into billboards (Shift while opening the LOD options) found only one of the 36 kinds of trees of Solstheim. It reads an atlas compressed as BC7 now (with the Texconv that comes with xEdit), and says so when an atlas can not be read or the list of trees is empty.
 * Skyrim, Fallout 3 and New Vegas: making the LOD of trees anew left the old tree blocks in place where the new LOD has none, so their trees stayed.
