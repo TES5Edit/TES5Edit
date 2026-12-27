@@ -2443,6 +2443,23 @@ begin
   end;
 end;
 
+procedure HideOtherTreeBlocks(const aContext: TwbGameContext; aList: TwbLodTES5TreeList; const aPath: string);
+var
+  lEmpty : TwbLodTES5TreeBlock;
+begin
+  var lNames := TStringList.Create;
+  try
+    var lFolder := ExtractFilePath(aList.ListFileName);
+    aContext.ContainerHandler.ContainerResourceList('', lNames, lFolder);
+    for var lName in lNames do
+      if SameText(ExtractFilePath(lName), lFolder) and SameText(ExtractFileExt(lName), '.' + wbLODTreeBlockFileExt(aList.GameDef)) and
+         not FileExists(aPath + lName) then
+        lEmpty.SaveToFile(aPath + lName);
+  finally
+    lNames.Free;
+  end;
+end;
+
 procedure wbGenerateLODTES5(
   const aWorldspace: IwbMainRecord;
   const LODTypes: TLODTypes;
@@ -2817,6 +2834,7 @@ begin
           end;
           for i := Low(LOD4) to High(LOD4) do
             LOD4[i].SaveToFile(LODPath + LOD4[i].FileName);
+          HideOtherTreeBlocks(aWorldspace.ContextObj, Lst, LODPath);
         end;
 
         wbProgressCallback('[' + aWorldspace.EditorID + '] Trees LOD Done.');
