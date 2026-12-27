@@ -270,6 +270,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Back and Forward in the View tab no longer lead to a record that was removed together with its cell or group.
 * The Referenced By tab shows references that were found while another tab was open, as by "Build Reference Info": it kept its old list.
 * Fallout 76 and Starfield: the closed row of a place in a worldspace's Cell Water Height Locations showed the cell's Y as X and its X as Y, and that of a Region Editor Map's bounds called its north-west and south-east corners Min and Max.
+* New Vegas, Skyrim: the last two types of an actor's sounds were off by one. "PlayRandom/Loop" was shown as "Jump" and "Jump" as "Auxiliary 8", and choosing one of them stored the wrong number.
 
 # What's New in xEdit 4.1.5t?
 

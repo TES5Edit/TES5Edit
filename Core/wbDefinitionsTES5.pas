@@ -4720,7 +4720,6 @@ begin
       {17} 'Auxiliary 6',
       {18} 'Auxiliary 7',
       {19} 'Auxiliary 8',
-      {19} 'Auxiliary 8',
       {20} 'Jump',
       {21} 'PlayRandom/Loop'
     ])),
