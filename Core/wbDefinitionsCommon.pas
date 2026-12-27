@@ -373,7 +373,7 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //20
+{>>> After Set Callbacks <<<} //21
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -384,6 +384,7 @@ procedure wbLCTNCellAfterSet                      (const aElement: IwbElement; c
 procedure wbMESGDNAMAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDataInputTypeAfterSet             (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDateAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbPACKProcedureTreeTypeAfterSet         (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKNumRanksAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRKETypeAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRUCAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -1452,7 +1453,7 @@ begin
       wbProgressCallback('<Warning: Worldspace Bounds in ' + lMainRecord.Name + ' are abnormally large and can cause performance issues in game>');
 end;
 
-{>>> After Set Callbacks <<<} //20
+{>>> After Set Callbacks <<<} //21
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -1630,18 +1631,67 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit(True) then try
-    var lContainer := aElement.Container;
-    var lValue := lContainer.ElementBySignature[CNAM];
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
 
-    if (aNewValue = 'Bool') or (aNewValue = 'Int') or (aNewValue = 'Float') or (aNewValue = 'ObjectList') then
-      if Assigned(lValue) then
-        lValue.SetToDefault
+  var lStructDef: IwbSubRecordStructDef;
+  if not Supports(lContainer.Def, IwbSubRecordStructDef, lStructDef) then
+    Exit;
+
+  var lSignature: TwbSignature;
+  case IndexText(aElement.EditValue, [
+    'Bool',
+    'Float',
+    'Int',
+    'Location',
+    'ObjectList',
+    'Scene',
+    'SingleRef',
+    'TargetSelector',
+    'Topic'])
+  of
+    0,1,2,4: lSignature := CNAM;
+    3:       lSignature := PLDT;
+    5:       lSignature := STSC;
+    6,7:     lSignature := PTDA;
+    8:       lSignature := if aElement.ContainingMainRecord.Version <= 19 then TPIC else PDTO;
+  else
+    Exit;
+  end;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    var lHasData := False;
+    for var lIndex := Pred(lContainer.ElementCount) downto 0 do
+    begin
+      var lData: IwbHasSignature;
+      if not Supports(lContainer.Elements[lIndex], IwbHasSignature, lData) or (lData.Signature = ANAM) then
+        Continue;
+
+      if lData.Signature <> lSignature then
+        lData.Remove
       else
-        lContainer.Add('CNAM', True)
-    else
-      if Assigned(lValue) then
-        lValue.Remove;
+      begin
+        if lSignature = CNAM then
+          lData.SetToDefault;
+
+        lHasData := True;
+      end;
+    end;
+
+    if lHasData or (wbCopyIsRunning > 0) then
+      Exit;
+
+    for var lMemberIdx := 0 to Pred(lStructDef.MemberCount) do
+      for var lTemplate in lContainer.GetAssignTemplates(lMemberIdx) do
+      begin
+        var lTemplateDef: IwbSignatureDef;
+        if Supports(lTemplate.Def, IwbSignatureDef, lTemplateDef) and (lTemplateDef.DefaultSignature = lSignature) then begin
+          lContainer.Assign(lMemberIdx, lTemplate, False);
+          Exit;
+        end;
+      end;
   finally
     wbEndInternalEdit;
   end;
@@ -1679,6 +1729,61 @@ begin
       aElement.NativeValue := 0;
   finally
     wbEndInternalEdit;
+  end;
+end;
+
+procedure wbPACKProcedureTreeTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if (VarToStr(aOldValue) = '') or VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  if wbCopyIsRunning > 0 then
+    Exit;
+
+  var lBranch: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lBranch) then
+    Exit;
+
+  var lBranchDef: IwbSubRecordStructDef;
+  if not Supports(lBranch.Def, IwbSubRecordStructDef, lBranchDef) then
+    Exit;
+
+  for var lMemberIdx := 0 to Pred(lBranchDef.MemberCount) do
+  begin
+    if not SameText(lBranchDef.Members[lMemberIdx].Name, 'Branch Data') then
+      Continue;
+
+    var lTemplates := lBranch.GetAssignTemplates(lMemberIdx);
+    if Length(lTemplates) <> 1 then
+      Exit;
+
+    var lOldData := lBranch.ElementBySortOrder[lMemberIdx] as IwbContainerElementRef;
+    if Assigned(lOldData) and lOldData.Def.Equals(lTemplates[0].Def) then
+      Exit;
+
+    if aElement.ContextObj.BeginInternalEdit(True) then try
+      if Assigned(lOldData) then
+        lOldData.SortOrder := High(Integer);
+
+      var lNewData := lBranch.Assign(lMemberIdx, lTemplates[0], False) as IwbContainerElementRef;
+      if not Assigned(lOldData) then
+        Exit;
+
+      var lNewDataDef := lNewData.Def as IwbSubRecordStructDef;
+      for var lDataIdx := 0 to Pred(lNewDataDef.MemberCount) do
+        for var lOldIdx := 0 to Pred(lOldData.ElementCount) do
+          if SameText(lOldData.Elements[lOldIdx].Def.Name, lNewDataDef.Members[lDataIdx].Name) then
+            lNewData.Assign(lDataIdx, lOldData.Elements[lOldIdx], False);
+
+      lOldData.Remove;
+    finally
+      wbEndInternalEdit;
+    end;
+
+    Exit;
   end;
 end;
 
