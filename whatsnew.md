@@ -283,6 +283,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab: most closed lists that say only how many entries they have use a word for these entries: the navmeshes of a precomputed path are "<3 navmeshes>", the topics a response links to "<2 topics>". Before, such a list repeated its own name: "<3 path>", "<2 link to>". One entry is no longer called an "aliase", a "branche" or a "vertice", and the mods of a Starfield legendary item no longer "modss".
 * Fallout 4, Fallout 76, Starfield: the closed row of a script's property that holds a list with one struct of several members says "<1 struct>". It gave the number of that struct's members, "<6 struct>", as if there were six structs.
 * Starfield: the closed row of a snap template's node names the number it ends in, "display case slot 0".
+* A value entered right after its type was changed, such as the Comparison Value of a condition after Use Global was taken off, keeps what was entered. It went back to 0 the next time its field was opened (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

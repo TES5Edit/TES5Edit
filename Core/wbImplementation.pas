@@ -37129,6 +37129,8 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
+  GetResolvedValueDef;
+
   var lValue := '';
   BeginUpdate;
   try
@@ -37161,6 +37163,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -38836,6 +38840,7 @@ begin
   SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -39891,6 +39896,8 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
+  GetResolvedValueDef;
+
   BeginUpdate;
   try
     if aValue <> GetEditValue then begin
@@ -39916,6 +39923,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -39946,6 +39955,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
