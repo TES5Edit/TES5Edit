@@ -22057,7 +22057,7 @@ begin
   if mrsHasPrecombinedMesh in mrStates then begin
 
     if gcPrecombinedMeshPerCell in lGameDef.Capabilities then begin
-      Result := 'Precombined\' + IntToHex(Self.mrPrecombinedCellID, 8) + '\' + IntToHex(Self.mrPrecombinedCellID, 8) + 'nif';
+      Result := 'Precombined\' + IntToHex(Self.mrPrecombinedCellID, 8) + '\' + IntToHex(Self.mrPrecombinedCellID, 8) + '_physics.nif';
     end else begin
       MasterFolder := '';
       SelfRef := IwbContainerElementRef(Self);

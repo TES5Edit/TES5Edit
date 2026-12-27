@@ -57,6 +57,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Fallout 76: the precombined mesh a reference is part of had a name no file has ("0001234Cnif"). It is the one in the archives of the game now ("0001234C_physics.nif").
 * Scripts: reading an entry of a list after it was removed, or after its list was assigned or set to its default, read memory that had been freed: anything could come out of it, an access violation as well. An entry of a list that was removed and put in again with AddElement or InsertElement is saved.
 * The script function wbFlipBitmap moved the picture by one pixel, seen in the maps of the bundled script "Worldspace browser".
 * A plugin with a # inside its file name was not recognized in plugins.txt and loadorder.txt, so it was not ticked in the module selection and stood at the wrong place in the load order.
