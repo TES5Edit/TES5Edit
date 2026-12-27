@@ -57,6 +57,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Scripts: reading an entry of a list after it was removed, or after its list was assigned or set to its default, read memory that had been freed: anything could come out of it, an access violation as well. An entry of a list that was removed and put in again with AddElement or InsertElement is saved.
 * The script function wbFlipBitmap moved the picture by one pixel, seen in the maps of the bundled script "Worldspace browser".
 * A plugin with a # inside its file name was not recognized in plugins.txt and loadorder.txt, so it was not ticked in the module selection and stood at the wrong place in the load order.
 * ModGroups: a ModGroup with a module flagged as "Forbidden" was not valid even when that module was not loaded, unless it was flagged as "Optional" as well. Such a module makes the ModGroup invalid only when it is loaded (with one of its CRCs, where some are given).

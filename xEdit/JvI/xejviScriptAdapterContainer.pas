@@ -183,7 +183,10 @@ begin
       if Assigned(Element.Container) then
         raise Exception.Create(Element.Path + ': The element is held by ' + Element.Container.Path + '; remove it first');
       RequireNotInFileHeader(Container, 'extended');
-      Container.AddElement(Element);
+      if Container.ElementType in [etFile, etGroupRecord] then
+        Container.AddElement(Element)
+      else
+        Container.InsertElement(High(Integer), Element, True);
     end;
 end;
 
@@ -317,7 +320,7 @@ begin
       RequireNotInFileHeader(Container, 'extended');
       if Supports(Container, IwbFile) and (integer(Args.Values[1]) <= 0) then
         raise Exception.Create(Container.Name + ': Nothing can be inserted before a file''s header');
-      Container.InsertElement(integer(Args.Values[1]), Element);
+      Container.InsertElement(integer(Args.Values[1]), Element, not (Container.ElementType in [etFile, etGroupRecord]));
     end;
 end;
 

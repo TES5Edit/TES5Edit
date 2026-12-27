@@ -1584,7 +1584,7 @@ type
     function GetElementSortKey(const aName: string; aExtended: Boolean): string;
 
     procedure AddElement(const aElement: IwbElement);
-    procedure InsertElement(aPos: Integer; const aElement: IwbElement);
+    procedure InsertElement(aPos: Integer; const aElement: IwbElement; aMarkModified: Boolean = False);
     function RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement; overload;
     function RemoveElement(const aElement: IwbElement; aMarkModified: Boolean = False): IwbElement; overload;
     function RemoveElement(const aName: string): IwbElement; overload;

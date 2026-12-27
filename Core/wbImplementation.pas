@@ -692,7 +692,7 @@ type
     function ResolveElementName(aName: string; out aRemainingName: string; aCanCreate: Boolean = False): IwbElement; virtual;
 
     procedure AddElement(const aElement: IwbElement); virtual;
-    procedure InsertElement(aPosition: Integer; const aElement: IwbElement);
+    procedure InsertElement(aPosition: Integer; const aElement: IwbElement; aMarkModified: Boolean = False);
     function RemoveElement(aPos: Integer; aMarkModified: Boolean = False): IwbElement; overload; virtual;
     function RemoveElement(const aElement: IwbElement; aMarkModified: Boolean = False): IwbElement; overload; virtual;
     function RemoveElement(const aName: string): IwbElement; overload;
@@ -1253,6 +1253,8 @@ type
 
     procedure InvalidateStorage; override; final;
     procedure SetContainer(aContainer: TwbContainer); override;
+    procedure MoveDataPtrs(aOldBasePtr, aOldEndPtr, aNewBasePtr: PByte);
+    procedure KeepOwnData;
 
     procedure SetModified(aValue: Boolean); override;
     procedure RequestStorageChange(var aBasePtr, aEndPtr: Pointer; aNewSize: Cardinal); override; final;
@@ -15234,7 +15236,7 @@ begin
     IwbElement(ElementPtrs[i]).InformStorage(aBasePtr, aEndPtr);
 end;
 
-procedure TwbContainer.InsertElement(aPosition: Integer; const aElement: IwbElement);
+procedure TwbContainer.InsertElement(aPosition: Integer; const aElement: IwbElement; aMarkModified: Boolean = False);
 begin
   InitLinkedArray;
 
@@ -15256,8 +15258,12 @@ begin
 
   cntElements[aPosition] := aElement as IwbElementInternal;
   cntElements[aPosition].MemoryOrder := High(cntElements);
-  ResetMemoryOrder(aPosition);
   cntElements[aPosition].SetContainer(Self);
+  if aMarkModified then
+    InvalidateStorage;
+  ResetMemoryOrder(aPosition);
+  if aMarkModified then
+    SetModified(True);
   NotifyChanged(eContainer);
 end;
 
@@ -17172,11 +17178,6 @@ begin
   else if aPos > High(cntElements) then
     Exit;
 
-  if aMarkModified then begin
-    SetModified(True);
-    InvalidateStorage;
-  end;
-
   Result := ElementAt(aPos);
   cntElements[aPos].SetContainer(nil);
   cntElements[aPos] := nil;
@@ -17188,8 +17189,11 @@ begin
 
   SetLength(cntElements, Pred(Length(cntElements)));
 
+  if aMarkModified then
+    InvalidateStorage;
   ResetMemoryOrder(aPos);
-
+  if aMarkModified then
+    SetModified(True);
   NotifyChanged(eContainer);
 end;
 
@@ -39274,8 +39278,35 @@ begin
   aEndPtr := dcDataEndPtr;
 end;
 
+procedure TwbDataContainer.MoveDataPtrs(aOldBasePtr, aOldEndPtr, aNewBasePtr: PByte);
+begin
+  if (NativeUInt(dcDataBasePtr) >= NativeUInt(aOldBasePtr)) and (NativeUInt(dcDataEndPtr) <= NativeUInt(aOldEndPtr)) then begin
+    dcDataBasePtr := aNewBasePtr + (NativeUInt(dcDataBasePtr) - NativeUInt(aOldBasePtr));
+    dcDataEndPtr := aNewBasePtr + (NativeUInt(dcDataEndPtr) - NativeUInt(aOldBasePtr));
+  end;
+  for var i := Low(cntElements) to High(cntElements) do begin
+    var lElement := cntElements[i].ElementObj;
+    if lElement is TwbDataContainer then
+      TwbDataContainer(lElement).MoveDataPtrs(aOldBasePtr, aOldEndPtr, aNewBasePtr);
+  end;
+end;
+
+// decodes nothing: the container it is taken out of may have no elements any more
+procedure TwbDataContainer.KeepOwnData;
+begin
+  if (Length(dcDataStorage) > 0) or not Assigned(dcDataBasePtr) or (NativeUInt(dcDataEndPtr) <= NativeUInt(dcDataBasePtr)) then
+    Exit;
+  var lOldBasePtr: PByte := dcDataBasePtr;
+  var lOldEndPtr: PByte := dcDataEndPtr;
+  SetLength(dcDataStorage, NativeUInt(lOldEndPtr) - NativeUInt(lOldBasePtr));
+  Move(lOldBasePtr^, dcDataStorage[0], Length(dcDataStorage));
+  MoveDataPtrs(lOldBasePtr, lOldEndPtr, @dcDataStorage[0]);
+end;
+
 procedure TwbDataContainer.SetContainer(aContainer: TwbContainer);
 begin
+  if not Assigned(aContainer) and (eExternalRefs > 0) and not (Self is TwbRecord) then
+    KeepOwnData;
   if not (dcfDontCompare in dcFlags) then
     if (aContainer is TwbDataContainer) and TwbDataContainer(aContainer).GetDontCompare then
       Include(dcFlags, dcfDontCompare);
@@ -39291,10 +39322,20 @@ begin
 
   BasePtr := nil;
   EndPtr := nil;
-  RequestStorageChange(BasePtr, EndPtr, aSize);
-  if csInit in cntStates then begin
-    Reset;
-    Init;
+  BeginUpdate;
+  try
+    if csInit in cntStates then begin
+      if dcfStorageInvalid in dcFlags then
+        UpdateStorageFromElements;
+      ReleaseElements;
+    end;
+    RequestStorageChange(BasePtr, EndPtr, aSize);
+    if csInit in cntStates then begin
+      Reset;
+      Init;
+    end;
+  finally
+    EndUpdate;
   end;
 end;
 
