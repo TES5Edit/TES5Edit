@@ -28645,8 +28645,11 @@ begin
   try
     DoInit(False);
 
-    if IsReflection(srDef) and (LayoutCoversData or ContainsUnreadableReflection) then
-      Exit(inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount));
+    if IsReflection(srDef) and ContainsUnreadableReflection then begin
+      if LayoutCoversData then
+        Result := inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount);
+      Exit;
+    end;
 
     if not FormIDsAreInData then
       Result := inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount);
@@ -28657,11 +28660,6 @@ begin
         Result := True;
         SetMastersUpdated(True);
         SetModified(True);
-        if IsReflection(srDef) then begin
-          GetDataBasePtr;
-          DoReset(True);
-          DoInit(False);
-        end;
       end;
   finally
     EndUpdate;
@@ -36508,7 +36506,7 @@ begin
   var lList: IwbContainerElementRef;
   if TryGetUnionList(lList) then begin
 
-    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK);
+    Result := lList.AssignAligned(aIndex, aMemoryIndex, ListEntryOf(aElement), aOnlySK);
     if Assigned(Result) then
       lList.MoveElementTo(Result, aMemoryIndex);
   end else
