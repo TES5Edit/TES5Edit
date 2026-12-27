@@ -286,6 +286,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A value entered right after its type was changed, such as the Comparison Value of a condition after Use Global was taken off, keeps what was entered. It went back to 0 the next time its field was opened (contributed by robertgk2017)
 * Skyrim, Fallout 4, Fallout 76 and Starfield: changing the Type of a package's Data Input Value, or the Branch Type in a Skyrim package, now replaces the data that belongs to the old type (contributed by robertgk2017)
 * Starfield: packages know the Data Input Type Scene (contributed by robertgk2017)
+* Scripts: GetNativeValue and SetNativeValue on the Radius (XRDS) of a placed light now use the full radius, as the View tab and GetEditValue do, instead of the stored difference to the base light (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

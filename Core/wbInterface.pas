@@ -22204,6 +22204,20 @@ begin
     lValue := NaN
   else
     lValue := aValue;
+
+  if Assigned(ndToStr) and not (IsNan(lValue) or IsInfinite(lValue)) then
+  begin
+    var lOldValue := FloatToStr(lValue);
+    var lNewValue := lOldValue;
+    ndToStr(lNewValue, aBasePtr, aEndPtr, aElement, ctFromNativeValue);
+
+    if lNewValue = wbIgnoreStringValue then
+      Exit;
+
+    if lNewValue <> lOldValue then
+      lValue := StrToFloat(lNewValue);
+  end;
+
   FromValue(lValue, aBasePtr, aEndPtr, aElement);
 end;
 
@@ -22373,14 +22387,17 @@ begin
     if Result then
       FromEditValue(aBasePtr, aEndPtr, aElement, vdDefaultEditValue);
   end else begin
-    Value := ToNativeValue(aBasePtr, aEndPtr, aElement);
+    Value := ToValue(aBasePtr, aEndPtr, aElement);
+    if IsNan(Value) then
+      Value := 0.0;
+
     case fdKind of
       fkHalf  : Result := not Assigned(aBasePtr) or not SingleSameValue(Value, fdDefault); //!!!
       fkSingle: Result := not Assigned(aBasePtr) or not SingleSameValue(Value, fdDefault);
       fkDouble: Result := not Assigned(aBasePtr) or not SameValue(Value, fdDefault);
     end;
     if Result then
-      FromNativeValue(aBasePtr, aEndPtr, aElement, fdDefault);
+      FromValue(fdDefault, aBasePtr, aEndPtr, aElement);
   end;
 end;
 
@@ -22507,6 +22524,17 @@ var
   Value: Extended;
 begin
   Value := ToValue(aBasePtr, aEndPtr, aElement);
+
+  if Assigned(ndToStr) and not (IsNan(Value) or IsInfinite(Value)) then
+  begin
+    var lOldValue := ToStringInternal(aBasePtr, aEndPtr, aElement, False);
+    var lNewValue := lOldValue;
+    ndToStr(lNewValue, aBasePtr, aEndPtr, aElement, ctToNativeValue);
+
+    if lNewValue <> lOldValue then
+      Value := StrToFloat(lNewValue);
+  end;
+
   if IsNaN(Value) then
     VarClear(Result)
   else if Value = HalfToFloat(HalfMaxValue) then

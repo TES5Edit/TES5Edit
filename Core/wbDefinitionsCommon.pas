@@ -6309,7 +6309,10 @@ end;
 
 procedure wbREFRRadiusToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  if not (Assigned(aElement) and (aType in [ctCheck, ctFromEditValue, ctFromNativeValue, ctToStr, ctToEditValue, ctToNativeValue])) then
+  if not (Assigned(aElement) and
+     (aType in [ctCheck, ctFromEditValue, ctFromNativeValue, ctToEditValue,
+                ctToNativeValue, ctToStr, ctToSummary]))
+  then
     Exit;
 
   var lMainRecord := aElement.ContainingMainRecord;
@@ -6349,7 +6352,7 @@ begin
 
       aValue := FloatToStr(lValue - lRadius, lFS);
     end;
-    ctToStr, ctToEditValue, ctToNativeValue: begin
+    ctToEditValue, ctToNativeValue, ctToStr, ctToSummary: begin
       if not TryStrToFloat(aValue, lValue, lFS) then
         Exit;
 
