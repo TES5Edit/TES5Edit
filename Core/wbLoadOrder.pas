@@ -132,6 +132,15 @@ var
   MadeAChange : Boolean;
   lGameDef    : TwbGameDef;
 
+  function WithoutComment(const aLine: string): string;
+  begin
+    Result := Trim(aLine);
+    if Result.StartsWith('#') then
+      Exit('');
+    if Result.Contains('#') and not ModuleByName(Trim(Result.TrimLeft(['*']))).IsValid then
+      Result := Trim(Copy(Result, 1, Pred(Pos('#', Result))));
+  end;
+
   function OpenMWContentNames(const aFileName: string): TArray<string>;
   var
     lLines : TStringList;
@@ -322,11 +331,8 @@ begin
       sl.LoadFromFile(mlContext.Settings.PluginsFileName);
     for i := 0 to Pred(sl.Count) do begin
       s := sl[i];
-      if not (lFromGameIni or lFromOpenMW) then begin
-        j := Pos('#', s);
-        if j > 0 then
-          Delete(s, j, High(Integer));
-      end;
+      if not (lFromGameIni or lFromOpenMW) then
+        s := WithoutComment(s);
       s := Trim(s);
       lIsActive := gcPluginsTxtAllActive in lGameDef.Capabilities;
       if not lIsActive then begin
@@ -405,11 +411,7 @@ begin
       try
         sl.LoadFromFile(s);
         for i := Pred(sl.Count) downto 0  do begin
-          s := sl[i];
-          j := Pos('#', s);
-          if j > 0 then
-            Delete(s, j, High(Integer));
-          s := Trim(s);
+          s := WithoutComment(sl[i]);
           ThisModule := ModuleByName(s);
           if ThisModule.IsValid then begin
             sl[i] := s;
