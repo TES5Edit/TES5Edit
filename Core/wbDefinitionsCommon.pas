@@ -6899,21 +6899,22 @@ begin
 
   var lType := lANAM.EditValue;
 
-  if MatchText(lType, ['Bool', 'Float', 'Int', 'ObjectList']) then
-    Result := 0
-  else
-  if SameText(lType, 'Location') then
-    Result := 2
-  else
-  if MatchText(lType, ['SingleRef', 'TargetSelector']) then
-    Result := 3
-  else
-  if SameText(lType, 'Topic') then
-  begin
-    if aContainer.ContainingMainRecord.Version <= 19 then
-      Result := 4
-    else
-      Result := 1;
+  case IndexText(lType, [
+    'Bool',
+    'Float',
+    'Int',
+    'Location',
+    'ObjectList',
+    'SingleRef',
+    'TargetSelector',
+    'Topic'])
+  of
+    0,1,2,4: Result := 0;
+    3:       Result := 2;
+    5,6:     Result := 3;
+    7: begin
+      Result := if aContainer.ContainingMainRecord.Version <= 19 then 4 else 1;
+    end;
   end;
 end;
 
@@ -6929,14 +6930,11 @@ begin
 
   var lType := lANAM.EditValue;
 
-  if MatchText(lType, ['Random', 'Sequence', 'Stacked']) then
-    Result := 0
-  else
-  if SameText(lType, 'Simultaneous') then
-    Result := 1
-  else
-  if SameText(lType, 'Procedure') then
-    Result := 2;
+  case IndexText(lType, ['Procedure', 'Random', 'Sequence', 'Simultaneous', 'Stacked']) of
+    1,2,4: Result := 0;
+    3:     Result := 1;
+    0:     Result := 2;
+  end;
 end;
 
 function wbPACKProcedureTreePFODecider(const aContainer: IwbContainerElementRef): Integer;
