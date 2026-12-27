@@ -46,6 +46,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 3, New Vegas, Skyrim: the closed row of a perk's effect reads "Rank 1: Calculate Weapon Damage, Multiply Value 1.2", with the text of its button and its conditions behind it.
 * Skyrim: the closed row of a placed actor's linked reference shows the reference as well as its keyword, that of a quest's stage its flags, and that of a quest's log entry the next quest.
 * Navigation tree, Fallout 3, New Vegas, Skyrim, Fallout 4, Fallout 76: the Name column says what a record is where it has no name of its own, as it does in Oblivion: the model of a static, the texture of a landscape texture, the value of a global, the text of a message without a title, the radius and color of a light, a package's template or, in Fallout 3 and New Vegas, its type and place, the only entry of a form list or how many it has. It stays empty for an actor, an item, an activator and other kinds that normally have a name, so that one without is seen. Sorting by Name and the filters "by Name" and "by Base Name" use these texts as well.
+* Oblivion, Fallout 3, New Vegas, Skyrim, Fallout 4, Fallout 76: more rows of the View tab say in one line what is in them when they are closed, where the game has them: weathers, climates, image spaces, worldspaces, regions, ragdolls, shader effects, trees, combat styles, the owner and condition of a container's item, the references of a location, a script's variables and the members of its structs. Fallout 3 and New Vegas have the lines Skyrim had for activate parents, primitives, portals, decals and region objects. A climate's timing reads "Sunrise 05:00:00 to 07:00:00, Sunset 17:00:00 to 19:00:00, Volatility 0, Moons / Phase Length No Moon / 3".
+* Skyrim, Fallout 4, Fallout 76: the closed row of a script's property that is marked as removed ends in "{Removed}".
+* Navigation tree, Fallout 3, New Vegas, Skyrim, Fallout 4, Fallout 76: the Name column shows of a weather whether it is pleasant, cloudy, rainy or snowy, and its wind speed.
 * "Open in new View Tab", in the popup menus of the navigation tree and of the Referenced By tab, opens the selected record, or a comparison of the selected records, in a View tab of its own. The first View tab goes on following the selection in the tree; a tab opened this way keeps what it shows when you select something else there. Close it with the middle mouse button on its tab, the tab's popup menu or Ctrl+F4.
 * xEdit takes less memory from the start: about 560 MB less in Fallout 3 and Starfield, 600 MB in New Vegas, 190 MB in Oblivion and 60 to 100 MB in the other games.
 
@@ -266,6 +269,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * In a comparison of different records, "Unhide All" in a column's popup menu unhides the versions of that column's record. It always took the first column's.
 * Back and Forward in the View tab no longer lead to a record that was removed together with its cell or group.
 * The Referenced By tab shows references that were found while another tab was open, as by "Build Reference Info": it kept its old list.
+* Fallout 76 and Starfield: the closed row of a place in a worldspace's Cell Water Height Locations showed the cell's Y as X and its X as Y, and that of a Region Editor Map's bounds called its north-west and south-east corners Min and Max.
 
 # What's New in xEdit 4.1.5t?
 

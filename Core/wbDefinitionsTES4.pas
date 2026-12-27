@@ -1612,7 +1612,10 @@ begin
       wbRStruct('Master File', [
         wbStringForward(MAST, 'Filename').SetRequired,
         wbUnused(DATA, 8).SetRequired
-      ])).IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowMasterFilesEdit),
+      ]).SetSummaryKey([0])
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowMasterFilesEdit),
     wbByteArray(XEKD, 'Kept Deletions', 0, cpIgnore).SetDontShow(wbNeverShow).IncludeFlag(dfInternalEditOnly)
   ], cpNormal, True);
 
@@ -1971,7 +1974,11 @@ begin
       wbStructSK([0], 'Weather Type', [
         wbFormIDCk('Weather', [WTHR]),
         wbInteger('Chance', itS32)
-      ])),
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, '(chance ', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
     wbString(FNAM, 'Sun Texture'),
     wbString(GNAM, 'Sun Glare Texture'),
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
@@ -2179,7 +2186,12 @@ begin
             {9} 'Weapon'
         ])),
         wbSoundTypeSounds
-      ]))
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, ': ', '')
+        .SetSummaryDelimiter('')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse))
   ]).SetUnordered;
 
   RegisterRecordDef(CSTY, 'Combat Style', [
@@ -2195,7 +2207,15 @@ begin
         wbFloat('Forward Timer Max').SetDefaultNativeValue(1),
         wbFloat('Back Timer Min').SetDefaultNativeValue(0.25),
         wbFloat('Back Timer Max').SetDefaultNativeValue(0.75)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5])
+        .SetSummaryMemberPrefixSuffix(0, 'L/R Timer ', ' to')
+        .SetSummaryMemberPrefixSuffix(1, '', ',')
+        .SetSummaryMemberPrefixSuffix(2, 'Forward Timer ', ' to')
+        .SetSummaryMemberPrefixSuffix(3, '', ',')
+        .SetSummaryMemberPrefixSuffix(4, 'Back Timer ', ' to')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbFloat('Idle Timer Min').SetDefaultNativeValue(0.5),
       wbFloat('Idle Timer Max').SetDefaultNativeValue(1.5),
       wbInteger('Block % Chance', itU8).SetDefaultNativeValue(30),
@@ -2261,7 +2281,9 @@ begin
         wbFloat('Back Not Under Attack Mult').SetDefaultNativeValue(0.7),
         wbFloat('Forward While Attacking Mult').SetDefaultNativeValue(1),
         wbFloat('Forward Not Attacking Mult').SetDefaultNativeValue(0.5)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Block', [
         wbFloat('Skill Modifier Mult').SetDefaultNativeValue(20),
         wbFloat('Skill Modifier Base'),
@@ -2339,7 +2361,9 @@ begin
         wbInteger('Source Blend Mode', itU32, wbBlendModeEnum).SetDefaultNativeValue(5),
         wbInteger('Blend Operation', itU32, wbBlendOpEnum).SetDefaultNativeValue(1),
         wbInteger('Z Test Function', itU32, wbZTestFuncEnum).SetDefaultNativeValue(3)
-      ]),
+      ]).SetSummaryKey([0, 1, 2])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Fill/Texture Effect', [
         wbByteColors('Color'),
         wbFloat('Alpha Fade In Time'),
@@ -2350,7 +2374,8 @@ begin
         wbFloat('Alpha Pulse Frequency').SetDefaultNativeValue(1),
         wbFloat('Texture Animation Speed (U)'),
         wbFloat('Texture Animation Speed (V)')
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7, 8])
+        .IncludeFlag(dfSummaryMembersAsList),
       wbStruct('Edge Effect', [
         wbFloat('Fall Off').SetDefaultNativeValue(1),
         wbByteColors('Color'),
@@ -2360,7 +2385,8 @@ begin
         wbFloat('Persistent Alpha Ratio'),
         wbFloat('Alpha Pulse Amplitude'),
         wbFloat('Alpha Pusle Frequence').SetDefaultNativeValue(1)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
+        .IncludeFlag(dfSummaryMembersAsList),
       wbFloat('Fill/Texture Effect - Full Alpha Ratio').SetDefaultNativeValue(1),
       wbFloat('Edge Effect - Full Alpha Ratio').SetDefaultNativeValue(1),
       wbInteger('Membrane Shader - Dest Blend Mode', itU32, wbBlendModeEnum).SetDefaultNativeValue(6),
@@ -2388,7 +2414,8 @@ begin
         wbFloat('Scale Key 2').SetDefaultNativeValue(1),
         wbFloat('Scale Key 1 Time'),
         wbFloat('Scale Key 2 Time').SetDefaultNativeValue(1)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22])
+        .IncludeFlag(dfSummaryMembersAsList),
       wbByteColors('Color Key 1 - Color'),
       wbByteColors('Color Key 2 - Color'),
       wbByteColors('Color Key 3 - Color'),
@@ -2451,7 +2478,15 @@ begin
         wbString(MNAM, 'Male', 0, cpTranslate),
         wbString(FNAM, 'Female', 0, cpTranslate),
         wbString(INAM, 'Insignia')
-      ]))
+      ]).SetSummaryKey([0, 1, 2, 3])
+        .SetSummaryMemberPrefixSuffix(0, 'Rank: ', '')
+        .SetSummaryMemberPrefixSuffix(1, 'M-Title: "', '"')
+        .SetSummaryMemberPrefixSuffix(2, 'F-Title: "', '"')
+        .SetSummaryMemberPrefixSuffix(3, 'Insignia: "', '"')
+        .SetSummaryDelimiter(', ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpFactionRanks in DefineOptions.Collapse))
   ]);
 
   RegisterRecordDef(FLOR, 'Flora', [
@@ -3356,18 +3391,25 @@ begin
           ]),
           wbTexturedModel('Model', [MODL, MODB, MODT], []),
           nil))
-    ]).SetRequired,
+    ]).SetSummaryKey([1])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .SetRequired,
     wbEmpty(NAM1, 'Body Data Marker').SetRequired,
     wbRStruct('Male Body Data', [
       wbEmpty(MNAM, 'Male Body Data Marker'),
-      wbTexturedModel('Model', [MODL, MODB, MODT], []),
-      wbBodyParts
-    ]).SetRequired,
+      wbTexturedModel('Model', [MODL, MODB, MODT], []).IncludeFlag(dfSummaryNoName),
+      wbBodyParts.IncludeFlag(dfSummaryNoName)
+    ]).SetSummaryKey([1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .SetRequired,
     wbRStruct('Female Body Data', [
       wbEmpty(FNAM, 'Female Body Data Marker'),
-      wbTexturedModel('Model', [MODL, MODB, MODT], []),
-      wbBodyParts
-    ]).SetRequired,
+      wbTexturedModel('Model', [MODL, MODB, MODT], []).IncludeFlag(dfSummaryNoName),
+      wbBodyParts.IncludeFlag(dfSummaryNoName)
+    ]).SetSummaryKey([1, 2])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .SetRequired,
     wbArrayS(HNAM, 'Hairs', wbFormIDCk('Hair', [HAIR])).SetRequired,
     wbArrayS(ENAM, 'Eyes', wbFormIDCk('Eye', [EYES])).SetRequired,
     wbFaceGen,
@@ -3420,7 +3462,9 @@ begin
     wbStruct(XSED, 'Speed Tree', [
       wbInteger('Seed', itU8),
       wbUnused(0)
-    ]),
+    ]).SetSummaryKeyOnValue([0])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbXLOD,
     wbFloat(XCHG, 'Charge'),
     wbInteger(XHLT, 'Health', itS32),
@@ -3501,10 +3545,16 @@ begin
               6, 'Grass',
               7, 'Sound'
             ])),
-          wbInteger('Override', itU8, wbBoolEnum),
+          wbInteger('Override', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
           wbInteger('Priority', itU8),
           wbUnused(2)
         ]).SetOptionalFrom(3)
+          .SetSummaryKeyOnValue([0, 2, 1])
+          .SetSummaryPrefixSuffixOnValue(2, '(priority ', ')')
+          .SetSummaryPrefixSuffixOnValue(1, '{Override: ', '}')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName)
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
           .SetRequired,
         wbArray(RDOT, 'Objects',
           wbStruct('Object', [
@@ -3556,8 +3606,14 @@ begin
           wbStructSK([0], 'Weather Type', [
             wbFormIDCk('Weather', [WTHR]),
             wbInteger('Chance', itU32)
-          ]))
-      ]))
+          ]).SetSummaryKey([0, 1])
+            .SetSummaryMemberPrefixSuffix(1, '(chance ', ')')
+            .SetSummaryDelimiter(' ')
+            .IncludeFlag(dfSummaryMembersNoName)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse))
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6])
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName))
   ]).SetSummaryKey([3, 4])
     .SetUnordered
     .IncludeFlag(dfSummaryMembersNoName);
@@ -3667,6 +3723,10 @@ begin
       .SetRequired,
     wbStruct(SNDD, 'Sound Data', wbSoundDataMembers)
       .SetOptionalFrom(6)
+      .SetSummaryKeyOnValue([0, 1, 2, 6, 7, 8, 4])
+      .SetSummaryPrefixSuffixOnValue(4, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
       .SetDontShow(wbAlwaysDontShow)
   ]).SetSummaryKey([1])
     .SetAfterLoad(wbSOUNAfterLoad);
@@ -3746,7 +3806,9 @@ begin
       wbInteger('Shadow Radius', itS32).SetDefaultNativeValue(-842150464),
       wbFloat('Rock Speed').SetDefaultNativeValue(1),
       wbFloat('Rustle Speed').SetDefaultNativeValue(1)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbStruct(BNAM, 'Billboard Dimensions', [
       wbFloat('Width'),
       wbFloat('Height')
@@ -3885,7 +3947,9 @@ begin
       wbFloat('Sunlight Dimmer'),
       wbFloat('Grass Dimmer'),
       wbFloat('Tree Dimmer')
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbStruct(DATA, 'Data', [
       wbInteger('Wind Speed', itU8),
       wbInteger('Cloud Speed (Lower)', itU8),
@@ -3907,7 +3971,10 @@ begin
         ], True)
       ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbWeatherLightningColor
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([11, 0, 3, 4, 5])
+      .SetSummaryPrefixSuffixOnValue(11, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbWeatherSounds
   ]).SetSummaryKey([1,2,3]);
 

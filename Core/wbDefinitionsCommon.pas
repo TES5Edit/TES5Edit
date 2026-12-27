@@ -237,12 +237,15 @@ type
     function wbWeatherDisabledLayers: IwbRecordMemberDef;
     function wbWeatherFogDistance: IwbRecordMemberDef;
     function wbWeatherImageSpaces: IwbRecordMemberDef;
+    function wbWeatherMagic: IwbRecordMemberDef;
     function wbWeatherSounds              : IwbRecordMemberDef;
     function wbWeatherVolumetricLighting: IwbRecordMemberDef;
     function wbWorldCellSizeData          : IwbRecordMemberDef;
     function wbWorldFixedCenter           : IwbRecordMemberDef;
     function wbWorldLandData: IwbRecordMemberDef;
     function wbWorldLargeRefs             : IwbRecordMemberDef;
+    function wbWorldLevelData: IwbRecordMemberDef;
+    function wbWorldLODData: IwbRecordMemberDef;
     function wbWorldMapData: IwbRecordMemberDef;
     function wbWorldMapOffset: IwbRecordMemberDef;
     function wbWorldMaxHeight: IwbRecordMemberDef;
@@ -252,6 +255,9 @@ type
     function wbWorldSwapsImpactData       : IwbRecordMemberDef;
     function wbWorldVisibleCellsData      : IwbRecordMemberDef;
     function wbWorldWaterHeightData       : IwbRecordMemberDef;
+    function wbClimateTiming(const aTimeCallback, aPhaseCallback : TwbIntToStrCallback)
+                                                                 : IwbRecordMemberDef;
+
     function wbDebrisModel(const aTextureFileHashes : IwbRecordMemberDef)
                                                     : IwbRecordMemberDef;
 
@@ -566,6 +572,8 @@ procedure wbBGRAToStr                        (var aValue: string; aBasePtr, aEnd
 procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 function wbNothingWithout                    (const aMembers: array of string): TwbToStrCallback;
 procedure wbSignedToStr                      (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbScriptPropertyFlagsToStr         (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbNumberOfBurstsToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbAggroRadiusToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionOwnerToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -735,13 +743,7 @@ function wbQSTR                       : IwbRecordMemberDef;
 function wbSeasons                    : IwbRecordMemberDef;
 function wbSoundDescriptorSounds      : IwbRecordMemberDef;
 function wbWeatherGodRays             : IwbRecordMemberDef;
-function wbWeatherMagic               : IwbRecordMemberDef;
-function wbWorldLODData               : IwbRecordMemberDef;
-function wbWorldLevelData             : IwbRecordMemberDef;
 function wbXLOD                       : IwbRecordMemberDef;
-
-function wbClimateTiming(const aTimeCallback, aPhaseCallback : TwbIntToStrCallback)
-                                                             : IwbRecordMemberDef;
 
 function wbDamageTypeArray(const aItemName : string)
                                            : IwbRecordMemberDef;
@@ -5351,6 +5353,32 @@ begin
     aValue := FormatFloat('+0;-0;+0', lNumber);
 end;
 
+procedure wbScriptPropertyFlagsToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary)) then
+    Exit;
+
+  if aElement.NativeValue = 1 then
+    aValue := wbSummaryEmpty
+  else
+    aValue := aElement.Value;
+end;
+
+procedure wbNumberOfBurstsToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container : IwbContainerElementRef;
+begin
+  if not (Assigned(aElement) and (aType = ctToSummary) and Supports(aElement.Container, IwbContainerElementRef, Container)) then
+    Exit;
+
+  if Container.ElementNativeValues['Fire Count'] = 0 then
+    aValue := 'Number of Bursts ' + aElement.Value
+  else if Container.ElementNativeValues['Fire Count'] = 1 then
+    aValue := Container.ElementValues['Fire Count']
+  else
+    aValue := 'Fire Count ' + Container.ElementValues['Fire Count'] + ', Number of Bursts ' + aElement.Value;
+end;
+
 procedure wbAggroRadiusToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 var
   Container : IwbContainerElementRef;
@@ -5609,7 +5637,7 @@ end;
 
 procedure wbLCTNUniqueNPCToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  if not (Assigned(aElement) and (aType in [ctCheck, ctToStr])) then
+  if not (Assigned(aElement) and (aType in [ctCheck, ctToStr, ctToSummary])) then
     Exit;
 
   var lLinksTo := aElement.LinksTo as IwbMainRecord;
@@ -5624,6 +5652,7 @@ begin
     case aType of
       ctCheck: aValue := ' <Warning: NPC [' + lLinksTo.EditorID + '] is not flagged as Unique>';
       ctToStr: aValue := aValue + ' <Warning: NPC is not flagged as Unique>';
+      ctToSummary: aValue := lLinksTo.ShortName + ' <Warning: NPC is not flagged as Unique>';
     end;
 end;
 
@@ -9323,7 +9352,12 @@ begin
     wbStructSK([0], 'Data', [
       wbFloat('Time'),
       wbFloatRGBA('Value')
-    ]);
+    ]).SetSummaryKey([0, 1])
+      .SetSummaryMemberPrefixSuffix(0, '@', '')
+      .SetSummaryMemberPrefixSuffix(1, '=', '')
+      .SetSummaryDelimiter('')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpTimeInterpolator in DefineOptions.Collapse);
 end;
 
 function wbIMADMultAddCount(const aName: string): IwbValueDef;
@@ -9553,23 +9587,32 @@ begin
       .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse);
 end;
 
-function wbClimateTiming(const aTimeCallback, aPhaseCallback: TwbIntToStrCallback): IwbRecordMemberDef;
+function TwbGameDefCommon.wbClimateTiming(const aTimeCallback, aPhaseCallback: TwbIntToStrCallback): IwbRecordMemberDef;
 begin
   Result :=
     wbStruct(TNAM, 'Timing', [
       wbStruct('Sunrise', [
         wbInteger('Begin', itU8, aTimeCallback),
         wbInteger('End', itU8, aTimeCallback)
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryDelimiter(' to ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Sunset', [
         wbInteger('Begin', itU8, aTimeCallback),
         wbInteger('End', itU8, aTimeCallback)
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryDelimiter(' to ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbInteger('Volatility', itU8),
       IfThen(Assigned(aPhaseCallback),
         wbInteger('Moons / Phase Length', itU8, aPhaseCallback).SetDefaultNativeValue(3),
         nil)
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired;
 end;
 
 function wbDamageTypeArray(const aItemName: string): IwbRecordMemberDef;
@@ -9722,7 +9765,9 @@ begin
       wbFloat('Version').IncludeFlag(dfInternalEditOnly, not DefineOptions.AllowEditHEDRVersion),
       wbInteger('Number of Records', itU32),
       wbInteger('Next Object ID', itU32, wbNextObjectIDToString, wbNextObjectIDToInt)
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired;
 end;
 
 function wbINOA: IwbRecordMemberDef;
@@ -10294,11 +10339,17 @@ begin
           wbStruct('Point', [
             wbFloat('X'),
             wbFloat('Y')
-          ])).SetAfterLoad(wbRPLDAfterLoad),
+          ]).SetSummaryKey([0, 1])
+            .SetSummaryMemberPrefixSuffix(0, '(', ',')
+            .SetSummaryMemberPrefixSuffix(1, '', ')')
+            .SetSummaryDelimiter(' ')
+            .IncludeFlag(dfSummaryMembersNoName)
+            .IncludeFlag(dfCollapsed, clpPlacement in DefineOptions.Collapse)).IncludeFlag(dfSummaryNoName).SetAfterLoad(wbRPLDAfterLoad),
         IfThen(IsFallout4 or IsFallout76,
           wbUnknown(ANAM),
           nil)
-      ]));
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList));
 end;
 
 function TwbGameDefCommon.wbRegionSounds: IwbRecordMemberDef;
@@ -10320,7 +10371,12 @@ begin
         IsTES4FO3(
           wbInteger('Chance', itU32, wbScaledInt4ToStr, wbScaledInt4ToInt),
           wbFloat('Chance'))
-      ])).SetDontShow(wbREGNSoundDontShow)
+      ]).SetSummaryKey([0, 2, 1])
+        .SetSummaryMemberPrefixSuffix(2, '(chance ', ')')
+        .SetSummaryMemberPrefixSuffix(1, '{', '}')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)).SetDontShow(wbREGNSoundDontShow)
          .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse);
 end;
 
@@ -10529,7 +10585,9 @@ begin
           wbString(BNAM, 'Layer #3').SetDefaultEditValue('Sky\WastelandCloudCloudyLower01.dds'),
           wbString(BNAM, 'Layer #3').SetDefaultEditValue('Sky\Alpha.dds')
         ).SetRequired
-      ]).IncludeFlag(dfAllowAnyMember)
+      ]).SetSummaryKey([0, 1, 2, 3])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfAllowAnyMember)
         .IncludeFlag(dfCollapsed, clpWeatherCloudTextures in DefineOptions.Collapse)
         .IncludeFlag(dfStructFirstNotRequired)
         .SetRequired,
@@ -10566,7 +10624,9 @@ begin
         wbString(M0TX, 'Layer #29'),
         wbString(N0TX, 'Layer #30'),
         wbString(O0TX, 'Layer #31')
-      ]).IncludeFlag(dfAllowAnyMember)
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfAllowAnyMember)
         .IncludeFlag(dfCollapsed, clpWeatherCloudTextures in DefineOptions.Collapse)
         .IncludeFlag(dfStructFirstNotRequired));
 end;
@@ -10710,7 +10770,9 @@ begin
       IsFO4Plus(
         wbFromVersion(120, wbFloat('Night - Far Height Range')),
         nil)
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired;
 end;
 
 function wbWeatherGodRays: IwbRecordMemberDef;
@@ -10725,7 +10787,8 @@ begin
       wbFormIDCK('Late Sunrise', [GDRY, NULL]),
       wbFormIDCK('Early Sunset', [GDRY, NULL]),
       wbFormIDCK('Late Sunset', [GDRY, NULL])
-    ]);
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7])
+      .IncludeFlagOnValue(dfSummaryMembersAsList);
 end;
 
 function TwbGameDefCommon.wbWeatherImageSpaces: IwbRecordMemberDef;
@@ -10748,7 +10811,9 @@ begin
       IsFO4Plus(
         wbFromVersion(111, wbFormIDCK('Late Sunset', [IMGS, NULL]).SetDefaultNativeValue(359)),
         nil)
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired;
 end;
 
 function TwbGameDefCommon.wbWeatherLightningColor: IwbValueDef;
@@ -10762,20 +10827,28 @@ begin
       .IncludeFlag(dfCollapsed, clpRGBA in DefineOptions.Collapse);
 end;
 
-function wbWeatherMagic: IwbRecordMemberDef;
+function TwbGameDefCommon.wbWeatherMagic: IwbRecordMemberDef;
 begin
   Result :=
     wbStruct(UNAM, 'Magic', [
       wbStruct('Lighting Strike', [
         wbFormIDCk('Spell', [SPEL, NULL]),
         wbFloat('Threshold')
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Weather Activate', [
         wbFormIDCk('Spell', [SPEL, NULL]),
         wbFromVersion(130, wbFloat('Threshold'))
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbFromVersion(130, wbUnused(8))
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryPrefixSuffixOnValue(0, 'Lighting Strike (', ')')
+      .SetSummaryPrefixSuffixOnValue(1, 'Weather Activate (', ')')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired;
 end;
 
 function TwbGameDefCommon.wbWeatherSounds: IwbRecordMemberDef;
@@ -10825,7 +10898,8 @@ begin
       IsFO4Plus(
         wbFormIDCK('Late Sunset', [VOLI, NULL]),
         nil)
-    ]);
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7])
+      .IncludeFlagOnValue(dfSummaryMembersAsList);
 end;
 
 function TwbGameDefCommon.wbWorldCellSizeData: IwbRecordMemberDef;
@@ -10866,13 +10940,16 @@ begin
       .IncludeFlag(dfCollapsed, clpObjectBounds in DefineOptions.Collapse);
 end;
 
-function wbWorldLODData: IwbRecordMemberDef;
+function TwbGameDefCommon.wbWorldLODData: IwbRecordMemberDef;
 begin
   Result :=
     wbRStruct('LOD Data', [
       wbFormIDCk(NAM3, 'LOD Water', [WATR]).SetDefaultNativeValue(24),
       wbFloat(NAM4, 'LOD Water Height').SetRequired
-    ]).SetIsRemovable(wbWorldLODDataIsRemovable);
+    ]).SetSummaryKey([0, 1])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetIsRemovable(wbWorldLODDataIsRemovable);
 end;
 
 function TwbGameDefCommon.wbWorldLandData: IwbRecordMemberDef;
@@ -10919,7 +10996,7 @@ begin
      .IncludeFlag(dfNotAlignable);
 end;
 
-function wbWorldLevelData: IwbRecordMemberDef;
+function TwbGameDefCommon.wbWorldLevelData: IwbRecordMemberDef;
 begin
   Result :=
     wbRStruct('World Default Level Data', [
@@ -10938,9 +11015,13 @@ begin
           .SetSummaryMemberPrefixSuffix(0, 'Width: ', '')
           .SetSummaryMemberPrefixSuffix(1, 'Height: ', '')
           .SetSummaryDelimiter(', ')
-      ]),
+      ]).SetSummaryKeyOnValue([0, 1])
+        .IncludeFlagOnValue(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbByteArray(WLEV, 'Cell Data')
-    ]);
+    ]).SetSummaryKey([0])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName);
 end;
 
 function TwbGameDefCommon.wbWorldMapData: IwbRecordMemberDef;
@@ -10982,9 +11063,16 @@ begin
           wbFloat('Min Height').SetDefaultNativeValue(50000),
           wbFloat('Max Height').SetDefaultNativeValue(80000),
           wbFloat('Initial Pitch').SetDefaultNativeValue(50)
-        ]),
+        ]).SetSummaryKey([0, 1, 2])
+          .SetSummaryMemberPrefixSuffix(0, '(Min Height ', '')
+          .SetSummaryMemberPrefixSuffix(2, 'Initial Pitch ', ')')
+          .IncludeFlag(dfSummaryMembersAsList)
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
         nil)
-    ]).SetIsRemovable(wbWorldMapDataIsRemovable);
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetIsRemovable(wbWorldMapDataIsRemovable);
 end;
 
 function TwbGameDefCommon.wbWorldMapOffset: IwbRecordMemberDef;
@@ -11003,7 +11091,10 @@ begin
         IsSF1(
           wbFloat('Cell Z Offset', cpNormal, True, 0.01),
           wbFloat('Cell Z Offset')))
-    ]).SetRequired;
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired;
 end;
 
 function TwbGameDefCommon.wbWorldMaxHeight: IwbRecordMemberDef;
@@ -11057,7 +11148,10 @@ begin
          .IncludeFlag(dfCollapsed, clpObjectBounds in DefineOptions.Collapse)
          .IncludeFlag(dfNotAlignable)
          .IncludeFlag(dfNoMove))
-    ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ]).SetSummaryKeyOnValue([0])
+      .SetSummaryDelimiterOnValue(' ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       .IncludeFlag(dfFastAssign)
       .IncludeFlag(dfNoCopyAsOverride, not IsFallout4);
 end;
@@ -11074,7 +11168,7 @@ begin
           wbFloat('Y', cpNormal, True, 1/100).SetDefaultNativeValue(1073741824),
           wbFloat('Y', cpNormal, True, 1/4096).SetDefaultEditValue('Default'))
       ]).SetSummaryKeyOnValue([0, 1])
-        .SetSummaryPrefixSuffixOnValue(0, 'X: (', '')
+        .SetSummaryPrefixSuffixOnValue(0, '(X: ', '')
         .SetSummaryPrefixSuffixOnValue(1, 'Y: ', ')')
         .SetSummaryDelimiterOnValue(', ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
@@ -11140,12 +11234,15 @@ begin
         wbInteger('SE Cell X', itS16),
         wbInteger('NW Cell Y', itS16)
       ]).SetSummaryKeyOnValue([0,1,2,3])
-        .SetSummaryPrefixSuffixOnValue(0, '[Min(X: ', ', ')
-        .SetSummaryPrefixSuffixOnValue(1, 'Y: ', '), ')
-        .SetSummaryPrefixSuffixOnValue(2, 'Max(X: ', ', ')
+        .SetSummaryPrefixSuffixOnValue(0, '[NW(X: ', ',')
+        .SetSummaryPrefixSuffixOnValue(1, 'Y: ', '),')
+        .SetSummaryPrefixSuffixOnValue(2, 'SE(X: ', ',')
         .SetSummaryPrefixSuffixOnValue(3, 'Y: ', ')]')
         .IncludeFlag(dfCollapsed, clpObjectBounds in DefineOptions.Collapse)
-    ]);
+    ]).SetSummaryKey([0, 1])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse);
 end;
 
 function TwbGameDefCommon.wbWorldSwapsImpactData: IwbRecordMemberDef;
@@ -11157,7 +11254,12 @@ begin
           wbInteger('Material Type', itU32, wbWorldImpactMaterialEnum),
           wbFormIDCkNoReach('Original Data', [IPCT]),
           wbFormIDCk('New Data', [IPCT, NULL])
-        ])).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+        ]).SetSummaryKeyOnValue([0, 1, 2])
+          .SetSummaryPrefixSuffixOnValue(0, '', ':')
+          .SetSummaryPrefixSuffixOnValue(2, '-> ', '')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName)
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct(IMPF, 'Footstep Materials', [
         wbString('ConcSolid', 30),
         wbString('ConcBroken', 30),
@@ -11169,9 +11271,13 @@ begin
         wbString('Dirt', 30),
         wbString('Grass', 30),
         wbString('Water', 30)
-      ]).SetRequired
+      ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+        .IncludeFlagOnValue(dfSummaryMembersAsList)
+        .SetRequired
         .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
-    ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse);
+    ]).SetSummaryKey([0, 1])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse);
 end;
 
 function TwbGameDefCommon.wbWorldVisibleCellsData: IwbRecordMemberDef;
@@ -11210,9 +11316,9 @@ begin
         wbStruct('Cell Water Height Location', [
           wbInteger('Cell Y', itS16),
           wbInteger('Cell X', itS16)
-        ]).SetSummaryKey([0, 1])
-          .SetSummaryMemberPrefixSuffix(0, '(X: ', '')
-          .SetSummaryMemberPrefixSuffix(1, 'Y: ', ')')
+        ]).SetSummaryKey([1, 0])
+          .SetSummaryMemberPrefixSuffix(1, '(X: ', '')
+          .SetSummaryMemberPrefixSuffix(0, 'Y: ', ')')
           .SetSummaryDelimiter(', ')
           .IncludeFlag(dfCollapsed, clpPlacement in DefineOptions.Collapse)
       ).IncludeFlagOnValue(dfArrayCanBeEmpty)
@@ -11222,7 +11328,9 @@ begin
       ).IncludeFlagOnValue(dfArrayCanBeEmpty)
        .SetRequired
        .IncludeFlag(dfNotAlignable)
-    ]);
+    ]).SetSummaryKey([0])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName);
 end;
 
 function wbXLOD: IwbRecordMemberDef;

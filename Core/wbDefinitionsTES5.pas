@@ -46,7 +46,7 @@ type
     wbWeaponAnimTypeEnum: IwbEnumDef;
 
     wbEDID: IwbSubRecordDef;
-    wbCOED: IwbSubRecordDef;
+    wbCOED: IwbRecordMemberDef;
     wbXLCM: IwbSubRecordDef;
     wbDEST: IwbRecordMemberDef;
     wbDODT: IwbRecordMemberDef;
@@ -57,7 +57,7 @@ type
     wbCNTONoReach: IwbRecordMemberDef;
     wbCNTOsNoReach: IwbSubRecordArrayDef;
     wbAIDT: IwbRecordMemberDef;
-    wbCSDT: IwbSubRecordStructDef;
+    wbCSDT: IwbRecordMemberDef;
     wbCSDTs: IwbSubRecordArrayDef;
     wbFULL: IwbSubRecordDef;
     wbFULLReq: IwbSubRecordDef;
@@ -81,7 +81,7 @@ type
     wbEFIT: IwbRecordMemberDef;
     wbEffectsReq: IwbSubRecordArrayDef;
     wbFirstPersonFlagsU32: IwbValueDef;
-    wbBODT: IwbSubRecordDef;
+    wbBODT: IwbRecordMemberDef;
     wbBOD2: IwbSubRecordDef;
     wbBODTBOD2: IwbRecordMemberDef;
     wbScriptEntry: IwbValueDef;
@@ -2150,6 +2150,11 @@ begin
           'Refraction'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
       ]).SetOptionalFrom(1)
+        .SetSummaryKeyOnValue([0, 1])
+        .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ),
     wbRArrayS('Linked References', wbStructSK(XLKR, [0], 'Linked Reference', [
       wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]).IncludeFlag(dfSummaryExcludeNULL),
@@ -2210,14 +2215,17 @@ begin
   wbSPLOs := wbRArrayS('Actor Effects', wbSPLO).SetCountPath(SPCT);
 
   wbCOED := wbStructExSK(COED, [2], [0, 1], 'Extra Data', [
-    {00} wbFormIDCkNoReach('Owner', [NPC_, FACT, NULL]),
+    {00} wbFormIDCkNoReach('Owner', [NPC_, FACT, NULL]).IncludeFlag(dfSummaryExcludeNULL),
     {04} wbUnion('Global Variable / Required Rank', wbCOEDOwnerDecider, [
-           wbUnused(4),
-           wbFormIDCk('Global Variable', [GLOB, NULL]),
+           wbUnused(4).SetToStr(wbNothingWithout([])),
+           wbFormIDCk('Global Variable', [GLOB, NULL]).IncludeFlag(dfSummaryExcludeNULL),
            wbInteger('Required Rank', itS32)
-         ]),
+         ]).IncludeFlag(dfSummaryExcludeEmpty),
     {08} wbFloat('Item Condition')
-  ]);
+  ]).SetSummaryKeyOnValue([0, 1, 2])
+    .IncludeFlagOnValue(dfSummaryMembersAsList)
+    .IncludeFlagOnValue(dfSummaryNoSortKey)
+    .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse);
 
   wbCNTO :=
     wbRStructExSK([0], [1], 'Item', [
@@ -2336,7 +2344,7 @@ begin
   wbFirstPersonFlagsU32 := wbInteger('First Person Flags', itU32, wbBipedObjectFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse);
 
   wbBODT := wbStruct(BODT, 'Body Template', [
-    wbFirstPersonFlagsU32,
+    wbFirstPersonFlagsU32.IncludeFlag(dfSummaryNoName),
     wbInteger('General Flags', itU8, wbFlags([
       {0x00000001}'(ARMA)Modulates Voice', {>>> From ARMA <<<}
       {0x00000002}'Unknown 2',
@@ -2348,8 +2356,12 @@ begin
       {0x00000080}'Unknown 8'
     ], True)).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbUnused(3),
-    wbInteger('Armor Type', itU32, wbArmorTypeEnum)
-  ]).SetOptionalFrom(3);
+    wbInteger('Armor Type', itU32, wbArmorTypeEnum).IncludeFlag(dfSummaryNoName)
+  ]).SetOptionalFrom(3)
+    .SetSummaryKeyOnValue([0, 3, 1])
+    .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+    .IncludeFlagOnValue(dfSummaryMembersAsList)
+    .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse);
 
   wbBOD2 := wbStruct(BOD2, 'Biped Body Template', [
     wbFirstPersonFlagsU32,
@@ -2727,7 +2739,7 @@ begin
           {2} '',
           {3} 'Removed'
           ])
-        ).SetDefaultEditValue('Edited'),
+        ).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbScriptPropertyFlagsToStr).SetDefaultEditValue('Edited'),
         wbUnion('Value', wbScriptPropertyDecider, [
          {0}  wbNull,
          {1}  wbScriptPropertyObject,
@@ -2741,7 +2753,8 @@ begin
          {14} wbArray('Array of Float', wbFloat('Element'), -1),
          {15} wbArray('Array of Bool', wbInteger('Element', itU8, wbBoolEnum), -1)
         ])
-      ]).SetSummaryKey([1, 3])
+      ]).SetSummaryKey([1, 3, 2])
+        .SetSummaryMemberPrefixSuffix(2, '{', '}')
         .SetSummaryMemberPrefixSuffix(0, '', ':')
         .SetSummaryMemberPrefixSuffix(3, '= ', '')
         .IncludeFlag(dfSummaryMembersNoName)
@@ -4594,8 +4607,13 @@ begin
     wbArrayS(WLST, 'Weather Types', wbStructSK([0], 'Weather Type', [
       wbFormIDCk('Weather', [WTHR, NULL]),
       wbInteger('Chance', itS32),
-      wbFormIDCk('Global', [GLOB, NULL])
-    ])),
+      wbFormIDCk('Global', [GLOB, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+    ]).SetSummaryKey([0, 1, 2])
+      .SetSummaryMemberPrefixSuffix(1, '(chance ', ')')
+      .SetSummaryMemberPrefixSuffix(2, '(global ', ')')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
     wbString(FNAM, 'Sun Texture'),
     wbString(GNAM, 'Sun Glare Texture'),
     wbGenericModel,
@@ -4618,10 +4636,12 @@ begin
       wbInteger('Type', itU32, wbEnum([
         'Rain',
         'Snow'
-      ])),
+      ])).IncludeFlag(dfSummaryNoName),
       wbInteger('Box Size', itU32),
       wbFloat('Particle Density')
     ]).SetOptionalFrom(10)
+      .SetSummaryKeyOnValue([9, 11, 2, 3, 0, 1, 10])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
     wbString(ICON, 'Particle Texture')
   ]).SetSummaryKey([2])
@@ -4705,7 +4725,12 @@ begin
       {21} 'PlayRandom/Loop'
     ])),
     wbSoundTypeSounds
-  ]);
+  ]).SetSummaryKey([0, 1])
+    .SetSummaryMemberPrefixSuffix(1, ': ', '')
+    .SetSummaryDelimiter('')
+    .IncludeFlag(dfSummaryMembersNoName)
+    .IncludeFlag(dfSummaryNoSortKey)
+    .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse);
 
   wbCSDTs := wbRArrayS('Sound Types', wbCSDT);
 
@@ -5128,7 +5153,15 @@ begin
         wbFloat('Color Key 1 - Time'),
         wbFloat('Color Key 2 - Time'),
         wbFloat('Color Key 3 - Time')
-      ]),
+      ]).SetSummaryKey([0, 3, 1, 4, 2, 5])
+        .SetSummaryMemberPrefixSuffix(0, 'Key 1: Scale ', '')
+        .SetSummaryMemberPrefixSuffix(3, 'Time ', '')
+        .SetSummaryMemberPrefixSuffix(1, 'Key 2: Scale ', '')
+        .SetSummaryMemberPrefixSuffix(4, 'Time ', '')
+        .SetSummaryMemberPrefixSuffix(2, 'Key 3: Scale ', '')
+        .SetSummaryMemberPrefixSuffix(5, 'Time ', '')
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbFloat('Color Scale'),
       wbFloat('Birth Position Offset'),
       wbFloat('Birth Position Offset Range +/-'),
@@ -5140,7 +5173,9 @@ begin
         wbInteger('Loop Start Variation', itU32),
         wbInteger('Frame Count', itU32),
         wbInteger('Frame Count Variation', itU32)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbInteger('Flags', itU32,
         wbFlags([
         {0}  'No Membrane Shader',
@@ -5174,6 +5209,10 @@ begin
       wbInteger('Scene Graph Emit Depth Limit (unused)', itU16),
       wbUnused(2)
     ]).SetOptionalFrom(0)
+      .SetSummaryKeyOnValue([5, 15])
+      .SetSummaryPrefixSuffixOnValue(5, 'Fill Color ', '')
+      .SetSummaryPrefixSuffixOnValue(15, 'Edge Color ', '')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired
   ]).SetSummaryKey([1, 2, 3])
     .SetSummaryDelimiter(', ')
@@ -5463,14 +5502,16 @@ begin
       wbString(TX05,'Environment'),
       wbString(TX06,'Multilayer'),
       wbString(TX07,'Backlight Mask/Specular')
-    ]).SetSummaryKey([0]),
+    ]).SetSummaryKey([0])
+      .IncludeFlag(dfSummaryMembersNoName),
     wbDODT,
     wbInteger(DNAM, 'Flags', itU16, wbFlags([
       {0x0001}'No Specular Map',
       {0x0002}'Facegen Textures',
       {0x0004}'Has Model Space Normal Map'
     ]), cpNormal, False).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-  ]).SetSummaryKey([2, 3]);
+  ]).SetSummaryKey([2, 3])
+    .IncludeFlag(dfSummaryMembersNoName);
 
   RegisterRecordDef(HDPT, 'Head Part',
     wbFlags(wbFlagsList([
@@ -5734,7 +5775,13 @@ begin
               .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
             wbInteger('Cover Flags', itU16, wbNavmeshCoverFlags)
               .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-          ]),
+          ]).SetSummaryKey([0, 1, 2, 6, 7])
+            .SetSummaryMemberPrefixSuffix(0, '', ',')
+            .SetSummaryMemberPrefixSuffix(1, '', ',')
+            .SetSummaryMemberPrefixSuffix(6, '{', '}')
+            .SetSummaryMemberPrefixSuffix(7, 'Cover {', '}')
+            .SetSummaryDelimiter(' ')
+            .IncludeFlag(dfSummaryMembersNoName),
         -1).IncludeFlag(dfNotAlignable)
       ),
       wbArray('Edge Links',
@@ -5854,7 +5901,13 @@ begin
                   wbInteger('Vertex 0', itU16),
                   wbInteger('Vertex 1', itU16),
                   wbInteger('Vertex 2', itU16)
-                ]).IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse),
+                ]).SetSummaryKey([0, 1, 2])
+                  .SetSummaryMemberMaxDepth(0, 1)
+                  .SetSummaryMemberMaxDepth(1, 1)
+                  .SetSummaryMemberMaxDepth(2, 1)
+                  .SetSummaryDelimiter(', ')
+                  .IncludeFlag(dfSummaryMembersNoName)
+                  .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse),
               -1).IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
                  .IncludeFlag(dfNotAlignable),
               wbArray('Vertices',
@@ -5903,8 +5956,12 @@ begin
           wbFormIDCk('Navmesh', [NAVM]),
           wbInteger('Index', itU32)
         ]).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
-      -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
-    ]).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
+      -1).SetSummaryName('Road Markers')
+        .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
+    ]).SetSummaryKeyOnValue([0, 1])
+      .SetSummaryDelimiterOnValue(', ')
+      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
     wbArrayS(NVSI, 'Deleted Navmeshes', wbFormIDCk('Navmesh', [NAVM])).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
   ]);
 
@@ -5965,17 +6022,25 @@ begin
         wbFloat('Receive Bloom Threshold'),
         wbFloat('Sunlight Scale'),
         wbFloat('Sky Scale')
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6])
+        .IncludeFlag(dfSummaryMembersAsList),
       wbStruct('Cinematic', [
         wbFloat('Saturation'),
         wbFloat('Brightness'),
         wbFloat('Contrast')
-      ]),
+      ]).SetSummaryKey([0, 1, 2])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Tint', [
         wbFloat('Amount'),
         wbFloatColors
-      ])
-    ]),
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ]).SetSummaryKeyOnValue([1, 2])
+      .SetSummaryPrefixSuffixOnValue(1, 'Cinematic (', ')')
+      .SetSummaryPrefixSuffixOnValue(2, 'Tint (', ')')
+      .IncludeFlagOnValue(dfSummaryMembersAsList),
     wbStruct(HNAM, 'HDR', [
       wbFloat('Eye Adapt Speed'),
       wbFloat('Bloom Blur Radius'),
@@ -5986,16 +6051,21 @@ begin
       wbFloat('Sunlight Scale'),
       wbFloat('Sky Scale'),
       wbFloat('Eye Adapt Strength')
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8])
+      .IncludeFlagOnValue(dfSummaryMembersAsList),
     wbStruct(CNAM, 'Cinematic', [
       wbFloat('Saturation'),
       wbFloat('Brightness'),
       wbFloat('Contrast')
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1, 2])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbStruct(TNAM, 'Tint', [
       wbFloat('Amount'),
       wbFloatColors
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbStruct(DNAM, 'Depth of Field', [
       wbFloat('Strength'),
       wbFloat('Distance'),
@@ -6018,8 +6088,11 @@ begin
         16952, 'No Sky, Radius 5',
         16984, 'No Sky, Radius 6',
         17016, 'No Sky, Radius 7'
-      ]))
+      ])).IncludeFlag(dfSummaryNoName)
     ]).SetOptionalFrom(3)
+      .SetSummaryKeyOnValue([0, 1, 2, 4])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
   ]);
 
   RegisterRecordDef(IMAD, 'Image Space Adapter', [
@@ -6079,7 +6152,9 @@ begin
       wbInteger('Radial Blur Down Start', itU32),
       wbInteger('Fade Color', itU32),
       wbInteger('Motion Blur Strength', itU32)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([1, 0])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbTimeInterpolators(BNAM, 'Blur Radius'),
     wbTimeInterpolators(VNAM, 'Double Vision Strength'),
     wbArray(TNAM, 'Tint Color', wbColorInterpolator).SetRequired,
@@ -6616,7 +6691,13 @@ begin
         wbInteger('Grid X', itS16, nil, cpBenign)
           .SetAfterLoad(wbLCTNCellAfterLoad)
           .SetDontShow(wbLCTNCellDontShow)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 3, 2])
+        .SetSummaryMemberPrefixSuffix(1, 'in ', '')
+        .SetSummaryMemberPrefixSuffix(3, '(', ',')
+        .SetSummaryMemberPrefixSuffix(2, '', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(LCPR, 'Master Persist Location References',
       wbStructSK([0], 'Reference', [
@@ -6628,7 +6709,13 @@ begin
         wbInteger('Grid X', itS16, nil, cpBenign)
           .SetAfterLoad(wbLCTNCellAfterLoad)
           .SetDontShow(wbLCTNCellDontShow)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 3, 2])
+        .SetSummaryMemberPrefixSuffix(1, 'in ', '')
+        .SetSummaryMemberPrefixSuffix(3, '(', ',')
+        .SetSummaryMemberPrefixSuffix(2, '', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(RCPR, 'Removed Persist Location References',
       wbFormIDCk('Reference', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA], False, cpBenign),
@@ -6637,15 +6724,27 @@ begin
       wbStructSK([1], 'Actor', [
         wbFormIDCk('NPC', [NPC_], False, cpBenign).SetToStr(wbLCTNUniqueNPCToStr),
         wbFormIDCk('Actor Ref', [ACHR], False, cpBenign),
-        wbFormIDCk('Location', [LCTN, NULL], False, cpBenign)
-      ], cpBenign),
+        wbFormIDCk('Location', [LCTN, NULL], False, cpBenign).IncludeFlag(dfSummaryExcludeNULL)
+      ], cpBenign).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'in ', '')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(LCUN, 'Master Unique NPCs',
       wbStructSK([1], 'Actor', [
         wbFormIDCk('NPC', [NPC_], False, cpBenign).SetToStr(wbLCTNUniqueNPCToStr),
         wbFormIDCk('Actor Ref', [ACHR], False, cpBenign),
-        wbFormIDCk('Location', [LCTN, NULL], False, cpBenign)
-      ], cpBenign),
+        wbFormIDCk('Location', [LCTN, NULL], False, cpBenign).IncludeFlag(dfSummaryExcludeNULL)
+      ], cpBenign).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'in ', '')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(RCUN, 'Removed Unique NPCs',
       wbFormIDCk('Actor', [NPC_], False, cpBenign),
@@ -6661,7 +6760,15 @@ begin
         wbInteger('Grid X', itS16, nil, cpBenign)
           .SetAfterLoad(wbLCTNCellAfterLoad)
           .SetDontShow(wbLCTNCellDontShow)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 2, 4, 3])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'in ', '')
+        .SetSummaryMemberPrefixSuffix(4, '(', ',')
+        .SetSummaryMemberPrefixSuffix(3, '', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(LCSR, 'Master Special References',
       wbStructSK([1], 'Reference', [
@@ -6674,7 +6781,15 @@ begin
         wbInteger('Grid X', itS16, nil, cpBenign)
           .SetAfterLoad(wbLCTNCellAfterLoad)
           .SetDontShow(wbLCTNCellDontShow)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 2, 4, 3])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryMemberPrefixSuffix(2, 'in ', '')
+        .SetSummaryMemberPrefixSuffix(4, '(', ',')
+        .SetSummaryMemberPrefixSuffix(3, '', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(RCSR, 'Removed Special References',
       wbFormIDCk('Ref', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA], False, cpBenign),
@@ -6729,7 +6844,12 @@ begin
           ]),
         cpBenign).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbUnused(3)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(1, 'parent ', '')
+        .SetSummaryMemberPrefixSuffix(2, '{', '}')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbArrayS(LCEP,'Master Enable Point References',
       wbStructSK([0],'Reference', [
@@ -6742,7 +6862,12 @@ begin
           ]),
         cpBenign).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbUnused(3)
-      ], cpBenign),
+      ], cpBenign).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(1, 'parent ', '')
+        .SetSummaryMemberPrefixSuffix(2, '{', '}')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     0, cpBenign),
     wbFULL,
     wbKeywords,
@@ -7291,7 +7416,11 @@ begin
       wbStructSK([0], 'Object', [
         wbInteger('Use', itU32, wbEnum([], wbDOBJObjects), cpNormalIgnoreEmpty),
         wbFormID('Object ID', cpNormalIgnoreEmpty)
-      ])
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(0, '', ':')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ).SetAfterLoad(wbDOBJObjectsAfterLoad)
      .SetRequired
   ]).SetSummaryKey([1])
@@ -7893,6 +8022,8 @@ begin
         nil
       )
     ]).SetOptionalFrom(8)
+      .SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 7])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired
   ]).SetSummaryKey([1])
     .IncludeFlag(dfSummaryMembersNoName);
@@ -8997,13 +9128,16 @@ begin
       wbFloat('Chin Underbite/Overbite'),
       wbFloat('Eyes Farward/Back'),
       wbFloat('VampireMorph')
-    ], cpNormal, False),
+    ], cpNormal, False).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+      .IncludeFlagOnValue(dfSummaryMembersAsList),
     wbStruct(NAMA, 'Face parts', [
       wbInteger('Nose', itU32),
       wbInteger('Unknown', itS32),
       wbInteger('Eyes', itU32),
       wbInteger('Mouth', itU32)
-    ]),
+    ]).SetSummaryKeyOnValue([0, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbRArrayS('Tint Layers',
       wbRStructSK([0], 'Layer', [
         wbInteger(TINI, 'Tint Index', itU16, wbTintLayerToStr, wbStrToInt),
@@ -9821,14 +9955,27 @@ begin
       {>>> When set to None TINP does not exist Needs routine to add when
       changing the Mask Type <<<}
       wbInteger(TINP, 'Mask Type', itU16, wbTintMaskTypeEnum),
-      wbFormIDCk(TIND, 'Preset Default', [CLFM, NULL])
-    ]),
+      wbFormIDCk(TIND, 'Preset Default', [CLFM, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+    ]).SetSummaryKey([0, 2, 1, 3])
+      .SetSummaryMemberPrefixSuffix(0, '[', ']')
+      .SetSummaryMemberPrefixSuffix(1, '(', ')')
+      .SetSummaryMemberPrefixSuffix(3, 'default ', '')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbRArray('Presets', wbRStruct('Preset', [
       wbFormIDCk(TINC, 'Color', [CLFM, NULL]),
       wbFloat(TINV, 'Default Value'),
       wbInteger(TIRS, 'Index', itU16)
-    ]))
-  ]));
+    ]).SetSummaryKey([2, 0, 1])
+      .SetSummaryMemberPrefixSuffix(2, '[', ']')
+      .SetSummaryMemberPrefixSuffix(1, 'Default Value ', '')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse))
+  ]).SetSummaryKey([0])
+    .SetSummaryDelimiter(' ')
+    .IncludeFlag(dfSummaryMembersNoName));
 
   wbRACE_DATAFlags01 := wbInteger('Flags', itU32, wbFlags([
     {0x00000001}'Playable',
@@ -10202,7 +10349,9 @@ begin
           wbFormIDCk(DFTM, 'Default Face Texture Male', [TXST, NULL]),
           wbTints,
           wbGenericModel
-      ]),
+      ]).SetSummaryKey([1])
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName),
       wbEmpty(NAM0, 'Female Head Data Marker'),
       wbRStruct('Female Head Data', [
         wbEmpty(FNAM, 'Female Data Marker').SetRequired,
@@ -10214,7 +10363,9 @@ begin
           wbFormIDCk(DFTF, 'Default Face Texture Female', [TXST, NULL]),
           wbTints,
           wbGenericModel
-      ])
+      ]).SetSummaryKey([1])
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
     ]).SetAfterLoad(wbRACEHeadDataAfterLoad)
       .SetAfterSet(wbRACEHeadDataAfterSet)
       .IncludeFlag(dfStructFirstNotRequired),
@@ -10457,7 +10608,12 @@ begin
           'Reflection',
           'Refraction'
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-      ]).SetOptionalFrom(1)),
+      ]).SetOptionalFrom(1)
+        .SetSummaryKeyOnValue([0, 1])
+        .SetSummaryPrefixSuffixOnValue(1, '{', '}')
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
 
     {--- Lit Water ---}
     wbRArrayS('Lit Water', wbFormIDCk(XLTW, 'Water', [REFR])),
@@ -10701,10 +10857,16 @@ begin
             6, 'Grass',
             7, 'Sound'
           ])),
-        wbInteger('Override', itU8, wbBoolEnum),
+        wbInteger('Override', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
         wbInteger('Priority', itU8),
         wbUnused(2)
-      ]).SetRequired,
+      ]).SetSummaryKeyOnValue([0, 2, 1])
+        .SetSummaryPrefixSuffixOnValue(2, '(priority ', ')')
+        .SetSummaryPrefixSuffixOnValue(1, '{Override: ', '}')
+        .SetSummaryDelimiterOnValue(' ')
+        .IncludeFlagOnValue(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+        .SetRequired,
 
       {--- Icon ---}
       wbICON.SetDontShow(wbREGNLandDontShow),
@@ -10766,10 +10928,17 @@ begin
       wbArrayS(RDWT, 'Weather Types', wbStructSK([0], 'Weather Type', [
         wbFormIDCk('Weather', [WTHR]),
         wbInteger('Chance', itU32),
-        wbFormIDCk('Global', [GLOB, NULL])
-      ])).SetDontShow(wbREGNWeatherDontShow)
+        wbFormIDCk('Global', [GLOB, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+      ]).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(1, '(chance ', ')')
+        .SetSummaryMemberPrefixSuffix(2, '(global ', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetDontShow(wbREGNWeatherDontShow)
 
-    ]))
+    ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName))
   ]).SetSummaryKey([2, 3])
     .SetSummaryDelimiter(' ')
     .SetUnordered
@@ -11015,7 +11184,8 @@ begin
       wbFloat('Leaf Flexibility'),
       wbFloat('Leaf Amplitude'),
       wbFloat('Leaf Frequency')
-    ], cpNormal, True)
+    ], cpNormal, True).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
   ]);
 
   RegisterRecordDef(FLOR, 'Flora', [
@@ -11073,8 +11243,14 @@ begin
               {0x01} 'Rotates',
               {0x02} 'Shrinks When Occluded'
             ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-          ])
-        ])).SetCountPath(LFSP)
+          ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6])
+            .SetSummaryPrefixSuffixOnValue(6, '{', '}')
+            .IncludeFlagOnValue(dfSummaryMembersAsList)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+        ]).SetSummaryKey([0, 1])
+          .SetSummaryMemberPrefixSuffix(0, '', ':')
+          .SetSummaryDelimiter(' ')
+          .IncludeFlag(dfSummaryMembersNoName)).SetCountPath(LFSP)
     ]);
 
   end;
@@ -11091,9 +11267,18 @@ begin
         wbInteger('Look IK (broken, don''t use)', itU8, wbBoolEnum),
         wbInteger('Grab IK (broken, don''t use)', itU8, wbBoolEnum),
         wbInteger('Pose Matching', itU8, wbBoolEnum)
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3, 4])
+        .SetSummaryMemberPrefixSuffix(1, 'Foot IK ', '')
+        .SetSummaryMemberPrefixSuffix(2, 'Look IK ', '')
+        .SetSummaryMemberPrefixSuffix(3, 'Grab IK ', '')
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbUnused(1)
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 2])
+      .SetSummaryPrefixSuffixOnValue(2, 'Enabled (', ')')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired,
     wbFormIDCk(XNAM, 'Actor Base', [CREA, NPC_]).SetRequired,
     wbFormIDCk(TNAM, 'Body Part Data', [BPTD]).SetRequired,
     wbStruct(RAFD, 'Feedback Data', [
@@ -11109,30 +11294,45 @@ begin
         wbFloat('Angular Velocity'),
         wbFloat('Linear Distance'),
         wbFloat('Angular Distance')
-      ]),
+      ]).SetSummaryKey([0, 1, 2, 3])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Position Max Velocity', [
         wbFloat('Linear'),
         wbFloat('Angular')
-      ]),
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbStruct('Position Max Velocity', [
         wbInteger('Projectile', itS32, wbDiv(1000)),
         wbInteger('Melee', itS32, wbDiv(1000))
-      ])
-    ]).SetRequired,
+      ]).SetSummaryKey([0, 1])
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+      .SetSummaryPrefixSuffixOnValue(7, 'Snap Max Settings (', ')')
+      .SetSummaryPrefixSuffixOnValue(8, 'Position Max Velocity (', ')')
+      .SetSummaryPrefixSuffixOnValue(9, 'Position Max Velocity (', ')')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbArray(RAFB, 'Feedback Dynamic Bones',
       wbInteger('Bone', itU16)
     ).SetRequired,
     wbStruct(RAPS, 'Pose Matching Data', [
       wbArray('Match Bones',
         wbInteger('Bone', itU16, wbHideFFFF),
-      3),
+      3).SetSummaryPassthroughMaxCount(3),
       wbInteger('Disable On Move', itU8, wbBoolEnum),
       wbUnused(1),
       wbFloat('Motors Strength'),
       wbFloat('Pose Activation Delay Time'),
       wbFloat('Match Error Allowance'),
       wbFloat('Displacement To Disable')
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([0, 1, 3, 4, 5, 6])
+      .SetSummaryPrefixSuffixOnValue(0, 'Match Bones (', ')')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+      .SetRequired,
     wbString(ANAM, 'Death Pose')
   ]);
 
@@ -11429,7 +11629,9 @@ begin
       wbString(CNAM, 'Layer #1', 0),
       wbString(ANAM, 'Layer #2', 0),
       wbString(BNAM, 'Layer #3', 0)
-    ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+    ]).SetSummaryKey([0, 1, 2, 3])
+      .IncludeFlag(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
     wbWeatherCloudTextures,
     wbInteger(LNAM, 'Max Cloud Layers', itU32)
       .SetDefaultNativeValue(29)
@@ -11472,7 +11674,10 @@ begin
       wbInteger('Visual Effect - End', itU8), // scaled 0..1
       wbInteger('Wind Direction', itU8), // scaled 0..360
       wbInteger('Wind Direction Range', itU8) // scaled 0..180
-    ]).SetRequired,
+    ]).SetSummaryKeyOnValue([10, 0, 2, 3, 4])
+      .SetSummaryPrefixSuffixOnValue(10, '{', '}')
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .SetRequired,
     wbWeatherDisabledLayers,
     wbWeatherSounds,
     wbRArrayS('Sky Statics',
@@ -11490,21 +11695,29 @@ begin
       wbByteColors('Day'),
       wbByteColors('Sunset'),
       wbByteColors('Night')
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpWeatherTimeOfDay in DefineOptions.Collapse),
     wbStruct(NAM3, 'Moon Glare', [
       wbByteColors('Sunrise'),
       wbByteColors('Day'),
       wbByteColors('Sunset'),
       wbByteColors('Night')
-    ]),
+    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
+      .IncludeFlag(dfCollapsed, clpWeatherTimeOfDay in DefineOptions.Collapse),
     wbRStruct('Aurora', [
       wbGenericModel
-    ]),
+    ]).SetSummaryKey([0])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse),
     IsSSE(
       wbFormIDCk(GNAM, 'Sun Glare Lens Flare', [LENS]),
       nil
     )
-  ]);
+  ]).SetSummaryKey([12])
+    .IncludeFlag(dfSummaryMembersNoName);
 
   RegisterRecordDef(WOOP, 'Word of Power', [
     wbEDID,
@@ -11555,7 +11768,10 @@ begin
     wbString(ICON, 'Map Image'),
     wbRStruct('Cloud Model', [
       wbGenericModel
-    ]),
+    ]).SetSummaryKey([0])
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpModels in DefineOptions.Collapse),
     wbWorldMapData,
     wbWorldMapOffset,
     wbFloat(NAMA, 'Distant LOD Multiplier')
