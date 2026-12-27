@@ -7521,8 +7521,10 @@ begin
         .SetFormIDFilter(wbREFRTeleportFilter)
         .SetToStr(wbREFRTeleportToStr),
       wbVec3PosRot,
-      wbInteger('No Alarm', itU32, wbBoolEnum)
-    ]).SetSummaryKeyOnValue([0])
+      wbInteger('No Alarm', itU32, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty)
+    ]).SetSummaryKeyOnValue([0, 2])
+      .SetSummaryPrefixSuffixOnValue(2, '{No Alarm: ', '}')
+      .SetSummaryDelimiterOnValue(' ')
       .IncludeFlagOnValue(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpTeleport in DefineOptions.Collapse),
 

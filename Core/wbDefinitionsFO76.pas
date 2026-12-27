@@ -7150,7 +7150,8 @@ begin
     wbFormIDCk(ATKS, 'Required Slot', [EQUP]),
     wbString(ATKT, 'Description'),
     wbConditions
-  ]).SetSummaryKey([1, 0, 2, 3, 4])
+  ]).SetSummaryKey([1, 0, 2, 3, 4, 5])
+    .SetSummaryMemberPrefixSuffix(5, 'Conditions: [', ']')
     .SetSummaryMemberPrefixSuffix(1, '', ':')
     .SetSummaryMemberPrefixSuffix(2, 'Weapon Slot ', '')
     .SetSummaryMemberPrefixSuffix(3, 'Required Slot ', '')
@@ -9303,11 +9304,10 @@ begin
         {7} 'Armor', // FO4 calls this the Armor workbench, no mention of Smithing
         {8} 'Power Armor', // used for Power Armor stations
         {9} 'Robot Mod' // used for Robot stations
-      ])),
-      wbInteger('Uses Skill', itS8, wbBoolEnum)
-    ]).SetSummaryKeyOnValue([0])
-      .SetSummaryDelimiterOnValue(' ')
-      .IncludeFlagOnValue(dfSummaryMembersNoName)
+      ])).IncludeFlag(dfSummaryNoName),
+      wbInteger('Uses Skill', itS8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty)
+    ]).SetSummaryKeyOnValue([0, 1])
+      .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       .SetRequired,
     wbFormIDCk(NAM1, 'Associated Form', [ARMO, WEAP, PERK, SPEL, HAZD]),
@@ -11702,7 +11702,8 @@ begin
         wbFormIDCk(NNAM, 'Quest', [QUST]),
         wbFloat(RNAM, 'Hours until reset', cpNormal, False, 1/24),
         wbInteger(UNAM, 'Priority', itU32)
-      ]).SetSummaryKey([0, 1])
+      ]).SetSummaryKey([0, 1, 2])
+        .SetSummaryMemberPrefixSuffix(2, '(priority ', ')')
         .SetSummaryMemberPrefixSuffix(1, '(hours until reset ', ')')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
@@ -19280,7 +19281,7 @@ begin
         .SetDefaultNativeValue(1)),
       wbFromVersion(187, wbFloat('FOVMultC')
         .SetDefaultNativeValue(1))
-    ]).SetSummaryKeyOnValue([0, 1, 2, 3])
+    ]).SetSummaryKeyOnValue([0, 4, 5, 1, 2, 3])
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       .SetRequired
