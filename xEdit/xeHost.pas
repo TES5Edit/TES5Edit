@@ -16,6 +16,7 @@ uses
   System.Classes,
   System.IniFiles,
   System.SysUtils,
+  System.Types,
 
   Vcl.Forms,
 
@@ -77,10 +78,13 @@ type
     function RunViewCommand(aView: TxeFrame; aCommand: TxeViewCommand; aEvenWithChoices: Boolean): Boolean;
     procedure ShowLegend(aShow: Boolean);
 
-    procedure ViewChanging(aView: TxeFrame);
+    procedure ViewChanging(aView: TxeFrame; aShows: Boolean);
     procedure ViewShown(aView: TxeFrame; aKeepPage: Boolean);
     procedure ViewChanged(aView: TxeFrame);
+    procedure ViewWanted(aView: TxeFrame);
+    procedure NameView(aView: TxeFrame; const aName: string);
 
+    function IsInFront(aView: TxeFrame): Boolean;
     function PageInFront(aView: TxeFrame; out aOther: TObject): TxePage;
     procedure ShowPage(aView: TxeFrame; aPage: TxePage; aOther: TObject = nil);
 
@@ -92,12 +96,15 @@ type
 
   TxeFrame = class(TFrame)
   private
-    frHost : IxeHost;
+    frHost   : IxeHost;
+    frScales : TArray<TPoint>;
   protected
+    procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure TakeTreeHeight(aTree: TVirtualEditTree; aHeight: Integer; aScaleNodes: Boolean);
     property Host: IxeHost read frHost;
   public
     constructor CreateFor(aOwner: TComponent; const aHost: IxeHost);
+    procedure TakeScale(aOther: TxeFrame);
   end;
 
 implementation
@@ -117,6 +124,19 @@ constructor TxeFrame.CreateFor(aOwner: TComponent; const aHost: IxeHost);
 begin
   frHost := aHost;
   inherited Create(aOwner);
+end;
+
+procedure TxeFrame.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+begin
+  if not isDpiChange then
+    frScales := frScales + [Point(M, D)];
+  inherited;
+end;
+
+procedure TxeFrame.TakeScale(aOther: TxeFrame);
+begin
+  for var lScale in aOther.frScales do
+    ScaleBy(lScale.X, lScale.Y);
 end;
 
 procedure TxeFrame.TakeTreeHeight(aTree: TVirtualEditTree; aHeight: Integer; aScaleNodes: Boolean);

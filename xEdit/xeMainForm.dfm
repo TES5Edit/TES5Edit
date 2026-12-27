@@ -75,6 +75,7 @@ object frmMain: TfrmMain
         TabOrder = 0
         TabPosition = tpBottom
         OnChange = pgMainChange
+        OnMouseUp = pgMainMouseUp
         object tbsView: TTabSheet
           Caption = 'View'
           OnShow = tbsViewShow
@@ -1726,6 +1727,10 @@ object frmMain: TfrmMain
       Caption = 'Compare Selected'
       OnClick = mniNavCompareSelectedClick
     end
+    object mniNavOpenInNewView: TMenuItem
+      Caption = 'Open in new View Tab'
+      OnClick = mniNavOpenInNewViewClick
+    end
     object N3: TMenuItem
       Caption = '-'
     end
@@ -2491,6 +2496,10 @@ object frmMain: TfrmMain
       Caption = 'Compare Selected'
       OnClick = mniRefByCompareSelectedClick
     end
+    object mniRefByOpenInNewView: TMenuItem
+      Caption = 'Open in new View Tab'
+      OnClick = mniRefByOpenInNewViewClick
+    end
     object N33: TMenuItem
       Caption = '-'
     end
@@ -2543,6 +2552,14 @@ object frmMain: TfrmMain
     object mniRefByNotVWD: TMenuItem
       Caption = 'not Visible When Distant'
       OnClick = mniRefByVWDClick
+    end
+  end
+  object pmuViewTab: TPopupMenu
+    Left = 760
+    Top = 208
+    object mniViewTabClose: TMenuItem
+      Caption = 'Close View Tab'
+      OnClick = mniViewTabCloseClick
     end
   end
   object pmuNavAdd: TPopupMenu

@@ -354,7 +354,6 @@ end;
 procedure _RemoveNode(var Value: Variant; Args: TJvInterpreterArgs);
 var
   Element: IwbElement;
-  MainRecord: IwbMainRecord;
   Node: PVirtualNode;
   NodeData: PNavNodeData;
 begin
@@ -368,10 +367,7 @@ begin
     Node := frmMain.FindNodeForElement(Element);
     if Assigned(Node) then begin
       NodeData := frmMain.vstNav.GetNodeData(Node);
-      if Supports(Element, IwbMainRecord, MainRecord) then begin
-        frmMain.FrontView.ForgetRecord(MainRecord);
-      end;
-      frmMain.DoSetActiveRecord(nil);
+      frmMain.LetGoOfRecords;
       if Element.Equals(NodeData.Container) then
         NodeData.Container := nil;
       if Assigned(NodeData.Container) then

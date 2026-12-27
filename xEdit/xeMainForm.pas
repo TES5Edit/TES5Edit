@@ -237,6 +237,7 @@ type
     N4: TMenuItem;
     N6: TMenuItem;
     mniNavCompareSelected: TMenuItem;
+    mniNavOpenInNewView: TMenuItem;
     mniViewSort: TMenuItem;
     tmrCheckUnsaved: TTimer;
     mniViewRemoveFromSelected: TMenuItem;
@@ -366,6 +367,9 @@ type
     mniViewStickSelected: TMenuItem;
     mniViewSetToDefault: TMenuItem;
     mniRefByCompareSelected: TMenuItem;
+    mniRefByOpenInNewView: TMenuItem;
+    pmuViewTab: TPopupMenu;
+    mniViewTabClose: TMenuItem;
     N33: TMenuItem;
     mniRefByApplyScript: TMenuItem;
     pmuMessages: TPopupMenu;
@@ -516,6 +520,9 @@ type
     procedure mniNavCleanupInjectedClick(Sender: TObject);
     procedure mniNavCellChild(Sender: TObject);
     procedure mniNavCompareSelectedClick(Sender: TObject);
+    procedure mniNavOpenInNewViewClick(Sender: TObject);
+    procedure mniRefByOpenInNewViewClick(Sender: TObject);
+    procedure mniViewTabCloseClick(Sender: TObject);
     procedure mniNavCompareToClick(Sender: TObject);
     procedure mniNavCreateDeltaPatchClick(Sender: TObject);
     procedure mniNavCopyIntoClick(Sender: TObject);
@@ -639,6 +646,7 @@ type
     procedure mniMessagesClearClick(Sender: TObject);
     procedure mniMessagesSaveSelectedClick(Sender: TObject);
     procedure pgMainChange(Sender: TObject);
+    procedure pgMainMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure edFileNameFilterChange(Sender: TObject);
     procedure edFileNameFilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure vstNavKeyPress(Sender: TObject; var Key: Char);
@@ -899,6 +907,7 @@ type
     procedure WMUser3(var Message: TMessage); message WM_USER + 3;
     procedure WMUser4(var Message: TMessage); message WM_USER + 4;
     procedure WMUserRefPhase(var Message: TMessage); message WM_USER + 6;
+    procedure WMUserCloseView(var Message: TMessage); message WM_USER + 7;
     procedure UpdateTreeLineColor;
   public
     Files: TwbFiles;
@@ -1009,8 +1018,23 @@ type
     ConflictView: TwbConflictView;
     ViewOptions: TxeViewOptions;
     Cells: TxeCells;
+    Views: TArray<TxeViewFrame>;
     FrontView: TxeViewFrame;
-    function NewView: TxeViewFrame;
+    MenuView: TxeViewFrame;
+    function FollowingView: TxeViewFrame;
+    function PageOf(aView: TxeFrame): TTabSheet;
+    function ViewOn(aPage: TTabSheet): TxeViewFrame;
+    function NewView(aPage: TTabSheet): TxeViewFrame;
+    function AddView: TxeViewFrame;
+    procedure PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
+    procedure OpenInNewView(const aRecords: TDynMainRecords);
+    procedure AskToClose(aView: TxeViewFrame);
+    procedure CloseView(aView: TxeViewFrame);
+    procedure DropOtherRows(aView: TxeViewFrame);
+    procedure LetGoOfRecords;
+    procedure RebuildViews(aNow: TxeViewFrame);
+    function CanShowReferences: Boolean;
+    procedure UpdateReferencedBy(aKeepPage: Boolean);
     procedure LegendHidden;
     procedure JumpTo(aInterface: IInterface; aBackward: Boolean);
     procedure PostResetActiveTree;
@@ -1030,9 +1054,12 @@ type
     function ScaleSize(aSize: Integer): Integer;
     function RunViewCommand(aView: TxeFrame; aCommand: TxeViewCommand; aEvenWithChoices: Boolean): Boolean;
     procedure ShowLegend(aShow: Boolean);
-    procedure ViewChanging(aView: TxeFrame);
+    procedure ViewChanging(aView: TxeFrame; aShows: Boolean);
     procedure ViewShown(aView: TxeFrame; aKeepPage: Boolean);
     procedure ViewChanged(aView: TxeFrame);
+    procedure ViewWanted(aView: TxeFrame);
+    procedure NameView(aView: TxeFrame; const aName: string);
+    function IsInFront(aView: TxeFrame): Boolean;
     function PageInFront(aView: TxeFrame; out aOther: TObject): TxePage;
     procedure ShowPage(aView: TxeFrame; aPage: TxePage; aOther: TObject = nil);
 
@@ -1225,6 +1252,7 @@ uses
 type
   TScopedWindowProc = class
   private
+    swpControl: TControl;
     swpOld: TWndMethod;
     procedure WndProc(var Message: TMessage);
   public
@@ -1490,13 +1518,139 @@ begin
   wbCurrentAction := '';
 end;
 
-function TfrmMain.NewView: TxeViewFrame;
+function TfrmMain.FollowingView: TxeViewFrame;
 begin
-  Result := TxeViewFrame.CreateFor(Self, Self, Self);
+  Result := Views[0];
+end;
+
+function TfrmMain.PageOf(aView: TxeFrame): TTabSheet;
+begin
+  Result := aView.Parent as TTabSheet;
+end;
+
+function TfrmMain.ViewOn(aPage: TTabSheet): TxeViewFrame;
+begin
+  for Result in Views do
+    if Result.Parent = aPage then
+      Exit;
+  Result := nil;
+end;
+
+function TfrmMain.NewView(aPage: TTabSheet): TxeViewFrame;
+begin
+  Result := TxeViewFrame.CreateFor(Self, Self, Self, Length(Views) = 0);
   Result.Name := '';
   Result.Align := alClient;
   Result.TakeMenus(pmuView, pmuViewHeader);
-  Result.Parent := tbsView;
+  Result.Parent := aPage;
+  Views := Views + [Result];
+end;
+
+procedure TfrmMain.PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
+begin
+  var lOther := FrontView <> aView;
+  FrontView := aView;
+  if aShowPage then
+    pgMain.ActivePage := PageOf(aView);
+  if not lOther then
+    Exit;
+
+  ClearReferencedByListData;
+  if IsInFront(aView) and not InNestedLoop then begin
+    aView.CheckViewForChange;
+    aView.TakeTurn;
+  end;
+  UpdateReferencedBy(True);
+  if (pgMain.ActivePage = tbsReferencedBy) and not tbsReferencedBy.TabVisible then
+    pgMain.ActivePage := PageOf(aView);
+  aView.ShowInLegend;
+  if Assigned(pgMain.ActivePage) then
+    pgMain.ActivePage.Visible := True;
+end;
+
+procedure TfrmMain.OpenInNewView(const aRecords: TDynMainRecords);
+begin
+  if Length(aRecords) < 1 then
+    Exit;
+  UserWasActive := True;
+  FollowingView.ShowPendingNow;
+  var lView := AddView;
+  pgMain.ActivePage := PageOf(lView);
+  lView.DoSetActiveRecord(aRecords);
+end;
+
+procedure TfrmMain.AskToClose(aView: TxeViewFrame);
+begin
+  PostMessage(Handle, WM_USER + 7, WPARAM(aView), 0);
+end;
+
+procedure TfrmMain.WMUserCloseView(var Message: TMessage);
+begin
+  if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
+    Exit;
+  for var lView in Views do
+    if WPARAM(lView) = Message.WParam then begin
+      CloseView(lView);
+      Exit;
+    end;
+end;
+
+procedure TfrmMain.CloseView(aView: TxeViewFrame);
+begin
+  if (aView = FollowingView) or not aView.EndEdit then
+    Exit;
+
+  FollowingView.ShowPendingNow;
+  var lIndex := High(Views);
+  while Views[lIndex] <> aView do
+    Dec(lIndex);
+  var lNext := Views[Pred(lIndex)];
+  var lPage := PageOf(aView);
+  var lTree := aView.vstView;
+  Delete(Views, lIndex, 1);
+  if MenuView = aView then
+    MenuView := lNext;
+  try
+    if FrontView = aView then
+      PutInFront(lNext, pgMain.ActivePage = lPage);
+  finally
+    try
+      aView.CloseDown;
+    finally
+      aView.Free;
+      for var i := High(MessageScopeHooks) downto Low(MessageScopeHooks) do
+        if TScopedWindowProc(MessageScopeHooks[i]).swpControl = lTree then begin
+          MessageScopeHooks[i].Free;
+          Delete(MessageScopeHooks, i, 1);
+        end;
+      lPage.Free;
+    end;
+  end;
+end;
+
+procedure TfrmMain.DropOtherRows(aView: TxeViewFrame);
+begin
+  ClearReferencedByListData;
+  for var lView in Views do
+    if lView <> aView then
+      lView.DropRows;
+  if FrontView.RowsDropped then
+    UpdateReferencedBy(True);
+end;
+
+procedure TfrmMain.LetGoOfRecords;
+begin
+  DropOtherRows(FollowingView);
+  FollowingView.DoSetActiveRecord(nil);
+end;
+
+procedure TfrmMain.RebuildViews(aNow: TxeViewFrame);
+begin
+  for var lView in Views do
+    if (lView = aNow) or (lView.ViewShows <> vsNothing) then
+      lView.PostResetActiveTree;
+  if aNow = FrontView then
+    aNow.TakeTurn;
 end;
 
 function TfrmMain.GetFiles: TwbFiles;
@@ -1565,6 +1719,7 @@ var
   end;
 
 begin
+  MenuView := aView as TxeViewFrame;
   if aCommand = vcCreateModGroup then
     pmuViewHeaderPopup(nil)
   else
@@ -1587,41 +1742,63 @@ begin
     Application.CreateForm(TfrmLegend, frmLegend);
     frmLegend.Show;
   end;
+  for var lView in Views do
+    lView.bnLegend.Down := aShow;
 end;
 
 procedure TfrmMain.LegendHidden;
 begin
-  if Assigned(FrontView) then
-    FrontView.bnLegend.Down := False;
+  for var lView in Views do
+    lView.bnLegend.Down := False;
 end;
 
-procedure TfrmMain.ViewChanging(aView: TxeFrame);
+procedure TfrmMain.ViewChanging(aView: TxeFrame; aShows: Boolean);
 begin
   Inc(ActiveRecordLock);
   vstReferencedBy.BeginUpdate;
-  ClearReferencedByListData;
+  if aShows then
+    FrontView := aView as TxeViewFrame;
+  if aView = FrontView then
+    ClearReferencedByListData;
 end;
 
 procedure TfrmMain.ViewShown(aView: TxeFrame; aKeepPage: Boolean);
 begin
   var lView := aView as TxeViewFrame;
-  if lView.ViewShows = vsComparison then begin
-    pgMain.ActivePage := tbsView;
+  if lView <> FrontView then
+    Exit;
+  if (lView.ViewShows = vsComparison) or ((lView.ViewShows <> vsNothing) and (pgMain.ActivePage <> tbsReferencedBy)) then
+    pgMain.ActivePage := PageOf(lView);
+  UpdateReferencedBy(aKeepPage);
+  if lView.ViewShows <> vsComparison then
+    lView.ScrollToFocus;
+end;
+
+function TfrmMain.CanShowReferences: Boolean;
+begin
+  Result := (FrontView.ViewShows = vsRecord) and not FrontView.RowsDropped and Assigned(FrontView.ActiveMaster) and Assigned(FrontView.ActiveMaster._File) and xeContext.LoaderDone {$IFDEF USE_PARALLEL_BUILD_REFS}and not xeContext.BuildingRefsParallel{$ENDIF};
+end;
+
+procedure TfrmMain.UpdateReferencedBy(aKeepPage: Boolean);
+begin
+  if FrontView.ViewShows = vsComparison then begin
+    if pgMain.ActivePage = tbsReferencedBy then
+      pgMain.ActivePage := PageOf(FrontView);
     tbsReferencedBy.TabVisible := False;
     Exit;
   end;
 
-  if (lView.ViewShows <> vsNothing) and (pgMain.ActivePage <> tbsReferencedBy) then
-    pgMain.ActivePage := tbsView;
-
-  if (lView.ViewShows = vsRecord) and xeContext.LoaderDone {$IFDEF USE_PARALLEL_BUILD_REFS}and not xeContext.BuildingRefsParallel{$ENDIF} then begin
-    vstReferencedBy.Tag := lView.ActiveMaster.ReferencedByCount;
+  if CanShowReferences then begin
+    vstReferencedBy.Tag := FrontView.ActiveMaster.ReferencedByCount;
     if pgMain.ActivePage = tbsReferencedBy then begin
-      PopulateReferencedByListData(lView.ActiveMaster);
+      PopulateReferencedByListData(FrontView.ActiveMaster);
       ApplyReferencedByFilter;
     end;
-  end else
+  end else begin
     vstReferencedBy.Tag := 0;
+    if ReferencedByAllItems.Count > 0 then
+      ClearReferencedByListData;
+  end;
 
   var lCurrentPage := pgMain.ActivePage;
   var lNoted := xeContext.LoaderDone and ShowReferencedByNote;
@@ -1629,7 +1806,6 @@ begin
   if aKeepPage and (lCurrentPage = tbsReferencedBy) then
     pgMain.ActivePage := tbsReferencedBy;
   UpdateReferencedByTabCaption;
-  lView.ScrollToFocus;
 end;
 
 procedure TfrmMain.ViewChanged(aView: TxeFrame);
@@ -1640,12 +1816,30 @@ begin
     pgMain.ActivePage.Visible := True;
 end;
 
+procedure TfrmMain.NameView(aView: TxeFrame; const aName: string);
+begin
+  if aView <> FollowingView then
+    PageOf(aView).Caption := aName.Replace('&', '&&');
+end;
+
+procedure TfrmMain.ViewWanted(aView: TxeFrame);
+begin
+  if aView <> FrontView then
+    PutInFront(aView as TxeViewFrame, pgMain.ActivePage <> tbsReferencedBy);
+end;
+
+function TfrmMain.IsInFront(aView: TxeFrame): Boolean;
+begin
+  Result := (aView = FrontView) and ((pgMain.ActivePage = PageOf(aView)) or (pgMain.ActivePage = tbsReferencedBy));
+end;
+
 function TfrmMain.PageInFront(aView: TxeFrame; out aOther: TObject): TxePage;
 begin
-  aOther := pgMain.ActivePage;
-  if aOther = tbsView then
+  var lPage := pgMain.ActivePage;
+  aOther := lPage;
+  if Assigned(ViewOn(lPage)) or ((lPage = tbsReferencedBy) and (aView <> FrontView)) then
     Result := xpView
-  else if aOther = tbsReferencedBy then
+  else if lPage = tbsReferencedBy then
     Result := xpReferencedBy
   else
     Result := xpOther;
@@ -1654,7 +1848,7 @@ end;
 procedure TfrmMain.ShowPage(aView: TxeFrame; aPage: TxePage; aOther: TObject);
 begin
   case aPage of
-    xpView         : pgMain.ActivePage := tbsView;
+    xpView         : pgMain.ActivePage := PageOf(aView);
     xpReferencedBy : pgMain.ActivePage := tbsReferencedBy;
   else
     pgMain.ActivePage := aOther as TTabSheet;
@@ -1711,7 +1905,7 @@ end;
 procedure TfrmMain.JumpTo(aInterface: IInterface; aBackward: Boolean);
 begin
   if not ClosedDown then
-    FrontView.JumpTo(aInterface, aBackward);
+    FollowingView.JumpTo(aInterface, aBackward);
 end;
 
 procedure TfrmMain.PostResetActiveTree;
@@ -1721,79 +1915,79 @@ end;
 
 procedure TfrmMain.DoSetActiveRecord(const aMainRecord: IwbMainRecord; aForce: Boolean);
 begin
-  FrontView.DoSetActiveRecord(aMainRecord, aForce);
+  FollowingView.DoSetActiveRecord(aMainRecord, aForce);
 end;
 
 procedure TfrmMain.DoSetActiveRecord(const aMainRecords: TDynMainRecords);
 begin
-  FrontView.DoSetActiveRecord(aMainRecords);
+  FollowingView.DoSetActiveRecord(aMainRecords);
 end;
 
 procedure TfrmMain.mniViewAddClick(Sender: TObject);
 begin
-  FrontView.AddAtFocus((Sender as TMenuItem).Tag);
+  MenuView.AddAtFocus((Sender as TMenuItem).Tag);
 end;
 
 procedure TfrmMain.mniViewCompareReferencedRowClick(Sender: TObject);
 begin
-  FrontView.CompareReferencedRow;
+  MenuView.CompareReferencedRow;
 end;
 
 procedure TfrmMain.mniViewCopyToSelectedRecordsClick(Sender: TObject);
 begin
-  FrontView.CopyToSelectedRecords;
+  MenuView.CopyToSelectedRecords;
   vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniViewMoveDownClick(Sender: TObject);
 begin
-  FrontView.MoveElementDown;
+  MenuView.MoveElementDown;
 end;
 
 procedure TfrmMain.mniViewMoveUpClick(Sender: TObject);
 begin
-  FrontView.MoveElementUp;
+  MenuView.MoveElementUp;
 end;
 
 procedure TfrmMain.mniViewEditClick(Sender: TObject);
 begin
-  FrontView.EditElement;
+  MenuView.EditElement;
   vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniViewSetToDefaultClick(Sender: TObject);
 begin
-  FrontView.SetElementToDefault;
+  MenuView.SetElementToDefault;
 end;
 
 procedure TfrmMain.mniViewNextMemberClick(Sender: TObject);
 begin
-  FrontView.NextMember;
+  MenuView.NextMember;
 end;
 
 procedure TfrmMain.mniViewPreviousMemberClick(Sender: TObject);
 begin
-  FrontView.PreviousMember;
+  MenuView.PreviousMember;
 end;
 
 procedure TfrmMain.mniViewRemoveClick(Sender: TObject);
 begin
-  FrontView.RemoveElement;
+  MenuView.RemoveElement;
 end;
 
 procedure TfrmMain.mniViewClearClick(Sender: TObject);
 begin
-  FrontView.ClearElement;
+  MenuView.ClearElement;
 end;
 
 procedure TfrmMain.mniViewRemoveFromSelectedClick(Sender: TObject);
 begin
-  FrontView.RemoveFromSelectedRecords;
+  MenuView.RemoveFromSelectedRecords;
 end;
 
 procedure TfrmMain.mniViewSortClick(Sender: TObject);
 begin
-  FrontView.SortRecords;
+  MenuView.SortRecords;
 end;
 
 procedure TfrmMain.acBackExecute(Sender: TObject);
@@ -2371,8 +2565,8 @@ begin
   if wbParallelRefBuilds = 0 then
     Exit;
   MessageScopeCarry(nil);
-  if Assigned(FrontView) then
-    for var lData in FrontView.ActiveRecords do
+  for var lView in Views do
+    for var lData in lView.ActiveRecords do
       MessageScopeCarry(lData.Element);
 end;
 
@@ -3253,7 +3447,7 @@ end;
 
 procedure TfrmMain.mniNavCleanMastersClick(Sender: TObject);
 begin
-  DoSetActiveRecord(nil);
+  LetGoOfRecords;
   PerformActionOnSelectedFiles('cleaning masters', procedure(aFile: IwbFile)
   begin
     aFile.CleanMasters;
@@ -3278,6 +3472,18 @@ begin
   end;
 
   DoSetActiveRecord(MainRecords);
+end;
+
+procedure TfrmMain.mniNavOpenInNewViewClick(Sender: TObject);
+begin
+  var lRecords: TDynMainRecords := nil;
+  for var lNode in vstNav.GetSortedSelection(True) do begin
+    var lData: PNavNodeData := vstNav.GetNodeData(lNode);
+    var lRecord: IwbMainRecord;
+    if Assigned(lData) and Supports(lData.Element, IwbMainRecord, lRecord) then
+      lRecords := lRecords + [lRecord];
+  end;
+  OpenInNewView(lRecords);
 end;
 
 procedure TfrmMain.mniNavCompareToClick(Sender: TObject);
@@ -3357,7 +3563,7 @@ begin
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
-  DoSetActiveRecord(nil);
+  LetGoOfRecords;
   mniNavFilterRemoveClick(Self);
   wbStartTime := Now;
   TLoaderThread.Create(CompareFile, aFile, States);
@@ -3423,10 +3629,10 @@ begin
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
-  DoSetActiveRecord(nil);
+  LetGoOfRecords;
   mniNavFilterRemoveClick(Sender);
   wbStartTime := Now;
-  DoSetActiveRecord(nil);
+  LetGoOfRecords;
   pgMain.ActivePage := tbsMessages;
   TLoaderThread.Create(CompareFile, _File, [fsIsDeltaPatch]);
 end;
@@ -3662,15 +3868,15 @@ begin
 
   Modules := nil;
   if Sender = mniViewCreateModGroup then begin
-    if Length(FrontView.ActiveRecords) < 3 then
+    if Length(MenuView.ActiveRecords) < 3 then
       Exit;
     with TfrmModuleSelect.Create(Self) do try
       AllModules := nil;
-      SetLength(AllModules, Length(FrontView.ActiveRecords));
+      SetLength(AllModules, Length(MenuView.ActiveRecords));
       j := 0;
-      for i := 1 {Ignore Master} to High(FrontView.ActiveRecords) do
-        if Assigned(FrontView.ActiveRecords[i].Element) then begin
-          _File := FrontView.ActiveRecords[i].Element._File;
+      for i := 1 {Ignore Master} to High(MenuView.ActiveRecords) do
+        if Assigned(MenuView.ActiveRecords[i].Element) then begin
+          _File := MenuView.ActiveRecords[i].Element._File;
           if Assigned(_File) then
             if Assigned(_File.ModuleInfo) then begin
               AllModules[j] := _File.ModuleInfo;
@@ -4272,14 +4478,21 @@ begin
   RecordFilter := TwbRecordFilter.Create;
   ViewOptions := TxeViewOptions.Create;
   Cells := TxeCells.Create;
-  FrontView := NewView;
+  NewView(tbsView);
+  FrontView := FollowingView;
+  MenuView := FollowingView;
   inherited;
 end;
 
 destructor TfrmMain.Destroy;
 begin
   Application.UnhookMainWindow(AppWindowHook);
-  FreeAndNil(FrontView);
+  FrontView := nil;
+  MenuView := nil;
+  var lViews := Views;
+  Views := nil;
+  for var lView in lViews do
+    lView.Free;
   inherited;
   for var lHook in MessageScopeHooks do
     lHook.Free;
@@ -4472,7 +4685,7 @@ begin
   pgMain.ActivePage := tbsMessages;
   Application.OnMessage := ApplicationMessage;
   Application.OnIdle := ApplicationIdle;
-  MessageScopeHooks := [TScopedWindowProc.Create(vstNav), TScopedWindowProc.Create(FrontView.vstView),
+  MessageScopeHooks := [TScopedWindowProc.Create(vstNav), TScopedWindowProc.Create(FollowingView.vstView),
     TScopedWindowProc.Create(vstSpreadSheetWeapon), TScopedWindowProc.Create(vstSpreadsheetArmor),
     TScopedWindowProc.Create(vstSpreadSheetAmmo), TScopedWindowProc.Create(vstReferencedBy),
     TScopedWindowProc.Create(edEditorIDSearch), TScopedWindowProc.Create(edFormIDSearch)];
@@ -5780,9 +5993,11 @@ begin
 {$ENDIF}
   LockWindowUpdate(Handle);
   try
-    FrontView.CloseDown;
+    for var lView in Views do
+      lView.CloseDown;
     vstNav.Free;
-    FrontView.vstView.Free;
+    for var lView in Views do
+      lView.vstView.Free;
     vstSpreadSheetWeapon.Free;
     vstSpreadSheetArmor.Free;
     vstSpreadSheetAmmo.Free;
@@ -5876,6 +6091,23 @@ begin
   finally
     lFont.Free;
   end;
+end;
+
+function TfrmMain.AddView: TxeViewFrame;
+begin
+  var lPage := TTabSheet.Create(Self);
+  try
+    lPage.PageControl := pgMain;
+    lPage.PageIndex := tbsReferencedBy.PageIndex;
+    Result := NewView(lPage);
+  except
+    lPage.Free;
+    raise;
+  end;
+
+  Result.TakeLook(FollowingView);
+  xeSetDoubleBuffered(Result);
+  MessageScopeHooks := MessageScopeHooks + [TScopedWindowProc.Create(Result.vstView)];
 end;
 
 procedure TfrmMain.CreateMemos;
@@ -5975,7 +6207,7 @@ begin
         Settings := TxeSettingsFile.Create(xeSettingsFileName, AddMessage);
     if Assigned(Settings) then begin
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', vstNav);
-      xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', FrontView.vstView);
+      xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', FollowingView.vstView);
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', pnlTop);
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontMessages', mmoMessages);
 
@@ -6101,10 +6333,17 @@ begin
   if Assigned(vstSpreadsheetArmor) then vstSpreadsheetArmor.UpdateHotTrack;
   if Assigned(vstSpreadSheetAmmo) then vstSpreadSheetAmmo.UpdateHotTrack;
 
-  if Assigned(FrontView.vstView) then begin
-    FrontView.vstView.UpdateHotTrack;
-    if Key = VK_SHIFT then
-      FrontView.ShiftChanged(True);
+  for var lView in Views do
+    if Assigned(lView.vstView) then begin
+      lView.vstView.UpdateHotTrack;
+      if Key = VK_SHIFT then
+        lView.ShiftChanged(True);
+    end;
+
+  if (Key = VK_F4) and (Shift = [ssCtrl]) and (pgMain.ActivePage = PageOf(FrontView)) and (FrontView <> FollowingView) then begin
+    Key := 0;
+    AskToClose(FrontView);
+    Exit;
   end;
 
   if Assigned(vstNav) then begin
@@ -6119,18 +6358,19 @@ begin
      ) and
      (Key in [VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT])
   then begin
-    if not Assigned(FrontView.vstView) then
+    if not Assigned(FollowingView.vstView) then
       Exit;
     if not Assigned(vstNav) then
       Exit;
-    if not ((pgMain.ActivePage = tbsView) or (pgMain.ActivePage = tbsReferencedBy)) then
+    if not ((pgMain.ActivePage = PageOf(FrontView)) or (pgMain.ActivePage = tbsReferencedBy)) then
       Exit;
     if Assigned(FrontView.vstView.EditLink) then
       Exit;
 
-    FrontView.vstView.BeginUpdate;
+    var lView := FollowingView;
+    lView.vstView.BeginUpdate;
     try
-      var lPlace := FrontView.KeepPlace;
+      var lPlace := lView.KeepPlace;
       case Key of
         VK_UP: begin
           NavNode := vstNav.FocusedNode;
@@ -6183,10 +6423,10 @@ begin
         Exit;
       end;
       if Assigned(NavNode) then begin
-        FrontView.GoToPlace(lPlace);
+        lView.GoToPlace(lPlace);
       end;
     finally
-      FrontView.vstView.EndUpdate;
+      lView.vstView.EndUpdate;
     end;
   end;
 end;
@@ -6196,11 +6436,12 @@ begin
   if Assigned(vstSpreadSheetWeapon) then vstSpreadSheetWeapon.UpdateHotTrack;
   if Assigned(vstSpreadsheetArmor) then vstSpreadsheetArmor.UpdateHotTrack;
   if Assigned(vstSpreadSheetAmmo) then vstSpreadSheetAmmo.UpdateHotTrack;
-  if Assigned(FrontView.vstView) then begin
-    FrontView.vstView.UpdateHotTrack;
-    if Key = VK_SHIFT then
-      FrontView.ShiftChanged(False);
-  end;
+  for var lView in Views do
+    if Assigned(lView.vstView) then begin
+      lView.vstView.UpdateHotTrack;
+      if Key = VK_SHIFT then
+        lView.ShiftChanged(False);
+    end;
   if Assigned(vstNav) then begin
     vstNav.UpdateHotTrack;
     if Key = VK_SHIFT then
@@ -6502,7 +6743,7 @@ var
 begin
   Selected := GetRefBySelectionAsMainRecords;
   if Length(Selected) > 0 then
-    JumpTo(Selected[0], False);
+    FrontView.JumpTo(Selected[0], False);
 end;
 
 procedure TfrmMain.vstReferencedByKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -6594,7 +6835,7 @@ procedure TfrmMain.mniViewClipboardClick(Sender: TObject);
 var
   Element                     : IwbElement;
 begin
-  Element := FrontView.GetFocusedViewElementSafely;
+  Element := MenuView.GetFocusedViewElementSafely;
   if not Assigned(Element) then
     Exit;
 
@@ -6642,7 +6883,8 @@ begin
   ViewOptions.ColumnFit := TxeColumnFit(i);
   Settings.WriteInteger('View','ColumnWidth', i);
   Settings.UpdateFile;
-  FrontView.UpdateColumnWidths;
+  for var lView in Views do
+    lView.UpdateColumnWidths;
 end;
 
 procedure TfrmMain.mniViewCopyMultipleToSelectedRecordsClick(Sender: TObject);
@@ -6659,7 +6901,7 @@ begin
   if not xeContext.Settings.EditAllowed then
     Exit;
 
-  lPlan := FrontView.PlanRowCopy;
+  lPlan := MenuView.PlanRowCopy;
   if Length(lPlan.Rows) < 1 then
     Exit;
 
@@ -6742,7 +6984,7 @@ begin
     finally
       for i := Low(SelectedNodes) to High(SelectedNodes) do
         vstNav.IterateSubtree(SelectedNodes[i], ClearConflict, nil);
-      PostResetActiveTree;
+      MenuView.PostResetActiveTree;
       vstNav.Invalidate;
       UnLockProcessMessages;
     end;
@@ -6802,7 +7044,7 @@ begin
         if not EditWarn then
           Exit;
 
-        DoSetActiveRecord(nil);
+        LetGoOfRecords;
 
         if sl.Count = 1 then
           s := 'Add '+sl[0]+' as new master to ' + _File.Name
@@ -7059,7 +7301,7 @@ begin
     end;
 
     vstNav.Invalidate;
-    if pgMain.ActivePage = tbsView then
+    if pgMain.ActivePage = PageOf(FrontView) then
       FrontView.CheckViewForChange;
   finally
     Script := nil;
@@ -7410,7 +7652,7 @@ procedure TfrmMain.mniViewHideNoConflictClick(Sender: TObject);
 begin
   mniViewHideNoConflict.Checked := not mniViewHideNoConflict.Checked;
   ViewOptions.HideNoConflict := mniViewHideNoConflict.Checked;
-  FrontView.ResetActiveTree;
+  RebuildViews(MenuView);
   Settings.WriteBool('View', 'HodeNoConflict', ViewOptions.HideNoConflict);
   Settings.UpdateFile;
 end;
@@ -7429,7 +7671,7 @@ end;
 procedure TfrmMain.mniViewStickSelectedClick(Sender: TObject);
 begin
   if not mniViewStickSelected.Checked then
-    ViewOptions.StickTo := FrontView.GetViewNodePositionLabel(FrontView.vstViewFocusedNode)
+    ViewOptions.StickTo := MenuView.GetViewNodePositionLabel(MenuView.vstViewFocusedNode)
   else
     ViewOptions.StickTo := '';
 
@@ -7472,6 +7714,11 @@ begin
     MainRecord.IsInitiallyDisabled := True;
 end;
 
+procedure TfrmMain.mniRefByOpenInNewViewClick(Sender: TObject);
+begin
+  OpenInNewView(GetRefBySelectionAsMainRecords);
+end;
+
 procedure TfrmMain.mniRefByCompareSelectedClick(Sender: TObject);
 var
   MainRecords: TDynMainRecords;
@@ -7481,7 +7728,7 @@ begin
   if Length(MainRecords) < 2 then
     Exit;
 
-  pgMain.ActivePage := tbsView;
+  pgMain.ActivePage := PageOf(FollowingView);
   DoProcessMessages;
   DoSetActiveRecord(MainRecords);
 end;
@@ -7603,8 +7850,10 @@ begin
   if DialogResult <> mrYes then
     Exit;
 
-  lActiveRecord := FrontView.ActiveRecord;
+  var lView := FrontView;
+  lActiveRecord := lView.ActiveRecord;
 
+  DropOtherRows(lView);
   vstNav.BeginUpdate;
   try
     for i := Low(MainRecords) to High(MainRecords) do begin
@@ -7612,8 +7861,6 @@ begin
       if Assigned(MainRecord) then begin
         if not Supports(MainRecord.Container, IwbContainerElementRef, Container) then
           Container := nil;
-
-        FrontView.ForgetRecord(MainRecord);
 
         if MainRecord.Equals(lActiveRecord) then
           lActiveRecord := nil;
@@ -7646,8 +7893,8 @@ begin
 
   MainRecords := nil;
 
-  FrontView.ActiveRecord := nil;
-  DoSetActiveRecord(lActiveRecord);
+  lView.ActiveRecord := nil;
+  lView.DoSetActiveRecord(lActiveRecord);
 
 end;
 
@@ -8263,7 +8510,7 @@ begin
     vstNav.EndUpdate;
     lParents.Free;
   end;
-  if Assigned(vstNav.FocusedNode) and not FrontView.IsPinned then begin
+  if Assigned(vstNav.FocusedNode) and not FollowingView.IsPinned then begin
     ApplyPathColor;
     lblPath.Text := NavPathText(vstNav.FocusedNode);
     lblPath.Visible := True;
@@ -8278,7 +8525,7 @@ begin
         lShown := True;
     if lShown then
       FrontView.ResetActiveTree;
-    if Assigned(FrontView.ActiveRecord) and xeContext.LoaderDone then begin
+    if Assigned(FrontView.ActiveRecord) and CanShowReferences then begin
       FrontView.ActiveMaster := FrontView.ActiveRecord.MasterOrSelf;
       vstReferencedBy.BeginUpdate;
       try
@@ -8294,7 +8541,12 @@ begin
     if Assigned(lPage) and lPage.TabVisible then
       pgMain.ActivePage := lPage
     else
-      pgMain.ActivePage := tbsView;
+      pgMain.ActivePage := PageOf(FrontView);
+    if Assigned(ViewOn(pgMain.ActivePage)) then
+      PutInFront(ViewOn(pgMain.ActivePage), False);
+    for var lView in Views do
+      if not lView.RowsDropped then
+        NameView(lView, lView.ShortCaption);
   finally
     vstNavLastChangeNode := lLastChange;
   end;
@@ -8438,7 +8690,7 @@ begin
   lAffected := False;
   lPage := nil;
   try
-    FrontView.ShowPendingNow;
+    FollowingView.ShowPendingNow;
     lPage := pgMain.ActivePage;
     if not ChangeNameGates(lRecord) then
       Exit;
@@ -8688,7 +8940,7 @@ end;
 
 procedure TfrmMain.mniViewHeaderCopyLoadOrderFormIDClick(Sender: TObject);
 begin
-  var lRecord := FrontView.PopupRecord;
+  var lRecord := MenuView.PopupRecord;
   if Assigned(lRecord) then
     Clipboard.AsText := IntToHex64(Cardinal(lRecord.LoadOrderFormID), 8);
 end;
@@ -8706,7 +8958,7 @@ procedure TfrmMain.mniViewHeaderClipboardClick(Sender: TObject);
 var
   MainRecord : IwbMainRecord;
 begin
-  MainRecord := FrontView.PopupRecord;
+  MainRecord := MenuView.PopupRecord;
   if not Assigned(MainRecord) then
     Exit;
 
@@ -8734,7 +8986,7 @@ begin
   AsNew := Sender = mniViewHeaderCopyAsNewRecord;
   AsWrapper := Sender = mniViewHeaderCopyAsWrapper;
 
-  MainRecord := FrontView.PopupRecord;
+  MainRecord := MenuView.PopupRecord;
   if not Assigned(MainRecord) then
     Exit;
   if not MainRecord.CanCopy then
@@ -8752,40 +9004,40 @@ begin
   );
 
   Master.ResetConflict;
-  PostResetActiveTree;
+  MenuView.PostResetActiveTree;
 end;
 
 procedure TfrmMain.mniViewHeaderCopyModuleNameClick(Sender: TObject);
 begin
-  var lRecord := FrontView.PopupRecord;
+  var lRecord := MenuView.PopupRecord;
   if Assigned(lRecord) then
     Clipboard.AsText := lRecord._File.FileName;
 end;
 
 procedure TfrmMain.mniViewHeaderCopyNameClick(Sender: TObject);
 begin
-  var lRecord := FrontView.PopupRecord;
+  var lRecord := MenuView.PopupRecord;
   if Assigned(lRecord) then
     Clipboard.AsText := lRecord.Name;
 end;
 
 procedure TfrmMain.mniViewHeaderHiddenClick(Sender: TObject);
 begin
-  var lRecord := FrontView.PopupRecord;
+  var lRecord := MenuView.PopupRecord;
   if not Assigned(lRecord) then
     Exit;
   if mniViewHeaderHidden.Checked then
     ConflictView.Hidden.Hide(lRecord)
   else
     ConflictView.Hidden.Show(lRecord);
-  PostResetActiveTree;
+  RebuildViews(nil);
 end;
 
 procedure TfrmMain.mniViewHeaderJumpToClick(Sender: TObject);
 begin
-  var lRecord := FrontView.PopupRecord;
+  var lRecord := MenuView.PopupRecord;
   if Assigned(lRecord) then
-    JumpTo(lRecord, True);
+    MenuView.JumpTo(lRecord, True);
 end;
 
 procedure TfrmMain.mniViewHeaderRemoveClick(Sender: TObject);
@@ -8801,7 +9053,7 @@ begin
   if xeContext.Settings.TranslationMode then
     Exit;
 
-  MainRecord := FrontView.PopupRecord;
+  MainRecord := MenuView.PopupRecord;
   if not Assigned(MainRecord) then
     Exit;
   Element := MainRecord;
@@ -8816,20 +9068,19 @@ begin
   if DialogResult <> mrYes then
     Exit;
 
-  var lNewMainRecord := FrontView.ActiveRecord;
+  var lNewMainRecord := MenuView.ActiveRecord;
   if Element.Equals(lNewMainRecord) then
-    for var lActiveIdx := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
-      if     Supports(FrontView.ActiveRecords[lActiveIdx].Element, IwbMainRecord, lNewMainRecord)
+    for var lActiveIdx := Low(MenuView.ActiveRecords) to High(MenuView.ActiveRecords) do
+      if     Supports(MenuView.ActiveRecords[lActiveIdx].Element, IwbMainRecord, lNewMainRecord)
          and not Element.Equals(lNewMainRecord)
       then
         Break;
   if Element.Equals(lNewMainRecord) then
     lNewMainRecord := nil;
 
+  DropOtherRows(MenuView);
   vstNav.BeginUpdate;
   try
-    FrontView.ForgetRecord(MainRecord);
-
     GroupRecord := MainRecord.ChildGroup;
 
     if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then begin
@@ -8853,14 +9104,14 @@ begin
   end;
 
   MainRecord := nil;
-  DoSetActiveRecord(nil);
+  MenuView.DoSetActiveRecord(nil);
   Element := nil;
 
   if Assigned(lNewMainRecord) then
-    JumpTo(lNewMainRecord, True)
+    MenuView.JumpTo(lNewMainRecord, True)
   else begin
-    DoSetActiveRecord(nil, True);
-    FrontView.RepaintNow;
+    MenuView.DoSetActiveRecord(nil, True);
+    MenuView.RepaintNow;
   end;
 end;
 
@@ -9224,12 +9475,10 @@ begin
       Element := NodeData.Element;
 
       GroupRecord := nil;
-      if Supports(Element, IwbMainRecord, MainRecord) then begin
-        FrontView.ForgetRecord(MainRecord);
+      if Supports(Element, IwbMainRecord, MainRecord) then
         GroupRecord := MainRecord.ChildGroup;
-      end;
 
-      DoSetActiveRecord(nil);
+      LetGoOfRecords;
       Element.Remove;
       if Assigned(GroupRecord) then
         GroupRecord.Remove;
@@ -9413,7 +9662,7 @@ end;
 
 procedure TfrmMain.mniNavSortMastersClick(Sender: TObject);
 begin
-  DoSetActiveRecord(nil);
+  LetGoOfRecords;
   PerformActionOnSelectedFiles('sorting masters', procedure(aFile: IwbFile)
   begin
     aFile.SortMasters;
@@ -10026,6 +10275,7 @@ begin
   if not EditWarn then
     Exit;
 
+  DropOtherRows(FollowingView);
   vstNav.BeginUpdate;
   try
     StartTick := GetTickCount64;
@@ -10108,6 +10358,7 @@ begin
   finally
     vstNav.EndUpdate;
     Caption := Application.Title;
+    UpdateReferencedBy(True);
   end;
 end;
 
@@ -10136,7 +10387,7 @@ begin
     NodeDatas := vstSpreadsheet.GetNodeData(Nodes[i]);
     Records[i] := NodeDatas[0].Element as IwbMainRecord;
   end;
-  FrontView.CompareInHistory(Records);
+  FollowingView.CompareInHistory(Records);
 end;
 
 procedure TfrmMain.mniSpreadsheetRebuildClick(Sender: TObject);
@@ -10150,22 +10401,15 @@ begin
 end;
 
 procedure TfrmMain.mniViewHeaderUnhideAllClick(Sender: TObject);
-var
-  i, j       : Integer;
-  Element    : IwbElement;
-  MainRecord : IwbMainRecord;
 begin
-  for i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do begin
-    Element := FrontView.ActiveRecords[i].Element;
-    if Supports(Element, IwbMainRecord, MainRecord) then begin
-      MainRecord := MainRecord.MasterOrSelf;
-      ConflictView.Hidden.Show(MainRecord);
-      for j := 0 to Pred(MainRecord.OverrideCount) do
-        ConflictView.Hidden.Show(MainRecord.Overrides[j]);
-      Break;
-    end;
-  end;
-  PostResetActiveTree;
+  var lRecord := MenuView.PopupRecord;
+  if not Assigned(lRecord) then
+    Exit;
+  lRecord := lRecord.MasterOrSelf;
+  ConflictView.Hidden.Show(lRecord);
+  for var i := 0 to Pred(lRecord.OverrideCount) do
+    ConflictView.Hidden.Show(lRecord.Overrides[i]);
+  RebuildViews(nil);
 end;
 
 procedure TfrmMain.mniNavFilterRemoveClick(Sender: TObject);
@@ -10219,7 +10463,7 @@ begin
       vstNav.InvalidateNode(Nodes[i]);
     end;
   end;
-  PostResetActiveTree;
+  RebuildViews(nil);
 end;
 
 procedure TfrmMain.mniBtnShrinkButtonsClick(Sender: TObject);
@@ -10247,56 +10491,56 @@ end;
 
 procedure TfrmMain.mniCopyDisplayNameToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.DisplayName[True];
 end;
 
 procedure TfrmMain.mniCopyFullPathToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.FullPath;
 end;
 
 procedure TfrmMain.mniCopyIndexedPathToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.IndexedPath[False];
 end;
 
 procedure TfrmMain.mniCopyNameToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.Name;
 end;
 
 procedure TfrmMain.mniCopyPathNameToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.PathName;
 end;
 
 procedure TfrmMain.mniCopyPathToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.Path;
 end;
 
 procedure TfrmMain.mniCopyShortNameToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if Assigned(Element) then
     Clipboard.AsText := Element.ShortName;
 end;
 
 procedure TfrmMain.mniCopySignatureToClipboardClick(Sender: TObject);
 begin
-  var Element := FrontView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely;
   if not Assigned(Element) then
     Exit;
 
@@ -10321,7 +10565,8 @@ begin
     Free;
   end;
   vstNav.Invalidate;
-  FrontView.vstView.Invalidate;
+  for var lView in Views do
+    lView.vstView.Invalidate;
 end;
 
 procedure TfrmMain.mniMainLocalizationLanguageClick(Sender: TObject);
@@ -10339,7 +10584,8 @@ begin
 
   xeContext.LocalizationHandler.ChangeLanguage(s);
   vstNav.Invalidate;
-  FrontView.vstView.Invalidate;
+  for var lView in Views do
+    lView.vstView.Invalidate;
 
   for i := Low(Files) to High(Files) do
     if Files[i].IsLocalized then
@@ -10520,9 +10766,10 @@ begin
   if not EditWarn then
     Exit;
 
-  Shown := FrontView.ActiveRecord;
-  Compared := FrontView.CompareRecords;
-  DoSetActiveRecord(nil);
+  var lFront := FrontView;
+  Shown := FollowingView.ActiveRecord;
+  Compared := FollowingView.CompareRecords;
+  LetGoOfRecords;
   Changed := 0;
   try
     PerformLongAction('Apply Fixups', '', procedure
@@ -10540,6 +10787,7 @@ begin
       DoSetActiveRecord(Compared)
     else if Assigned(Shown) and Assigned(Shown._File) then
       DoSetActiveRecord(Shown);
+    PutInFront(lFront, lFront <> FollowingView);
   end;
   AddMessage('[' + wbFormatElapsedTime(Now - wbStartTime) + '] Apply Fixups: ' + Changed.ToString + ' records changed.');
 end;
@@ -11479,10 +11727,11 @@ begin
       TStyleManager.TrySetStyle(GetSelectedTheme, False);
       ApplySpreadsheetColor;
     end;
-    FrontView.ApplyViewHeaderColor;
-
     vstNav.Font := pnlFontRecords.Font;
-    FrontView.TakeFont(pnlFontRecords.Font);
+    for var lView in Views do begin
+      lView.ApplyViewHeaderColor;
+      lView.TakeFont(pnlFontRecords.Font);
+    end;
     lblPath.Font := pnlFontRecords.Font;
     ApplyPathColor;
     //pnlTop.Height := Abs(lblPath.Font.Height) + Trunc(20 * (GetCurrentPPIScreen/PixelsPerInch));
@@ -11504,7 +11753,8 @@ begin
     wbRequireCtrlForDblClick := cbRequireCtrlForDblClick.Checked;
     if Cells.ShowFlagEnumValue <> cbShowFlagEnumValue.Checked then begin
       Cells.ShowFlagEnumValue := cbShowFlagEnumValue.Checked;
-      FrontView.vstView.Invalidate;
+      for var lView in Views do
+        lView.vstView.Invalidate;
       vstSpreadSheetWeapon.Invalidate;
       vstSpreadSheetArmor.Invalidate;
       vstSpreadSheetAmmo.Invalidate;
@@ -11771,22 +12021,49 @@ begin
       (pgMain.ActivePage = tbsAMMOSpreadsheet) or
       (pgMain.ActivePage = tbsARMOSpreadsheet)) then
         pnlNav.Show;
+  if FrontView.RowsDropped and not InNestedLoop then
+    FrontView.TakeTurn;
   if pgMain.ActivePage = tbsReferencedBy then begin
-    if vstReferencedBy.Tag <> ReferencedByAllItems.Count then begin
-      vstReferencedBy.BeginUpdate;
-      try
-        if Assigned(FrontView.ActiveMaster) then begin
-          vstReferencedBy.Tag := FrontView.ActiveMaster.ReferencedByCount;
-          PopulateReferencedByListData(FrontView.ActiveMaster);
-          ApplyReferencedByFilter;
-        end else
-          vstReferencedBy.Tag := 0;
-      finally
-        vstReferencedBy.EndUpdate;
+    var lCount := 0;
+    if CanShowReferences then
+      lCount := FrontView.ActiveMaster.ReferencedByCount;
+    if (lCount <> ReferencedByAllItems.Count) or (lCount <> vstReferencedBy.Tag) then
+      UpdateReferencedBy(True);
+  end else begin
+    var lView := ViewOn(pgMain.ActivePage);
+    if Assigned(lView) and (lView <> FollowingView) then
+      FollowingView.ShowPendingNow;
+    if lView = FrontView then
+      FrontView.CheckViewForChange
+    else if Assigned(lView) then
+      PutInFront(lView, True);
+  end;
+end;
+
+procedure TfrmMain.pgMainMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if not (Button in [mbMiddle, mbRight]) then
+    Exit;
+  var lTab := pgMain.IndexOfTabAt(X, Y);
+  if lTab < 0 then
+    Exit;
+  for var lView in Views do
+    if (lView <> FollowingView) and (PageOf(lView).TabIndex = lTab) then begin
+      if Button = mbMiddle then
+        AskToClose(lView)
+      else begin
+        MenuView := lView;
+        mniViewTabClose.Enabled := xeContext.LoaderDone;
+        var lPoint := pgMain.ClientToScreen(Point(X, Y));
+        pmuViewTab.Popup(lPoint.X, lPoint.Y);
       end;
+      Exit;
     end;
-  end else if pgMain.ActivePage = tbsView then
-    FrontView.CheckViewForChange;
+end;
+
+procedure TfrmMain.mniViewTabCloseClick(Sender: TObject);
+begin
+  AskToClose(MenuView);
 end;
 
 procedure TfrmMain.pmuBtnMenuPopup(Sender: TObject);
@@ -12058,6 +12335,7 @@ begin
     MainRecord.ReferencesInjected;
 
   mniNavCompareSelected.Visible := False;
+  mniNavOpenInNewView.Visible := False;
   if IsMainRecord then begin
     Nodes := vstNav.GetSortedSelection(True);
     for i := Low(Nodes) to High(Nodes) do begin
@@ -12078,6 +12356,7 @@ begin
     end;
     mniNavCompareSelected.Visible := Length(Nodes) > 1;
     mniNavCompareSelected.Caption := 'Compare Selected ('+Length(Nodes).ToString+')';
+    mniNavOpenInNewView.Visible := xeContext.LoaderDone and (Length(Nodes) > 0);
   end;
 
   mniNavCreateModGroup.Visible := False;
@@ -12206,6 +12485,7 @@ begin
     end;
   end;
 
+  mniRefByOpenInNewView.Visible := xeContext.LoaderDone and ((Length(Selected) = 1) or mniRefByCompareSelected.Visible);
   mniRefByApplyScript.Visible := Length(Selected) > 0;
 
   if not xeContext.Settings.EditAllowed then
@@ -12251,7 +12531,11 @@ var
   AnyHidden  : Boolean;
   i          : Integer;
 begin
-  mniViewCreateModGroup.Visible := Length(FrontView.ActiveRecords) > 2;
+  for var lView in Views do
+    if Assigned(Sender) and (lView.vstView = pmuViewHeader.PopupComponent) then
+      MenuView := lView;
+
+  mniViewCreateModGroup.Visible := Length(MenuView.ActiveRecords) > 2;
 
   mniViewHeaderCopyAsOverride.Visible := False;
   mniViewHeaderCopyAsOverrideWithOverwriting.Visible := False;
@@ -12266,7 +12550,7 @@ begin
     Exit;
   if xeContext.Settings.TranslationMode then
     Exit;
-  MainRecord := FrontView.PopupRecord;
+  MainRecord := MenuView.PopupRecord;
   if not Assigned(MainRecord) then
     Exit;
 
@@ -12322,7 +12606,11 @@ var
   AlignedIndex  : Integer;
   NodeLabel     : String;
 begin
-  Element := FrontView.GetFocusedViewElementSafely;
+  for var lView in Views do
+    if Assigned(Sender) and (lView.vstView = pmuView.PopupComponent) then
+      MenuView := lView;
+
+  Element := MenuView.GetFocusedViewElementSafely;
   mniViewClipboard.Visible := Assigned(Element);
 
   mniViewHideNoConflict.Visible := True;
@@ -12337,7 +12625,7 @@ begin
   mniViewMoveUp.Visible := False;
   mniViewMoveDown.Visible := False;
   mniViewRemoveFromSelected.Visible := False;
-  mniViewSort.Visible := FrontView.ComparingSiblings and Assigned(FrontView.ViewCells(FrontView.vstViewFocusedNode));
+  mniViewSort.Visible := MenuView.ComparingSiblings and Assigned(MenuView.ViewCells(MenuView.vstViewFocusedNode));
   mniViewCopyToSelectedRecords.Visible := False;
   mniViewCopyMultipleToSelectedRecords.Visible := False;
   mniViewCompareReferencedRow.Visible := False;
@@ -12345,11 +12633,11 @@ begin
   if not xeContext.Settings.EditAllowed then
     Exit;
 
-  if Length(FrontView.ActiveRecords) < 1 then
+  if Length(MenuView.ActiveRecords) < 1 then
     Exit;
 
   mniViewStick.Visible := True;
-  NodeLabel := FrontView.GetViewNodePositionLabel(FrontView.vstViewFocusedNode);
+  NodeLabel := MenuView.GetViewNodePositionLabel(MenuView.vstViewFocusedNode);
   if ViewOptions.StickTo = '*' then begin
     mniViewStickAuto.Checked := True;
     mniViewStickSelected.Checked := False;
@@ -12368,10 +12656,10 @@ begin
     mniViewStickSelected.Caption := NodeLabel;
   end;
 
-  if FrontView.vstView.FocusedColumn > 0 then begin
-    NodeDatas := FrontView.ViewCells(FrontView.vstViewFocusedNode);
+  if MenuView.vstView.FocusedColumn > 0 then begin
+    NodeDatas := MenuView.ViewCells(MenuView.vstViewFocusedNode);
     if Assigned(NodeDatas) then begin
-      Element := NodeDatas[Pred(FrontView.vstView.FocusedColumn)].Element;
+      Element := NodeDatas[Pred(MenuView.vstView.FocusedColumn)].Element;
       mniViewEdit.Visible := Assigned(Element) and Element.IsEditable and TranslationAllows(Element);
       mniViewSetToDefault.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element._File.IsEditable and
         (Supports(Element.ValueDef, IwbStructDef, StructDef) and (StructDef.OptionalFromElement <> -1));
@@ -12381,14 +12669,14 @@ begin
       mniViewMoveDown.Enabled := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.CanMoveDown;
       mniViewMoveUp.Visible := mniViewMoveUp.Enabled or mniViewMoveDown.Enabled;
       mniViewMoveDown.Visible := mniViewMoveUp.Visible;
-      mniViewRemoveFromSelected.Visible := not xeContext.Settings.TranslationMode and mniViewRemove.Visible and FrontView.ComparingSiblings;
-      mniViewCopyMultipleToSelectedRecords.Visible := not xeContext.Settings.TranslationMode and FrontView.ComparingSiblings;
-      mniViewCopyToSelectedRecords.Visible := mniViewCopyMultipleToSelectedRecords.Visible and Assigned(Element);
-      mniViewCompareReferencedRow.Visible := not xeContext.Settings.TranslationMode and (Length(FrontView.RowLinks) > 1);
+      mniViewRemoveFromSelected.Visible := not xeContext.Settings.TranslationMode and mniViewRemove.Visible and MenuView.ComparingSiblings;
+      mniViewCopyMultipleToSelectedRecords.Visible := not xeContext.Settings.TranslationMode and (MenuView = FollowingView) and MenuView.ComparingSiblings;
+      mniViewCopyToSelectedRecords.Visible := not xeContext.Settings.TranslationMode and MenuView.ComparingSiblings and Assigned(Element);
+      mniViewCompareReferencedRow.Visible := not xeContext.Settings.TranslationMode and (Length(MenuView.RowLinks) > 1);
       mniViewNextMember.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.CanChangeMember;
       mniViewPreviousMember.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.CanChangeMember;
     end;
-    mniViewAdd.Visible := not xeContext.Settings.TranslationMode and FrontView.GetAddElement(TargetNode, TargetIndex, TargetElement, AlignedIndex) and
+    mniViewAdd.Visible := not xeContext.Settings.TranslationMode and MenuView.GetAddElement(TargetNode, TargetIndex, TargetElement, AlignedIndex) and
       ( ((AlignedIndex >= 0) and (TargetElement as IwbContainerElementRef).CanAssignAligned(TargetIndex, True)) or
         ((AlignedIndex < 0) and TargetElement.CanAssign(TargetIndex, nil, True)) ) and
       not (esNotSuitableToAddTo in TargetElement.ElementStates);
@@ -12460,13 +12748,15 @@ begin
   if wbIsDarkMode then
   begin
     vstNav.Colors.TreeLineColor := Darker(clWindowText);
-    FrontView.TakeColors(Darker(clWindowText));
+    for var lView in Views do
+      lView.TakeColors(Darker(clWindowText));
     vstNav.SelectionBlendFactor := 80;
   end
   else
   begin
     vstNav.Colors.TreeLineColor := clBtnShadow;
-    FrontView.TakeColors(clBtnShadow);
+    for var lView in Views do
+      lView.TakeColors(clBtnShadow);
     vstNav.SelectionBlendFactor := 64;
   end;
 end;
@@ -12547,7 +12837,7 @@ procedure TfrmMain.ApplyPathColor;
 var
   NodeData : PNavNodeData;
 begin
-  if FrontView.IsPinned then
+  if FollowingView.IsPinned then
     Exit;
   NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
   if not Assigned(NodeData) then
@@ -13021,11 +13311,12 @@ begin
   var lScopes := Length(MessageScopeMarks);
   try
     MessageScopeOpen;
-    for var lData in FrontView.ActiveRecords do begin
-      var lContainer: IwbContainer;
-      if Supports(lData.Element, IwbContainer, lContainer) then
-        lContainer.ElementCount;
-    end;
+    for var lView in Views do
+      for var lData in lView.ActiveRecords do begin
+        var lContainer: IwbContainer;
+        if Supports(lData.Element, IwbContainer, lContainer) then
+          lContainer.ElementCount;
+      end;
   finally
     MessageScopeClose(lScopes);
   end;
@@ -13572,7 +13863,8 @@ procedure TfrmMain.SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean);
 
 begin
   SetTreeHeights(vstNav);
-  FrontView.TakeHeight(aHeight, aScaleNodes);
+  for var lView in Views do
+    lView.TakeHeight(aHeight, aScaleNodes);
   SetTreeHeights(vstSpreadSheetWeapon);
   SetTreeHeights(vstSpreadSheetArmor);
   SetTreeHeights(vstSpreadSheetAmmo);
@@ -14181,18 +14473,18 @@ begin
         Element := nil;
     end;
 
-    if not FrontView.IsPinned then begin
+    if not FollowingView.IsPinned then begin
       ApplyPathColor;
       lblPath.Text := NavPathText(Node);
       lblPath.Visible := True;
     end;
   end
   else begin
-    if not FrontView.IsPinned then
+    if not FollowingView.IsPinned then
       lblPath.Visible := False;
   end;
 
-  if not FrontView.IsPinned then
+  if not FollowingView.IsPinned then
     TryViewOrCompareSelectedRecords(Element);
 
   if not wbShowGroupRecordCount then
@@ -14222,7 +14514,7 @@ begin
 
   if ViewOptions.ShowDelay < 1 then begin
     vstNav.Repaint;
-    FrontView.RepaintNow;
+    FollowingView.RepaintNow;
     Sleep(10);
   end;
 end;
@@ -14997,7 +15289,7 @@ begin
 
   var Ctrl: Boolean := GetAsyncKeyState(VK_CONTROL) < 0;
 
-  if InRange(SelectedNodesCount, 2, wbAutoCompareSelectedLimit) or (Ctrl and FrontView.ComparingSiblings) then
+  if InRange(SelectedNodesCount, 2, wbAutoCompareSelectedLimit) or (Ctrl and FollowingView.ComparingSiblings) then
   begin
     SetLength(MainRecords, SelectedNodesCount);
 
@@ -15026,15 +15318,15 @@ begin
   end;
 
   if Length(MainRecords) > 1 then
-    FrontView.SetActiveRecord(MainRecords)
+    FollowingView.SetActiveRecord(MainRecords)
   else if Supports(aElement, IwbMainRecord, MainRecord) then
-    FrontView.SetActiveRecord(MainRecord)
+    FollowingView.SetActiveRecord(MainRecord)
   else if Supports(aElement, IwbFile, _File) and (_File.ElementCount > 0) and Supports(_File.Elements[0], IwbMainRecord, MainRecord) then
-    FrontView.SetActiveRecord(MainRecord)
+    FollowingView.SetActiveRecord(MainRecord)
   else if Supports(aElement, IwbDataContainer) then
-    FrontView.SetActiveContainer(aElement as IwbDataContainer)
+    FollowingView.SetActiveContainer(aElement as IwbDataContainer)
   else if ActiveRecordLock < 1 then
-    FrontView.SetActiveContainer(nil);
+    FollowingView.SetActiveContainer(nil);
 end;
 
 procedure TfrmMain.vstNavPaintText(Sender: TBaseVirtualTree;
@@ -15413,7 +15705,7 @@ begin
   end;
 
   if Assigned(Element) then begin
-    FrontView.DropForward;
+    FollowingView.DropForward;
     JumpTo(Element as IwbMainRecord, False);
   end;
 end;
@@ -16203,7 +16495,8 @@ begin
       HintMode := hmDefault;
 
     if HintMode <> FrontView.HintMode then begin
-      FrontView.HintMode := HintMode;
+      for var lView in Views do
+        lView.HintMode := HintMode;
       vstSpreadSheetWeapon.HintMode := HintMode;
       vstSpreadsheetArmor.HintMode := HintMode;
       vstSpreadSheetAmmo.HintMode := HintMode;
@@ -16259,8 +16552,10 @@ begin
   if Assigned(MainRecord) then begin
     MainRecord := MainRecord.WinningOverride;
 
-    if MainRecord.Equals(FrontView.ActiveRecord) then
+    if MainRecord.Equals(FollowingView.ActiveRecord) then begin
+      ViewWanted(FollowingView);
       Exit;
+    end;
 
     Node := FindNodeForElement(MainRecord);
     if not Assigned(Node) then begin
@@ -16275,9 +16570,9 @@ begin
       vstNav.ClearSelection;
       vstNav.FocusedNode := Node;
       vstNav.Selected[vstNav.FocusedNode] := True;
-      FrontView.SetActiveRecord(MainRecord);
+      FollowingView.SetActiveRecord(MainRecord);
     end else
-      FrontView.SetActiveRecord(MainRecord);
+      FollowingView.SetActiveRecord(MainRecord);
   end;
 end;
 
@@ -16306,8 +16601,8 @@ begin
   var lStyleChanged := Message.Msg = CM_CUSTOMSTYLECHANGED;
   if lStyleChanged then begin
     wbDarkMode := wbIsDarkMode;
-    if Assigned(FrontView) then
-      FrontView.StyleChanged;
+    for var lView in Views do
+      lView.StyleChanged;
     StyleName := TStyleManager.ActiveStyle.Name;
     if Assigned(Settings) then
       if Settings.ReadString('UI', 'Theme', '') <> StyleName then begin
@@ -16336,6 +16631,7 @@ end;
 constructor TScopedWindowProc.Create(aControl: TControl);
 begin
   inherited Create;
+  swpControl := aControl;
   swpOld := aControl.WindowProc;
   aControl.WindowProc := WndProc;
 end;

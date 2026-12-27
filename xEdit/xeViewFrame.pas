@@ -52,6 +52,15 @@ type
     vpRect     : TRect;
   end;
 
+  TxeKeptRows = record
+    krWidths   : TArray<Integer>;
+    krOffset   : TPoint;
+    krColumn   : TColumnIndex;
+    krHadFocus : Boolean;
+    krRect     : TRect;
+    krRecords  : TDynMainRecords;
+  end;
+
   TxeViewFrame = class(TxeFrame)
     vstView: TVirtualEditTree;
     pnlViewTop: TPanel;
@@ -146,13 +155,15 @@ type
     FoundViewLabelNode: PVirtualNode;
     LockOutPinnedCount: Integer;
     HeaderMenu: TPopupMenu;
+    vfFollows: Boolean;
+    KeptRows: TxeKeptRows;
+    function KeepRows: TxeKeptRows;
     procedure PostAddMessage(const s: string);
     function ViewOptions: TxeViewOptions;
     function GetHintMode: TVTHintMode;
     procedure SetHintMode(aHintMode: TVTHintMode);
     function DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean;
     procedure ShowAfterDelay;
-    procedure CheckHistoryRemove(const aList: IInterfaceList; const aMainRecord: IwbMainRecord);
     function CollectViewContainers: TwbContainerElementRefs;
     function IsViewNodeFiltered(aNode: PVirtualNode): Boolean;
     procedure ApplyViewFilter;
@@ -186,11 +197,15 @@ type
     ViewTree: TwbConflictTree;
     ViewTreeGeneration: Cardinal;
     ViewFocusedElement: IwbElement;
+    RowsDropped: Boolean;
 
-    constructor CreateFor(aOwner: TComponent; const aHost: IxeHost; const aNavigation: IxeNavigation); reintroduce;
+    constructor CreateFor(aOwner: TComponent; const aHost: IxeHost; const aNavigation: IxeNavigation; aFollows: Boolean); reintroduce;
     destructor Destroy; override;
     procedure CloseDown;
+    procedure DropRows;
+    function ShortCaption: string;
 
+    procedure TakeLook(aOther: TxeViewFrame);
     procedure TakeHeight(aHeight: Integer; aScaleNodes: Boolean);
     procedure TakeColors(aTreeLines: TColor);
     procedure TakeFont(aFont: TFont);
@@ -199,6 +214,7 @@ type
     procedure TakeMenus(aRowMenu, aHeaderMenu: TPopupMenu);
     procedure RepaintNow;
     procedure ScrollToFocus;
+    procedure ShowInLegend;
     procedure ExpandWhenDue;
     procedure TakeTurn;
     procedure ShowPendingNow;
@@ -206,6 +222,7 @@ type
     function KeepPlace: TxeViewPlace;
     procedure GoToPlace(const aPlace: TxeViewPlace);
     function IsEditing: Boolean;
+    function EndEdit: Boolean;
 
     function CanGoBack: Boolean;
     function CanGoForward: Boolean;
@@ -213,7 +230,6 @@ type
     procedure GoForward;
     procedure DropForward;
     procedure CompareInHistory(const aRecords: TDynMainRecords);
-    procedure ForgetRecord(const aRecord: IwbMainRecord);
 
     function PopupRecord: IwbMainRecord;
     function PlanRowCopy: TwbRowCopyPlan;
@@ -256,6 +272,7 @@ type
     procedure SortRecords;
 {$IFDEF XE_TEST_CONTROL_POINTS}
     procedure TestRemember(const aMainRecord: IwbMainRecord);
+    class function TestCanShow(const aList: IInterfaceList): Integer; static;
 {$ENDIF}
     property ActiveRecords: TwbDynConflictNodeDatas read ViewRootDatas;
     property HintMode: TVTHintMode read GetHintMode write SetHintMode;
@@ -288,7 +305,7 @@ uses
 type
   IHistoryEntry = interface
     ['{C15C6B99-F25D-4CF3-8E60-ED26A42D6BFB}']
-    function Remove(const aMainRecord: IwbMainRecord): Boolean;
+    function CanShow: Boolean;
     procedure Show;
   end;
 
@@ -307,7 +324,7 @@ type
     heView: TxeViewFrame;
     procedure DoShow; virtual; abstract;
     {--- IHistoryEntry ---}
-    function Remove(const aMainRecord: IwbMainRecord): Boolean; virtual;
+    function CanShow: Boolean; virtual;
     procedure Show;
   public
     constructor Create(aView: TxeViewFrame);
@@ -325,9 +342,8 @@ type
   TCompareRecordsHistoryEntry = class(THistoryEntry)
   private
     crRecords: TDynMainRecords;
-    crRecordsChanged: Boolean;
   protected
-    function Remove(const aMainRecord: IwbMainRecord): Boolean; override; final;
+    function CanShow: Boolean; override; final;
     procedure DoShow; override;
   public
     constructor Create(aView: TxeViewFrame; const aCompareRecords: TDynMainRecords);
@@ -347,7 +363,7 @@ type
     mrRecord: IwbMainRecord;
   protected
     function Page: TxePage; virtual;
-    function Remove(const aMainRecord: IwbMainRecord): Boolean; override; final;
+    function CanShow: Boolean; override; final;
     procedure DoShow; override;
   public
     constructor Create(aView: TxeViewFrame; const aMainRecord: IwbMainRecord);
@@ -376,13 +392,23 @@ type
     constructor Create(aView: TxeViewFrame; const aMainRecord: IwbMainRecord);
   end;
 
+function RecordsInFiles(const aRecords: TDynMainRecords): TDynMainRecords;
+begin
+  Result := nil;
+  for var lRecord in aRecords do
+    if Assigned(lRecord) and Assigned(lRecord._File) then
+      Result := Result + [lRecord];
+end;
+
 { TxeViewFrame }
 
-constructor TxeViewFrame.CreateFor(aOwner: TComponent; const aHost: IxeHost; const aNavigation: IxeNavigation);
+constructor TxeViewFrame.CreateFor(aOwner: TComponent; const aHost: IxeHost; const aNavigation: IxeNavigation; aFollows: Boolean);
 begin
   vfNavigation := aNavigation;
+  vfFollows := aFollows;
   FocusedColumnOverride := -1;
   inherited CreateFor(aOwner, aHost);
+  bnPinned.Visible := aFollows;
   vstView.DragImageKind := diDragColumnOnly;
   vstView.LineMode := lmSeparateTopNodes;
   vstView.TreeOptions.PaintOptions := vstView.TreeOptions.PaintOptions + [toAdvHotTrack];
@@ -408,6 +434,40 @@ begin
   tmrUpdateColumnWidths.OnTimer := nil;
   tmrViewFilterApply.OnTimer := nil;
   DoSetActiveRecord(nil);
+end;
+
+function TxeViewFrame.ShortCaption: string;
+const
+  cLongest = 32;
+begin
+  Result := 'View';
+  var lRecord := ActiveRecord;
+  if ViewShows = vsComparison then
+    lRecord := CompareRecords[0]
+  else if ViewShows <> vsRecord then
+    Exit;
+  Result := lRecord.EditorID;
+  if Result = '' then
+    Result := lRecord.ShortName;
+  Result := ShortenText(Result, cLongest);
+  if ViewShows = vsComparison then
+    Result := Format('%s +%d', [Result, Pred(Length(CompareRecords))]);
+end;
+
+procedure TxeViewFrame.TakeLook(aOther: TxeViewFrame);
+begin
+  TakeScale(aOther);
+  var lTree := aOther.vstView;
+  vstView.Font := lTree.Font;
+  vstView.Indent := lTree.Indent;
+  vstView.Margin := lTree.Margin;
+  vstView.TextMargin := lTree.TextMargin;
+  vstView.Colors.TreeLineColor := lTree.Colors.TreeLineColor;
+  vstView.HintMode := lTree.HintMode;
+  TakeHeight(lTree.DefaultNodeHeight, False);
+  vstView.Header.Height := lTree.Header.Height;
+  vstView.Header.Options := lTree.Header.Options;
+  bnLegend.Down := aOther.bnLegend.Down;
 end;
 
 procedure TxeViewFrame.TakeHeight(aHeight: Integer; aScaleNodes: Boolean);
@@ -440,9 +500,50 @@ end;
 
 procedure TxeViewFrame.TakeTurn;
 begin
-  if PendingResetActiveTree then
+  if PendingResetActiveTree and (not RowsDropped or (xeContext.LoaderDone and Host.IsInFront(Self))) then
     ResetActiveTree;
   ExpandWhenDue;
+end;
+
+function TxeViewFrame.KeepRows: TxeKeptRows;
+begin
+  var lColumns := vstView.Header.Columns;
+  SetLength(Result.krWidths, lColumns.Count);
+  for var i := Low(Result.krWidths) to High(Result.krWidths) do
+    Result.krWidths[i] := lColumns[i].Width;
+  Result.krOffset := vstView.OffsetXY;
+  Result.krColumn := vstView.FocusedColumn;
+  Result.krHadFocus := Assigned(vstViewFocusedNode);
+  if Result.krHadFocus then
+    Result.krRect := vstView.GetDisplayRect(vstViewFocusedNode, Result.krColumn, False);
+  if ViewShows = vsComparison then begin
+    Result.krRecords := Copy(CompareRecords);
+    Exit;
+  end;
+  Result.krRecords := nil;
+  for var lData in ActiveRecords do begin
+    var lRecord: IwbMainRecord;
+    if Supports(lData.Element, IwbMainRecord, lRecord) then
+      Result.krRecords := Result.krRecords + [lRecord];
+  end;
+end;
+
+procedure TxeViewFrame.DropRows;
+begin
+  if RowsDropped or not Assigned(ViewTree) then
+    Exit;
+  KeptRows := KeepRows;
+  RowsDropped := True;
+  OverrideViewFocusedNode := nil;
+  FoundViewLabelNode := nil;
+  vstView.BeginUpdate;
+  try
+    vstView.Clear;
+    ClearViewTree;
+  finally
+    vstView.EndUpdate;
+  end;
+  PostResetActiveTree;
 end;
 
 procedure TxeViewFrame.ShowPendingNow;
@@ -474,6 +575,11 @@ end;
 function TxeViewFrame.IsEditing: Boolean;
 begin
   Result := vstView.IsEditing;
+end;
+
+function TxeViewFrame.EndEdit: Boolean;
+begin
+  Result := not vstView.IsEditing or vstView.EndEditNode;
 end;
 
 procedure TxeViewFrame.bnLegendClick(Sender: TObject);
@@ -576,32 +682,49 @@ begin
     vstView.OffsetXY := aPlace.vpOffset;
 end;
 
+function CanShowAny(const aList: IInterfaceList): Boolean;
+begin
+  if Assigned(aList) then
+    for var i := Pred(aList.Count) downto 0 do
+      if (aList[i] as IHistoryEntry).CanShow then
+        Exit(True);
+  Result := False;
+end;
+
+function TakeLast(const aList: IInterfaceList): IInterface;
+begin
+  if Assigned(aList) then
+    while aList.Count > 0 do begin
+      Result := aList.Last;
+      aList.Delete(Pred(aList.Count));
+      if (Result as IHistoryEntry).CanShow then
+        Exit;
+    end;
+  Result := nil;
+end;
+
 function TxeViewFrame.CanGoBack: Boolean;
 begin
-  Result := Assigned(BackHistory) and (BackHistory.Count > 0);
+  Result := CanShowAny(BackHistory);
 end;
 
 function TxeViewFrame.CanGoForward: Boolean;
 begin
-  Result := Assigned(ForwardHistory) and (ForwardHistory.Count > 0);
+  Result := CanShowAny(ForwardHistory);
 end;
 
 procedure TxeViewFrame.GoBack;
 begin
-  if not CanGoBack then
-    Exit;
-  var lEntry := BackHistory.Last;
-  BackHistory.Remove(lEntry);
-  JumpTo(lEntry, True);
+  var lEntry := TakeLast(BackHistory);
+  if Assigned(lEntry) then
+    JumpTo(lEntry, True);
 end;
 
 procedure TxeViewFrame.GoForward;
 begin
-  if not CanGoForward then
-    Exit;
-  var lEntry := ForwardHistory.Last;
-  ForwardHistory.Remove(lEntry);
-  JumpTo(lEntry, False);
+  var lEntry := TakeLast(ForwardHistory);
+  if Assigned(lEntry) then
+    JumpTo(lEntry, False);
 end;
 
 procedure TxeViewFrame.DropForward;
@@ -612,12 +735,6 @@ end;
 procedure TxeViewFrame.CompareInHistory(const aRecords: TDynMainRecords);
 begin
   JumpTo(TCompareRecordsHistoryEntry.Create(Self, aRecords), False);
-end;
-
-procedure TxeViewFrame.ForgetRecord(const aRecord: IwbMainRecord);
-begin
-  CheckHistoryRemove(BackHistory, aRecord);
-  CheckHistoryRemove(ForwardHistory, aRecord);
 end;
 
 function TxeViewFrame.PopupRecord: IwbMainRecord;
@@ -673,6 +790,15 @@ begin
   if not Assigned(BackHistory) then
     BackHistory := TInterfaceList.Create;
   BackHistory.Add(TMainRecordPosHistoryEntry.Create(Self, aMainRecord));
+end;
+
+class function TxeViewFrame.TestCanShow(const aList: IInterfaceList): Integer;
+begin
+  Result := 0;
+  if Assigned(aList) then
+    for var i := 0 to Pred(aList.Count) do
+      if (aList[i] as IHistoryEntry).CanShow then
+        Inc(Result);
 end;
 {$ENDIF}
 
@@ -1152,8 +1278,6 @@ begin
 end;
 
 procedure TxeViewFrame.vstViewFocusChanged(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex);
-var
-  NodeDatas                   : PwbConflictNodeDatas;
 begin
   if Column <> LastViewColumn then begin
     if ComparingSiblings then
@@ -1164,23 +1288,25 @@ begin
     LastViewColumn := Column;
   end;
 
-  Dec(Column);
+  ShowInLegend;
+end;
 
-  if not Assigned(frmLegend) then
-    Exit;
-  if (Column < Low(ActiveRecords)) or (Column > High(ActiveRecords)) then
-    Exit;
-
-  NodeDatas := ViewCells(Node);
-  if not Assigned(NodeDatas) then
+procedure TxeViewFrame.ShowInLegend;
+begin
+  var lColumn := Pred(vstView.FocusedColumn);
+  if not Assigned(frmLegend) or not InRange(lColumn, Low(ActiveRecords), High(ActiveRecords)) then
     Exit;
 
-  with NodeDatas[Column] do begin
+  var lCells := ViewCells(vstView.FocusedNode);
+  if not Assigned(lCells) then
+    Exit;
+
+  with lCells[lColumn] do begin
     if Ord(ConflictAll) > 0 then
       frmLegend.dgLegend.Row := Ord(ConflictAll);
     if Ord(ConflictThis) > 0 then
       frmLegend.dgLegend.Col := Ord(ConflictThis)
-    else if Column = 0 then
+    else if lColumn = 0 then
       frmLegend.dgLegend.Col := Ord(ctMaster);
   end;
 end;
@@ -1870,33 +1996,18 @@ begin
   if Host.InNestedLoop then
     Exit;
   tmrPendingSetActive.Enabled := False;
-  if Assigned(PendingContainer) then
+  var lRecords := RecordsInFiles(PendingMainRecords);
+  if Assigned(PendingContainer) and Assigned(PendingContainer._File) then
     DoSetActiveContainer(PendingContainer)
-  else if Assigned(PendingMainRecords) then
-    DoSetActiveRecord(Copy(PendingMainRecords));
+  else if Length(lRecords) > 0 then
+    DoSetActiveRecord(lRecords)
+  else
+    DropPendingView;
   if PendingResetActiveTree then
-    ResetActiveTree
+    TakeTurn
   else begin
     ViewFocusedElement := nil;
     EditFocusedViewElement := False;
-  end;
-end;
-
-procedure TxeViewFrame.CheckHistoryRemove(const aList: IInterfaceList; const aMainRecord: IwbMainRecord);
-var
-  i                           : Integer;
-  Intf                        : IInterface;
-  HistoryEntry                : IHistoryEntry;
-begin
-  if not Assigned(aList) then
-    Exit;
-  if not Assigned(aMainRecord) then
-    Exit;
-  for i := Pred(aList.Count) downto 0 do begin
-    Intf := aList[i];
-    if Supports(Intf, IHistoryEntry, HistoryEntry) then
-      if HistoryEntry.Remove(aMainRecord) then
-        aList.Remove(Intf);
   end;
 end;
 
@@ -2462,12 +2573,15 @@ begin
     ClearViewTree;
     ActiveMaster := nil;
     ActiveIndex := NoColumn;
+    RowsDropped := False;
+    KeptRows := Default(TxeKeptRows);
     ViewShows := aShows;
     ComparingSiblings := aShows = vsComparison;
     CompareRecords := aRecords;
     ActiveContainer := aContainer;
     if ViewShows <> vsNothing then
       ActiveRecord := aRecord;
+    Host.NameView(Self, ShortCaption);
 
     if ViewShows = vsNothing then begin
       if not bnPinned.Down then
@@ -2608,17 +2722,13 @@ end;
 
 procedure TxeViewFrame.ResetActiveTree;
 var
-  OffsetXY                    : TPoint;
   MainRecord                  : IwbMainRecord;
   Column                      : TColumnIndex;
   Node                        : PVirtualNode;
   NodeDatas                   : PwbConflictNodeDatas;
-  r                           : TRect;
-  ColumnWidths                : TArray<Integer>;
   i                           : Integer;
   sw                          : TStopwatch;
   Containers                  : TwbContainerElementRefs;
-  ShownRecord                 : IwbMainRecord;
   KeptRecords                 : TDynMainRecords;
   ShownRemoved                : Boolean;
 begin
@@ -2633,35 +2743,26 @@ begin
   try
     repeat
       PendingResetActiveTree := False;
-      with vstView.Header, Columns do begin
-        SetLength(ColumnWidths, Count);
-        for i := 0 to Pred(Count) do
-          ColumnWidths[i] := Columns[i].Width;
-      end;
-      OffsetXY := vstView.OffsetXY;
-      Column := vstView.FocusedColumn;
+      var lDropped := RowsDropped;
+      var lKept := KeptRows;
+      if not lDropped then
+        lKept := KeepRows;
+      RowsDropped := False;
+      KeptRows := Default(TxeKeptRows);
+      Column := lKept.krColumn;
       Node := vstViewFocusedNode;
-      if Assigned(Node) then begin
-        r := vstView.GetDisplayRect(Node, Column, False);
-        if not Assigned(ViewFocusedElement) then
-          if (Column > 0) and (Pred(Column) <= High(ActiveRecords)) then begin
-            NodeDatas := ViewCells(Node);
-            ViewFocusedElement := NodeDatas[Pred(Column)].Element;
-            EditFocusedViewElement := False;
-          end;
-      end;
+      if Assigned(Node) and not Assigned(ViewFocusedElement) then
+        if (Column > 0) and (Pred(Column) <= High(ActiveRecords)) then begin
+          NodeDatas := ViewCells(Node);
+          ViewFocusedElement := NodeDatas[Pred(Column)].Element;
+          EditFocusedViewElement := False;
+        end;
       NodeForViewFocusedElement := nil;
 
       Containers := CollectViewContainers;
-      KeptRecords := nil;
-      ShownRemoved := False;
-      for i := Low(ActiveRecords) to High(ActiveRecords) do
-        if Supports(ActiveRecords[i].Element, IwbMainRecord, ShownRecord) then
-          if Assigned(ShownRecord._File) then
-            KeptRecords := KeptRecords + [ShownRecord]
-          else
-            ShownRemoved := True;
-      ShownRecord := nil;
+      KeptRecords := RecordsInFiles(lKept.krRecords);
+      ShownRemoved := Length(KeptRecords) < Length(lKept.krRecords);
+      lKept.krRecords := nil;
       if Assigned(ActiveRecord) then begin
         MainRecord := ActiveRecord;
         DoSetActiveRecord(nil);
@@ -2672,9 +2773,10 @@ begin
       end
       else if ShownRemoved then
         DoSetActiveRecord(KeptRecords)
-      else if Length(ActiveRecords) > 0 then begin
+      else if lDropped and Assigned(ActiveContainer) and not Assigned(ActiveContainer._File) then
+        DoSetActiveContainer(nil)
+      else if lDropped or (Length(ActiveRecords) > 0) then
         BuildView(ViewShows, nil, Copy(CompareRecords), ActiveContainer);
-      end;
       Containers := nil;
       KeptRecords := nil;
 
@@ -2682,18 +2784,18 @@ begin
         UpdateColumnWidths
       else
         with vstView.Header, Columns do begin
-          if Length(ColumnWidths) = Count then
+          if Length(lKept.krWidths) = Count then
             for i := 0 to Pred(Count) do
-              Columns[i].Width := ColumnWidths[i];
+              Columns[i].Width := lKept.krWidths[i];
         end;
       vstView.UpdateScrollBars(False);
-      vstView.OffsetXY := OffsetXY;
-      if Assigned(Node) then begin
+      vstView.OffsetXY := lKept.krOffset;
+      if lKept.krHadFocus then begin
         if Assigned(NodeForViewFocusedElement) then begin
           Node := NodeForViewFocusedElement;
           Column := ColumnForViewFocusedElement;
         end else
-          Node := vstView.GetNodeAt(r.Left + 2, r.Top + 2);
+          Node := vstView.GetNodeAt(lKept.krRect.Left + 2, lKept.krRect.Top + 2);
         if Assigned(Node) then
           vstViewFocusedNode := Node;
       end;
@@ -2726,14 +2828,16 @@ begin
   Host.UserActed;
 
   if Assigned(aContainer) then begin
-    if (ViewShows = vsContainer) and (Length(ActiveRecords) > 0) and (ActiveContainer = aContainer) then
+    if (ViewShows = vsContainer) and (Length(ActiveRecords) > 0) and (ActiveContainer = aContainer) then begin
+      Host.ViewWanted(Self);
       Exit;
+    end;
   end else
     if ViewShows = vsNothing then
       Exit;
 
   try
-    Host.ViewChanging(Self);
+    Host.ViewChanging(Self, Assigned(aContainer));
     if Assigned(aContainer) then
       BuildView(vsContainer, nil, nil, aContainer)
     else
@@ -2758,11 +2862,13 @@ begin
   end;
 
   bnPinned.Enabled := True;
-  if (ViewShows = vsComparison) and ViewShowsRecords(aMainRecords) then
+  if (ViewShows = vsComparison) and ViewShowsRecords(aMainRecords) then begin
+    Host.ViewWanted(Self);
     Exit;
+  end;
 
   try
-    Host.ViewChanging(Self);
+    Host.ViewChanging(Self, True);
     BuildView(vsComparison, nil, aMainRecords, nil);
     Host.ViewShown(Self, False);
   finally
@@ -2777,14 +2883,16 @@ begin
 
   if not aForce then
     if Assigned(aMainRecord) then begin
-      if (ViewShows = vsRecord) and (Length(ActiveRecords) > 0) and (ActiveRecord = aMainRecord) then
+      if (ViewShows = vsRecord) and (Length(ActiveRecords) > 0) and (ActiveRecord = aMainRecord) then begin
+        Host.ViewWanted(Self);
         Exit;
+      end;
     end else
       if (ViewShows = vsNothing) and not Assigned(ActiveRecord) then
         Exit;
 
   try
-    Host.ViewChanging(Self);
+    Host.ViewChanging(Self, Assigned(aMainRecord));
     NodeForViewFocusedElement := nil;
     ColumnForViewFocusedElement := NoColumn;
     if Assigned(aMainRecord) then
@@ -3723,9 +3831,9 @@ begin
   inherited Create;
 end;
 
-function THistoryEntry.Remove(const aMainRecord: IwbMainRecord): Boolean;
+function THistoryEntry.CanShow: Boolean;
 begin
-  Result := False;
+  Result := True;
 end;
 
 procedure THistoryEntry.Show;
@@ -3760,27 +3868,19 @@ begin
   inherited Create(aView);
 end;
 
-function TCompareRecordsHistoryEntry.Remove(const aMainRecord: IwbMainRecord): Boolean;
+function TCompareRecordsHistoryEntry.CanShow: Boolean;
 begin
-  var lKept: TDynMainRecords := nil;
-  for var lRecord in crRecords do
-    if not lRecord.Equals(aMainRecord) then
-      lKept := lKept + [lRecord];
-  if Length(lKept) <> Length(crRecords) then begin
-    crRecords := lKept;
-    crRecordsChanged := True;
-  end;
-  Result := Length(crRecords) < 2;
+  Result := Length(RecordsInFiles(crRecords)) > 1;
 end;
 
 procedure TCompareRecordsHistoryEntry.DoShow;
 begin
-  heView.vfNavigation.SelectRecords(crRecords);
-  heView.DoSetActiveRecord(crRecords);
+  var lRecords := RecordsInFiles(crRecords);
+  if heView.vfFollows then
+    heView.vfNavigation.SelectRecords(lRecords);
+  heView.DoSetActiveRecord(lRecords);
   heView.Host.ShowPage(heView, xpView);
 end;
-
-{ TCompareRecordsPosHistoryEntry }
 
 constructor TCompareRecordsPosHistoryEntry.Create(aView: TxeViewFrame; const aCompareRecords: TDynMainRecords);
 begin
@@ -3791,7 +3891,7 @@ end;
 procedure TCompareRecordsPosHistoryEntry.DoShow;
 begin
   inherited;
-  if not crRecordsChanged then
+  if Length(RecordsInFiles(crRecords)) = Length(crRecords) then
     crpPlace.Restore(heView);
 end;
 
@@ -3803,9 +3903,9 @@ begin
   inherited Create(aView);
 end;
 
-function TMainRecordHistoryEntry.Remove(const aMainRecord: IwbMainRecord): Boolean;
+function TMainRecordHistoryEntry.CanShow: Boolean;
 begin
-  Result := mrRecord.Equals(aMainRecord);
+  Result := Assigned(mrRecord._File);
 end;
 
 function TMainRecordHistoryEntry.Page: TxePage;
@@ -3815,7 +3915,8 @@ end;
 
 procedure TMainRecordHistoryEntry.DoShow;
 begin
-  heView.vfNavigation.SelectRecords([mrRecord]);
+  if heView.vfFollows then
+    heView.vfNavigation.SelectRecords([mrRecord]);
   heView.DoSetActiveRecord(mrRecord);
   heView.Host.ShowPage(heView, Page);
 end;

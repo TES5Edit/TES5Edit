@@ -45,6 +45,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 3, New Vegas, Skyrim: the closed row of a perk's effect reads "Rank 1: Calculate Weapon Damage, Multiply Value 1.2", with the text of its button and its conditions behind it.
 * Skyrim: the closed row of a placed actor's linked reference shows the reference as well as its keyword, that of a quest's stage its flags, and that of a quest's log entry the next quest.
 * Navigation tree, Fallout 3, New Vegas, Skyrim, Fallout 4, Fallout 76: the Name column says what a record is where it has no name of its own, as it does in Oblivion: the model of a static, the texture of a landscape texture, the value of a global, the text of a message without a title, the radius and color of a light, a package's template or, in Fallout 3 and New Vegas, its type and place, the only entry of a form list or how many it has. It stays empty for an actor, an item, an activator and other kinds that normally have a name, so that one without is seen. Sorting by Name and the filters "by Name" and "by Base Name" use these texts as well.
+* "Open in new View Tab", in the popup menus of the navigation tree and of the Referenced By tab, opens the selected record, or a comparison of the selected records, in a View tab of its own. The first View tab goes on following the selection in the tree; a tab opened this way keeps what it shows when you select something else there. Close it with the middle mouse button on its tab, the tab's popup menu or Ctrl+F4.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -249,6 +250,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 3, New Vegas, Skyrim, Fallout 4: the closed row of a leveled list whose only entry has extra data (owner, condition) says "<1 leveled list entry>", as it does without that data. It showed the extra data and not the item.
 * In scripts, AddRequiredElementMasters for an entry of a list in Starfield's Reflection data also adds the masters that the rest of the entry needs, such as the file of the event of a weather's sound.
 * Starfield: Check for Errors no longer reports the empty blocks of a surface pattern's "Master - Surface Block Forms".
+* In a comparison of different records, "Unhide All" in a column's popup menu unhides the versions of that column's record. It always took the first column's.
+* Back and Forward in the View tab no longer lead to a record that was removed together with its cell or group.
+* The Referenced By tab shows references that were found while another tab was open, as by "Build Reference Info": it kept its old list.
 
 # What's New in xEdit 4.1.5t?
 
