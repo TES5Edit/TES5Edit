@@ -53,6 +53,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * xEdit takes less memory from the start: about 560 MB less in Fallout 3 and Starfield, 600 MB in New Vegas, 190 MB in Oblivion and 60 to 100 MB in the other games.
 * Starfield: the rows of items, weapons, object modifications, spells, actors, factions, combat styles, perks, quests, scenes, packages, terminals, planets, biomes, vehicles and placed objects say in one line what is in them when they are closed, and most of them start closed. A weapon's turret data reads "Heading (-45 to 45), Pitch (-90 to 5), Heading Speed 180, Pitch Speed 180, Accuracy 1", an actor's AI data "Very Aggressive, Foolhardy, Helps Allies, Energy Level 50, Morality No Crime, Mood Neutral", and a base form component says its kind and what is in it.
 * Starfield: the closed row of a sound reads "ITM_Aid_Misc_Up [Starfield.esm]", with the event that stops it and its condition only where it has them.
+* Navigation tree, Starfield: the Name column says what a record is where it has no name of its own, as in the games before it: the model of a static, the value of a global, the radius and color of a light, the name and kind of a planet, the condition of a condition form, the only entry of a form list or how many it has. It stays empty for an actor, an item and other kinds that normally have a name.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
