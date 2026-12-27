@@ -683,7 +683,7 @@ begin
     case MirrorType of
       1:
         begin
-          Dest.Left := MemBmp.Width;
+          Dest.Left := Pred(MemBmp.Width);
           Dest.Top := 0;
           Dest.Right := -MemBmp.Width;
           Dest.Bottom := MemBmp.Height
@@ -691,14 +691,14 @@ begin
       2:
         begin
           Dest.Left := 0;
-          Dest.Top := MemBmp.Height;
+          Dest.Top := Pred(MemBmp.Height);
           Dest.Right := MemBmp.Width;
           Dest.Bottom := -MemBmp.Height
         end;
       0:
         begin
-          Dest.Left := MemBmp.Width;
-          Dest.Top := MemBmp.Height;
+          Dest.Left := Pred(MemBmp.Width);
+          Dest.Top := Pred(MemBmp.Height);
           Dest.Right := -MemBmp.Width;
           Dest.Bottom := -MemBmp.Height
         end;
