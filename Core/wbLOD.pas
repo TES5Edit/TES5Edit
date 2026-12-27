@@ -419,6 +419,16 @@ begin
     Result := '';
 end;
 
+function wbNormalTextureOf(const aContext: TwbGameContext; const aDiffuse: string): string;
+begin
+  if aDiffuse.EndsWith('_d.dds', True) then begin
+    Result := Copy(aDiffuse, 1, Length(aDiffuse) - Length('_d.dds')) + '_n.dds';
+    if aContext.ContainerHandler.ResourceExists(Result) then
+      Exit;
+  end;
+  Result := ChangeFileExt(aDiffuse, '') + '_n.dds';
+end;
+
 function wbLoadImageFromMemory(const aContext: TwbGameContext; Data: Pointer; aSize: LongInt; var Image: TImageData): Boolean;
 type
   TMagic = array [0..3] of AnsiChar;
@@ -1549,15 +1559,7 @@ begin
 
     // load normal
     InitImage(Images[Pred(Length(Images))].Image_n);
-    s := slTextures[i];
-    if Pos('_d.dds', s) <> 0 then begin
-      s := StringReplace(s, '_d.dds', '_n.dds', [rfIgnoreCase]);
-      // fallback to simple _n addition if not found
-      if not lContainerHandler.ResourceExists(s) then
-        s := ChangeFileExt(slTextures[i], '') + '_n.dds';
-    end else
-      s := ChangeFileExt(slTextures[i], '') + '_n.dds';
-
+    s := wbNormalTextureOf(aContext, slTextures[i]);
     if not lContainerHandler.ResourceExists(s) then begin
       wbProgressCallback('<Note: ' + s + ' normal map not found, using flat replacement>');
       // default normals texture to use
@@ -1692,7 +1694,7 @@ begin
         raise Exception.Create('Error loading tile ' + sl[0]);
 
       // load normal tile
-      fname := ChangeFileExt(sl[0], '') + '_n.dds';
+      fname := wbNormalTextureOf(aContext, sl[0]);
       res := aContext.ContainerHandler.OpenResource(fname);
       if Length(res) = 0 then begin
         wbProgressCallback('<Note: ' + fname + ' normal map not found, using flat replacement>');
