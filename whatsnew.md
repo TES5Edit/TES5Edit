@@ -51,6 +51,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Sniff: a rotation of exactly -90 degrees about Y was shown with the wrong sign of the angle about X, and converted to JSON with such angles and back it was another rotation.
 * Sniff: "Optimize mesh" lost a few triangles of some meshes when it turned them into strips, and its overdraw optimization left the triangles nearly as they were. Both work now.
 * Generating the LOD of objects works again for Skyrim, Skyrim SE and Fallout 4. Since 4.1.5p it found no LOD mesh of any static and ended with "no valid references found". The LODGen.exe that comes with xEdit does not read the archives of today's Fallout 4 ("Unknown BA2 version 8"): for that game the LOD meshes and materials have to be unpacked.
 * A file name with a wildcard, as Fallout 4 has them in material swaps and idle animations, no longer stops the LOD of objects or a script with "Invalid characters in path".

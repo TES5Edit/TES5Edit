@@ -370,7 +370,7 @@ begin
       z := ArcTan2(-m[0][1], m[0][0]);
     end
     else begin
-      x := -ArcTan2(-m[1][0], m[1][1]);
+      x := ArcTan2(-m[1][0], m[1][1]);
       y := -System.PI / 2;
       z := 0.0;
     end
