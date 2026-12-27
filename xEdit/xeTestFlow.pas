@@ -47,7 +47,8 @@ uses
   xeInit,
   xeMainForm,
   xeTestControlPoints,
-  xeTestHost;
+  xeTestHost,
+  xeViewFrame;
 
 type
   TxeTestFlow = class(TComponent)
@@ -212,8 +213,10 @@ end;
 
 function TxeTestFlowHelper.FlowQuiet: Boolean;
 begin
-  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not FrontView.tmrPendingSetActive.Enabled and not FrontView.tmrUpdateColumnWidths.Enabled and
-    not FrontView.tmrViewFilterApply.Enabled and not tmrReferencedByFilterApply.Enabled;
+  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not tmrReferencedByFilterApply.Enabled;
+  for var lView in Views do
+    if lView.tmrPendingSetActive.Enabled or lView.tmrUpdateColumnWidths.Enabled or lView.tmrViewFilterApply.Enabled then
+      Result := False;
 end;
 
 function TxeTestFlowHelper.FlowRecord(const aName: string): IwbMainRecord;
@@ -304,6 +307,7 @@ procedure TxeTestFlowHelper.FlowHeaderMenu(aColumn: Integer);
 begin
   var lRtti := TRttiContext.Create;
   lRtti.GetType(FrontView.vstView.Header.Columns.ClassType).GetField('FPopupIndex').SetValue(FrontView.vstView.Header.Columns, aColumn);
+  MenuView := FrontView;
   pmuViewHeaderPopup(nil);
 end;
 
@@ -382,6 +386,16 @@ begin
   end else if lVerb = 'compare' then begin
     pmuNavPopup(nil);
     ClickItem(mniNavCompareSelected);
+  end else if lVerb = 'newtab' then begin
+    pmuNavPopup(nil);
+    ClickItem(mniNavOpenInNewView);
+  end else if lVerb = 'tab' then
+    ShowPage(PageOf(Views[Pred(StrToInt(aStep[1]))]))
+  else if lVerb = 'closetab' then begin
+    var lPage := PageOf(Views[Pred(StrToInt(aStep[1]))]);
+    var lTab := pgMain.TabRect(lPage.TabIndex);
+    aFlow.Add(['tab at', BoolToStr(pgMain.IndexOfTabAt(lTab.CenterPoint.X, lTab.CenterPoint.Y) = lPage.TabIndex, True)]);
+    pgMainMouseUp(pgMain, mbMiddle, [], lTab.CenterPoint.X, lTab.CenterPoint.Y);
   end else if lVerb = 'remove' then begin
     pmuNavPopup(nil);
     ClickItem(mniNavRemove);
@@ -392,12 +406,12 @@ begin
     FlowHeaderMenu(FlowViewColumn(aStep[1]));
     ClickItem(mniViewHeaderHidden);
   end else if lVerb = 'headerunhide' then begin
-    FlowHeaderMenu(1);
+    FlowHeaderMenu(IfThen(Length(aStep) > 1, aStep[High(aStep)], '1').ToInteger);
     ClickItem(mniViewHeaderUnhideAll);
   end else if lVerb = 'headerjump' then begin
     FlowHeaderMenu(FlowViewColumn(aStep[1]));
     ClickItem(mniViewHeaderJumpTo);
-  end else if (lVerb = 'refbyopen') or (lVerb = 'refbyremove') or (lVerb = 'refbycompare') then begin
+  end else if (lVerb = 'refbyopen') or (lVerb = 'refbyremove') or (lVerb = 'refbycompare') or (lVerb = 'refbynewtab') then begin
     vstReferencedBy.ClearSelection;
     for var i := 1 to High(aStep) do
       for var lNode in vstReferencedBy.Nodes(False) do
@@ -412,6 +426,8 @@ begin
       pmuRefByPopup(nil);
       if lVerb = 'refbyremove' then
         ClickItem(mniRefByRemove)
+      else if lVerb = 'refbynewtab' then
+        ClickItem(mniRefByOpenInNewView)
       else
         ClickItem(mniRefByCompareSelected);
     end;
@@ -452,11 +468,15 @@ begin
   else if lVerb = 'editcancel' then
     FrontView.vstView.CancelEditNode
   else if lVerb = 'viewmenu' then begin
+    MenuView := FrontView;
     pmuViewPopup(nil);
     var lItem := FindComponent(aStep[1]);
     if not (lItem is TMenuItem) then
       raise Exception.Create('no menu item ' + aStep[1]);
     ClickItem(TMenuItem(lItem));
+  end else if lVerb = 'navmenu' then begin
+    pmuNavPopup(nil);
+    ClickItem(FindComponent(aStep[1]) as TMenuItem);
   end else if lVerb = 'filter' then begin
     RecordFilter.Clear;
     FlattenBlocks := False;
@@ -500,7 +520,7 @@ begin
     aFlow.Add(['metrics', Format('row %d header %d font %s %d %d indent %d margin %d', [FrontView.vstView.DefaultNodeHeight, FrontView.vstView.Header.Height, FrontView.vstView.Font.Name, FrontView.vstView.Font.Height, FrontView.vstView.Font.Color, FrontView.vstView.Indent, FrontView.vstView.TextMargin]),
       Format('panel %d pin %d x %d name %d %d %d %d keep %d %d %d legend %d', [FrontView.pnlViewTop.Height, FrontView.bnPinned.Width, FrontView.bnPinned.Height, FrontView.edViewFilterName.Left, FrontView.edViewFilterName.Top, FrontView.edViewFilterName.Width,
       FrontView.edViewFilterName.Height, FrontView.fpnlViewFilterKeep.Left, FrontView.fpnlViewFilterKeep.Width, FrontView.fpnlViewFilterKeep.Height, FrontView.bnLegend.Width]),
-      Format('tree %d %d %d %d client %d %d page %d %d', [FrontView.vstView.Left, FrontView.vstView.Top, FrontView.vstView.Width, FrontView.vstView.Height, FrontView.vstView.ClientWidth, FrontView.vstView.ClientHeight, tbsView.Width, tbsView.Height]),
+      Format('tree %d %d %d %d client %d %d page %d %d', [FrontView.vstView.Left, FrontView.vstView.Top, FrontView.vstView.Width, FrontView.vstView.Height, FrontView.vstView.ClientWidth, FrontView.vstView.ClientHeight, PageOf(FrontView).Width, PageOf(FrontView).Height]),
       Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(FrontView.vstView.DoubleBuffered, True), Ord(FrontView.vstView.HintMode), FrontView.vstView.Color, FrontView.vstView.Colors.TreeLineColor, CurrentPPI])])
   else if lVerb = 'rebuild' then
     PostResetActiveTree
@@ -602,13 +622,26 @@ begin
     lRows := lRows + IfThen(lRows <> '', '; ') + vstReferencedBy.Text[lNode, 0, False] + ' @ ' + vstReferencedBy.Text[lNode, 2, False];
   aFlow.Add(['  refby', 'tab=' + BoolToStr(tbsReferencedBy.TabVisible, True), tbsReferencedBy.Caption, 'rows=' + lRows]);
 
-  var lBack := 0;
-  if Assigned(FrontView.BackHistory) then
-    lBack := FrontView.BackHistory.Count;
-  var lForward := 0;
-  if Assigned(FrontView.ForwardHistory) then
-    lForward := FrontView.ForwardHistory.Count;
+  var lBack := TxeViewFrame.TestCanShow(FrontView.BackHistory);
+  var lForward := TxeViewFrame.TestCanShow(FrontView.ForwardHistory);
   aFlow.Add(['  history', 'back=' + IntToStr(lBack), 'forward=' + IntToStr(lForward)]);
+
+  if Length(Views) < 2 then
+    Exit;
+  for var lView in Views do begin
+    var lRecords := '';
+    for var lData in lView.ActiveRecords do
+      if Assigned(lData.Element) then begin
+        var lFile := 'NO FILE';
+        if Assigned(lData.Element._File) then
+          lFile := lData.Element._File.FileName;
+        lRecords := lRecords + IfThen(lRecords <> '', '; ') + lData.Element.Name + ' @ ' + lFile;
+      end;
+    lBack := TxeViewFrame.TestCanShow(lView.BackHistory);
+    lForward := TxeViewFrame.TestCanShow(lView.ForwardHistory);
+    aFlow.Add(['  tab', PageOf(lView).Caption, IfThen(lView = FrontView, 'front', 'behind'), 'page=' + IntToStr(PageOf(lView).PageIndex), 'records=' + lRecords,
+      'rows=' + IntToStr(lView.vstView.TotalCount), 'owed=' + BoolToStr(lView.PendingResetActiveTree, True), 'back=' + IntToStr(lBack), 'forward=' + IntToStr(lForward)]);
+  end;
 end;
 
 end.
