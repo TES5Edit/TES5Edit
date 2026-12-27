@@ -17381,6 +17381,7 @@ destructor TwbSubRecordUnionDef.Destroy;
 begin
   inherited;
   FreeAndNil(sruSignatures);
+  FreeAndNil(sruSkipSignatures);
 end;
 
 function TwbSubRecordUnionDef.GetAssignTemplates(const aContainer: IwbContainerElementRef; aIndex: Integer): TwbDefs;
@@ -20920,26 +20921,16 @@ begin
 end;
 
 constructor TwbEnumDef.Clone(const aSource: TwbDef);
-var
-  i: Integer;
 begin
   with aSource as TwbEnumDef do begin
     inherited Create;
-    Self.enNames := Copy(enNames, 0, Length(enNames));
-    Self.enSummaries := Copy(enSummaries, 0, Length(enSummaries));
-    Self.enSparseNames := Copy(enSparseNames, 0, Length(enSparseNames));
+    Self.enNames := enNames;
+    Self.enSummaries := enSummaries;
+    Self.enSparseNames := enSparseNames;
+    Self.enSparseNamesMap := enSparseNamesMap;
     Self.enEditInfo := enEditInfo;
-
-    Self.enDictionary := TwbEnumDictionary.Create(enDictionary.Capacity, TIStringComparer.Ordinal);
-    for var lPair in enDictionary.ToArray do
-      Self.enDictionary.Add(lPair.Key, lPair.Value);
+    Self.enDictionary := enDictionary;
   end;
-
-  SetLength(enSparseNamesMap, Length(enSparseNames));
-  for i := Low(enSparseNames) to High(enSparseNames) do
-    enSparseNamesMap[i] := @enSparseNames[i];
-  if Length(enSparseNames) > 0 then
-    wbMergeSortPtr(@enSparseNamesMap[0], Length(enSparseNames), CompareSparseName);
 
   Self.AfterClone(aSource);
 end;
@@ -21055,7 +21046,8 @@ end;
 destructor TwbEnumDef.Destroy;
 begin
   inherited;
-  FreeAndNil(enDictionary);
+  if not Assigned(defSource) then
+    FreeAndNil(enDictionary);
 end;
 
 function CmpB8(a, b: Byte): Integer;
