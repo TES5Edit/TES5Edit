@@ -3401,8 +3401,10 @@ var
       // this potentially has the same duplicate form id problem as 2D tree LOD in Skyrim
       if e.ElementExists['XESP'] then begin
         XESP := e.ElementLinksTo['XESP\Reference'] as IwbMainRecord;
+        if Assigned(XESP) then
+          XESP := XESP.WinningOverride;
         if Assigned(XESP) and (XESP.Flags._Flags and $100 = $100) then
-          xespid := XESP.FormID.ToString
+          xespid := XESP.LoadOrderFormID.ToString
         // if the reference is inititally enabled it gets LOD, VWD always gets LOD
         else if Assigned(XESP) and not e.Flags.IsVisibleWhenDistant then begin
           bInitiallyDisabled := XESP.Flags.IsInitiallyDisabled;
