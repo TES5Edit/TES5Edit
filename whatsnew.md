@@ -57,6 +57,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Scripts: a name or an editor ID put into a record with AddElement or InsertElement shows at once in what Name and EditorID answer.
 * Skyrim, Fallout 3 and New Vegas, LOD of trees: where a plugin takes the last trees out of one part of a worldspace, the LOD of the game's archives stayed for that part and showed trees that are gone, with the pictures of other kinds. An empty block is written there now, together with the blocks of the other parts.
 * Fallout 76: the precombined mesh a reference is part of had a name no file has ("0001234Cnif"). It is the one in the archives of the game now ("0001234C_physics.nif").
 * Scripts: reading an entry of a list after it was removed, or after its list was assigned or set to its default, read memory that had been freed: anything could come out of it, an access violation as well. An entry of a list that was removed and put in again with AddElement or InsertElement is saved.

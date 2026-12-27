@@ -15262,9 +15262,11 @@ begin
   if aMarkModified then
     InvalidateStorage;
   ResetMemoryOrder(aPosition);
-  if aMarkModified then
+  if aMarkModified then begin
     SetModified(True);
-  NotifyChanged(eContainer);
+    ElementChanged(aElement, eContainer);
+  end else
+    NotifyChanged(eContainer);
 end;
 
 function TwbContainer.IsElementEditable(const aElement: IwbElement): Boolean;
@@ -18891,7 +18893,9 @@ var
 begin
   if Assigned(mrDef) and Supports(aElement, IwbSubRecord, SubRecord) then
     if RefreshKnownSubRecord(SubRecord) then begin
-      (GetFile as IwbFileInternal).IncGeneration;
+      var lFile: IwbFileInternal;
+      if Supports(GetFile, IwbFileInternal, lFile) then
+        lFile.IncGeneration;
       mrName := '';
       mrShortName := '';
       mrDisplayName := '';
@@ -24888,7 +24892,9 @@ begin
         end else
           NotRelevant := True;
         if not NotRelevant then begin
-          (GetFile as IwbFileInternal).IncGeneration;
+          var lFile: IwbFileInternal;
+          if Supports(GetFile, IwbFileInternal, lFile) then
+            lFile.IncGeneration;
           mrName := '';
           mrShortName := '';
           mrDisplayName := '';
