@@ -170,7 +170,7 @@ type
     destructor Destroy; override; final;
     procedure LoadFromData(const aData: TBytes);
     procedure SaveToFile(const aFileName: string);
-    procedure LoadAtlas(const aData: TBytes);
+    function LoadAtlas(const aContext: TwbGameContext; const aData: TBytes): Boolean;
     function SaveAtlas(const aFileName: string): Boolean;
     procedure ChangeAtlasBrightness(aBrightness: integer);
     procedure SaveFromAtlas(aIndex: Integer; const aFileName: string);
@@ -778,10 +778,10 @@ begin
   end;
 end;
 
-procedure TwbLodTES5TreeList.LoadAtlas(const aData: TBytes);
+function TwbLodTES5TreeList.LoadAtlas(const aContext: TwbGameContext; const aData: TBytes): Boolean;
 begin
   InitImage(fAtlas);
-  LoadImageFromMemory(@aData[0], Length(aData), fAtlas);
+  Result := (Length(aData) > 0) and wbLoadImageFromMemory(aContext, @aData[0], Length(aData), fAtlas);
 end;
 
 function TwbLodTES5TreeList.SaveAtlas(const aFileName: string): Boolean;
@@ -1803,12 +1803,37 @@ var
   TreeRecords     : array of array of IwbMainRecord;
   RefFile         : IwbFile;
   RefFileID       : TwbFileID;
-  Ref             : IwbMainRecord;
+  Tree            : IwbMainRecord;
+  WorldFile       : IwbFile;
   SplitPath       : string;
   TreeFileName    : string;
   ini             : TMemIniFile;
   Cell            : TwbGridCell;
+
+  function IsHere(const aRef: IwbMainRecord): Boolean;
+  var
+    lCell, lWorldspace : IwbMainRecord;
+  begin
+    Result := Supports(aRef.ElementLinksTo['Cell'], IwbMainRecord, lCell) and
+      Supports(lCell.ElementLinksTo['Worldspace'], IwbMainRecord, lWorldspace) and
+      (lWorldspace.LoadOrderFormID = aWorldspace.LoadOrderFormID);
+  end;
+
+  function TreeOf(const aRef: IwbMainRecord): IwbMainRecord;
+  begin
+    Result := nil;
+    if not Assigned(aRef) then
+      Exit;
+    if IsHere(aRef) then
+      Result := aRef.BaseRecord
+    else if IsHere(aRef.WinningOverride) then
+      Result := aRef.WinningOverride.BaseRecord;
+    if Assigned(Result) and (Result.Signature <> 'TREE') and (Result.Signature <> 'STAT') then
+      Result := nil;
+  end;
+
 begin
+  WorldFile := aWorldspace.MasterOrSelf._File;
   var lGameDef := aWorldspace.GameDefObj;
   // split Skyrim's Trees LOD atlas into separate billboard textures
   Res := aWorldspace.ContextObj.ContainerHandler.OpenResource(wbLODSettingsFileName(lGameDef, aWorldspace.EditorID));
@@ -1827,12 +1852,18 @@ begin
       wbProgressCallback('[' + Lst.ListFileName + '] Worldspace doesn''t have a Trees LOD list file.');
       Exit;
     end;
+    if Lst.TreesListCount < 1 then begin
+      wbProgressCallback('[' + Lst.ListFileName + '] Trees LOD list file has no trees.');
+      Exit;
+    end;
 
     Res := aWorldspace.ContextObj.ContainerHandler.OpenResource(Lst.AtlasFileName);
-    if Length(Res) > 0 then
-      Lst.LoadAtlas(Res[High(Res)].GetData)
-    else begin
+    if Length(Res) = 0 then begin
       wbProgressCallback('[' + Lst.AtlasFileName + '] Trees LOD atlas texture not found.');
+      Exit;
+    end;
+    if not Lst.LoadAtlas(aWorldspace.ContextObj, Res[High(Res)].GetData) then begin
+      wbProgressCallback('[' + Lst.AtlasFileName + '] Trees LOD atlas texture can not be read.');
       Exit;
     end;
 
@@ -1876,23 +1907,27 @@ begin
                   RefFile := Files[k];
                   Break;
                 end;
-              if not Assigned(RefFile) then
-                Continue;
             end;
-            Ref := RefFile.RecordByFormID[RefFile.LoadOrderFormIDtoFileFormID(BTT.Refs[j][r].RefFormID, True), False, True];
-            // found a matching reference of TREE
-            if Assigned(Ref) and Assigned(Ref.BaseRecord) and ((Ref.BaseRecord.Signature = 'TREE') or (Ref.BaseRecord.Signature = 'STAT')) then begin
+            Tree := nil;
+            if Assigned(RefFile) then
+              Tree := TreeOf(RefFile.RecordByFormID[RefFile.LoadOrderFormIDtoFileFormID(BTT.Refs[j][r].RefFormID, True), False, True]);
+            // blocks that come with a module hold its number among its own masters, not its place in the load order
+            if not Assigned(Tree) and (RefFileID = WorldFile.FileFileID[True]) then
+              Tree := TreeOf(WorldFile.RecordByFormID[BTT.Refs[j][r].RefFormID, False, True]);
+            if Assigned(Tree) then begin
               LstIndex := BTT.Types[j].Index;
+              if (LstIndex < Low(TreeRecords)) or (LstIndex > High(TreeRecords)) then
+                Continue;
               // check if we already associated that TREE record with LST index
               bFound := False;
               for n := 0 to Pred(Length(TreeRecords[LstIndex])) do
-                if TreeRecords[LstIndex][n].LoadOrderFormID = Ref.BaseRecord.LoadOrderFormID then begin
+                if TreeRecords[LstIndex][n].LoadOrderFormID = Tree.LoadOrderFormID then begin
                   bFound := True;
                   Break;
                 end;
               if not bFound then begin
                 SetLength(TreeRecords[LstIndex], Succ(Length(TreeRecords[LstIndex])));
-                TreeRecords[LstIndex][Pred(Length(TreeRecords[LstIndex]))] := Ref.BaseRecord.MasterOrSelf;
+                TreeRecords[LstIndex][Pred(Length(TreeRecords[LstIndex]))] := Tree.MasterOrSelf;
               end;
             end;
           end;
