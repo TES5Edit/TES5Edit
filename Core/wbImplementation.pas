@@ -27243,10 +27243,15 @@ end;
 function TwbSubRecord.AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
-  if TryGetUnionList(lList) then
-    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK)
-  else if GetAlignable then begin
+
+  if TryGetUnionList(lList) then begin
+    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK);
+
+    if Assigned(Result) then
+      lList.MoveElementTo(Result, aMemoryIndex);
+  end else if GetAlignable then begin
     Result := Assign(wbAssignAdd, aElement, aOnlySK);
+
     if Assigned(Result) then
       MoveElementTo(Result, aMemoryIndex);
   end else
@@ -28638,6 +28643,9 @@ begin
   BeginUpdate;
   try
     DoInit(False);
+
+    if IsReflection(srDef) and (LayoutCoversData or ContainsUnreadableReflection) then
+      Exit(inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount));
 
     if not FormIDsAreInData then
       Result := inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount);
@@ -36445,20 +36453,36 @@ begin
   ResolvableDef.AfterLoad(aContainer);
 end;
 
+function ListEntryOf(const aElement: IwbElement): IwbElement;
+begin
+  Result := aElement;
+
+  var lUnion: IwbContainerElementRef;
+  var lMember: IwbContainerElementRef;
+
+  while Supports(Result, IwbContainerElementRef, lUnion) and lUnion.TryGetUnionMember(lMember) and (lMember.ElementType = etUnion) do
+    Result := lMember;
+end;
+
 function TwbUnion.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
 begin
   var lList: IwbContainerElementRef;
-  if (aIndex <> wbAssignThis) and TryGetUnionList(lList) then
-    Result := lList.CanAssign(aIndex, aElement, aCheckDontShow)
-  else
-    Result := inherited;
+  if (aIndex = wbAssignThis) or not TryGetUnionList(lList) then
+    Exit(inherited);
+
+  var lEntry := ListEntryOf(aElement);
+
+  Result := lList.CanAssign(aIndex, lEntry, aCheckDontShow);
+
+  if Result and Assigned(lEntry) and (lEntry.ElementType = etUnion) then
+    Result := (lList.ValueDef as IwbArrayDef).Element.CanAssign(lList, wbAssignThis, lEntry.ResolvedValueDef);
 end;
 
 function TwbUnion.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
   if (aIndex <> wbAssignThis) and TryGetUnionList(lList) then
-    Result := lList.Assign(aIndex, aElement, aOnlySK)
+    Result := lList.Assign(aIndex, ListEntryOf(aElement), aOnlySK)
   else
     Result := inherited;
 end;
@@ -36475,9 +36499,12 @@ end;
 function TwbUnion.AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
-  if TryGetUnionList(lList) then
-    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK)
-  else
+  if TryGetUnionList(lList) then begin
+
+    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK);
+    if Assigned(Result) then
+      lList.MoveElementTo(Result, aMemoryIndex);
+  end else
     Result := inherited;
 end;
 

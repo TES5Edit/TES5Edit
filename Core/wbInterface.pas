@@ -26864,7 +26864,7 @@ begin
   if dfDontAssign in defFlags then
     Exit(False);
 
-  Result := aDef.DefType in [dtString, dtLString, dtLenString];
+  Result := Assigned(aDef) and (aDef.DefType in [dtString, dtLString, dtLenString]);
 end;
 
 function TwbLenStringDef.Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string;
