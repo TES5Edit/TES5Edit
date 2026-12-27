@@ -578,8 +578,11 @@ begin
         Include(mgiFlags, mgifHasFile);
     end;
 
-  if mgiFlags * [mgifHasFile, mgifForbidden] = [mgifHasFile, mgifForbidden]  then
+  if mgifForbidden in mgiFlags then begin
+    if not (mgifHasFile in mgiFlags) then
+      Include(mgiFlags, mgifValid);
     Exit;
+  end;
 
   if mgiFlags * [mgifHasFile, mgifOptional] <> []  then
     Include(mgiFlags, mgifValid);
