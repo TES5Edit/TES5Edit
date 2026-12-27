@@ -818,16 +818,16 @@ const
     {clpQuestObjective}           (Parent: clpGroupQuests;     Caption: 'Quest Objectives'; Flags: []),
     {clpQuestObjectiveTarget}     (Parent: clpGroupQuests;     Caption: 'Quest Objective Targets'; Flags: []),
     {clpScriptEntry}              (Parent: clpGroupScripts;    Caption: 'Script Entries'; Flags: []),
-    {clpPackage}                  (Parent: clpGroupActors;     Caption: 'Package Data (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpPatrol}                   (Parent: clpGroupPlacement;  Caption: 'Patrol Data (FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpEffects}                  (Parent: clpGroupItems;      Caption: 'Effects (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpEnableParent}             (Parent: clpGroupPlacement;  Caption: 'Enable Parent (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
-    {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: []),
+    {clpPackage}                  (Parent: clpGroupActors;     Caption: 'Package Data (except TES3)'; Flags: []),
+    {clpPatrol}                   (Parent: clpGroupPlacement;  Caption: 'Patrol Data (except TES3 and TES4)'; Flags: []),
+    {clpEffects}                  (Parent: clpGroupItems;      Caption: 'Effects (except TES3)'; Flags: []),
+    {clpEnableParent}             (Parent: clpGroupPlacement;  Caption: 'Enable Parent (except TES3)'; Flags: []),
+    {clpTeleport}                 (Parent: clpGroupPlacement;  Caption: 'Teleport Destination (except TES3)'; Flags: []),
+    {clpLock}                     (Parent: clpGroupPlacement;  Caption: 'Lock Data (except TES3)'; Flags: []),
+    {clpMapMarker}                (Parent: clpGroupPlacement;  Caption: 'Map Marker (except TES3)'; Flags: []),
     {clpIcon}                     (Parent: clpGroupModels;     Caption: 'Icon (FO3, FNV and TES5)'; Flags: []),
     {clpItemData}                 (Parent: clpGroupItems;      Caption: 'Item Data (except TES3)'; Flags: []),
-    {clpActorData}                (Parent: clpGroupActors;     Caption: 'Actor Data (TES4, FO3, FNV, TES5, FO4 and FO76)'; Flags: [])
+    {clpActorData}                (Parent: clpGroupActors;     Caption: 'Actor Data (except TES3)'; Flags: [])
   );
 
 type

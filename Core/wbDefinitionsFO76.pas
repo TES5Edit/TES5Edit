@@ -13732,10 +13732,14 @@ begin
     ], cpNormal, True).SetSummaryKeyOnValue([0, 1])
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse),
-    wbStructs(MCQP, 'Components', 'Component', [  // MCQP probably replaced CVPA
+    wbArray(MCQP, 'Components', wbStruct('Component', [  // MCQP probably replaced CVPA
       wbFormIDCk('Component', sigBaseObjects),
       wbFormIDCk('Component Count Keyword', [KYWD])
-    ]),
+    ]).SetSummaryKey([0, 1])
+      .SetSummaryMemberPrefixSuffix(1, '(count ', ')')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpItems in DefineOptions.Collapse)),
     wbUnknown(AQIC),
     wbFormIDCk(DIQO, 'Quest', [QUST]),
     // the amount of components is the same as size of CDIX, so should not be sorted probably
@@ -17758,12 +17762,16 @@ begin
       .SetSummaryDelimiter(' - ')
       .IncludeFlag(dfSummaryMembersNoName),
     wbInteger(AAPS, 'Count', itU64),
-    wbRStructS('Connections', 'Connection', [
+    wbRArray('Connections', wbRStruct('Connection', [
       wbString(ANAM, 'Part'),
       wbString(BNAM, 'Part'),
       wbFloat(RADR),
       wbFloat(WTMX)
-    ])
+    ]).SetSummaryKey([0, 1])
+      .SetSummaryMemberPrefixSuffix(1, '-> ', '')
+      .SetSummaryDelimiter(' ')
+      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse))
   ]);
 
   RegisterRecordDef(AAMD, 'Aim Assist Model Data', [

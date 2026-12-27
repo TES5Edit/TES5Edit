@@ -609,6 +609,9 @@ procedure wbToStringFromLinksToSummary       (var aValue: string; aBasePtr, aEnd
 procedure wbToStringFromLinksToMainRecordName(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbVec3ToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbWwiseGuidToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbWwiseOptionalGuidToStr           (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbWwiseStartGuidToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbWwiseEventSetToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 
 {>>> RUnion Deciders <<<} //5
 function wbPACKDataInputValueDecider     (const aContainer: IwbContainerElementRef): Integer;
@@ -6543,6 +6546,35 @@ begin
     lGroups.Free;
     lMasters.Free;
   end;
+end;
+
+// An event that is not set says nothing in the line around it.
+procedure wbWwiseOptionalGuidToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  wbWwiseGuidToStr(aValue, aBasePtr, aEndPtr, aElement, aType);
+  if (aType = ctToSummary) and (aValue = 'None') then
+    aValue := wbSummaryEmpty;
+end;
+
+// A sound that starts a form need not name an event.
+procedure wbWwiseStartGuidToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Sound: IwbContainerElementRef;
+begin
+  wbWwiseGuidToStr(aValue, aBasePtr, aEndPtr, aElement, aType);
+  if (aType = ctToSummary) and (aValue = 'None') and Assigned(aElement.Container) and Supports(aElement.Container.Container, IwbContainerElementRef, Sound) and
+     (Sound.ElementNativeValues['Form Only\Start Form'] <> 0) then
+    aValue := wbSummaryEmpty;
+end;
+
+// The events of such a sound, where there are none, are left out of its line.
+procedure wbWwiseEventSetToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  Container, Sound: IwbContainerElementRef;
+begin
+  if (aType = ctToSummary) and Supports(aElement, IwbContainerElementRef, Container) and Supports(aElement.Container, IwbContainerElementRef, Sound) and
+     (Sound.ElementNativeValues['Form Only\Start Form'] <> 0) and (Container.ElementValues['Start Event/Form'] = 'None') and (Container.ElementValues['Stop'] = 'None') and (Container.ElementNativeValues['Condition'] = 0) then
+    aValue := wbSummaryEmpty;
 end;
 
 procedure wbWwiseGuidToStr(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
