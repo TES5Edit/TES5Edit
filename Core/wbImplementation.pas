@@ -35207,7 +35207,7 @@ var
   SelfRef   : IwbContainerElementRef;
   i         : Integer;
 begin
-  if SameText(GetName, 'Result Script') then begin
+  if SameText(GetName, 'Result Script') or SameText(GetName, 'Embedded Script') then begin
     Result := False;
 
     SelfRef := IwbContainerElementRef(Self);
@@ -35223,15 +35223,24 @@ begin
     if Result then begin
       Result := False;
       Container.Remove;
+      Element := GetElementByName('Local Variables');
+      if Assigned(Element) then
+        Element.Remove;
       Element := GetRecordBySignature('SCHD');
       if Assigned(Element) then
         Element.Remove;
       Element := GetRecordBySignature('SCDA');
       if Assigned(Element) then
-        Element.Remove;
+        if Element.Def.Required then
+          Element.SetToDefault
+        else
+          Element.Remove;
       Element := GetRecordBySignature('SCTX');
       if Assigned(Element) then
-        Element.Remove;
+        if Element.Def.Required then
+          Element.SetToDefault
+        else
+          Element.Remove;
       if Supports(GetRecordBySignature('SCHR'), IwbContainerElementRef, Container) then begin
         Container.ElementByName['RefCount'].EditValue := '0';
         Container.ElementByName['CompiledSize'].EditValue := '0';
