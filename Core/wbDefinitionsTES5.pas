@@ -114,7 +114,7 @@ type
     wbPHWT: IwbSubRecordStructDef;
     wbMorphs: IwbSubRecordStructDef;
     wbPDTO: IwbRecordMemberDef;
-    wbPDTOs: IwbSubRecordArrayDef;
+    wbPDTOs: IwbRecordMemberDef;
     wbNull: IwbValueDef;
     wbYNAM: IwbSubRecordDef;
     wbZNAM: IwbSubRecordDef;
@@ -2155,7 +2155,7 @@ begin
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
         .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
-    ),
+    ).SetSummaryName('References'),
     wbRArrayS('Linked References', wbStructSK(XLKR, [0], 'Linked Reference', [
       wbFormIDCk('Keyword/Ref', [KYWD, PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbFormIDCk('Ref', [PLYR, ACHR, REFR, PGRE, PHZD, PMIS, PARW, PBAR, PBEA, PCON, PFLA])
@@ -2747,11 +2747,11 @@ begin
          {3}  wbInteger('Int32', itS32),
          {4}  wbFloat('Float'),
          {5}  wbInteger('Bool', itU8, wbBoolEnum),
-         {11} wbArray('Array of Object', wbScriptPropertyObject, -1),
-         {12} wbArray('Array of String', wbLenString('Element', 2).OverrideEncoding(wbEncodingVMAD), -1),
-         {13} wbArray('Array of Int32', wbInteger('Element', itS32), -1),
-         {14} wbArray('Array of Float', wbFloat('Element'), -1),
-         {15} wbArray('Array of Bool', wbInteger('Element', itU8, wbBoolEnum), -1)
+         {11} wbArray('Array of Object', wbScriptPropertyObject, -1).SetSummaryName('Objects'),
+         {12} wbArray('Array of String', wbLenString('Element', 2).OverrideEncoding(wbEncodingVMAD), -1).SetSummaryName('Strings'),
+         {13} wbArray('Array of Int32', wbInteger('Element', itS32), -1).SetSummaryName('Integers'),
+         {14} wbArray('Array of Float', wbFloat('Element'), -1).SetSummaryName('Floats'),
+         {15} wbArray('Array of Bool', wbInteger('Element', itU8, wbBoolEnum), -1).SetSummaryName('Bools')
         ])
       ]).SetSummaryKey([1, 3, 2])
         .SetSummaryMemberPrefixSuffix(2, '{', '}')
@@ -3262,7 +3262,7 @@ begin
       .IncludeFlagOnValue(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse);
 
-  wbPDTOs := wbRArray('Topic', wbPDTO);
+  wbPDTOs := wbRArray('Topic', wbPDTO).SetSummaryName('Entries');
 
   wbXLCM := wbInteger(XLCM, 'Level Modifier', itS32, wbEnum([
     'Easy',
@@ -4304,7 +4304,7 @@ begin
     wbFormIDCk(RNAM, 'Race', [RACE]),
     wbKeywords,
     wbDESC.SetRequired,
-    wbRArray('Armature', wbFormIDCK(MODL, 'Model Filename', [ARMA, NULL])),
+    wbRArray('Armature', wbFormIDCK(MODL, 'Model Filename', [ARMA, NULL])).SetSummaryName('Armor Addons'),
     wbStruct(DATA, 'Data', [
       wbInteger('Value', itS32),
       wbFloat('Weight')
@@ -5948,7 +5948,7 @@ begin
      .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
     wbStruct(NVPP, 'Precomputed Pathing', [
       wbArray('Precomputed Paths',
-        wbArray('Path', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
+        wbArray('Path', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse).SetSummaryName('Navmeshes'),
       -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
       wbArrayS('Road Marker Index',
         wbStructSK([1], 'Road Marker', [
@@ -6156,8 +6156,8 @@ begin
       .SetRequired,
     wbTimeInterpolators(BNAM, 'Blur Radius'),
     wbTimeInterpolators(VNAM, 'Double Vision Strength'),
-    wbArray(TNAM, 'Tint Color', wbColorInterpolator).SetRequired,
-    wbArray(NAM3, 'Fade Color', wbColorInterpolator).SetRequired,
+    wbArray(TNAM, 'Tint Color', wbColorInterpolator).SetRequired.SetSummaryName('Color Keys'),
+    wbArray(NAM3, 'Fade Color', wbColorInterpolator).SetRequired.SetSummaryName('Color Keys'),
     wbRStruct('Radial Blur', [
       wbTimeInterpolators(RNAM, 'Strength'),
       wbTimeInterpolators(SNAM, 'Ramp Up'),
@@ -6492,7 +6492,7 @@ begin
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
-    ).IncludeFlag(dfNoMove)
+    ).IncludeFlag(dfNoMove).SetSummaryName('Nodes')
   ]);
 
   RegisterRecordDef(CAMS, 'Camera Shot', [
@@ -8207,7 +8207,7 @@ begin
     ]), cpNormal, True).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbString(MNAM, 'Name', 0, cpNormal, True),
     wbInteger(INTV, 'Interactables Count', itU32, nil, cpNormal, True),
-    wbArrayS(CNAM, 'Collides With', wbFormIDCk('Forms', [COLL]), 0, cpNormal, False)
+    wbArrayS(CNAM, 'Collides With', wbFormIDCk('Forms', [COLL]), 0, cpNormal, False).SetSummaryName('Collision Layers')
   ]).SetSummaryKey([1])
     .SetBuildIndexKeys(procedure(const aMainRecord: IwbMainRecord; var aIndexKeys: TwbIndexKeys)
     begin
@@ -8403,7 +8403,7 @@ begin
       {3} 'Large'
       ])
     ).SetRequired,
-    wbRArray('Link To', wbFormIDCk(TCLT, 'Topic', [DIAL])),
+    wbRArray('Link To', wbFormIDCk(TCLT, 'Topic', [DIAL])).SetSummaryName('Topics'),
     wbFormIDCk(DNAM, 'Shared Info', [INFO]).IncludeFlag(dfSummaryExcludeNULL),
     wbRArray('Responses',
       wbRStruct('Response', [
@@ -9699,7 +9699,7 @@ begin
             wbFormIDCk(ALDN, 'Display Name', [MESG]),
             wbRArray('Alias Spells', wbFormIDCk(ALSP, 'Spell', [SPEL])),
             wbRArray('Alias Factions', wbFormIDCk(ALFC, 'Faction', [FACT])),
-            wbRArray('Alias Package Data', wbFormIDCk(ALPC, 'Package', [PACK])),
+            wbRArray('Alias Package Data', wbFormIDCk(ALPC, 'Package', [PACK])).SetSummaryName('Packages'),
             wbFormIDCk(VTCK, 'Voice Types', [FLST,NPC_,NULL]),
             wbEmpty(ALED, 'Alias End').SetRequired
           ]).SetSummaryKey([1, 4, 2, 5])
@@ -10342,9 +10342,9 @@ begin
         wbEmpty(MNAM, 'Male Data Marker').SetRequired,
           wbHeadParts,
           wbMorphs,
-          wbRArrayS('Race Presets Male', wbFormIDCk(RPRM, 'Preset NPC', [NPC_, NULL])),
-          wbRArrayS('Available Hair Colors Male', wbFormIDCk(AHCM, 'Hair Color', [CLFM, NULL])),
-          wbRArrayS('Face Details Texture Set List Male', wbFormIDCk(FTSM, 'Texture Set', [TXST, NULL])),
+          wbRArrayS('Race Presets Male', wbFormIDCk(RPRM, 'Preset NPC', [NPC_, NULL])).SetSummaryName('Presets'),
+          wbRArrayS('Available Hair Colors Male', wbFormIDCk(AHCM, 'Hair Color', [CLFM, NULL])).SetSummaryName('Hair Colors'),
+          wbRArrayS('Face Details Texture Set List Male', wbFormIDCk(FTSM, 'Texture Set', [TXST, NULL])).SetSummaryName('Texture Sets'),
           wbFormIDCk(DFTM, 'Default Face Texture Male', [TXST, NULL]),
           wbTints,
           wbGenericModel
@@ -10356,9 +10356,9 @@ begin
         wbEmpty(FNAM, 'Female Data Marker').SetRequired,
           wbHeadParts,
           wbMorphs,
-          wbRArrayS('Race Presets Female', wbFormIDCk(RPRF, 'Preset NPC', [NPC_, NULL])),
-          wbRArrayS('Available Hair Colors Female', wbFormIDCk(AHCF, 'Hair Color', [CLFM, NULL])),
-          wbRArrayS('Face Details Texture Set List Female', wbFormIDCk(FTSF, 'Texture Set', [TXST, NULL])),
+          wbRArrayS('Race Presets Female', wbFormIDCk(RPRF, 'Preset NPC', [NPC_, NULL])).SetSummaryName('Presets'),
+          wbRArrayS('Available Hair Colors Female', wbFormIDCk(AHCF, 'Hair Color', [CLFM, NULL])).SetSummaryName('Hair Colors'),
+          wbRArrayS('Face Details Texture Set List Female', wbFormIDCk(FTSF, 'Texture Set', [TXST, NULL])).SetSummaryName('Texture Sets'),
           wbFormIDCk(DFTF, 'Default Face Texture Female', [TXST, NULL]),
           wbTints,
           wbGenericModel
@@ -10612,10 +10612,10 @@ begin
         .SetSummaryPrefixSuffixOnValue(1, '{', '}')
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetSummaryName('References'),
 
     {--- Lit Water ---}
-    wbRArrayS('Lit Water', wbFormIDCk(XLTW, 'Water', [REFR])),
+    wbRArrayS('Lit Water', wbFormIDCk(XLTW, 'Water', [REFR])).SetSummaryName('References'),
 
     {--- Emittance ---}
     wbFormIDCk(XEMI, 'Emittance', [LIGH, REGN]),
@@ -10684,7 +10684,7 @@ begin
         ]),
         wbUnknown(XCZA)
       ])
-    ),
+    ).SetSummaryName('Currents'),
     wbXSCL,
     wbFormIDCk(XSPC, 'Spawn Container', [REFR]),
 
@@ -10796,7 +10796,7 @@ begin
       wbPDTOs.IncludeFlag(dfSummaryNoName)
     ]).SetSummaryKey([0, 2, 5])
       .IncludeFlag(dfSummaryMembersAsList)
-      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse)),
+      .IncludeFlag(dfCollapsed, clpPatrol in DefineOptions.Collapse)).SetSummaryName('Patrols'),
 
     {--- Flags ---}
     wbActionFlag,
@@ -11641,7 +11641,7 @@ begin
       .SetRequired,
     wbArray(ONAM, 'Old Cloud Speeds (Unused)',
       wbInteger('Layer', itU8),
-    4),
+    4).SetSummaryName('Layers'),
     wbWeatherCloudSpeed,
     wbWeatherCloudColors,
     wbWeatherCloudAlphas,

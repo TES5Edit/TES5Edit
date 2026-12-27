@@ -573,6 +573,7 @@ procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEnd
 function wbNothingWithout                    (const aMembers: array of string): TwbToStrCallback;
 procedure wbSignedToStr                      (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbScriptPropertyFlagsToStr         (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbScriptStructsToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbNumberOfBurstsToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbAggroRadiusToStr                 (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbConditionToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -5356,6 +5357,19 @@ begin
     aValue := FormatFloat('+0;-0;+0', lNumber);
 end;
 
+procedure wbScriptStructsToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if aType <> ctToSummary then
+    Exit;
+
+  var lStructs: IwbContainerElementRef;
+  var lMembers: IwbContainerElementRef;
+  if Supports(aElement, IwbContainerElementRef, lStructs) and (lStructs.ElementCount = 1) and
+     Supports(lStructs.Elements[0], IwbContainerElementRef, lMembers) and (lMembers.ElementCount <> 1)
+  then
+    aValue := '<1 struct>';
+end;
+
 procedure wbScriptPropertyFlagsToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
   if not (Assigned(aElement) and (aType = ctToSummary)) then
@@ -9711,15 +9725,18 @@ begin
         wbArray(FGGS, 'Facegen Symmetric Geometry',
           wbFloat('Bone Morph Key'),
         50).SetRequired
-           .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+           .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+           .SetSummaryName('Morph Keys'),
         wbArray(FGGA, 'Facegen Asymmetric Geometry',
           wbFloat('Bone Morph Key'),
         30).SetRequired
-           .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+           .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+           .SetSummaryName('Morph Keys'),
         wbArray(FGTS, 'Facegen Symmetric Texture',
           wbFloat('Color Morph Key'),
         50).SetRequired
            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+           .SetSummaryName('Morph Keys')
       ]).SetRequired);
 end;
 
@@ -9810,7 +9827,8 @@ begin
     ).IncludeFlag(dfCollapsed)
      .IncludeFlag(dfDontSave)
      .IncludeFlag(dfDontAssign)
-     .IncludeFlag(dfInternalEditOnly);
+     .IncludeFlag(dfInternalEditOnly)
+     .SetSummaryName('Infos');
 end;
 
 function wbINOM: IwbRecordMemberDef;
@@ -9821,7 +9839,8 @@ begin
     ).IncludeFlag(dfCollapsed)
      .IncludeFlag(dfDontSave)
      .IncludeFlag(dfDontAssign)
-     .IncludeFlag(dfInternalEditOnly);
+     .IncludeFlag(dfInternalEditOnly)
+     .SetSummaryName('Infos');
 end;
 
 function TwbGameDefCommon.wbIdleAnimation: IwbRecordMemberDef;
@@ -9964,7 +9983,7 @@ begin
                 .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
                 .IncludeFlag(dfSummaryMembersNoName)
                 .IncludeFlag(dfSummaryNoSortKey)
-            ).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse))
+            ).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse).SetSummaryName('Points'))
         ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       ]));
 end;
@@ -10043,7 +10062,7 @@ begin
 
   var lElementDef := lInnerArray
     .SetShouldInclude(wbLGDIRankSlotArrayShouldInclude)
-    .SetSummaryName(aName + 's')
+    .SetSummaryName(aElement.Name + 's')
     .IncludeFlag(dfArrayCanBeEmpty);
 
   if not aSorted then
@@ -10099,7 +10118,8 @@ begin
           wbArray('Row',
             wbInteger('Column', itU8),
           IsSF1(50, 32)).IncludeFlag(dfCollapsed, clpMaxHeightData in DefineOptions.Collapse)
-                        .IncludeFlag(dfNoMove),
+                        .IncludeFlag(dfNoMove)
+                        .SetSummaryName('Columns'),
         IsSF1(50, 32)).IncludeFlag(dfCollapsed, clpMaxHeightData in DefineOptions.Collapse)
                       .IncludeFlag(dfNoMove)
       ]).SetSummaryKeyOnValue([0, 1])
@@ -11291,7 +11311,7 @@ begin
           .SetSummaryPrefixSuffixOnValue(2, '-> ', '')
           .SetSummaryDelimiterOnValue(' ')
           .IncludeFlagOnValue(dfSummaryMembersNoName)
-          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse).SetSummaryName('Impact Swaps'),
       wbStruct(IMPF, 'Footstep Materials', [
         wbString('ConcSolid', 30),
         wbString('ConcBroken', 30),
@@ -11370,7 +11390,7 @@ begin
   Result :=
     wbArray(XLOD, 'Distant LOD Data',
       wbFloat('Unknown'),
-    3);
+    3).SetSummaryName('Values');
 end;
 
 end.

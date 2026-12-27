@@ -879,7 +879,7 @@ begin
       ]).SetSummaryKeyOnValue([1,0])
         .SetSummaryPrefixSuffixOnValue(0, 'x', '}')
         .SetSummaryPrefixSuffixOnValue(1, '{', '')
-        .IncludeFlag(dfCollapsed, clpItems in DefineOptions.Collapse));
+        .IncludeFlag(dfCollapsed, clpItems in DefineOptions.Collapse)).SetSummaryName('Items');
 end;
 
 function wbModel: IwbRecordMemberDef;
@@ -2197,7 +2197,7 @@ begin
       wbArray(PGRC, 'Point Connections',
         wbArrayS('Point Connection',
           wbInteger('Point', itU32),
-        wbCalcPGRCSize).IncludeFlag(dfElementsFixed)).IncludeFlagOnValue(dfElementsFixed).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)),
+        wbCalcPGRCSize).IncludeFlag(dfElementsFixed).SetSummaryName('Connections')).IncludeFlagOnValue(dfElementsFixed).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)),
     wbDeleted
   ]).SetFormIDBase($F0)
     .SetFormIDNameBase($B0)
@@ -2818,7 +2818,7 @@ procedure TwbSaveDefTES3.Define;
               wbFloat(XCHG, 'Enchantment Charge'),
               wbInteger(XHLT, 'Charge', itS32)
             ]))
-        ]));
+        ])).SetSummaryName('Items');
   end;
 
   function EquippedItems: IwbRecordMemberDef;

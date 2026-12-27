@@ -14789,12 +14789,25 @@ begin
 end;
 
 function TwbNamedDef.MakeSingularName(const aName: string): string;
+const
+  cEndings: array[0..8, 0..1] of string = (
+    ('Aliases',  'Alias'),
+    ('Bonuses',  'Bonus'),
+    ('Indices',  'Index'),
+    ('Vertices', 'Vertex'),
+    ('ches',     'ch'),
+    ('ies',      'y'),
+    ('shes',     'sh'),
+    ('sses',     'ss'),
+    ('xes',      'x')
+  );
 begin
+  for var lIndex := Low(cEndings) to High(cEndings) do
+    if aName.EndsWith(cEndings[lIndex, 0]) then
+      Exit(Copy(aName, 1, Length(aName) - Length(cEndings[lIndex, 0])) + cEndings[lIndex, 1]);
+
   Result := aName;
-  if Result.EndsWith('ies') then begin
-    SetLength(Result, Length(Result) - 3);
-    Result := Result + 'y';
-  end else if Result.EndsWith('s') and not Result.EndsWith('us') and not Result.EndsWith('ss') then
+  if Result.EndsWith('s') and not Result.EndsWith('us') and not Result.EndsWith('ss') then
     SetLength(Result, Length(Result) - 1);
 end;
 
@@ -15622,13 +15635,20 @@ begin
               if (dfSummaryExcludeEmpty in RMD.DefFlags) and (lMemberSummary = wbSummaryEmpty) then
                 lMemberSummary := '';
               if lMemberSummary <> '' then begin
+                var lMembersAsList := dfSummaryMembersAsList in CER.Def.DefFlags;
+                var lIsSingle := (MemberCER.ElementType = etSubRecordArray) and (MemberCER.ElementCount = 1);
                 var lMemberSummaryName := RMD.SummaryName;
-                if (MemberCER.ElementType = etSubRecordArray) and (MemberCER.ElementCount = 1) then
+                if lMembersAsList then begin
+                  if lIsSingle then
+                    lMemberSummaryName := RMD.GetSingularName
+                  else
+                    lMemberSummaryName := RMD.Name;
+                end else if lIsSingle then
                   lMemberSummaryName := RMD.GetSummarySingularName;
 
                 AddMemberSummary(Result, DelayedName, lMemberSummary, lMemberSummaryName,
                   TFromArray<string>.Get(aPrefix, SortOrder), TFromArray<string>.Get(aSuffix, SortOrder), aDelimiter,
-                  MembersNoName or (dfSummaryNoName in RMD.DefFlags), dfSummaryMembersAsList in CER.Def.DefFlags);
+                  MembersNoName or (dfSummaryNoName in RMD.DefFlags), lMembersAsList);
               end;
             end;
           end;
@@ -20112,11 +20132,17 @@ var
             if (dfSummaryExcludeEmpty in MemberDef.DefFlags) and (lMemberSummary = wbSummaryEmpty) then
               lMemberSummary := '';
             if lMemberSummary <> '' then begin
+              var lIsSingle := (MemberCER.ElementType = etArray) and (MemberCER.ElementCount = 1);
               var lMemberSummaryName := MemberDef.SummaryName;
-              if (MemberCER.ElementType = etArray) and (MemberCER.ElementCount = 1) then
+              if dfSummaryMembersAsList in defFlags then begin
+                if MemberDef.DefType = dtUnion then
+                  lMemberSummaryName := Element.DisplayName[False]
+                else if lIsSingle then
+                  lMemberSummaryName := MemberDef.GetSingularName
+                else
+                  lMemberSummaryName := MemberDef.Name;
+              end else if lIsSingle then
                 lMemberSummaryName := MemberDef.GetSummarySingularName;
-              if (dfSummaryMembersAsList in defFlags) and (MemberDef.DefType = dtUnion) then
-                lMemberSummaryName := Element.DisplayName[False];
 
               AddMemberSummary(Result, DelayedName, lMemberSummary, lMemberSummaryName,
                 TFromArray<string>.Get(stSummaryPrefix, SortMember), TFromArray<string>.Get(stSummarySuffix, SortMember), stSummaryDelimiter,

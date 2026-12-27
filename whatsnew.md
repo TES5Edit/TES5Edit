@@ -280,6 +280,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * New Vegas, Skyrim: the last two types of an actor's sounds were off by one. "PlayRandom/Loop" was shown as "Jump" and "Jump" as "Auxiliary 8", and choosing one of them stored the wrong number.
 * An error while a picture is saved or converted (the atlas of a LOD that another program holds open, for example) ended in an access violation or in a message without a text. It says what is wrong now.
 * Starfield: the fields Parent Node and Linked Node of a snap link, of a placed object as of a ship blueprint, show the snap node they lead to, and Ctrl and a click leads there. Since 4.1.5g they showed only its number.
+* The View tab: most closed lists that say only how many entries they have use a word for these entries: the navmeshes of a precomputed path are "<3 navmeshes>", the topics a response links to "<2 topics>". Before, such a list repeated its own name: "<3 path>", "<2 link to>". One entry is no longer called an "aliase", a "branche" or a "vertice", and the mods of a Starfield legendary item no longer "modss".
+* Fallout 4, Fallout 76, Starfield: the closed row of a script's property that holds a list with one struct of several members says "<1 struct>". It gave the number of that struct's members, "<6 struct>", as if there were six structs.
+* Starfield: the closed row of a snap template's node names the number it ends in, "display case slot 0".
 
 # What's New in xEdit 4.1.5t?
 

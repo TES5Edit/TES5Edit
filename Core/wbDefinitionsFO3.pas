@@ -3952,7 +3952,7 @@ begin
     wbInteger(EAMT, 'Unarmed Attack Animation', itU16, wbAttackAnimationEnum)
       .SetDontShow(wbActorTemplateUseActorEffectList)
       .SetRequired,
-    wbArrayS(NIFZ, 'Model List', wbStringLC('Model')).SetDontShow(wbActorTemplateUseModelAnimation),
+    wbArrayS(NIFZ, 'Model List', wbStringLC('Model')).SetDontShow(wbActorTemplateUseModelAnimation).SetSummaryName('Models'),
     wbModelInfos(NIFT, 'Model List Textures').SetDontShow(wbActorTemplateUseModelAnimation),
     wbStruct(ACBS, 'Configuration', [
       wbInteger('Flags', itU32,
@@ -4944,8 +4944,8 @@ begin
     wbRArrayS('Navmesh Connections',
       wbStructSK(NVCI, [0], 'Connection', [
         wbFormIDCk('Navmesh', [NAVM]),
-        wbArrayS('Standard', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
-        wbArrayS('Preferred', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
+        wbArrayS('Standard', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse).SetSummaryName('Navmeshes'),
+        wbArrayS('Preferred', wbFormIDCk('Navmesh', [NAVM]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse).SetSummaryName('Navmeshes'),
         wbArrayS('Door Links', wbFormIDCk('Door', [REFR]), -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
       ]).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
     ).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
@@ -5037,12 +5037,12 @@ begin
         wbArray('Cells',
           wbArray('Cell',
             wbByteArray('Triangle', 2),
-          -2).IncludeFlag(dfNotAlignable)
+          -2).IncludeFlag(dfNotAlignable).SetSummaryName('Triangles')
         ).IncludeFlag(dfNotAlignable),
         wbArray('Cells',
           wbArray('Cell',
             wbInteger('Triangle', itU16),
-          -2).IncludeFlag(dfNotAlignable)
+          -2).IncludeFlag(dfNotAlignable).SetSummaryName('Triangles')
         ).IncludeFlag(dfNotAlignable)
       )
     ]).SetSummaryKeyOnValue([0, 1, 2, 3])
@@ -5106,7 +5106,7 @@ begin
         .SetSummaryPrefixSuffixOnValue(1, '{', '}')
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetSummaryName('References'),
 
     {--- Decals ---}
     wbRArrayS('Linked Decals',
@@ -5201,7 +5201,7 @@ begin
         .SetSummaryPrefixSuffixOnValue(1, '{', '}')
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetSummaryName('References'),
 
     {--- Decals ---}
     wbRArrayS('Linked Decals',
@@ -5296,7 +5296,7 @@ begin
         .SetSummaryPrefixSuffixOnValue(1, '{', '}')
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetSummaryName('References'),
 
     {--- Decals ---}
     wbRArrayS('Linked Decals',
@@ -5545,8 +5545,8 @@ begin
       .SetRequired,
     wbTimeInterpolators(BNAM, 'Blur Radius'),
     wbTimeInterpolators(VNAM, 'Double Vision Strength'),
-    wbArray(TNAM, 'Tint Color', wbColorInterpolator).SetRequired,
-    wbArray(NAM3, 'Fade Color', wbColorInterpolator).SetRequired,
+    wbArray(TNAM, 'Tint Color', wbColorInterpolator).SetRequired.SetSummaryName('Color Keys'),
+    wbArray(NAM3, 'Fade Color', wbColorInterpolator).SetRequired.SetSummaryName('Color Keys'),
     wbRStruct('Radial Blur', [
       wbTimeInterpolators(RNAM, 'Strength'),
       wbTimeInterpolators(SNAM, 'Ramp Up'),
@@ -6325,7 +6325,7 @@ begin
     ),
     wbConditions,
     wbRArray('Choices', wbFormIDCk(TCLT, 'Choice', [DIAL])),
-    wbRArray('Link From', wbFormIDCk(TCLF, 'Topic', [DIAL])),
+    wbRArray('Link From', wbFormIDCk(TCLF, 'Topic', [DIAL])).SetSummaryName('Topics'),
     wbRStruct('Script (Begin)', [
       wbEmbeddedScriptReq
     ]).SetSummaryKey([0])
@@ -7663,12 +7663,12 @@ begin
         .SetSummaryPrefixSuffixOnValue(1, '{', '}')
         .SetSummaryDelimiterOnValue(' ')
         .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).SetSummaryName('References'),
 
     {--- Lit Water ---}
     wbRArrayS('Lit Water',
       wbFormIDCk(XLTW, 'Water', [REFR])
-    ),
+    ).SetSummaryName('References'),
 
     {--- Decals ---}
     wbRArrayS('Linked Decals',

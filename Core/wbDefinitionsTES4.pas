@@ -1604,7 +1604,7 @@ begin
           wbUnused(3),
           wbString('Form Type', 4),
           wbInteger('Offset (Unused)', itU32)
-        ]), 0, cpIgnore).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        ]), 0, cpIgnore).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse).SetSummaryName('Form Types')),
     wbByteArray(DELE, 'Version Control (Unused)', 8, cpIgnore),
     wbString(CNAM, 'Author', 0, cpTranslate).SetRequired,
     wbString(SNAM, 'Description', 0, cpTranslate),
@@ -2070,7 +2070,7 @@ begin
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
     wbCNTOs,
     wbSPLOs,
-    wbArrayS(NIFZ, 'Model List', wbStringLC('Model')),
+    wbArrayS(NIFZ, 'Model List', wbStringLC('Model')).SetSummaryName('Models'),
     wbModelInfos(NIFT, 'Model List Textures').IncludeFlag(dfInNewRecord),
     wbStruct(ACBS, 'Configuration', [
       wbInteger('Flags', itU32,
@@ -2656,7 +2656,7 @@ begin
     ),
     wbConditions,
     wbRArray('Choices', wbFormIDCk(TCLT, 'Choice', [DIAL])),
-    wbRArray('Link From', wbFormIDCk(TCLF, 'Topic', [DIAL])),
+    wbRArray('Link From', wbFormIDCk(TCLF, 'Topic', [DIAL])).SetSummaryName('Topics'),
     wbResultScript
   ]).SetAddInfo(wbINFOAddInfo);
 
@@ -3224,7 +3224,7 @@ begin
       wbInteger('Set', itU8, wbPGAGFlags, cpIgnore).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
     ),
     wbArray(PGRR, 'Point-to-Point Connections',
-      wbArrayS('Point', wbInteger('Point', itS16), wbCalcPGRRSize)),
+      wbArrayS('Point', wbInteger('Point', itS16), wbCalcPGRRSize).SetSummaryName('Points')),
     wbArrayS(PGRI, 'Inter-Cell Connections',
       wbStructSK([0,2,3,4], 'Inter-Cell Connection', [
         wbInteger('Point', itU16),
@@ -3621,7 +3621,7 @@ begin
   RegisterRecordDef(ROAD, 'Road', [
     wbPGRP,
     wbArray(PGRR, 'Point-to-Point Connections',
-      wbArray('Point', wbVec3('Point'), wbCalcPGRRSize)).SetRequired
+      wbArray('Point', wbVec3('Point'), wbCalcPGRRSize).SetSummaryName('Points')).SetRequired
   ]).SetAddInfo(wbROADAddInfo);
 
   RegisterRecordDef(SBSP, 'Subspace', [
@@ -3786,7 +3786,7 @@ begin
         wbInteger('File Hash (PC)', itU64, wbFileHashCallback),
         wbInteger('File Hash (Console)', itU64, wbFileHashCallback),
         wbInteger('Folder Hash', itU64, wbFolderHashCallback)
-      ]))
+      ])).SetSummaryName('Textures')
   ]).SetSummaryKey([1]);
 
   RegisterRecordDef(TREE, 'Tree',
