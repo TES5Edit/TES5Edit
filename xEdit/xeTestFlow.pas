@@ -490,6 +490,27 @@ begin
     finally
       FilterPreset := False;
     end;
+  end else if lVerb = 'find' then begin
+    edEditorIDSearch.Text := aStep[1];
+    Application.ProcessMessages;
+    var lLines := mmoMessages.Lines.Count;
+    if Length(aStep) > 2 then
+      PostMessage(edEditorIDSearch.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+    var lReturn: Word := VK_RETURN;
+    edEditorIDSearchKeyDown(edEditorIDSearch, lReturn, []);
+    Application.ProcessMessages;
+    var lEnd := 'as it was';
+    if edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
+      lEnd := 'found'
+    else if edEditorIDSearch.Color = wbLighter(clYellow, 0.85) then
+      lEnd := 'no other'
+    else if edEditorIDSearch.Color = wbLighter(clRed, 0.85) then
+      lEnd := 'none';
+    var lSaid := '';
+    for var i := lLines to Pred(mmoMessages.Lines.Count) do
+      if Pos('Searching for Editor ID', mmoMessages.Lines[i]) > 0 then
+        lSaid := lSaid + IfThen(Pos('Start: ', mmoMessages.Lines[i]) > 0, 'start ', '') + IfThen(Pos('Aborted: ', mmoMessages.Lines[i]) > 0, 'aborted ', '') + IfThen(Pos('Done: ', mmoMessages.Lines[i]) > 0, 'done ', '');
+    aFlow.Add(['find', lEnd, 'long action: ' + IfThen(lSaid = '', '-', lSaid.Trim), 'panel ' + BoolToStr(pnlCancel.Visible, True), 'enabled ' + BoolToStr(pnlClient.Enabled, True)]);
   end else if lVerb = 'unfilter' then
     mniNavFilterRemoveClick(nil)
   else if lVerb = 'key' then begin
