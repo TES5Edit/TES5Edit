@@ -15474,12 +15474,13 @@ begin
                  Supports(uContainer.GetValueDef, IwbResolvableDef, ResolvableDef) then begin
                 if (uContainer.ElementCount = 1) then begin // At this point it is usually the default choice set by default
                   uContainer.RemoveElement(0);
+                  lIsNewUnion := True;
                 end;
                 if (uContainer.ElementCount = 0) then begin
                   BasePtr := nil;
                   var lResolvedDef: IwbValueDef;
                   UnionDoInit(ResolvableDef, uContainer as IwbContainer, BasePtr, nil, lResolvedDef);
-                  lIsNewUnion := uContainer.ElementCount > 0;
+                  lIsNewUnion := lIsNewUnion or (uContainer.ElementCount > 0);
                 end;
               end;
               if (not aOnlySK or GetIsInSK(cntElements[j].SortOrder)) then begin
@@ -35799,10 +35800,18 @@ begin
   if (lArrayDef.ElementCount <> -1) and (lArrayDef.ElementCount <> -2) and (lArrayDef.ElementCount <> -4) then
     Exit;
 
+  if (Length(dcDataStorage) > 0) and
+     (dcDataBasePtr = @dcDataStorage[0]) and
+     not (dcfStorageInvalid in dcFlags) and
+     (Int64(lArrayDef.PrefixCount[dcDataBasePtr]) <> Length(cntElements))
+  then
+    InvalidateStorage;
+
   if (Length(dcDataStorage) < 1) or (dcDataBasePtr <> @dcDataStorage[0]) then begin
     InvalidateStorage;
     UpdateStorageFromElements;
   end;
+
   lArrayDef.SetPrefixCount(dcDataBasePtr, Length(cntElements));
 end;
 
@@ -36013,9 +36022,7 @@ end;
 
 procedure TwbArray.InitLinkedArray;
 begin
-  var lLinkedArray := LinkedArray;
-  if Assigned(lLinkedArray) then
-    lLinkedArray.DoInit(False);
+  FillLinkedArray(Length(cntElements));
 end;
 
 function TwbArray.LinkedArray: TwbArray;
