@@ -51,6 +51,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Sniff: "Optimize mesh" lost a few triangles of some meshes when it turned them into strips, and its overdraw optimization left the triangles nearly as they were. Both work now.
 * Generating the LOD of objects works again for Skyrim, Skyrim SE and Fallout 4. Since 4.1.5p it found no LOD mesh of any static and ended with "no valid references found". The LODGen.exe that comes with xEdit does not read the archives of today's Fallout 4 ("Unknown BA2 version 8"): for that game the LOD meshes and materials have to be unpacked.
 * A file name with a wildcard, as Fallout 4 has them in material swaps and idle animations, no longer stops the LOD of objects or a script with "Invalid characters in path".
 * View tab: the closed row of a perk's effect names the entry point and its function, or the quest and the stage, where it only said that there is one. Ctrl and a click on the closed effect data of an ability lead to the spell.

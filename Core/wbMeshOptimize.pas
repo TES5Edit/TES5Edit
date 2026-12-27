@@ -162,7 +162,7 @@ function meshopt_quantizeUnorm(v: Double; N: Integer): Integer;
 begin
   var scale: Single := (1 shl N) - 1;
 
-  if v < 0 then v := 0 else if v > 0 then v := 1;
+  if v < 0 then v := 0 else if v > 1 then v := 1;
 
   Result := Trunc(v * scale + 0.5);
 end;
@@ -429,7 +429,7 @@ begin
       var cont := findStripNext(IfThen(parity <> 0, strip[1], v), IfThen(parity <> 0, v, strip[1]));
       var swap: Integer := -1;
       if cont < 0 then
-        swap := findStripNext(IfThen(parity <> 0, v, strip[0]), IfThen(parity <> 0, parity, strip[0]));
+        swap := findStripNext(IfThen(parity <> 0, v, strip[0]), IfThen(parity <> 0, strip[0], v));
 
       if (cont < 0) and (swap >=0) then begin
         // [a b c] => [a b a c]
@@ -825,13 +825,13 @@ var
     end;
 
     if timestamp - cache_timestamps[b] > cache_size then begin
-      cache_timestamps[a] := timestamp;
+      cache_timestamps[b] := timestamp;
       Inc(timestamp);
       Inc(Result);
     end;
 
     if timestamp - cache_timestamps[c] > cache_size then begin
-      cache_timestamps[a] := timestamp;
+      cache_timestamps[c] := timestamp;
       Inc(timestamp);
       Inc(Result);
     end;
@@ -942,7 +942,7 @@ var
 
   procedure calculateSortData(var sort_data: array of Double; const clusters: array of Cardinal; cluster_count: Integer);
   begin
-    var mesh_centroid: TVector3;
+    var mesh_centroid := Default(TVector3);
 
     for var i in indices do
       mesh_centroid := mesh_centroid + vertices[i];
@@ -955,8 +955,8 @@ var
       Assert(cluster_begin < cluster_end);
 
       var cluster_area: Double := 0;
-      var cluster_centroid: TVector3;
-      var cluster_normal: TVector3;
+      var cluster_centroid := Default(TVector3);
+      var cluster_normal := Default(TVector3);
 
       var i := cluster_begin;
       while i < cluster_end do begin
