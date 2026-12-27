@@ -175,6 +175,10 @@ type
                             const aDefaultB : Single = 0)
                                             : IwbRecordMemberDef;
 
+    {>>> String Enum Defs <<<} //2
+    function wbPACKDataInputTypeEnum     : IwbStringDefFormater;
+    function wbPACKProcedureTreeTypeEnum : IwbStringDefFormater;
+
     {>>> Enum Defs <<<} //12
     function wbBlendModeEnum: IwbEnumDef;
     function wbBodyPartIndexEnum: IwbEnumDef;
@@ -684,10 +688,6 @@ function wbFromVersion (aVersion: Integer; const aValue: IwbValueDef): IwbValueD
 {>>> NamedIndex Defs <<<} //2
 function wbIdxAddonNode      : TwbNamedIndex;
 function wbIdxCollisionLayer : TwbNamedIndex;
-
-{>>> String Enum Defs <<<} //1
-function wbPACKDataInputTypeEnum     : IwbStringDefFormater;
-function wbPACKProcedureTreeTypeEnum : IwbStringDefFormater;
 
 {>>> Enum Defs <<<} //27
 function wbActorImpactMaterialEnum       : IwbEnumDef;
@@ -8221,24 +8221,39 @@ begin
   Result := wbNamedIndex('CollisionLayer', True);
 end;
 
-{>>> String Enum Defs <<<} //1
+{>>> String Enum Defs <<<} //2
 
-function wbPACKDataInputTypeEnum: IwbStringDefFormater;
+function TwbGameDefCommon.wbPACKDataInputTypeEnum: IwbStringDefFormater;
 begin
-  Result :=
-    wbStringEnum([
-      'Bool',
-      'Float',
-      'Int',
-      'Location',
-      'ObjectList',
-      'SingleRef',
-      'TargetSelector',
-      'Topic'
+  case GameMode of
+    gmSF1:
+      Result := wbStringEnum([
+        'Bool',
+        'Float',
+        'Int',
+        'Location',
+        'ObjectList',
+        'Scene',
+        'SingleRef',
+        'TargetSelector',
+        'Topic'
     ]);
+  else
+    Result :=
+      wbStringEnum([
+        'Bool',
+        'Float',
+        'Int',
+        'Location',
+        'ObjectList',
+        'SingleRef',
+        'TargetSelector',
+        'Topic'
+      ]);
+  end;
 end;
 
-function wbPACKProcedureTreeTypeEnum: IwbStringDefFormater;
+function TwbGameDefCommon.wbPACKProcedureTreeTypeEnum: IwbStringDefFormater;
 begin
   Result :=
     wbStringEnum([
