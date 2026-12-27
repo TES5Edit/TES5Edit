@@ -51,6 +51,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* Skyrim, Fallout 3 and New Vegas: making the LOD of trees anew left the old tree blocks in place where the new LOD has none, so their trees stayed.
+* Skyrim, trees as objects (3D trees): a tree that a plugin overrides was not found among the billboards and was left out of the LOD, and so were two kinds of trees of Solstheim that are statics. With an output folder (-O:) the empty list that switches off the game's own tree LOD was written into the Data folder; it goes into the output folder.
 * Sniff: a rotation of exactly -90 degrees about Y was shown with the wrong sign of the angle about X, and converted to JSON with such angles and back it was another rotation.
 * Sniff: "Optimize mesh" lost a few triangles of some meshes when it turned them into strips, and its overdraw optimization left the triangles nearly as they were. Both work now.
 * Generating the LOD of objects works again for Skyrim, Skyrim SE and Fallout 4. Since 4.1.5p it found no LOD mesh of any static and ended with "no valid references found". The LODGen.exe that comes with xEdit does not read the archives of today's Fallout 4 ("Unknown BA2 version 8"): for that game the LOD meshes and materials have to be unpacked.

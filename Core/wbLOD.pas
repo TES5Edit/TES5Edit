@@ -2411,6 +2411,13 @@ procedure wbGenerateLODTES5(
 var
   StartTick: Cardinal;
 
+  // Dragonborn has two trees that are statics, without a LOD mesh
+  function IsTree(const aStat: IwbMainRecord): Boolean;
+  begin
+    Result := (aStat.Signature = 'TREE') or
+      (aStat.GameDefObj.IsSkyrim and (aStat.Signature = 'STAT') and (aStat.Flags._Flags and $00000040 <> 0));
+  end;
+
   function LoadBillboard(Lst: TwbLodTES5TreeList; const TreeRec: IwbMainRecord): PwbLodTES5Tree;
   var
     Ovr: IwbMainRecord;
@@ -2422,7 +2429,9 @@ var
   begin
     Ovr := TreeRec.WinningOverride;
     wbDefaultTreeSize(Ovr, Width, Height);
-    Result := Lst.AddTree(TreeRec._File.FileName, Ovr.ElementEditValues['Model\MODL'], TreeRec.LoadOrderFormID, Width, Height);
+    Result := Lst.AddTree(Ovr._File.FileName, Ovr.ElementEditValues['Model\MODL'], TreeRec.LoadOrderFormID, Width, Height);
+    if not aWorldspace.ContextObj.ContainerHandler.ResourceExists(Result^.Billboard) then
+      Result^.Billboard := Lst.BillboardFileName(TreeRec.MasterOrSelf._File.FileName, Ovr.ElementEditValues['Model\MODL'], TreeRec.LoadOrderFormID);
     // load billboard texture
     Res := aWorldspace.ContextObj.ContainerHandler.OpenResource(Result^.Billboard);
     if (Length(Res) > 0) and Result^.LoadFromData(aWorldspace.ContextObj, Res[High(Res)].GetData) then begin
@@ -2739,22 +2748,6 @@ begin
         if wbForceTerminate then
           Abort;
 
-        if FindFirst(ExtractFilePath(LODPath + Lst.AtlasFileName) + '*.' + wbLODTreeBlockFileExt(lGameDef), faAnyFile, F) = 0 then try
-          repeat
-            System.SysUtils.DeleteFile(ExtractFilePath(LODPath + Lst.AtlasFileName) + F.Name);
-            if StartTick + 500 < GetTickCount then begin
-              Application.MainForm.Caption := 'Deleting old LOD files: ' + aWorldspace.Name +
-                ' Elapsed Time: ' + FormatDateTime('nn:ss', Now - wbStartTime);
-              wbDoProcessMessages;
-              StartTick := GetTickCount;
-            end;
-            if wbForceTerminate then
-              Abort;
-          until FindNext(F) <> 0;
-        finally
-          System.SysUtils.FindClose(F);
-        end;
-
         if Length(LOD4) > 0 then begin
           Application.MainForm.Caption := 'Saving Trees LOD files: ' + aWorldspace.Name;
           wbDoProcessMessages;
@@ -2766,6 +2759,21 @@ begin
             raise Exception.Create('Can''t save atlas');
           ForceDirectories(ExtractFilePath(LODPath + Lst.ListFileName));
           Lst.SaveToFile(LODPath + Lst.ListFileName);
+          if FindFirst(ExtractFilePath(LODPath + Lst.ListFileName) + '*.' + wbLODTreeBlockFileExt(lGameDef), faAnyFile, F) = 0 then try
+            repeat
+              System.SysUtils.DeleteFile(ExtractFilePath(LODPath + Lst.ListFileName) + F.Name);
+              if StartTick + 500 < GetTickCount then begin
+                Application.MainForm.Caption := 'Deleting old LOD files: ' + aWorldspace.Name +
+                  ' Elapsed Time: ' + FormatDateTime('nn:ss', Now - wbStartTime);
+                wbDoProcessMessages;
+                StartTick := GetTickCount;
+              end;
+              if wbForceTerminate then
+                Abort;
+            until FindNext(F) <> 0;
+          finally
+            System.SysUtils.FindClose(F);
+          end;
           for i := Low(LOD4) to High(LOD4) do
             LOD4[i].SaveToFile(LODPath + LOD4[i].FileName);
         end;
@@ -2912,11 +2920,11 @@ begin
         if k = -1 then begin
           s := '';
           // Skyrim: process only VWD statics and trees, Fallouts: process all statics
-          if (lGameDef.IsSkyrim and ((StatRec.Signature = 'TREE') or StatRec.Flags.IsVisibleWhenDistant)) or lGameDef.IsFallout3 then begin
+          if (lGameDef.IsSkyrim and ((bTrees3D and IsTree(StatRec)) or StatRec.Flags.IsVisibleWhenDistant)) or lGameDef.IsFallout3 then begin
             // getting lod models
             m4 := wbGetLODMeshName(StatRec, 0, bTrees3D);
             // notify about 3D tree mesh or fallback to billboard
-            if bTrees3D and (StatRec.Signature = 'TREE') then
+            if bTrees3D and IsTree(StatRec) then
               if m4 <> '' then
                 wbProgressCallback(StatRec.Name + ' using 3D mesh in LOD4 ' + m4)
               else begin
@@ -2933,7 +2941,7 @@ begin
 
             m8 := wbGetLODMeshName(StatRec, 1, bTrees3D);
             // notify about 3D tree mesh or fallback to billboard
-            if bTrees3D and (StatRec.Signature = 'TREE') then
+            if bTrees3D and IsTree(StatRec) then
               if m8 <> '' then
                 wbProgressCallback(StatRec.Name + ' using 3D mesh in LOD8 ' + m8)
               else begin
@@ -2950,7 +2958,7 @@ begin
 
             m16 := wbGetLODMeshName(StatRec, 2, bTrees3D);
             // don't fallback to billboards in LOD16 since it is used for the map
-            if bTrees3D and (StatRec.Signature = 'TREE') then
+            if bTrees3D and IsTree(StatRec) then
               if m16 <> '' then
                 wbProgressCallback(StatRec.Name + ' using 3D mesh in LOD16 ' + m16);
             if m16 <> '' then slLODMeshes.Add(m16);
@@ -3258,13 +3266,13 @@ begin
 
         // disable traditional Trees LOD if trees are generated as objects
         if bTrees3D and (ErrCode = 0) then begin
-          s := aWorldspace.ContextObj.Settings.DataPath + lst.ListFileName;
-          if FileExists(s) then System.SysUtils.DeleteFile(s);
-          if aWorldspace.ContextObj.ContainerHandler.ResourceExists(lst.ListFileName) then begin
+          s := aWorldspace.ContextObj.Settings.OutputPath + lst.ListFileName;
+          if FileExists(s) or aWorldspace.ContextObj.ContainerHandler.ResourceExists(lst.ListFileName) then begin
+            System.SysUtils.DeleteFile(s);
             ForceDirectories(ExtractFilePath(s));
             SetLength(Bytes, 4);
             TFile.WriteAllBytes(s, Bytes);
-            wbProgressCallback('<Note: Trees LOD list file exists in archives, creating an empty loose one to disable native LOD: ' + lst.ListFileName + '>');
+            wbProgressCallback('<Note: Trees LOD list file exists, creating an empty one to disable native LOD: ' + s + '>');
           end;
         end;
 
