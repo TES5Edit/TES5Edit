@@ -1473,7 +1473,7 @@ begin
         wbUnused(3)
       ])).SetCountPathOnValue('DATA', False)
          .SetRequired
-         .IncludeFlag(dfNotAlignable);
+         .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove);
 
   wbSCHR :=
     wbRUnion('Basic Script Data', [
@@ -1568,7 +1568,7 @@ begin
       wbRUnion('', [
         wbFormID(SCRO, 'Global Reference'),
         wbInteger(SCRV, 'Local Variable', itU32)
-      ])).IncludeFlag(dfNotAlignable);
+      ])).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove);
 
   wbResultScript := wbRStruct('Result Script', [
     wbSCHR,
@@ -3222,9 +3222,9 @@ begin
     wbPGRP,
     wbArray(PGAG, 'Auto-Generated Point Sets',
       wbInteger('Set', itU8, wbPGAGFlags, cpIgnore).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
-    ),
+    ).IncludeFlag(dfNoMove),
     wbArray(PGRR, 'Point-to-Point Connections',
-      wbArrayS('Point', wbInteger('Point', itS16), wbCalcPGRRSize).SetSummaryName('Points')),
+      wbArrayS('Point', wbInteger('Point', itS16), wbCalcPGRRSize).SetSummaryName('Points')).IncludeFlag(dfNoMove),
     wbArrayS(PGRI, 'Inter-Cell Connections',
       wbStructSK([0,2,3,4], 'Inter-Cell Connection', [
         wbInteger('Point', itU16),
@@ -3621,7 +3621,7 @@ begin
   RegisterRecordDef(ROAD, 'Road', [
     wbPGRP,
     wbArray(PGRR, 'Point-to-Point Connections',
-      wbArray('Point', wbVec3('Point'), wbCalcPGRRSize).SetSummaryName('Points')).SetRequired
+      wbArray('Point', wbVec3('Point'), wbCalcPGRRSize).SetSummaryName('Points')).SetRequired.IncludeFlag(dfNoMove)
   ]).SetAddInfo(wbROADAddInfo);
 
   RegisterRecordDef(SBSP, 'Subspace', [

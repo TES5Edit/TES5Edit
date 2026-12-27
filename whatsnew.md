@@ -289,6 +289,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: packages know the Data Input Type Scene (contributed by robertgk2017)
 * Scripts: GetNativeValue and SetNativeValue on the Radius (XRDS) of a placed light now use the full radius, as the View tab and GetEditValue do, instead of the stored difference to the base light (contributed by robertgk2017)
 * Fallout 3 and New Vegas: Cleanup Injected empties a script inside a record, such as that of a quest's stage, when it names an injected record, as it does in Oblivion. It took only that reference out of the script's list, and the compiled script, which goes by the places in that list, then found another record there or none. The copy in the plugin that injects the record keeps the script.
+* The View tab no longer offers to move an entry up or down, by menu or by Ctrl and the cursor keys, where its place in the list is what it means: the references of a script in Oblivion, Fallout 3 and New Vegas, the vertices and triangles of a navmesh, the phases of a scene, the inputs of a package, the script fragments of a response, a package or a scene, the morph keys and values of a face in Fallout 4, and every list with a fixed number of entries, such as the male and female voice of a race, skills or cloud layers. Moved by mistake, an entry took the meaning of another, without a warning. In scripts, MoveUp and MoveDown leave such a list as it is and ReverseElements says that it can not be reversed.
 
 # What's New in xEdit 4.1.5t?
 

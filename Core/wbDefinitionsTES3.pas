@@ -1491,7 +1491,7 @@ begin
     wbEditorID,
     wbDeleted,
     wbFullName.IncludeFlag(dfInNewRecord),
-    wbRArray('Ranks', wbStringForward(RNAM, 'Rank', 32, cpTranslate)).SetMaxCount(10),
+    wbRArray('Ranks', wbStringForward(RNAM, 'Rank', 32, cpTranslate)).SetMaxCount(10).IncludeFlag(dfNoMove),
     wbStruct(FADT, 'Data', [
       wbArray('Favored Attributes', wbInteger('Attribute', itS32, wbAttributeEnum), 2),
       wbArray('Rank Requirements',

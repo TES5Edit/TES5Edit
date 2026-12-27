@@ -10320,12 +10320,12 @@ begin
             wbInteger('Counter', itU32, nil, nil, cpBenign),
           -1, ['Textures', 'Addon Nodes'], cpBenign)
             .IncludeFlag(dfCollapsed, clpModelInfoHeader in DefineOptions.Collapse)
-            .IncludeFlag(dfNotAlignable),
+            .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
           wbArray('Counters',
             wbIntegeR('Counter', itU32, nil, nil, cpBenign),
           -1, ['Textures', 'Addon Nodes', 'SRGB', 'Materials'], cpBenign)
             .IncludeFlag(dfCollapsed, clpModelInfoHeader in DefineOptions.Collapse)
-            .IncludeFlag(dfNotAlignable)
+            .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
         ),
         wbArray('Textures', TextureFile, 0, cpBenign)
           .SetCountPath('Counters\[0]', True)
@@ -10722,7 +10722,7 @@ begin
       .IncludeFlagOnValue(dfArrayStaticSize)
       .IncludeFlagOnValue(dfFastAssign)
       .IncludeFlagOnValue(dfNotAlignable)
-      .SetRequired;
+      .SetRequired.IncludeFlag(dfNoMove);
 end;
 
 function TwbGameDefCommon.wbWeatherCloudSpeed: IwbRecordMemberDef;

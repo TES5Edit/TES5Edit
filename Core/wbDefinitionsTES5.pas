@@ -2810,7 +2810,7 @@ begin
           .SetSummaryDelimiter('')
           .IncludeFlag(dfSummaryMembersNoName)
           .IncludeFlag(dfCollapsed, clpFragments in DefineOptions.Collapse),
-      [], wbScriptFragmentsInfoCounter)
+      [], wbScriptFragmentsInfoCounter).IncludeFlag(dfNoMove)
     ]).SetSummaryKey([1, 2, 3])
       .IncludeFlag(dfSummaryMembersNoName)
   ]).SetOptionalFrom(3)
@@ -2840,7 +2840,7 @@ begin
           .SetSummaryDelimiter('')
           .IncludeFlag(dfSummaryMembersNoName)
           .IncludeFlag(dfCollapsed, clpFragments in DefineOptions.Collapse),
-      [], wbScriptFragmentsPackCounter)
+      [], wbScriptFragmentsPackCounter).IncludeFlag(dfNoMove)
     ]).SetSummaryKey([1, 2, 3])
       .IncludeFlag(dfSummaryMembersNoName)
   ]).SetOptionalFrom(3)
@@ -2934,7 +2934,7 @@ begin
           .SetSummaryDelimiter('')
           .IncludeFlag(dfSummaryMembersNoName)
           .IncludeFlag(dfCollapsed, clpFragments in DefineOptions.Collapse),
-      [], wbScriptFragmentsSceneCounter),
+      [], wbScriptFragmentsSceneCounter).IncludeFlag(dfNoMove),
       wbArrayS('Phase Fragments',
         wbStructSK([1, 0], 'Phase Fragment', [
           wbInteger('Phase Flag', itU8,
@@ -5441,7 +5441,7 @@ begin
       .SetSummaryPrefixSuffixOnValue(1, '{', '}')
       .SetSummaryDelimiterOnValue(' ')
       .IncludeFlagOnValue(dfSummaryMembersNoName)
-      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+      .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfNoMove),
     wbString(XMRK, 'Model FileName')
   ]);
 
@@ -5753,15 +5753,15 @@ begin
       IfThen(DefineOptions.SimpleRecords,
         wbArray('Vertices',
           wbByteArray('Vertex', 12),
-        -1).IncludeFlag(dfNotAlignable),
+        -1).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
         wbArray('Vertices',
           wbVec3('Vertex'),
-        -1).IncludeFlag(dfNotAlignable)
+        -1).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
       ),
       IfThen(DefineOptions.SimpleRecords,
         wbArray('Triangles',
           wbByteArray('Triangles', 16),
-        -1).IncludeFlag(dfNotAlignable),
+        -1).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
         wbArray('Triangles',
           wbStruct('Triangle', [
             wbInteger('Vertex 0', itU16, wbVertexToStr0, wbVertexToInt0).SetLinksToCallback(wbVertexLinksTo),
@@ -5781,7 +5781,7 @@ begin
             .SetSummaryMemberPrefixSuffix(7, 'Cover {', '}')
             .SetSummaryDelimiter(' ')
             .IncludeFlag(dfSummaryMembersNoName),
-        -1).IncludeFlag(dfNotAlignable)
+        -1).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
       ),
       wbArray('Edge Links',
         wbStruct('Edge Link', [
@@ -5792,7 +5792,7 @@ begin
           .SetSummaryMemberPrefixSuffix(2, 'Tri: [', ']')
           .SetSummaryMemberPrefixSuffix(1, 'Nav: ', '')
           .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
-      -1).IncludeFlag(dfSummaryNoName).IncludeFlag(dfNotAlignable),
+      -1).IncludeFlag(dfSummaryNoName).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
       wbArrayS('Door Links',
         wbStructSK([0, 2], 'Door Link', [
           wbInteger('Triangle', itS16).SetLinksToCallback(wbTriangleLinksTo),
@@ -5830,13 +5830,13 @@ begin
               wbByteArray('Triangle', 2),
             -1).SetSummaryName('Triangles')
                .IncludeFlag(dfNotAlignable),
-          wbNavmeshGridCounter).IncludeFlag(dfNotAlignable),
+          wbNavmeshGridCounter).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
           wbArray('Cells',
             wbArray('Cell',
               wbInteger('Triangle', itS16).SetLinksToCallback(wbTriangleLinksTo),
             -1).SetSummaryName('Triangles')
                .IncludeFlag(dfNotAlignable),
-          wbNavmeshGridCounter).IncludeFlag(dfNotAlignable)
+          wbNavmeshGridCounter).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
         )
       ]).SetSummaryKey([0, 1, 2])
         .IncludeFlag(dfSummaryMembersAsList)
@@ -5908,11 +5908,11 @@ begin
                   .IncludeFlag(dfSummaryMembersNoName)
                   .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse),
               -1).IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
-                 .IncludeFlag(dfNotAlignable),
+                 .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
               wbArray('Vertices',
                 wbVec3('Vertex'),
               -1).IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
-                 .IncludeFlag(dfNotAlignable)
+                 .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
             ]).SetSummaryKey([1])
               .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
               .IncludeFlag(dfSummaryMembersNoName)
@@ -7781,7 +7781,7 @@ begin
         .SetSummaryMemberPrefixSuffix(8, 'Editor Width ', '')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)).IncludeFlag(dfNoMove),
     wbRArray('Actors',
       wbRStruct('Actor', [
         wbInteger(ALID, 'Actor ID', itS32, wbSceneAliasToStr, wbAliasToInt)
@@ -9327,10 +9327,10 @@ begin
           .SetSummaryMemberPrefixSuffix(1, ': ', '')
           .SetSummaryDelimiter('')
           .IncludeFlag(dfSummaryMembersNoName)
-          .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse)),
+          .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse)).IncludeFlag(dfNoMove),
       wbRArray('Indexes',
         wbInteger(UNAM, 'Index', itU8).SetToStr(wbPACKDataInputIndexToStr)
-      )
+      ).IncludeFlag(dfNoMove)
     ]).SetSummaryKey([0])
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName),
@@ -10284,7 +10284,7 @@ begin
     wbFormIDCk(ONAM, 'Open Loot Sound', [SNDR,NULL]),
     wbFormIDCk(LNAM, 'Close Loot Sound', [SNDR,NULL]),
     {>>> When NAME is user defined wbBipedObjectEnum will be incorrect <<<}
-    wbRArray('Biped Object Names', wbString(NAME, 'Name'), 32).IncludeFlag(dfNotAlignable).SetRequired,
+    wbRArray('Biped Object Names', wbString(NAME, 'Name'), 32).IncludeFlag(dfNotAlignable).SetRequired.IncludeFlag(dfNoMove),
     wbRArrayS('Movement Types', wbRStructSK([0], 'Movement Types', [
       wbFormIDCk(MTYP, 'Movement Type', [MOVT, NULL]),
       wbStruct(SPED, 'Override Values', [
@@ -10328,7 +10328,7 @@ begin
      .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbRArrayS('Equip Slots', wbFormIDCk(QNAM, 'Equip Slot', [EQUP, NULL])),
     wbFormIDCk(UNES, 'Unarmed Equip Slot', [EQUP, NULL]),
-    wbRArray('Phoneme Target Names', wbString(PHTN, 'Name')),
+    wbRArray('Phoneme Target Names', wbString(PHTN, 'Name')).IncludeFlag(dfNoMove),
     wbPHWT,
     wbFormIDCk(WKMV, 'Base Movement Default - Walk', [MOVT, NULL]),
     wbFormIDCk(RNMV, 'Base Movement Default - Run', [MOVT, NULL]),

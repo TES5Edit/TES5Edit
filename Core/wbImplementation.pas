@@ -27786,7 +27786,8 @@ begin
     (srsIsArray in srStates) and
     not (dfNoMove in srDef.DefFlags) and
     not (dfNoMove in srValueDef.DefFlags) and
-    not (dfElementsFixed in srValueDef.DefFlags);
+    not (dfElementsFixed in srValueDef.DefFlags) and
+    ((srValueDef as IwbArrayDef).ElementCount <= 0);
 end;
 
 function TwbSubRecord.CanElementReset: Boolean;
@@ -35763,7 +35764,9 @@ end;
 
 function TwbArray.CanReverseElements: Boolean;
 begin
-  Result := [dfNoMove, dfArrayLinked] * vbValueDef.DefFlags = [];
+  Result :=
+    ([dfNoMove, dfArrayLinked] * vbValueDef.DefFlags = []) and
+    ((vbValueDef as IwbArrayDef).ElementCount <= 0);
 end;
 
 procedure TwbArray.CheckCount;

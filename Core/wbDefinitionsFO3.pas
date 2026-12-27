@@ -3276,7 +3276,7 @@ begin
       wbRUnion('', [
         wbFormID(SCRO, 'Global Reference'),
         wbInteger(SCRV, 'Local Variable', itU32)
-      ])).IncludeFlag(dfNotAlignable);
+      ])).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove);
 
   wbSLSD :=
     wbStructSK(SLSD, [0], 'Local Variable Data', [
@@ -4914,7 +4914,7 @@ begin
               wbVec3('Vertex')
             ).SetCountPath('Vertex Count', True)
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
-             .IncludeFlag(dfNotAlignable),
+             .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
             wbArray('Triangles',
               wbStruct('Triangle', [
                 wbInteger('Vertex 0', itU16),
@@ -4929,7 +4929,7 @@ begin
                 .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
             ).SetCountPath('Triangle Count', True)
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
-             .IncludeFlag(dfNotAlignable)
+             .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
           ]).SetSummaryKey([4])
             .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
         ]).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
@@ -4972,17 +4972,17 @@ begin
       wbArray(NVVX, 'Vertices',
         wbByteArray('Vertex', 12)
       ).SetCountPathOnValue('DATA\Vertex Count', False)
-       .IncludeFlag(dfNotAlignable),
+       .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
       wbArray(NVVX, 'Vertices',
         wbVec3('Vertex')
       ).SetCountPathOnValue('DATA\Vertex Count', False)
-       .IncludeFlag(dfNotAlignable)
+       .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
     ),
     IfThen(DefineOptions.SimpleRecords,
       wbArray(NVTR, 'Triangles',
         wbByteArray('Triangle', 16)
       ).SetCountPathOnValue('DATA\Triangle Count', False)
-       .IncludeFlag(dfNotAlignable),
+       .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
       wbArray(NVTR, 'Triangles',
         wbStruct('Triangle', [
           wbInteger('Vertex 0', itU16),
@@ -5003,7 +5003,7 @@ begin
           .SetSummaryDelimiter(' ')
           .IncludeFlag(dfSummaryMembersNoName)
       ).SetCountPathOnValue('DATA\Triangle Count', False)
-       .IncludeFlag(dfNotAlignable)
+       .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
     ),
     IfThen(DefineOptions.SimpleRecords,
       wbArray(NVCA, 'Cover Triangles',
@@ -5038,12 +5038,12 @@ begin
           wbArray('Cell',
             wbByteArray('Triangle', 2),
           -2).IncludeFlag(dfNotAlignable).SetSummaryName('Triangles')
-        ).IncludeFlag(dfNotAlignable),
+        ).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove),
         wbArray('Cells',
           wbArray('Cell',
             wbInteger('Triangle', itU16),
           -2).IncludeFlag(dfNotAlignable).SetSummaryName('Triangles')
-        ).IncludeFlag(dfNotAlignable)
+        ).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
       )
     ]).SetSummaryKeyOnValue([0, 1, 2, 3])
       .SetSummaryPrefixSuffixOnValue(3, 'Navmesh Bounds (', ')')
@@ -5060,7 +5060,7 @@ begin
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
     ).SetCountPathOnValue('DATA\Edge Link Count', False)
-     .IncludeFlag(dfNotAlignable)
+     .IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
   ]).SetAddInfo(wbNAVMAddInfo);
 
   RegisterRefRecordDef(PGRE, 'Placed Grenade',
