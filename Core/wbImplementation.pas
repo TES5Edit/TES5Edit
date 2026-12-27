@@ -39659,7 +39659,10 @@ end;
 
 function TwbValueBase.GetDataSize: Integer;
 begin
-  if not Assigned(dcDataBasePtr) and not (dcfStorageInvalid in dcFlags) then
+  if not Assigned(dcDataBasePtr) and
+     not (dcfStorageInvalid in dcFlags) and
+     not ((csInit in cntStates) and (dfArrayLinked in vbValueDef.DefFlags))
+  then
     Result := vbValueDef.DefaultSize[nil, nil, Self]
   else
     Result := inherited GetDataSize;
