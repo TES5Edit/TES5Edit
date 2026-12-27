@@ -758,29 +758,14 @@ type
     NexusModsVersion  : TwbVersion;
     ShowNexusModsHint : TDateTime;
 
-
-
-
-
-
-
-
-
     CloseDeferred            : Boolean;
     ChangeNameActive         : Boolean;
     CloseByUser              : Boolean;
     CloseConfirming          : Boolean;
     LongActionDepth          : Integer;
     CancelableLongActionDepth : Integer;
+    NavSearchRunning          : Boolean;
     PluggyChangeDeferred     : Boolean;
-
-
-
-
-
-
-
-
 
     function GetRefBySelectionAsMainRecords: TDynMainRecords;
     function GetRefBySelectionAsElements: TDynElements;
@@ -853,6 +838,7 @@ type
     function FindNodeForElement(const aElement: IwbElement): PVirtualNode;
     function FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
     function FindNodeForElementIn(aParent: PVirtualNode; const aElement: IwbElement): PVirtualNode;
+    function FindNextNodeByEditorID(var aNode: PVirtualNode; const aEditorID: string; aStopAt: UInt64 = 0): Boolean;
     function EditWarn: Boolean;
     function TranslationAllows(const aElement: IwbElement): Boolean;
     function TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
@@ -2418,7 +2404,10 @@ begin
     Exit;
   case aMsg.message of
     WM_KEYDOWN:
-      if (aMsg.wParam = VK_TAB) and not pnlClient.Enabled and (GetKeyState(VK_CONTROL) >= 0) then
+      if not pnlClient.Enabled and
+         ((aMsg.wParam = VK_ESCAPE) or
+          (aMsg.wParam = VK_TAB) and (GetKeyState(VK_CONTROL) >= 0))
+      then
         Exit;
     WM_CHAR, WM_DEADCHAR, WM_SYSCHAR, WM_SYSDEADCHAR:
       ;
@@ -5276,16 +5265,61 @@ begin
   edEditorIDSearch.SelectAll;
 end;
 
+function TfrmMain.FindNextNodeByEditorID(var aNode: PVirtualNode; const aEditorID: string; aStopAt: UInt64): Boolean;
+var
+  NodeData : PNavNodeData;
+begin
+  Result := False;
+
+  while Assigned(aNode) do
+  begin
+    var lTick := wbCurrentTick;
+
+    wbCurrentTick := 0;
+    LockProcessMessages;
+
+    try
+      NodeData := vstNav.GetNodeData(aNode);
+
+      if Assigned(NodeData) and
+         Assigned(NodeData.Element) and
+         not ConflictView.Hidden.IsHidden(NodeData.Element)
+      then
+        if StartsWith(vstNav.Text[aNode, 1, False], aEditorID) then
+        begin
+          if vstNav.FullyVisible[aNode] then
+            Exit(True);
+
+          vstNav.FullyVisible[aNode] := True;
+          aNode := vstNav.NodeParent[aNode];
+        end;
+
+      aNode := vstNav.GetNext(aNode);
+    finally
+      UnLockProcessMessages;
+      wbCurrentTick := lTick;
+    end;
+
+    wbTick;
+
+    if (aStopAt > 0) and (GetTickCount64 >= aStopAt) then
+      Exit;
+  end;
+end;
+
 procedure TfrmMain.edEditorIDSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
-  EditorID                    : string;
-  Node                        : PVirtualNode;
-  NodeData                    : PNavNodeData;
+  EditorID : string;
+  Node     : PVirtualNode;
+  Found    : Boolean;
 begin
-  if (Key = VK_RETURN) and (Shift = []) then begin
+  if (Key = VK_RETURN) and (Shift = []) then
+  begin
     Key := 0;
     EditorID := Trim(edEditorIDSearch.Text);
-    if EditorID = '' then begin
+
+    if EditorID = '' then
+    begin
       edEditorIDSearch.Color := wbLighter(clRed, 0.85);
       edEditorIDSearch.SelectAll;
       Exit;
@@ -5296,38 +5330,57 @@ begin
       if not StartsWith(vstNav.Text[Node, 1, False], EditorID) then
         Node := nil;
 
+    Node :=
     if Assigned(Node) then
-      Node := vstNav.GetNext(Node)
+      vstNav.GetNext(Node)
     else
-      Node := vstNav.GetFirst;
+      vstNav.GetFirst;
 
-    while Assigned(Node) do begin
-      // don't search in hidden elements
-      NodeData := vstNav.GetNodeData(Node);
-      if Assigned(NodeData) and Assigned(NodeData.Element) and not ConflictView.Hidden.IsHidden(NodeData.Element) then
-        if StartsWith(vstNav.Text[Node, 1, False], EditorID) then begin
-          if not vstNav.FullyVisible[Node] then begin
-            vstNav.FullyVisible[Node] := True;
-            Node := vstNav.NodeParent[Node];
-          end
-          else begin
-            edEditorIDSearch.Color := wbLighter(clLime, 0.85);
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := Node;
-            vstNav.Selected[vstNav.FocusedNode] := True;
-            edEditorIDSearch.SelectAll;
+    Found :=
+    if xeContext.LoaderDone then
+      FindNextNodeByEditorID(Node, EditorID, GetTickCount64 + 500)
+    else
+      FindNextNodeByEditorID(Node, EditorID);
+
+    if not Found and Assigned(Node) then
+    begin
+      var lPage := pgMain.ActivePage;
+
+      NavSearchRunning := True;
+
+      try
+        try
+          PerformLongAction('Searching for Editor ID "' + EditorID + '"', '', procedure
+          begin
+            Found := FindNextNodeByEditorID(Node, EditorID);
+          end, True);
+        except
+          on E: EAbort do begin
+            edEditorIDSearch.Color := clWindow;
             Exit;
           end;
         end;
-      Node := vstNav.GetNext(Node)
+      finally
+        NavSearchRunning := False;
+        pgMain.ActivePage := lPage;
+
+        if edEditorIDSearch.CanFocus then
+          ActiveControl := edEditorIDSearch;
+      end;
     end;
 
-    if edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
+    if Found then
+    begin
+      edEditorIDSearch.Color := wbLighter(clLime, 0.85);
+      vstNav.ClearSelection;
+      vstNav.FocusedNode := Node;
+      vstNav.Selected[vstNav.FocusedNode] := True;
+    end else if edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
       edEditorIDSearch.Color := wbLighter(clYellow, 0.85)
     else
       edEditorIDSearch.Color := wbLighter(clRed, 0.85);
+
     edEditorIDSearch.SelectAll;
-    Exit;
   end;
 end;
 
@@ -9997,7 +10050,21 @@ begin
 end;
 
 procedure TfrmMain.btnCancelClick(Sender: TObject);
+var
+  lMsg: TMsg;
 begin
+  if NavSearchRunning then begin
+    wbForceTerminate := True;
+    Exit;
+  end;
+
+  while PeekMessage(lMsg, 0, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE) do
+    if lMsg.message = WM_QUIT then
+    begin
+      PostQuitMessage(Integer(lMsg.wParam));
+      Exit;
+    end;
+
   if MessageDlg('Are you sure you want to request to force cancel the current operation?' + sLineBreak + sLineBreak +
     'Canceling the operation might leave xEdit in an inconsistent state.', mtConfirmation, mbYesNo, 0, mbNo) = mrYes then
     wbForceTerminate := True;
@@ -14719,7 +14786,7 @@ begin
   // Fullexpand when Alt is pressed
   // No fullexpand if script is running because it can be hotkeyed to Alt+...
   // and use JumpTo() command which expands the navigation tree
-  if (GetKeyState(VK_MENU) < 0) and not Assigned(Script) then
+  if (GetKeyState(VK_MENU) < 0) and not Assigned(Script) and not NavSearchRunning then
     Sender.FullExpand(Node);
 end;
 

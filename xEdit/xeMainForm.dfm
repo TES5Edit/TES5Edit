@@ -1693,6 +1693,7 @@ object frmMain: TfrmMain
       Width = 206
       Height = 41
       Align = alClient
+      Cancel = True
       Caption = 'Cancel'
       TabOrder = 0
       OnClick = btnCancelClick
