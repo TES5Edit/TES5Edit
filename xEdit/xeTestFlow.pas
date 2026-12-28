@@ -30,7 +30,9 @@ uses
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Graphics,
+  Vcl.Imaging.pngimage,
   Vcl.Menus,
+  Vcl.Themes,
 
   VirtualTrees,
   VirtualTrees.BaseTree,
@@ -39,6 +41,7 @@ uses
   VirtualEditTree,
 
   Winapi.Messages,
+  Winapi.PsAPI,
   Winapi.Windows,
 
   wbInterface,
@@ -61,6 +64,8 @@ type
     flReport   : Boolean;
     flRunning  : Boolean;
     flGeneration : Cardinal;
+    flBegan    : UInt64;
+    flBefore   : UInt64;
     flKeys     : TArray<Byte>;
     flAnswer   : TModalResult;
     flPick     : string;
@@ -91,6 +96,7 @@ type
     procedure FlowReport(aFlow: TxeTestFlow);
     procedure FlowRows(aFlow: TxeTestFlow);
     procedure FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
+    procedure FlowPicture(aFlow: TxeTestFlow; const aName: string);
   end;
 
 const
@@ -164,6 +170,8 @@ begin
       end;
       var lStep := flPlan[flNext];
       Inc(flNext);
+      flBefore := flBegan;
+      flBegan := GetTickCount64;
       Add(['step', IntToStr(flNext), string.Join(' ', lStep)]);
       flReport := True;
       frmMain.FlowStep(Self, lStep);
@@ -348,8 +356,9 @@ procedure TxeTestFlowHelper.FlowStep(aFlow: TxeTestFlow; const aStep: TArray<str
   end;
 
 var
-  lNodes : TArray<PVirtualNode>;
-  lKeys  : TArray<Byte>;
+  lNodes  : TArray<PVirtualNode>;
+  lKeys   : TArray<Byte>;
+  lMemory : TProcessMemoryCounters;
 begin
   var lVerb := aStep[0].ToLower;
   if lVerb = 'delay' then
@@ -506,6 +515,12 @@ begin
     finally
       FrontNav.FilterPreset := False;
     end;
+  end else if lVerb = 'loading' then
+    xeContext.LoaderDone := not SameText(aStep[1], 'on')
+  else if lVerb = 'valuefilter' then begin
+    FrontNav.RecordFilter.Clear;
+    FrontNav.RecordFilter.Ask(rcElementValue, True, aStep[1]);
+    FrontNav.ApplyFilterPreset(False, False);
   end else if lVerb = 'name' then
     FrontNav.edFileNameFilter.Text := IfThen(Length(aStep) > 1, aStep[High(aStep)], '')
   else if lVerb = 'andfile' then begin
@@ -599,7 +614,19 @@ begin
     aFlow.KeysDown([VK_CONTROL]);
     FrontView.vstView.Expanded[FlowViewNode(aStep[1])] := False;
     aFlow.KeysDown(nil);
-  end else if lVerb = 'now' then begin
+  end else if lVerb = 'size' then begin
+    WindowState := wsNormal;
+    SetBounds(0, 0, StrToInt(aStep[1]), StrToInt(aStep[2]));
+  end else if lVerb = 'style' then
+    aFlow.Add(['style', BoolToStr(TStyleManager.TrySetStyle(aStep[1], False), True), TStyleManager.ActiveStyle.Name])
+  else if lVerb = 'cost' then begin
+    lMemory.cb := SizeOf(lMemory);
+    if not GetProcessMemoryInfo(GetCurrentProcess, @lMemory, SizeOf(lMemory)) then
+      RaiseLastOSError;
+    aFlow.Add(['cost', Format('%.0n ms', [aFlow.flBegan - aFlow.flBefore + 0.0]), Format('%.0n MB', [lMemory.PagefileUsage / 1048576])]);
+  end else if lVerb = 'picture' then
+    FlowPicture(aFlow, aStep[1])
+  else if lVerb = 'now' then begin
     Application.ProcessMessages;
     var lShown := '';
     if Assigned(FrontView.ActiveRecord) then
@@ -631,6 +658,27 @@ begin
       FlowNavRows(aFlow, lNode, aLevel + 1, aLevels);
     lNode := FrontNav.vstNav.GetNextSibling(lNode);
     Inc(lCount);
+  end;
+end;
+
+procedure TxeTestFlowHelper.FlowPicture(aFlow: TxeTestFlow; const aName: string);
+begin
+  RedrawWindow(Handle, nil, 0, RDW_UPDATENOW or RDW_ALLCHILDREN);
+  var lBitmap := Vcl.Graphics.TBitmap.Create;
+  try
+    lBitmap.PixelFormat := pf24bit;
+    lBitmap.SetSize(ClientWidth, ClientHeight);
+    PaintTo(lBitmap.Canvas, 0, 0);
+    var lPicture := TPngImage.Create;
+    try
+      lPicture.Assign(lBitmap);
+      lPicture.SaveToFile(ChangeFileExt(xeTestSwitches.FlowFile, '') + '-' + aName + '.png');
+    finally
+      lPicture.Free;
+    end;
+    aFlow.Add(['picture', aName, Format('%d x %d', [lBitmap.Width, lBitmap.Height])]);
+  finally
+    lBitmap.Free;
   end;
 end;
 
