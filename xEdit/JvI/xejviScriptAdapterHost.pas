@@ -694,7 +694,7 @@ begin
   if not Assigned(List) then
     Exit;
 
-  Nodes := frmMain.FrontNav.vstNav.GetSortedSelection(True);
+  Nodes := frmMain.FrontNav.SelectedInSight;
 
   for i := Low(Nodes) to High(Nodes) do begin
     NodeData := frmMain.FrontNav.vstNav.GetNodeData(Nodes[i]);
@@ -741,7 +741,7 @@ var
 begin
   var lList := TStrings(ObjectArgument(Args.Values[0], TStrings, 0, True, 'Expected a TStrings or TStringList'));
 
-  Nodes := frmMain.FrontNav.vstNav.GetSortedSelection(True);
+  Nodes := frmMain.FrontNav.SelectedInSight;
 
   for i := Low(Nodes) to High(Nodes) do begin
     NodeData := frmMain.FrontNav.vstNav.GetNodeData(Nodes[i]);

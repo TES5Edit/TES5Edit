@@ -187,6 +187,9 @@ type
     procedure FilterDone;
     procedure RequireNoFilterRunning;
     procedure ApplyFilterPreset(aSelectedFiles, aFlat: Boolean);
+    function IsInSight(aNode: PVirtualNode): Boolean;
+    function SelectedInSight: TNodeArray;
+    function FocusedInSight: PVirtualNode;
     function RemovableSelection(ContainsChilds: PBoolean): TNodeArray;
     function EditableSelection(ContainsChilds: PBoolean): TNodeArray;
     function SelectionIncludesNonCopyNewRecords: Boolean;
@@ -1263,7 +1266,7 @@ begin
       Ord('C'): begin
         Key := 0;
         s := '';
-        Nodes := vstNav.GetSortedSelection(True);
+        Nodes := SelectedInSight;
         for i := Low(Nodes) to High(Nodes) do begin
           NodeData := vstNav.GetNodeData(Nodes[i]);
           t := '';
@@ -2064,6 +2067,39 @@ begin
   end;
 end;
 
+function TxeNavFrame.IsInSight(aNode: PVirtualNode): Boolean;
+begin
+  var lData: PNavNodeData := vstNav.GetNodeData(aNode);
+  if Assigned(lData) and Assigned(lData.Element) and not Assigned(lData.Element._File) then
+    Exit(False);
+  while Assigned(vstNav.NodeParent[aNode]) do
+    aNode := vstNav.NodeParent[aNode];
+  Result := vstNav.IsVisible[aNode];
+end;
+
+function TxeNavFrame.SelectedInSight: TNodeArray;
+begin
+  Result := vstNav.GetSortedSelection(True);
+  var lCount := 0;
+  for var i := Low(Result) to High(Result) do
+    if IsInSight(Result[i]) then begin
+      Result[lCount] := Result[i];
+      Inc(lCount);
+    end;
+  SetLength(Result, lCount);
+end;
+
+function TxeNavFrame.FocusedInSight: PVirtualNode;
+begin
+  Result := vstNav.FocusedNode;
+  if Assigned(Result) and not IsInSight(Result) then begin
+    Result := nil;
+    var lNodes := SelectedInSight;
+    if Length(lNodes) > 0 then
+      Result := lNodes[0];
+  end;
+end;
+
 function TxeNavFrame.RemovableSelection(ContainsChilds: PBoolean): TNodeArray;
 var
   NodeData                    : PNavNodeData;
@@ -2079,7 +2115,7 @@ begin
   if xeContext.Settings.TranslationMode then
     Exit;
 
-  Result := vstNav.GetSortedSelection(True);
+  Result := SelectedInSight;
   j := Low(Result);
   for i := Low(Result) to High(Result) do begin
     NodeData := vstNav.GetNodeData(Result[i]);
@@ -2117,7 +2153,7 @@ begin
   if xeContext.Settings.TranslationMode then
     Exit;
 
-  Result := vstNav.GetSortedSelection(True);
+  Result := SelectedInSight;
   j := Low(Result);
   for i := Low(Result) to High(Result) do begin
     NodeData := vstNav.GetNodeData(Result[i]);
@@ -2150,7 +2186,7 @@ var
   Signature                   : TwbSignature;
 begin
   Result := True;
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2187,7 +2223,7 @@ var
   MainRecord                  : IwbMainRecord;
 begin
   Result := True;
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2211,7 +2247,7 @@ var
   GroupRecord                 : IwbGroupRecord;
 begin
   Result := False;
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2228,7 +2264,7 @@ end;
 function TxeNavFrame.SelectionCopyRefused(aAsNew, aDeep: Boolean): Boolean;
 begin
   Result := False;
-  for var lNode in vstNav.GetSortedSelection(True) do begin
+  for var lNode in SelectedInSight do begin
     var lNodeData: PNavNodeData := vstNav.GetNodeData(lNode);
     if Assigned(lNodeData) and Assigned(lNodeData.Element) and (lNodeData.Element.ElementType in [etMainRecord, etGroupRecord]) then
       if xeContext.CopyOfferRefusal(lNodeData.Element, aAsNew, aDeep) <> '' then
@@ -2245,7 +2281,7 @@ var
 begin
   Result := False;
   if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
+    Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2269,7 +2305,7 @@ var
 begin
   Result := False;
   if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
+    Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2293,7 +2329,7 @@ var
 begin
   Result := False;
   if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
+    Selection := SelectedInSight;
   if Length(Selection) < 1 then
     Exit;
   for i := Low(Selection) to High(Selection) do begin
@@ -2327,7 +2363,7 @@ var
 begin
   var MainRecords: TDynMainRecords := nil;
 
-  var SelectedNodes: TNodeArray := vstNav.GetSortedSelection(True);
+  var SelectedNodes: TNodeArray := SelectedInSight;
   var SelectedNodesCount: Integer := Length(SelectedNodes);
 
   var Ctrl: Boolean := GetAsyncKeyState(VK_CONTROL) < 0;
@@ -2443,7 +2479,7 @@ begin
     var lElements: IwbElements := nil;
     for var lNode in vstNav.DragSelection do begin
       var lData: PNavNodeData := vstNav.GetNodeData(lNode);
-      if Assigned(lData) and Assigned(lData.Element) then
+      if Assigned(lData) and Assigned(lData.Element) and IsInSight(lNode) then
         lElements := lElements + [lData.Element];
     end;
     if Length(lElements) = 1 then
@@ -2558,7 +2594,7 @@ begin
             NodeData      : PNavNodeData;
             i             : Integer;
           begin
-            SelectedNodes := vstNav.GetSortedSelection(True);
+            SelectedNodes := SelectedInSight;
             for i := Low(SelectedNodes) to High(SelectedNodes) do begin
               NodeData := vstNav.GetNodeData(SelectedNodes[i]);
               if Assigned(NodeData.Element) then

@@ -3227,7 +3227,7 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   MainRecord := NodeData.Element as IwbMainRecord;
 
   var lStop := xeContext.NameReferencesStop;
@@ -3400,7 +3400,7 @@ begin
 
     var lRun := TwbCheckRun.Create;
     try
-      Nodes := FrontNav.vstNav.GetSortedSelection(True);
+      Nodes := FrontNav.SelectedInSight;
       for i := Low(Nodes) to High(Nodes) do begin
         NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
         if Assigned(NodeData) then begin
@@ -3448,7 +3448,7 @@ var
   MainRecords                 : TDynMainRecords;
   i                           : Integer;
 begin
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   if Length(SelectedNodes) < 2 then
     Exit;
 
@@ -3464,7 +3464,7 @@ end;
 procedure TfrmMain.mniNavOpenInNewViewClick(Sender: TObject);
 begin
   var lRecords: TDynMainRecords := nil;
-  for var lNode in FrontNav.vstNav.GetSortedSelection(True) do begin
+  for var lNode in FrontNav.SelectedInSight do begin
     var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
     var lRecord: IwbMainRecord;
     if Assigned(lData) and Supports(lData.Element, IwbMainRecord, lRecord) then
@@ -3478,7 +3478,7 @@ var
   _File        : IwbFile;
   NodeData     : PNavNodeData;
 begin
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -3564,7 +3564,7 @@ var
   CompareFile  : string;
   s            : String;
 begin
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -3682,7 +3682,7 @@ begin
   if not EditWarn then
     Exit;
 
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   if Length(SelectedNodes) < 1 then
     Exit;
 
@@ -3724,9 +3724,7 @@ begin
   aMasters := nil;
   if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode or not xeContext.GameDefObj.IsMorrowind then
     Exit;
-  if FrontNav.vstNav.SelectedCount <> 1 then
-    Exit;
-  lNodes := FrontNav.vstNav.GetSortedSelection(True);
+  lNodes := FrontNav.SelectedInSight;
   if Length(lNodes) <> 1 then
     Exit;
   lData := FrontNav.vstNav.GetNodeData(lNodes[0]);
@@ -3891,7 +3889,7 @@ begin
       Free;
     end;
   end else begin
-    SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+    SelectedNodes := FrontNav.SelectedInSight;
     if Length(SelectedNodes) < 2 then
       Exit;
     SetLength(Modules, Length(SelectedNodes));
@@ -4060,7 +4058,7 @@ var
   i, Count       : Integer;
   Created        : Integer;
 begin
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   if Length(SelectedNodes) < 1 then
     Exit;
 
@@ -4203,7 +4201,7 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   SetLength(Elements, Length(SelectedNodes));
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
     NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
@@ -6520,7 +6518,7 @@ begin
   if Length(lPlan.Rows) < 1 then
     Exit;
 
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   if Length(SelectedNodes) < 2 then
     Exit;
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
@@ -6617,7 +6615,7 @@ var
 begin
   UserWasActive := True;
 
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   if Assigned(NodeData) and Supports(NodeData.Element, IwbFile, _File) then begin
     sl := TStringList.Create;
     try
@@ -6838,7 +6836,7 @@ begin
       pgMain.ActivePage := tbsMessages;
 
     if not aRefByMode then
-      SelectedNodes := FrontNav.vstNav.GetSortedSelection(True)
+      SelectedNodes := FrontNav.SelectedInSight
     else
       SelectedElements := GetRefBySelectionAsElements;
 
@@ -7612,7 +7610,7 @@ var
 begin
   if Sender = mniNavAdd then Exit;
 
-  FocusedNode := FrontNav.vstNav.FocusedNode;
+  FocusedNode := FrontNav.FocusedInSight;
   NodeData := FrontNav.vstNav.GetNodeData(FocusedNode);
   if Assigned(NodeData) and Supports(NodeData.Element, IwbContainerElementRef, Container) then begin
     BeSilent := False;
@@ -7747,7 +7745,7 @@ begin
     Exit;
   end;
 
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -7903,7 +7901,7 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.SelectedInSight;
   if Length(SelectedNodes) < 1 then
     Exit;
 
@@ -7987,7 +7985,7 @@ begin
       FrontNav.vstNav.FocusedNode := Node;
       FrontNav.vstNav.Selected[Node] := True;
     end;
-    SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
+    SelectedNodes := FrontNav.SelectedInSight;
     if Length(SelectedNodes) < 1 then
       Exit;
     FrontNav.vstNav.FocusedNode := SelectedNodes[0];
@@ -8005,9 +8003,7 @@ begin
   if CloseDeferred or not xeContext.GameDefObj.IsMorrowind or xeContext.Settings.TranslationMode or
      not xeContext.Settings.EditAllowed or not xeContext.LoaderDone then
     Exit;
-  if FrontNav.vstNav.SelectedCount <> 1 then
-    Exit;
-  var lNodes := FrontNav.vstNav.GetSortedSelection(True);
+  var lNodes := FrontNav.SelectedInSight;
   if Length(lNodes) <> 1 then
     Exit;
   lNodeData := FrontNav.vstNav.GetNodeData(lNodes[0]);
@@ -8399,7 +8395,7 @@ begin
   AnyErrors := False;
   _File := nil;
   NewFormID := TwbFormID.Null;
-  Nodes := FrontNav.vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.SelectedInSight;
 
   // renumber to destination file if several records were selected or Shift is pressed
   if (Length(Nodes) > 1) or (GetKeyState(VK_SHIFT) < 0) then begin
@@ -8763,7 +8759,7 @@ begin
   
   // called from menu, xEdit mode, worldspaces from selection
   if Assigned(Sender) then begin
-    Selection := FrontNav.vstNav.GetSortedSelection(True);
+    Selection := FrontNav.SelectedInSight;
     if Length(Selection) < 1 then
       Exit;
 
@@ -9107,7 +9103,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := FrontNav.vstNav.GetSortedSelection(True);
+  Selection := FrontNav.SelectedInSight;
 
   if Length(Selection) < 1 then
     Exit;
@@ -9191,7 +9187,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := FrontNav.vstNav.GetSortedSelection(True);
+  Selection := FrontNav.SelectedInSight;
 
   if Length(Selection) < 1 then
     Exit;
@@ -9637,7 +9633,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := FrontNav.vstNav.GetSortedSelection(True);
+  Selection := FrontNav.SelectedInSight;
 
   if Length(Selection) < 1 then
     Exit;
@@ -9866,7 +9862,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := FrontNav.vstNav.GetSortedSelection(True);
+  Selection := FrontNav.SelectedInSight;
 
   if Length(Selection) < 1 then
     Exit;
@@ -10048,7 +10044,7 @@ var
 begin
   UserWasActive := True;
 
-  Nodes := FrontNav.vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.SelectedInSight;
   for i := Low(Nodes) to High(Nodes) do begin
     NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
     if Assigned(NodeData) and Assigned(NodeData.Element) then begin
@@ -10196,7 +10192,7 @@ begin
   if not xeContext.Settings.EditAllowed then
     Exit;
 
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
 
   if not Assigned(NodeData) then
     Exit;
@@ -10445,7 +10441,7 @@ var
 
     SourceFile := nil;
 
-    Nodes := FrontNav.vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.SelectedInSight;
     if (Length(Nodes) <> 1) then
       Exit;
 
@@ -10979,7 +10975,7 @@ var
 begin
   UserWasActive := True;
 
-  Nodes := FrontNav.vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.SelectedInSight;
   SetLength(Files, Length(Nodes));
   j := 0;
   for i := Low(Nodes) to High(Nodes) do begin
@@ -11224,7 +11220,7 @@ begin
   mniNavOtherCodeSiteLogging.Enabled := False;
   {$ENDIF}
 
-  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
   if Assigned(NodeData) then
     Element := NodeData.Element;
 
@@ -11420,7 +11416,7 @@ begin
   mniNavCompareSelected.Visible := False;
   mniNavOpenInNewView.Visible := False;
   if IsMainRecord then begin
-    Nodes := FrontNav.vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.SelectedInSight;
     for i := Low(Nodes) to High(Nodes) do begin
       NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
       if not Assigned(NodeData) then begin
@@ -11444,7 +11440,7 @@ begin
 
   mniNavCreateModGroup.Visible := False;
   if Supports(Element, IwbFile, _File) then begin
-    Nodes := FrontNav.vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.SelectedInSight;
     for i := Low(Nodes) to High(Nodes) do begin
       NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
       if not Assigned(NodeData) then begin
