@@ -683,7 +683,6 @@ procedure _wbSelectedFiles(var Value: Variant; Args: TJvInterpreterArgs);
 var
   Element: IwbElement;
   _File: IwbFile;
-  MainRecord: IwbMainRecord;
   NodeData: PNavNodeData;
   Nodes: TNodeArray;
   List: TList;
@@ -713,8 +712,8 @@ begin
       if not Found then
         List.Add(Pointer(_File));
     end
-    else if Supports(Element, IwbMainRecord, MainRecord) then begin
-      _File := MainRecord._File;
+    else if Assigned(Element) and Assigned(Element._File) then begin
+      _File := Element._File;
       // Check if this file is already in the list
       Found := False;
       for j := 0 to Pred(List.Count) do begin

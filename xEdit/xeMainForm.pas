@@ -6746,16 +6746,14 @@ begin
     if not Assigned(StartNode) then
       Continue;
 
-    Node := FrontNav.vstNav.GetLast(StartNode);
-    if not Assigned(Node) then
-      Node := StartNode;
+    Node := FrontNav.LastBelow(StartNode);
 
     while Assigned(Node) do
     begin
       var NextNode := FrontNav.vstNav.GetPrevious(Node);
       var NodeData: PNavNodeData := FrontNav.vstNav.GetNodeData(Node);
 
-      if Assigned(NodeData) and Assigned(NodeData.Element) then
+      if Assigned(NodeData) and Assigned(NodeData.Element) and Assigned(NodeData.Element._File) then
         if ScriptCanProcessElement(NodeData.Element) then
             if ScriptProcessSingleElement(NodeData.Element, aCount, abShowMessages) <> 0 then
               Exit;
@@ -9123,13 +9121,10 @@ begin
     Count := 0;
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
-      if Assigned(StartNode) then
-        Node := FrontNav.vstNav.GetLast(StartNode)
-      else
-        Node := nil;
+      Node := FrontNav.LastBelow(StartNode);
 
       while Assigned(Node) do begin
-        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NextNode := FrontNav.PreviousBelow(StartNode, Node);
         NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Supports(NodeData.Element, IwbMainRecord, MainRecord) and
@@ -9207,13 +9202,10 @@ begin
       try
         for i := Low(Selection) to High(Selection) do begin
           StartNode := Selection[i];
-          if Assigned(StartNode) then
-            Node := FrontNav.vstNav.GetLast(StartNode)
-          else
-            Node := nil;
+          Node := FrontNav.LastBelow(StartNode);
 
           while Assigned(Node) do begin
-            NextNode := FrontNav.vstNav.GetPrevious(Node);
+            NextNode := FrontNav.PreviousBelow(StartNode, Node);
             NodeData := FrontNav.vstNav.GetNodeData(Node);
 
             if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
@@ -9671,12 +9663,9 @@ begin
     Count := 0;
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
-      if Assigned(StartNode) then
-        Node := FrontNav.vstNav.GetLast(StartNode)
-      else
-        Node := nil;
+      Node := FrontNav.LastBelow(StartNode);
       while Assigned(Node) do begin
-        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NextNode := FrontNav.PreviousBelow(StartNode, Node);
         NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
@@ -9893,12 +9882,9 @@ begin
     Count := 0;
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
-      if Assigned(StartNode) then
-        Node := FrontNav.vstNav.GetLast(StartNode)
-      else
-        Node := nil;
+      Node := FrontNav.LastBelow(StartNode);
       while Assigned(Node) do begin
-        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NextNode := FrontNav.PreviousBelow(StartNode, Node);
         NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Assigned(NodeData.Element) then begin

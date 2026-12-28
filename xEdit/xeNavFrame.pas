@@ -187,6 +187,8 @@ type
     procedure FilterDone;
     procedure RequireNoFilterRunning;
     procedure ApplyFilterPreset(aSelectedFiles, aFlat: Boolean);
+    function LastBelow(aNode: PVirtualNode): PVirtualNode;
+    function PreviousBelow(aStart, aNode: PVirtualNode): PVirtualNode;
     function IsInSight(aNode: PVirtualNode): Boolean;
     function SelectedInSight: TNodeArray;
     function FocusedInSight: PVirtualNode;
@@ -2065,6 +2067,22 @@ begin
   finally
     FilterPreset := False;
   end;
+end;
+
+function TxeNavFrame.LastBelow(aNode: PVirtualNode): PVirtualNode;
+begin
+  Result := nil;
+  if Assigned(aNode) then
+    Result := vstNav.GetLast(aNode);
+  if not Assigned(Result) then
+    Result := aNode;
+end;
+
+function TxeNavFrame.PreviousBelow(aStart, aNode: PVirtualNode): PVirtualNode;
+begin
+  Result := nil;
+  if aNode <> aStart then
+    Result := vstNav.GetPrevious(aNode);
 end;
 
 function TxeNavFrame.IsInSight(aNode: PVirtualNode): Boolean;
