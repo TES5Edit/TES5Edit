@@ -617,6 +617,8 @@ type
 
     function Reached: Boolean; override;
     function RemoveInjected(aCanRemove: Boolean): Boolean; override;
+    function EntriesKeepTheirPlace: Boolean;
+    procedure RemoveInjectedFromEntries;
 
     procedure ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false); override;
     procedure ResetConflict; override;
@@ -17113,6 +17115,24 @@ begin
     Result := nil;
 end;
 
+function TwbContainer.EntriesKeepTheirPlace: Boolean;
+begin
+  var lArrayDef: IwbArrayDef;
+  if Supports(GetValueDef, IwbArrayDef, lArrayDef) and lArrayDef.Sorted[IwbContainer(eContainer)] then
+    Exit(False);
+
+  var lDef := GetDef;
+  var lValueDef := GetValueDef;
+  Result := (Assigned(lDef) and (dfNoMove in lDef.DefFlags)) or (Assigned(lValueDef) and (dfNoMove in lValueDef.DefFlags));
+end;
+
+procedure TwbContainer.RemoveInjectedFromEntries;
+begin
+  for var i := High(cntElements) downto Low(cntElements) do
+    if cntElements[i].CanContainFormIDs then
+      cntElements[i].RemoveInjected(False);
+end;
+
 function TwbContainer.RemoveInjected(aCanRemove: Boolean): Boolean;
 var
   i       : Integer;
@@ -17120,6 +17140,11 @@ var
 begin
   SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
+
+  if EntriesKeepTheirPlace then begin
+    RemoveInjectedFromEntries;
+    Exit(False);
+  end;
 
   Result := GetReferencesInjected;
   if not Result then
@@ -24966,13 +24991,16 @@ begin
       Element := GetElementByName('References');
       if Assigned(Element) then
         Element.Remove;
+      var lCompiledSize := '0';
       Element := GetRecordBySignature('SCDA');
-      if Assigned(Element) then
+      if Assigned(Element) then begin
         Element.EditValue := '1D 00 00 00';
+        lCompiledSize := '4';
+      end;
       Element := GetRecordBySignature('SCHR');
       if Assigned(Element) then with (Element as IwbContainerElementRef) do begin
         ElementByName['RefCount'].EditValue := '0';
-        ElementByName['CompiledSize'].EditValue := '4';
+        ElementByName['CompiledSize'].EditValue := lCompiledSize;
       end;
       Element := GetRecordBySignature('SCTX');
       if Assigned(Element) then
@@ -28822,6 +28850,8 @@ begin
     end;
   end else if Length(cntElements) = 0 then
     Result := GetReferencesInjected
+  else if EntriesKeepTheirPlace then
+    RemoveInjectedFromEntries
   else begin
     for i := High(cntElements) downto Low(cntElements) do
       if cntElements[i].CanContainFormIDs then begin

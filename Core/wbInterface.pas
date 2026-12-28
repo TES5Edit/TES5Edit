@@ -30036,7 +30036,7 @@ begin
         aReport(lRecord.Name + ' was not cleaned: it could not be copied into ' + Target.FileName + '.');
       Continue;
     end;
-    if lRecord.RemoveInjected(False) and Assigned(aReport) then
+    if (lRecord.RemoveInjected(False) or lRecord.ReferencesInjected) and Assigned(aReport) then
       aReport('Injected references in ' + lRecord.Name + ' could not all be removed automatically.');
   end;
 end;
