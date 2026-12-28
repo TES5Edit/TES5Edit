@@ -992,27 +992,30 @@ begin
 end;
 
 procedure wbBIOMScaleToStr(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
-var
-  tValue: Float32;
 begin
   case aType of
     ctToStr:
       begin
-      if aElement.NativeValue <> 0.0 then
-        aValue := FloatToStrF(0.01 / aElement.NativeValue, ffFixed, 99, 1);
+        var lValue: Double;
+        if not TryStrToFloat(aValue, lValue) or IsNan(lValue) or IsInfinite(lValue) or (lValue = 0.0) then
+          Exit;
+
+        aValue := FloatToStrF(0.01 / lValue, ffFixed, 99, 1);
       end;
     ctFromEditValue:
       begin
         try
-          tValue := StrToFloat(aValue);
-          if tValue < 0.0 then
-            tValue := 0.0
-          else if tValue > 10.0 then
-            tValue := 10.0;
-          aElement.NativeValue := tValue;
-          if tValue <> 0.0 then
+          var lValue := StrToFloat(aValue);
+
+          if lValue < 0.0 then
+            lValue := 0.0
+          else if lValue > 10.0 then
+            lValue := 10.0;
+
+          aElement.NativeValue := lValue;
+          if lValue <> 0.0 then
           begin
-            aElement.NativeValue := 0.01 / tValue;
+            aElement.NativeValue := 0.01 / lValue;
             aValue := FloatToStr(aElement.NativeValue);
           end;
         except
