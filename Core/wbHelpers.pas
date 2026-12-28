@@ -40,7 +40,6 @@ function wbTrySetContainer                   (const aElement: IwbElement; aType:
 function wbDistance(const a, b: TwbVector): Single; overload
 function wbDistance(const a, b: IwbMainRecord): Single; overload;
 function wbStringToSignatures(const aSignatures: string): TwbSignatures;
-function wbGetSiblingREFRsWithin(const aMainRecord: IwbMainRecord; aDistance: Single): TDynMainRecords;
 function wbGetSiblingRecords(const aElement: IwbElement; aSignatures: TwbSignatures; aOverrides: Boolean): TDynMainRecords;
 function FindMatchText(Strings: TStrings; const Str: string): Integer;
 procedure DeleteDirectory(const DirName: string);
@@ -495,79 +494,6 @@ begin
     end;
   finally
     Free;
-  end;
-end;
-
-function wbGetSiblingREFRsWithin(const aMainRecord: IwbMainRecord; aDistance: Single): TDynMainRecords;
-var
-  Count       : Integer;
-  Position    : TwbVector;
-  MaxLoadOrder: Integer;
-
-  procedure FindREFRs(const aElement: IwbElement);
-  var
-    MainRecord : IwbMainRecord;
-    Container  : IwbContainerElementRef;
-    i          : Integer;
-    Temp       : TwbVector;
-  begin
-    if Supports(aElement, IwbMainRecord, MainRecord) then begin
-      if not (aMainRecord.LoadOrderFormID = MainRecord.LoadOrderFormID) and
-        MainRecord.GetPosition(Temp) and
-        (wbDistance(Temp,Position) <= aDistance) then begin
-
-        if High(Result) < Count then
-          SetLength(Result, Length(Result) * 2);
-        Result[Count] := MainRecord.HighestOverrideOrSelf[MaxLoadOrder];
-        Inc(Count);
-
-      end;
-    end else
-      if Supports(aElement, IwbContainerElementRef, Container) then
-        for i := 0 to Pred(Container.ElementCount) do
-          FindREFRs(Container.Elements[i]);
-  end;
-
-var
-  GroupRecord : IwbGroupRecord;
-  CellMaster  : IwbMainRecord;
-  i, j        : Integer;
-begin
-  Result := nil;
-  if not aMainRecord.GetPosition(Position) then
-    Exit;
-  if not Supports(aMainRecord.Container, IwbGroupRecord, GroupRecord) then
-    Exit;
-  if not (GroupRecord.GroupType in [8..10]) then
-    Exit;
-  CellMaster := GroupRecord.ChildrenOf;
-  if not Assigned(CellMaster) then
-    Exit;
-  CellMaster := CellMaster.MasterOrSelf;
-  MaxLoadOrder := aMainRecord._File.LoadOrder;
-
-  Count := 0;
-  SetLength(Result, 1024);
-  FindREFRs(CellMaster.ChildGroup);
-  for i := 0 to Pred(CellMaster.OverrideCount) do
-    if CellMaster.Overrides[i]._File.LoadOrder <= aMainRecord._File.LoadOrder then
-      FindREFRs(CellMaster.Overrides[i])
-    else
-      Break;
-  SetLength(Result, Count);
-
-
-  if Length(Result) > 1 then begin
-    wbMergeSortPtr(@Result[0], Length(Result), CompareElementsFormIDAndLoadOrder);
-
-    j := 0;
-    for i := Succ(Low(Result)) to High(Result) do begin
-      if (Result[j].LoadOrderFormID <> Result[i].LoadOrderFormID) and not (Result[j].IsDeleted) then
-        Inc(j);
-      if j <> i then
-        Result[j] := Result[i];
-    end;
-    SetLength(Result, Succ(j));
   end;
 end;
 
