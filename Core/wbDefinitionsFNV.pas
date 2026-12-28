@@ -2836,6 +2836,140 @@ begin
   Result := Container.ElementByName['Type'].NativeValue + 1;
 end;
 
+function wbCHALValue1Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0..3, 8: Result := 1;
+    7: Result := 2;
+    11: Result := 3;
+  end;
+end;
+
+function wbCHALValue2Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0, 1, 8: Result := 1;
+    2: Result := 2;
+    3: Result := 3;
+    7: Result := 4;
+  end;
+end;
+
+function wbCHALValue3Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0..3, 8, 11: Result := 1;
+  end;
+end;
+
+function wbCHALSNAMDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+    0, 9, 10: Result := 1;
+    1, 3: Result := 2;
+    4: Result := 3;
+    5: Result := 4;
+    6: Result := 5;
+    8: Result := 6;
+    12: Result := 7;
+  end;
+end;
+
+function wbCHALXNAMDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+    0..3, 8: Result := 1;
+    4: Result := 2;
+  end;
+end;
+
+function wbCHALSNAMDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if Assigned(lMainRecord.RecordBySignature[SNAM]) then
+    Exit;
+
+  Result := wbCHALSNAMDecider(nil, nil, aElement) = 0;
+end;
+
+function wbCHALXNAMDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if Assigned(lMainRecord.RecordBySignature[XNAM]) then
+    Exit;
+
+  Result := wbCHALXNAMDecider(nil, nil, aElement) = 0;
+end;
+
+procedure wbCHALTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    for var lIndex := 4 to 6 do
+      if lIndex < lContainer.ElementCount then
+        lContainer.Elements[lIndex].SetToDefault;
+
+    lMainRecord.RemoveElement('SNAM');
+    lMainRecord.RemoveElement('XNAM');
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
 procedure TwbGameDefFNV.Define;
 begin
   gdRecordFlags := wbInteger('Record Flags', itU32, wbFlags(wbFlagsList([])));
@@ -8973,37 +9107,204 @@ begin
     wbSCRI,
     wbDESC,
     wbStruct(DATA, 'Data', [
-      wbInteger('Type', itU32, wbEnum([
-        {00} 'Kill from a Form List',
-        {01} 'Kill a specific FormID',
-        {02} 'Kill any in a category',
-        {03} 'Hit an Enemy',
-        {04} 'Discover a Map Marker',
-        {05} 'Use an Item',
-        {06} 'Acquire an Item',
-        {07} 'Use a Skill',
-        {08} 'Do Damage',
-        {09} 'Use an Item from a List',
+      wbInteger('Type', itU32,
+        wbEnum([
+        {0}  'Kill from a Form List',
+        {1}  'Kill a specific FormID',
+        {2}  'Kill any in a category',
+        {3}  'Hit an Enemy',
+        {4}  'Discover a Map Marker',
+        {5}  'Use an Item',
+        {6}  'Acquire an Item',
+        {7}  'Use a Skill',
+        {8}  'Do Damage',
+        {9}  'Use an Item from a List',
         {10} 'Acquire an Item from a List',
         {11} 'Miscellaneous Stat',
         {12} 'Craft Using an Item',
         {13} 'Scripted Challenge'
-      ])).IncludeFlag(dfSummaryNoName),
+        ])
+      ).IncludeFlag(dfSummaryNoName)
+       .SetAfterSet(wbCHALTypeAfterSet),
       wbInteger('Threshold', itU32),
-      wbInteger('Flags', itU32, wbFlags([
-        'Start Disabled',
-        'Recurring',
-        'Show Zero Progress'
-      ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags([
+        {0} 'Start Disabled',
+        {1} 'Recurring',
+        {2} 'Show Zero Progress'
+        ])
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Interval', itU32),
-      wbByteArray('(depends on type)', 2),
-      wbByteArray('(depends on type)', 2),
-      wbByteArray('(depends on type)', 4)
+      wbUnion('Value 1', wbCHALValue1Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Body Part', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Head',
+            {2} 'Chest',
+            {3} 'Left Arm',
+            {4} 'Right Arm',
+            {5} 'Legs',
+            {6} 'Weapon'
+            ])),
+      {2} wbInteger('Skill Result', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Success',
+            {2} 'Failure'
+            ])),
+      {3} wbInteger('Misc Stat', itU16, wbMiscStatEnum)
+      ]),
+      wbUnion('Value 2', wbCHALValue2Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Weapon Actor Value', itU16,
+            wbEnum([], [
+            0,  'None',
+            1,  'Confidence',
+            2,  'Energy',
+            3,  'Responsibility',
+            4,  'Mood',
+            5,  'Strength',
+            6,  'Perception',
+            7,  'Endurance',
+            8,  'Charisma',
+            9,  'Intelligence',
+            10, 'Agility',
+            11, 'Luck',
+            12, 'Action Points',
+            13, 'Carry Weight',
+            14, 'Critical Chance',
+            15, 'Heal Rate',
+            16, 'Health',
+            17, 'Melee Damage',
+            18, 'Damage Resistance',
+            19, 'Poison Resistance',
+            20, 'Rad Resistance',
+            21, 'Speed Multiplier',
+            22, 'Fatigue',
+            23, 'Karma',
+            24, 'XP',
+            25, 'Perception Condition',
+            26, 'Endurance Condition',
+            27, 'Left Attack Condition',
+            28, 'Right Attack Condition',
+            29, 'Left Mobility Condition',
+            30, 'Right Mobility Condition',
+            31, 'Brain Condition',
+            32, 'Barter',
+            34, 'Energy Weapons',
+            35, 'Explosives',
+            36, 'Lockpick',
+            37, 'Medicine',
+            38, 'Melee Weapons',
+            39, 'Repair',
+            40, 'Science',
+            41, 'Guns',
+            42, 'Sneak',
+            43, 'Speech',
+            44, 'Survival',
+            45, 'Unarmed',
+            46, 'Inventory Weight',
+            47, 'Paralysis',
+            48, 'Invisibility',
+            49, 'Chameleon',
+            50, 'Night Eye',
+            51, 'Turbo',
+            52, 'Fire Resistance',
+            53, 'Water Breathing',
+            54, 'Rad Level',
+            55, 'Bloody Mess',
+            56, 'Unarmed Damage',
+            57, 'Assistance',
+            58, 'Electric Resistance',
+            59, 'Frost Resistance',
+            60, 'Energy Resistance',
+            61, 'EMP Resistance',
+            62, 'Variable01',
+            63, 'Variable02',
+            64, 'Variable03',
+            65, 'Variable04',
+            66, 'Variable05',
+            67, 'Variable06',
+            68, 'Variable07',
+            69, 'Variable08',
+            70, 'Variable09',
+            71, 'Variable10',
+            72, 'Ignore Crippled Limbs',
+            73, 'Dehydration',
+            74, 'Hunger',
+            75, 'Sleep Deprivation',
+            76, 'Damage Threshold'
+            ])),
+      {2} wbInteger('Creature Type', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Animal',
+            {2} 'Mutated Animal',
+            {3} 'Mutated Insect',
+            {4} 'Abomination',
+            {5} 'Super Mutant',
+            {6} 'Feral Ghoul',
+            {7} 'Robot',
+            {8} 'Giant'
+            ])),
+      {3} wbInteger('Type of Hit', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Critical Hit',
+            {2} 'Knockdown',
+            {3} 'Cripple Limb'
+            ])),
+      {4} wbInteger('Difficulty', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Very Easy',
+            {2} 'Easy',
+            {3} 'Average',
+            {4} 'Hard',
+            {5} 'Very Hard'
+            ]))
+      ]),
+      wbUnion('Value 3', wbCHALValue3Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Weapon Category', itU16,
+            wbEnum([
+            {0}  'None',
+            {1}  'Hand to Hand',
+            {2}  'Melee (1 Hand)',
+            {3}  'Melee (2 Hand)',
+            {4}  'Pistol - Ballistic (1 Hand)',
+            {5}  'Pistol - Energy (1 Hand)',
+            {6}  'Rifle - Ballistic (2 Hand)',
+            {7}  'Rifle - Automatic (2 Hand)',
+            {8}  'Rifle - Energy (2 Hand)',
+            {9}  'Handle (2 Hand)',
+            {10} 'Launcher (2 Hand)',
+            {11} 'Grenade Throw (1 Hand)',
+            {12} 'Land Mine (1 Hand)',
+            {13} 'Mine Drop (1 Hand)',
+            {14} 'Thrown (1 Hand)'
+          ]))
+      ]),
+      wbUnused(2)
     ]).SetSummaryKeyOnValue([0, 1, 3, 2])
       .SetSummaryPrefixSuffixOnValue(2, '{', '}')
       .IncludeFlagOnValue(dfSummaryMembersAsList),
-    wbFormID(SNAM, '(depends on type)'),
-    wbFormID(XNAM, '(depends on type)')
+    wbUnion(SNAM, 'Target / Item', wbCHALSNAMDecider, [
+    {0} wbFormID('Unused'),
+    {1} wbFormIDCk('Form List', [FLST]),
+    {2} wbFormIDCk('Actor', [CREA,NPC_]),
+    {3} wbFormIDCk('Map Marker', [REFR]),
+    {4} wbFormIDCk('Ingestible', [ALCH]),
+    {5} wbFormIDCk('Object', [ALCH,ARMO,IMOD,MISC,WEAP]),
+    {6} wbFormIDCk('Creature', [CREA]),
+    {7} wbFormIDCk('Object', [ALCH,CHIP,MISC])
+    ]).SetDontShow(wbCHALSNAMDontShow),
+    wbUnion(XNAM, 'Weapon / Location List', wbCHALXNAMDecider, [
+    {0} wbFormID('Unused'),
+    {1} wbFormIDCk('Weapon List', [FLST]),
+    {2} wbFormIDCk('Location List', [FLST])
+    ]).SetDontShow(wbCHALXNAMDontShow)
   ]);
 
   RegisterRecordDef(CHIP, 'Casino Chip', [
