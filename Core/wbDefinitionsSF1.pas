@@ -21163,8 +21163,7 @@ begin
       wbFormIDCk(TNAM, 'Static', [STAT, NULL])
     ),
     wbWeatherImageSpaces,
-    wbWeatherVolumetricLighting
-      .SetRequired,
+    wbWeatherVolumetricLighting.IncludeFlag(dfInNewRecord),
     wbWeatherDirectionalLighting,
     wbRStruct('Aurora', [
       wbGenericModel(True)
