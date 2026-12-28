@@ -782,13 +782,12 @@ end;
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
 var
   Container         : IwbContainerElementRef;
-  SortableContainer : IwbSortableContainer;
 begin
   Result := nil;
   Container := aParentData.Container;
   if not Assigned(Container) then
     Exit;
-  if (vnfUseSortOrder in aParentData.ViewNodeFlags) or (Supports(Container, IwbSortableContainer, SortableContainer) and SortableContainer.Sorted) then begin
+  if [vnfUseSortOrder, vnfIsSorted] * aParentData.ViewNodeFlags <> [] then begin
     if aIndex < Cardinal(Length(aParentData.RowElements)) then
       Result := aParentData.RowElements[aIndex];
   end else
@@ -878,6 +877,20 @@ begin
   end;
 end;
 
+function StoredEntries(const aList: IwbContainer): TDynElements;
+begin
+  SetLength(Result, aList.ElementCount);
+  for var i := Low(Result) to High(Result) do begin
+    var lEntry := aList.Elements[i];
+    var j := i;
+    while (j > 0) and (Result[Pred(j)].MemoryOrder > lEntry.MemoryOrder) do begin
+      Result[j] := Result[Pred(j)];
+      Dec(j);
+    end;
+    Result[j] := lEntry;
+  end;
+end;
+
 procedure wbConflictInitChildren(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer;
   var aChildCount: Cardinal; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc);
 var
@@ -902,6 +915,7 @@ var
   RecordRowCount              : Integer;
   StructDef                   : IwbValueDef;
   FieldsDiffer                : Boolean;
+  lArrayDef                   : IwbArrayDef;
 
   function AlignKey(const aElement: IwbElement): string;
   begin
@@ -931,6 +945,8 @@ begin
           Inc(SortedCount)
         else if SortableContainer.Alignable then
           Inc(AlignableCount)
+        else if Supports(SortableContainer.ValueDef, IwbArrayDef, lArrayDef) and lArrayDef.SortedByCallback then
+          Inc(NonSortedCount)
       end else begin
         Inc(NonSortedCount);
         if Container.ElementType = etStruct then
@@ -953,6 +969,11 @@ begin
       aOnMessage('Warning: Comparing a mix of sorted, unsorted, and/or alignable entries for "' + FirstContainer.Path + '" in "'+FirstContainer.ContainingMainRecord.Name+'"');
     SortedCount := 0;
     AlignableCount := 0;
+    for i := 0 to Pred(aNodeCount) do
+      if Supports(aNodeDatas[i].Container, IwbSortableContainer, SortableContainer) and SortableContainer.Sorted then begin
+        aNodeDatas[i].RowElements := StoredEntries(SortableContainer);
+        Include(aNodeDatas[i].ViewNodeFlags, vnfUseSortOrder);
+      end;
   end;
 
   if SortedCount > 0 then begin

@@ -1894,6 +1894,7 @@ type
     srsLayoutChecked,
     srsLayoutCovers,
     srsSorted,
+    srsSortedByCallback,
     srsSortInvalid
   );
 
@@ -1908,6 +1909,7 @@ type
     srArraySizePrefix    : Integer;
     function AtMaxCount: Boolean;
     procedure RefuseEntryAtMaxCount;
+    procedure UpdateSorted;
   protected
     constructor Create(const aContainer : IwbContainer;
                        const aSubRecordDef: IwbSubRecordDef); overload;
@@ -7044,7 +7046,7 @@ var
             var lValueArrayDef: IwbArrayDef;
             if Assigned(lProbe) and Supports(lProbe.Def, IwbSubRecordDef, lValueRecordDef) and
                Supports(lValueRecordDef.Value, IwbArrayDef, lValueArrayDef) then
-              lUnsorted := not (ContextObj.Settings.SortSubRecords and lValueArrayDef.Sorted and
+              lUnsorted := not (ContextObj.Settings.SortSubRecords and lValueArrayDef.Sorted[lProbe.Container] and
                 not ContextObj.Settings.CompareRawData);
           end;
         end;
@@ -17073,6 +17075,7 @@ begin
     Exit;
 
   if Length(cntElements) > 0 then begin
+    DoInit(False);
     if cntElements[High(cntElements)].Equals(aElement) then begin
       Result := RemoveElement(High(cntElements), aMarkModified);
       Exit;
@@ -27999,12 +28002,36 @@ end;
 procedure TwbSubRecord.DoInit(aNeedSorted: Boolean);
 begin
   inherited;
+  if srsSortedByCallback in srStates then
+    UpdateSorted;
   if aNeedSorted or wbAlwaysSorted then
     if srStates * [srsSorted, srsSortInvalid] = [srsSorted, srsSortInvalid] then begin
       if Length(cntElements) > 1 then
         wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSortKeys);
       Exclude(srStates, srsSortInvalid);
     end;
+end;
+
+procedure TwbSubRecord.UpdateSorted;
+begin
+  if (wbCopyIsRunning > 0) or not Assigned(eContainer) or (esDestroying in eStates) or (cntStates * [csInitDone, csReseting] <> [csInitDone]) then
+    Exit;
+
+  var lSorted := ContextObj.Settings.SortSubRecords and (srValueDef as IwbArrayDef).Sorted[IwbContainer(eContainer)];
+  if lSorted = (srsSorted in srStates) then
+    Exit;
+
+  if lSorted then begin
+    srStates := srStates + [srsSorted, srsSortInvalid];
+    for var i := Low(cntElements) to High(cntElements) do
+      cntElements[i].NameSuffix := '';
+  end else begin
+    srStates := srStates - [srsSorted, srsSortInvalid];
+    var lStored: TArray<Pointer>;
+    if UpdateMemoryOrder(lStored) then
+      Move(lStored[0], cntElements[0], Length(lStored) * SizeOf(Pointer));
+    ResetMemoryOrder;
+  end;
 end;
 
 procedure TwbSubRecord.ElementChanged(const aElement: IwbElement; aContainer: Pointer);
@@ -28071,6 +28098,8 @@ begin
           Include(srStates, srsIsArray);
           if ArrayDoInit(ValueDef, Self, BasePtr, dcDataEndPtr, srArraySizePrefix) then
             Include(srStates, srsSorted);
+          if (ValueDef as IwbArrayDef).SortedByCallback then
+            Include(srStates, srsSortedByCallback);
         end;
         dtStruct, dtStructChapter: StructDoInit(ValueDef, Self, BasePtr, dcDataEndPtr);
         dtUnion:  begin
@@ -28413,6 +28442,8 @@ begin
 
   if not Assigned(srValueDef) then
     DoInit(True);
+  if srsSortedByCallback in srStates then
+    UpdateSorted;
 
   Result := (srsSorted in srStates) or
     (Supports(Resolve(srValueDef, GetDataBasePtr, GetDataEndPtr, Self), IwbEmptyDef, EmptyDef) and EmptyDef.Sorted);
@@ -28809,7 +28840,7 @@ procedure TwbSubRecord.Reset;
 begin
   ReleaseElements;
   srValueDef := nil;
-  srStates := srStates - [srsIsArray, srsIsFlags, srsSorted, srsSortInvalid, srsLayoutChecked, srsLayoutCovers];
+  srStates := srStates - [srsIsArray, srsIsFlags, srsSorted, srsSortedByCallback, srsSortInvalid, srsLayoutChecked, srsLayoutCovers];
   inherited;
 end;
 
@@ -35358,7 +35389,7 @@ var
 begin
   ElementSize := -1;
   ArrayDef := aValueDef as IwbArrayDef;
-  Result := aContainer.ContextObj.Settings.SortSubRecords and ArrayDef.Sorted;
+  Result := aContainer.ContextObj.Settings.SortSubRecords and ArrayDef.Sorted[aContainer.Container];
   if not ArrayDef.CanAddTo then
     aContainer.SetElementState(esNotSuitableToAddTo);
 
@@ -35502,7 +35533,7 @@ procedure TwbArray.UpdateSortedAfterCopy;
 begin
   if arrSortedInCopy and (wbCopyIsRunning = 0) then begin
     arrSortedInCopy := False;
-    arrSorted := ContextObj.Settings.SortSubRecords and (vbValueDef as IwbArrayDef).Sorted;
+    arrSorted := ContextObj.Settings.SortSubRecords and (vbValueDef as IwbArrayDef).Sorted[IwbContainer(eContainer)];
     arrSortInvalid := arrSorted;
   end;
 end;
@@ -36447,7 +36478,7 @@ begin
   if Assigned(aResolvedDef) then // I had one case. Most likely due to an error in wbXXXXDefinitions
     case aResolvedDef.DefType of
       dtArray: begin
-        if aContainer.ContextObj.Settings.SortSubRecords and Supports(aResolvedDef, IwbArrayDef, ArrayDef) and ArrayDef.Sorted then
+        if aContainer.ContextObj.Settings.SortSubRecords and Supports(aResolvedDef, IwbArrayDef, ArrayDef) and ArrayDef.Sorted[aContainer] then
           Result := ufSortedArray
         else
           Result := ufArray;

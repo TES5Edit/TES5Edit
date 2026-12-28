@@ -11097,7 +11097,6 @@ begin
     ], cpNormal, True).SetSummaryKeyOnValue([0, 1])
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse),
-    // the amount of components is the same as size of CDIX, so should not be sorted probably
     wbArrayS(CVPA, 'Components',
       wbStructSK([0], 'Component', [
         wbFormIDCkNoReach('Component', sigBaseObjects),
@@ -11110,8 +11109,8 @@ begin
       .IncludeFlag(dfCollapsed, clpItems in DefineOptions.Collapse)
       .IncludeFlag(dfSummaryNoSortKey)
       .IncludeFlag(dfSummaryMembersNoName)
-    ),
-    wbArray(CDIX, 'Component Display Indices', wbInteger('Display Index', itU8)).IncludeFlag(dfNoMove)
+    ).SetIsSortedOnValue(wbComponentsAreSorted).IncludeFlag(dfNoMove).IncludeFlag(dfNotAlignable),
+    wbArray(CDIX, 'Component Display Indices', wbInteger('Display Index', itU8)).IncludeFlag(dfNotAlignable).IncludeFlag(dfNoMove)
   ]);
 
   wbComponent :=

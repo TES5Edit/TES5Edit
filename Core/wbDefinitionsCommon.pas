@@ -485,6 +485,9 @@ function wbWorldWaterIsRemovable          (const aElement: IwbElement): Boolean;
 function wbWorldClimateIsRemovable        (const aElement: IwbElement): Boolean;
 function wbWorldImageSpaceIsRemovable     (const aElement: IwbElement): Boolean;
 
+{>>> Is Sorted Callbacks <<<} //1
+function wbComponentsAreSorted(const aContainer: IwbContainer): Boolean;
+
 {>>> Links To Callbacks <<<} //13
 function wbAliasLinksTo(const aInt: Int64; const aQuestRef: IwbElement): IwbElement;
 function wbEdgeLinksTo(const aEdge: Integer; const aElement: IwbElement): IwbElement;
@@ -3126,6 +3129,14 @@ function wbWorldImageSpaceIsRemovable(const aElement: IwbElement): Boolean;
 begin
   Result :=
     (aElement.ContainingMainRecord.ElementNativeValues['Parent Worldspace\PNAM'] and $20 = 32);
+end;
+
+{>>> Is Sorted Callbacks <<<} //1
+
+function wbComponentsAreSorted(const aContainer: IwbContainer): Boolean;
+begin
+  // the numbers of CDIX belong to the components by their place
+  Result := not Assigned(aContainer.RecordBySignature[CDIX]);
 end;
 
 {>>> Links To Callbacks <<<} //13

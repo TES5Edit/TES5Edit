@@ -3356,6 +3356,7 @@ type
     function SetCountPathOnValue(const aValues: array of string; aUseForCountCallback: Boolean): IwbSubRecordWithArrayDef; overload;
     function SetCountFromEnumOnValue(const aEnum: IwbEnumDef): IwbSubRecordWithArrayDef;
     function SetWronglyAssumedFixedSizePerElementOnValue(aSize: Integer): IwbSubRecordWithArrayDef;
+    function SetIsSortedOnValue(const aIsSorted: TwbIsSortedCallback): IwbSubRecordWithArrayDef;
     function SetMaxCountOnValue(const aMaxCount: UInt64): IwbSubRecordWithArrayDef;
   end;
 
@@ -3601,7 +3602,8 @@ type
     function GetCount: Integer;
     function GetElementLabel(aIndex: Integer): string;
     function GetElementNameSuffix(aIndex: Integer): string;
-    function GetSorted: Boolean;
+    function GetSorted(const aContainer: IwbContainer): Boolean;
+    function GetSortedByCallback: Boolean;
     function GetCanAddTo: Boolean;
     function GetCountCallBack: TwbCountCallback;
     function GetPrefixSize(aBasePtr: Pointer): Integer;
@@ -3632,6 +3634,7 @@ type
     function SetWronglyAssumedFixedSizePerElement(aSize: Integer): IwbArrayDef;
     function GetWronglyAssumedFixedSizePerElement: Integer;
 
+    function SetIsSorted(const aIsSorted: TwbIsSortedCallback): IwbArrayDef;
     function SetMaxCount(const aMaxCount: UInt64): IwbArrayDef;
     function GetMaxCount: UInt64;
 
@@ -3645,8 +3648,10 @@ type
     property ElementNameSuffix[aIndex: Integer]: string
       read GetElementNameSuffix;
 
-    property Sorted: Boolean
+    property Sorted[const aContainer: IwbContainer]: Boolean
       read GetSorted;
+    property SortedByCallback: Boolean
+      read GetSortedByCallback;
 
     property CountCallBack: TwbCountCallback
       read GetCountCallback;
@@ -10277,6 +10282,7 @@ type
     function SetCountPathOnValue(const aValues: array of string; aUseForCountCallback: Boolean): IwbSubRecordWithArrayDef; overload;
     function SetCountFromEnumOnValue(const aEnum: IwbEnumDef): IwbSubRecordWithArrayDef;
     function SetWronglyAssumedFixedSizePerElementOnValue(aSize: Integer): IwbSubRecordWithArrayDef;
+    function SetIsSortedOnValue(const aIsSorted: TwbIsSortedCallback): IwbSubRecordWithArrayDef;
     function SetMaxCountOnValue(const aMaxCount: UInt64): IwbSubRecordWithArrayDef;
 
     {---IwbSubRecordWithBaseStringDef---}
@@ -11363,6 +11369,7 @@ type
     arElement           : IwbValueDef;
     arLabels            : array of string;
     arSorted            : Boolean;
+    arIsSorted          : TwbIsSortedCallback;
     arCanAddTo          : Boolean;
     arTerminated        : Boolean;
     arDefaultEditValues : TwbStringArray;
@@ -11431,7 +11438,8 @@ type
     function GetCount: Integer;
     function GetElementLabel(aIndex: Integer): string;
     function GetElementNameSuffix(aIndex: Integer): string;
-    function GetSorted: Boolean;
+    function GetSorted(const aContainer: IwbContainer): Boolean;
+    function GetSortedByCallback: Boolean;
     function GetCanAddTo: Boolean;
     function GetCountCallBack: TwbCountCallback;
     function GetPrefixSize(aBasePtr: Pointer): Integer;
@@ -11462,6 +11470,7 @@ type
     function SetWronglyAssumedFixedSizePerElement(aSize: Integer): IwbArrayDef;
     function GetWronglyAssumedFixedSizePerElement: Integer;
 
+    function SetIsSorted(const aIsSorted: TwbIsSortedCallback): IwbArrayDef;
     function SetMaxCount(const aMaxCount: UInt64): IwbArrayDef;
     function GetMaxCount: UInt64;
 
@@ -16507,6 +16516,18 @@ begin
   Result := inherited SetSummaryName(aName) as IwbRecordMemberDef;
 end;
 
+function TwbSubRecordDef.SetIsSortedOnValue(const aIsSorted: TwbIsSortedCallback): IwbSubRecordWithArrayDef;
+begin
+  if defIsLocked then
+    Exit(TwbSubRecordDef(Duplicate).SetIsSortedOnValue(aIsSorted));
+
+  if Assigned(srValue) then begin
+    srValue := (srValue as IwbArrayDef).SetIsSorted(aIsSorted);
+    srValue := (srValue as IwbDefInternal).SetParent(Self, False) as IwbValueDef;
+  end;
+  Result := Self;
+end;
+
 function TwbSubRecordDef.SetMaxCountOnValue(const aMaxCount: UInt64): IwbSubRecordWithArrayDef;
 begin
   if defIsLocked then
@@ -18607,6 +18628,7 @@ begin
     Self.arShouldInclude := arShouldInclude;
     Self.arWronglyAssumedFixedSizePerElement := arWronglyAssumedFixedSizePerElement;
     Self.arMaxCount := arMaxCount;
+    Self.arIsSorted := arIsSorted;
   end;
 end;
 
@@ -19049,12 +19071,16 @@ begin
   end;
 end;
 
-function TwbArrayDef.GetSorted: Boolean;
+function TwbArrayDef.GetSorted(const aContainer: IwbContainer): Boolean;
 begin
-  if wbCopyIsRunning = 0 then
-    Result := arSorted
-  else
-    Result := False;
+  Result := arSorted and (wbCopyIsRunning = 0);
+  if Result and Assigned(arIsSorted) and Assigned(aContainer) then
+    Result := arIsSorted(aContainer);
+end;
+
+function TwbArrayDef.GetSortedByCallback: Boolean;
+begin
+  Result := Assigned(arIsSorted);
 end;
 
 function TwbArrayDef.GetWronglyAssumedFixedSizePerElement: Integer;
@@ -19282,6 +19308,15 @@ begin
 
   Result := Self;
   arWronglyAssumedFixedSizePerElement := aSize;
+end;
+
+function TwbArrayDef.SetIsSorted(const aIsSorted: TwbIsSortedCallback): IwbArrayDef;
+begin
+  if defIsLocked then
+    Exit(TwbArrayDef(Duplicate).SetIsSorted(aIsSorted));
+
+  Result := Self;
+  arIsSorted := aIsSorted;
 end;
 
 function TwbArrayDef.SetMaxCount(const aMaxCount: UInt64): IwbArrayDef;
