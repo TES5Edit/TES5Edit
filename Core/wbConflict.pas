@@ -121,6 +121,7 @@ type
     ctEpoch          : Cardinal;
     ctStamps         : TArray<Cardinal>;
     ctFileCount      : Integer;
+    ctWhileLoading   : Boolean;
     ctSiblingCompare : Boolean;
     ctInjected       : Boolean;
     ctRootCount      : Integer;
@@ -2997,6 +2998,7 @@ begin
   aView.cvTrees.Add(Self);
   ctEpoch := aView.Epoch;
   ctFileCount := aView.cvContextRef.FileCount;
+  ctWhileLoading := not aView.Context.LoaderDone;
   ctSiblingCompare := aSiblingCompare;
   ctInjected := aInjected;
   ctRootCount := aRootCount;
@@ -3029,7 +3031,8 @@ function TwbConflictTree.IsStale: Boolean;
 var
   lRecord : IwbMainRecord;
 begin
-  if not Assigned(ctView) or (ctView.Epoch <> ctEpoch) or (ctView.cvContextRef.FileCount <> ctFileCount) then
+  if not Assigned(ctView) or (ctView.Epoch <> ctEpoch) or (ctView.cvContextRef.FileCount <> ctFileCount) or
+     ctWhileLoading and ctView.Context.LoaderDone then
     Exit(True);
   for var i := Low(ctRoot.tnDatas) to High(ctRoot.tnDatas) do
     with ctRoot.tnDatas[i] do begin
