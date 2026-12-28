@@ -6919,7 +6919,7 @@ begin
         wbInteger('Type Specific Flags - Accompany', itU16, wbFlags([], True)).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbInteger('Type Specific Flags - Use Item At', itU16,
           wbFlags(wbSparseFlags([
-            2, 'Sit Down',
+            1, 'Sit Down',
             8, 'Allow Buying',
             9, 'Allow Killing',
            10, 'Allow Stealing'
@@ -6945,8 +6945,8 @@ begin
         wbInteger('Type Specific Flags - Patrol', itU16, wbFlags([], True)).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbInteger('Type Specific Flags - Guard', itU16,
           wbFlags(wbSparseFlags([
-            3, 'Remain Near Reference to Guard'
-          ], False, 4), True)
+            2, 'Remain Near Reference to Guard'
+          ], False, 3), True)
         ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbInteger('Type Specific Flags - Dialogue', itU16, wbFlags([], True)).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
         wbInteger('Type Specific Flags - Use Weapon', itU16, wbFlags([], True)).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
