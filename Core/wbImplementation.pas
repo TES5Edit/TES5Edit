@@ -2649,91 +2649,23 @@ asm
 end;
 
 function CompareSubRecords(Item1, Item2: Pointer): Integer;
-var
-  SortOrder1: Integer;
-  SortOrder2: Integer;
 begin
-  if Item1 = Item2 then begin
-    Result := 0;
-    Exit;
-  end;
+  if Item1 = Item2 then
+    Exit(0);
 
-  SortOrder1 := IwbElement(Item1).SortOrder;
-  SortOrder2 := IwbElement(Item2).SortOrder;
-
-  Result := CmpI32(SortOrder1, SortOrder2);
-
-  if Result = 0 then begin
+  Result := CmpI32(IwbElement(Item1).SortOrder, IwbElement(Item2).SortOrder);
+  if Result = 0 then
     Result := CmpW32(Ord(IwbElement(Item1).ElementType), Ord(IwbElement(Item2).ElementType));
-    if Result = 0 then begin
-      if IwbElement(Item1).ElementType = etSubRecord then
-        {$IFDEF WIN64}
-        Result := CmpI64(
-          UInt64((IwbElement(Item1) as IwbSubRecord).DataBasePtr),
-          UInt64((IwbElement(Item2) as IwbSubRecord).DataBasePtr)
-        );
-        {$ENDIF}
-        {$IFDEF WIN32}
-        Result := CmpW32(
-          Cardinal((IwbElement(Item1) as IwbSubRecord).DataBasePtr),
-          Cardinal((IwbElement(Item2) as IwbSubRecord).DataBasePtr)
-        );
-        {$ENDIF}
-    end;
-  end;
 end;
 
 function CompareSortKeys(Item1, Item2: Pointer): Integer;
-var
-  SortKey1   : string;
-  SortKey2   : string;
-//  Container1 : IwbContainer;
-//  Container2 : IwbContainer;
 begin
-  if Item1 = Item2 then begin
-    Result := 0;
-    Exit;
-  end;
+  if Item1 = Item2 then
+    Exit(0);
 
-  SortKey1 := IwbElement(Item1).SortKey[True];
-  SortKey2 := IwbElement(Item2).SortKey[True];
-
-  Result := CompareStr(SortKey1, SortKey2);
-
-  if Result = 0 then begin
-    SortKey1 := IwbElement(Item1).EditValue;
-    SortKey2 := IwbElement(Item1).EditValue;
-
-    Result := CompareStr(SortKey1, SortKey2);
-
-    if Result = 0 then begin
-      Result := CmpW32(Ord(IwbElement(Item1).ElementType), Ord(IwbElement(Item2).ElementType));
-      if Result = 0 then begin
-        if IwbElement(Item1).ElementType = etSubRecord then
-          {$IFDEF WIN64}
-          Result := CmpI64(
-            UInt64((IwbElement(Item1) as IwbSubRecord).DataBasePtr),
-            UInt64((IwbElement(Item2) as IwbSubRecord).DataBasePtr)
-          );
-          {$ENDIF}
-          {$IFDEF WIN32}
-          Result := CmpW32(
-            Cardinal((IwbElement(Item1) as IwbSubRecord).DataBasePtr),
-            Cardinal((IwbElement(Item2) as IwbSubRecord).DataBasePtr)
-          );
-          {$ENDIF}
-        {else try
-          if Supports(IwbElement(Item1), IwbContainer, Container1) and Supports(IwbElement(Item2), IwbContainer, Container2) then
-            Result := CmpW32(
-              Cardinal((Container1 as TwbContainer).cntElements),  // Arbitrary value that should not change during the sort
-              Cardinal((Container2 as TwbContainer).cntElements)
-            );
-        except
-          // If an Element supporting IwbContainer could NOT be a TwbContainer
-        end;}
-      end;
-    end;
-  end;
+  Result := CompareStr(IwbElement(Item1).SortKey[True], IwbElement(Item2).SortKey[True]);
+  if Result = 0 then
+    Result := CmpW32(Ord(IwbElement(Item1).ElementType), Ord(IwbElement(Item2).ElementType));
 end;
 
 

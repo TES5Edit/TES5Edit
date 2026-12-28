@@ -297,6 +297,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76: a region that places objects lost them when it was copied into a plugin, and xEdit could end without a message; adding such data to a region did the same. The number of objects is worked out from the size of their data, and where there were none yet, the size was worked out from the number of objects.
 * REGN \ Region Areas \ Points - Apply Fixups now matches the order of the points to the master. It could turn them away from it before (contributed by robertgk2017)
 * FO4/FO76 \ NPC_ \ Morph Keys - The order set by Apply Fixups is now saved (contributed by robertgk2017)
+* Entries of a sorted list that have the same sort key, for example an actor that is in one faction twice with different ranks, keep their order when a record is copied or edited. In lists like that one the place of their data in memory decided until now, so the same work could be saved differently each time.
 
 # What's New in xEdit 4.1.5t?
 
