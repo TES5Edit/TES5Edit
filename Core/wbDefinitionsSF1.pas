@@ -8834,7 +8834,9 @@ begin
         ])
       ).SetRequired
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFloat(ALFG, 'Orbit Altitude Mult'),
+      wbInteger(ALFG, 'Extra Flags', itU32, wbFlags([]))
+        .SetRequired
+        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALLR, 'Legendary Rank', itU8,
         wbEnum([], [
         1, '1',
@@ -9027,7 +9029,12 @@ begin
         ]))
       ).SetRequired
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFloat(ALFG, 'Orbit Altitude Mult'),
+      wbInteger(ALFG, 'Extra Flags', itU32,
+        wbFlags(wbSparseFlags([
+        1, 'Force to Player location in Cruise Mode'
+        ], False, 2))
+      ).SetRequired
+       .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt)
         .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
       wbRUnion('Fill  Type', [
@@ -9058,7 +9065,6 @@ begin
             .IncludeFlag(dfSummaryMembersAsList)
             .IncludeFlag(dfCollapsed, clpAliases in DefineOptions.Collapse)
       ]).IncludeFlag(dfUnionStaticResolve),
-
       wbRStruct('Match Conditions', [
         wbConditions
       ]).SetSummaryKey([0])
@@ -9105,7 +9111,7 @@ begin
     wbRStructSK([0], 'Ref Collection Alias', [
       wbInteger(ALCS, 'Alias ID', itU32),
       wbInteger(ALMI, 'Max Initial Fill Count', itU8).SetRequired,
-      wbUnknown(ALAM, 4),
+      wbFloat(ALAM, 'Orbit Altitude Mult').SetDefaultNativeValue(1.0),
       wbRUnion('Reference Alias or Alias End Marker', [
         wbRStruct('Alias End Marker', [
           wbEmpty(ALED, 'Alias End Marker').SetRequired
