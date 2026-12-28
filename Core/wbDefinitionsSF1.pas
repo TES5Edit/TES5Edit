@@ -9234,15 +9234,16 @@ begin
     'Path'
   ]);
 
-  var wbBIOMMaskNamesEnum := wbEnum([
-    'Base',
-    'Solid',
-    'FlatOuter',
-    'FlatInner',
-    'Talus',
-    'Flow',
-    'Path'
-  ]);
+  var wbBIOMMaskNamesEnum :=
+    wbEnum([
+    {0} 'Base',
+    {1} 'Flow',
+    {2} 'FlatOuter',
+    {3} 'FlatInner',
+    {4} 'Talus',
+    {5} 'Solid',
+    {6} 'Path'
+    ]);
 
   var wbBIOMBTPSStruct := function(aName: string = 'Unknown'): IwbValueDef
   begin

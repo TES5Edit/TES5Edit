@@ -313,6 +313,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
 * SF1 \ QUST \ Aliases - Orbit Altitude Mult is on ALAM of the ref collection aliases. ALFG is Extra Flags, with Force to Player location in Cruise Mode on location aliases. A change of that flag was shown as identical to master before (reported on Discord)
 * SF1 \ BIOM \ Noise Scale, Texture Scale - Shown and edited as the scale with one decimal, as in the Creation Kit. The edit box opened with the stored value before
+* SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
 
 # What's New in xEdit 4.1.5t?
 
