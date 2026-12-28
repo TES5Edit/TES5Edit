@@ -288,6 +288,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim, Fallout 4, Fallout 76 and Starfield: changing the Type of a package's Data Input Value, or the Branch Type in a Skyrim package, now replaces the data that belongs to the old type (contributed by robertgk2017)
 * Starfield: packages know the Data Input Type Scene (contributed by robertgk2017)
 * Scripts: GetNativeValue and SetNativeValue on the Radius (XRDS) of a placed light now use the full radius, as the View tab and GetEditValue do, instead of the stored difference to the base light (contributed by robertgk2017)
+* REGN \ Region Areas \ Points - Apply Fixups now matches the order of the points to the master. It could turn them away from it before (contributed by robertgk2017)
+* FO4/FO76 \ NPC_ \ Morph Keys - The order set by Apply Fixups is now saved (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 
