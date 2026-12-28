@@ -33331,8 +33331,12 @@ begin
       raise EFormIDNotHeld.Create(lRefusal);
   end;
 
-  if lFrom.IsLocalized or aFile.IsLocalized then
+  if lFrom.IsLocalized or
+     aFile.IsLocalized or
+     (lFrom.Encoding[True] <> aFile.Encoding[True])
+  then
     Gather(lSelfRef);
+
   for var lText in lTexts do
   begin
     if aFile.IsLocalized then
