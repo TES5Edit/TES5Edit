@@ -315,6 +315,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * SF1 \ BIOM \ Noise Scale, Texture Scale - Shown and edited as the scale with one decimal, as in the Creation Kit. The edit box opened with the stored value before
 * SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
 * SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit
+* SF1 \ BIOM \ Noise Contrast, Alt Texture Coverage - Shown and edited as the values from 0 to 1 that the Creation Kit shows, also for scripts
 
 # What's New in xEdit 4.1.5t?
 

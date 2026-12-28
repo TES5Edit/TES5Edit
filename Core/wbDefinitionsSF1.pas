@@ -1003,6 +1003,88 @@ begin
   aValue := FloatToStrF(lStoredValue, ffFixed, 40, 6);
 end;
 
+function wbBIOMNoiseStoredValue(const aElement: IwbElement): Double;
+begin
+  Result := NaN;
+
+  var lData: IwbDataContainer;
+  if not Supports(aElement, IwbDataContainer, lData) then
+    Exit;
+
+  if Assigned(lData.DataBasePtr) and (lData.DataSize = SizeOf(Single)) then
+    Result := PSingle(lData.DataBasePtr)^;
+end;
+
+function wbBIOMNoiseToStr(aIsCoverage: Boolean): TwbToStrCallback;
+begin
+  Result := procedure(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+  begin
+    if not (aType in [ctFromEditValue, ctFromNativeValue, ctToEditValue, ctToNativeValue, ctToSortKey, ctToStr, ctToSummary]) then
+      Exit;
+
+    var lContainer: IwbContainerElementRef;
+    if not Assigned(aElement) or
+       not Supports(aElement.Container, IwbContainerElementRef, lContainer)
+    then
+      Exit;
+
+    var lContrastElement := lContainer.ElementByName['Noise Contrast'];
+    var lCoverageElement := lContainer.ElementByName['Alt Texture Coverage'];
+
+    var lStoredContrast := wbBIOMNoiseStoredValue(lContrastElement);
+    var lStoredCoverage := wbBIOMNoiseStoredValue(lCoverageElement);
+
+    if IsNan(lStoredContrast) or
+       IsInfinite(lStoredContrast) or
+       IsNan(lStoredCoverage) or
+       IsInfinite(lStoredCoverage)
+    then
+      Exit;
+
+    var lContrast: Double := 1.0 + (lStoredContrast - lStoredCoverage) / 2.0;
+    var lCoverage: Double := 0.0;
+
+    if lContrast > 0.0 then
+      lCoverage := 0.5 - (lStoredContrast + lStoredCoverage - 1.0) / (2.0 * lContrast);
+
+    lContrast := EnsureRange(lContrast, 0.0, 1.0);
+    lCoverage := EnsureRange(lCoverage, 0.0, 1.0);
+
+    var lValue: Double :=
+    if aIsCoverage then
+      lCoverage
+    else
+      lContrast;
+
+    case aType of
+      ctFromEditValue, ctFromNativeValue:
+      begin
+        if aValue.Trim = '' then
+          lValue := 0.0
+        else if not TryStrToFloat(aValue, lValue) or IsNan(lValue) then
+          Exit;
+
+        lValue := EnsureRange(lValue, 0.0, 1.0);
+
+        if aIsCoverage then
+          lCoverage := lValue
+        else
+          lContrast := lValue;
+
+        var lNewContrast: Single := lContrast * (1.5 - lCoverage) - 0.5;
+        var lNewCoverage: Single := 1.5 - lContrast * (0.5 + lCoverage);
+
+        (lContrastElement as IwbDataContainer).CopyFrom(@lNewContrast, SizeOf(Single));
+        (lCoverageElement as IwbDataContainer).CopyFrom(@lNewCoverage, SizeOf(Single));
+
+        aValue := wbIgnoreStringValue;
+      end;
+    else
+      aValue := FloatToStr(RoundTo(lValue, -4));
+    end;
+  end;
+end;
+
 function wbBIOMTerrainMask(const aElement: IwbElement): Integer;
 begin
   var lPart: IwbContainerElementRef;
@@ -1085,7 +1167,7 @@ begin
         end;
 
         if lEntry.ElementCount = 0 then
-          lTerrainData.RemoveElement(lIndex, True);
+          lTerrainData.RemoveElement(lIndex1, True);
       end;
   finally
     wbEndInternalEdit;
@@ -9337,18 +9419,26 @@ begin
   var wbBIOMBTPSStruct := function(aName: string = 'Unknown'): IwbValueDef
   begin
     Result := wbStruct(aName, [
-      wbFloat('Noise Offset U'),
-      wbFloat('Noise Offset V'),
+      wbFloat('Noise Offset U', cpNormal, False, 1, 3)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Offset V', cpNormal, False, 1, 3)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
       wbFloat('Noise Scale U', cpNormal, False, 1, 1)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
       wbFloat('Noise Scale V ', cpNormal, False, 1, 1)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
-      wbFloat('Noise Contrast'),
-      wbFloat('Alt Texture Coverage'),
-      wbFloat('Alternate Data Contribution Min'),
-      wbFloat('Alternate Data Contribution Max')
+      wbFloat('Noise Contrast').SetToStr(wbBIOMNoiseToStr(False)),
+      wbFloat('Alt Texture Coverage').SetToStr(wbBIOMNoiseToStr(True)),
+      wbFloat('Alternate Data Contribution Min', cpNormal, False, 1, 2)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Alternate Data Contribution Max', cpNormal, False, 1, 2)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr)
     ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
       .SetSummaryMemberPrefixSuffix(3, 'Noise Scale V ', '')
       .IncludeFlag(dfSummaryMembersAsList)
@@ -11378,7 +11468,7 @@ begin
       wbBIOMBTPSStruct('FlatIn'),
       wbBIOMBTPSStruct('Talus'),
       wbBIOMBTPSStruct('Solid'),
-      wbBIOMBTPSStruct('Path?')
+      wbUnused(32)
      ]).SetRequired,
     wbStruct(BDFS, 'Distant View', [
       wbFloat('Texture Offset U'),
