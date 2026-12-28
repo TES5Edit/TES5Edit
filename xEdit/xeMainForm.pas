@@ -218,6 +218,12 @@ type
     tmrCheckUnsaved: TTimer;
     mniViewRemoveFromSelected: TMenuItem;
     pnlNav: TPanel;
+    tcNavs: TTabControl;
+    pmuNavTab: TPopupMenu;
+    mniNavTabNew: TMenuItem;
+    mniNavTabClose: TMenuItem;
+    mniNavNewTree: TMenuItem;
+    mniMainNewTree: TMenuItem;
     mniSpreadsheetCompareSelected: TMenuItem;
     N7: TMenuItem;
     N8: TMenuItem;
@@ -468,6 +474,11 @@ type
     procedure mniNavOpenInNewViewClick(Sender: TObject);
     procedure mniRefByOpenInNewViewClick(Sender: TObject);
     procedure mniViewTabCloseClick(Sender: TObject);
+    procedure mniNavNewTreeClick(Sender: TObject);
+    procedure mniNavTabCloseClick(Sender: TObject);
+    procedure tcNavsChange(Sender: TObject);
+    procedure tcNavsChanging(Sender: TObject; var AllowChange: Boolean);
+    procedure tcNavsMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure mniNavCompareToClick(Sender: TObject);
     procedure mniNavCreateDeltaPatchClick(Sender: TObject);
     procedure mniNavCopyIntoClick(Sender: TObject);
@@ -802,6 +813,7 @@ type
     procedure WMUser4(var Message: TMessage); message WM_USER + 4;
     procedure WMUserRefPhase(var Message: TMessage); message WM_USER + 6;
     procedure WMUserCloseView(var Message: TMessage); message WM_USER + 7;
+    procedure WMUserCloseTree(var Message: TMessage); message WM_USER + 8;
     procedure UpdateTreeLineColor;
   public
     Files: TwbFiles;
@@ -818,7 +830,6 @@ type
     MessageScopeDepths: TArray<Integer>;
     MessageScopeRetrievals: Cardinal;
     MessageScopeHooks: TArray<TObject>;
-    ModGroupsExist : Boolean;
     NewModGroupName: string;
     ShowUnsavedHint: Boolean;
 
@@ -901,13 +912,25 @@ type
     MenuView: TxeViewFrame;
     Navs: TArray<TxeNavFrame>;
     FrontNav: TxeNavFrame;
+    MenuNav: TxeNavFrame;
     function NewNav: TxeNavFrame;
+    function AddNav: TxeNavFrame;
+    function NavOf(aView: TxeFrame): TxeNavFrame;
+    function CanOpenTree: Boolean;
+    procedure NameTree(aNavigation: TxeFrame);
+    procedure PutTreeInFront(aNav: TxeNavFrame);
+    procedure AskToCloseTree(aNav: TxeNavFrame);
+    procedure CloseTree(aNav: TxeNavFrame);
+    procedure FreeView(aView: TxeViewFrame);
+    function AddViewPage: TTabSheet;
+    procedure JoinMessageScope(const aControls: array of TControl);
+    procedure LeaveMessageScope(const aControls: array of TControl);
     function AllViews: TArray<TxeViewFrame>;
     function FrontView: TxeViewFrame;
     function FollowingView: TxeViewFrame;
     function PageOf(aView: TxeFrame): TTabSheet;
     function ViewOn(aPage: TTabSheet): TxeViewFrame;
-    function NewView(aPage: TTabSheet): TxeViewFrame;
+    function NewView(aNav: TxeNavFrame; aPage: TTabSheet): TxeViewFrame;
     function AddView: TxeViewFrame;
     procedure PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
     procedure OpenInNewView(const aRecords: TDynMainRecords);
@@ -1417,14 +1440,14 @@ begin
   Result := nil;
 end;
 
-function TfrmMain.NewView(aPage: TTabSheet): TxeViewFrame;
+function TfrmMain.NewView(aNav: TxeNavFrame; aPage: TTabSheet): TxeViewFrame;
 begin
-  Result := TxeViewFrame.CreateFor(Self, Self, FrontNav, Length(FrontNav.Views) = 0);
+  Result := TxeViewFrame.CreateFor(Self, Self, aNav, Length(aNav.Views) = 0);
   Result.Name := '';
   Result.Align := alClient;
   Result.TakeMenus(pmuView, pmuViewHeader);
   Result.Parent := aPage;
-  FrontNav.Views := FrontNav.Views + [Result];
+  aNav.Views := aNav.Views + [Result];
 end;
 
 procedure TfrmMain.PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
@@ -1478,34 +1501,26 @@ end;
 
 procedure TfrmMain.CloseView(aView: TxeViewFrame);
 begin
-  if (aView = FollowingView) or not aView.EndEdit then
+  var lNav := NavOf(aView);
+  if (aView = lNav.FollowingView) or not aView.EndEdit then
     Exit;
 
-  FollowingView.ShowPendingNow;
-  var lIndex := High(FrontNav.Views);
-  while FrontNav.Views[lIndex] <> aView do
+  lNav.FollowingView.ShowPendingNow;
+  var lIndex := High(lNav.Views);
+  while lNav.Views[lIndex] <> aView do
     Dec(lIndex);
-  var lNext := FrontNav.Views[Pred(lIndex)];
+  var lNext := lNav.Views[Pred(lIndex)];
   var lPage := PageOf(aView);
-  var lTree := aView.vstView;
-  Delete(FrontNav.Views, lIndex, 1);
+  Delete(lNav.Views, lIndex, 1);
   if MenuView = aView then
     MenuView := lNext;
   try
     if FrontView = aView then
-      PutInFront(lNext, pgMain.ActivePage = lPage);
+      PutInFront(lNext, pgMain.ActivePage = lPage)
+    else if lNav.FrontView = aView then
+      lNav.FrontView := lNext;
   finally
-    try
-      aView.CloseDown;
-    finally
-      aView.Free;
-      for var i := High(MessageScopeHooks) downto Low(MessageScopeHooks) do
-        if TScopedWindowProc(MessageScopeHooks[i]).swpControl = lTree then begin
-          MessageScopeHooks[i].Free;
-          Delete(MessageScopeHooks, i, 1);
-        end;
-      lPage.Free;
-    end;
+    FreeView(aView);
   end;
 end;
 
@@ -1633,7 +1648,7 @@ begin
   Inc(ActiveRecordLock);
   vstReferencedBy.BeginUpdate;
   if aShows then
-    FrontNav.FrontView := aView as TxeViewFrame;
+    NavOf(aView).FrontView := aView as TxeViewFrame;
   if aView = FrontView then
     ClearReferencedByListData;
 end;
@@ -1694,13 +1709,13 @@ end;
 
 procedure TfrmMain.NameView(aView: TxeFrame; const aName: string);
 begin
-  if aView <> FollowingView then
+  if aView <> NavOf(aView).FollowingView then
     PageOf(aView).Caption := aName.Replace('&', '&&');
 end;
 
 procedure TfrmMain.ViewWanted(aView: TxeFrame);
 begin
-  if aView <> FrontView then
+  if (aView <> FrontView) and (NavOf(aView) = FrontNav) then
     PutInFront(aView as TxeViewFrame, pgMain.ActivePage <> tbsReferencedBy);
 end;
 
@@ -2699,7 +2714,8 @@ begin
   Settings.WriteInteger('Nav','INFOSort', i);
   Settings.UpdateFile;
   for var lNav in Navs do
-    lNav.SortAgain;
+    lNav.SortDue := lNav <> FrontNav;
+  FrontNav.SortAgain;
 end;
 
 function TfrmMain.ByRefSelectionIncludesAnyDeepCopyRecords(aSelection: TDynMainRecords): Boolean;
@@ -3530,7 +3546,8 @@ begin
     Include(States, fsIsTemporary);
   end;
 
-  FrontNav.vstNav.PopupMenu := nil;
+  for var lNav in Navs do
+    lNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
@@ -3596,7 +3613,8 @@ begin
     CopyFile(PChar(FileName), PChar(CompareFile), false);
   end;
 
-  FrontNav.vstNav.PopupMenu := nil;
+  for var lNav in Navs do
+    lNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
@@ -4278,7 +4296,7 @@ begin
   ViewOptions := TxeViewOptions.Create;
   Cells := TxeCells.Create;
   FrontNav := NewNav;
-  FrontNav.FrontView := NewView(tbsView);
+  FrontNav.FrontView := NewView(FrontNav, tbsView);
   MenuView := FollowingView;
   inherited;
 end;
@@ -4288,6 +4306,7 @@ begin
   Application.UnhookMainWindow(AppWindowHook);
   MenuView := nil;
   for var lNav in Navs do begin
+    lNav.CloseDown;
     var lViews := lNav.Views;
     lNav.FrontView := nil;
     lNav.Views := nil;
@@ -4295,6 +4314,7 @@ begin
       lView.Free;
   end;
   FrontNav := nil;
+  MenuNav := nil;
   Navs := nil;
   inherited;
   for var lHook in MessageScopeHooks do
@@ -5452,12 +5472,15 @@ begin
   try
     for var lView in AllViews do
       lView.CloseDown;
-    FrontNav.vstNav.Free;
+    for var lNav in Navs do
+      lNav.vstNav.Free;
     for var lView in AllViews do
       lView.vstView.Free;
     vstSpreadSheetWeapon.Free;
     vstSpreadSheetArmor.Free;
     vstSpreadSheetAmmo.Free;
+    for var lNav in Navs do
+      lNav.Parent := nil;
     pnlNav.Free;
 {$IFDEF XE_TEST_CONTROL_POINTS}
     TestCloseRouteFault('raisemid');
@@ -5550,13 +5573,228 @@ begin
   end;
 end;
 
+function TfrmMain.NavOf(aView: TxeFrame): TxeNavFrame;
+begin
+  for Result in Navs do
+    for var lView in Result.Views do
+      if lView = aView then
+        Exit;
+  Result := FrontNav;
+end;
+
+function TfrmMain.CanOpenTree: Boolean;
+begin
+  Result := xeContext.LoaderDone and (xeToolMode in [tmView, tmEdit, tmTranslate]) and not xeQuickClean;
+end;
+
+function TfrmMain.AddViewPage: TTabSheet;
+begin
+  Result := TTabSheet.Create(Self);
+  Result.PageControl := pgMain;
+  Result.PageIndex := tbsReferencedBy.PageIndex;
+end;
+
+procedure TfrmMain.JoinMessageScope(const aControls: array of TControl);
+begin
+  for var lControl in aControls do
+    MessageScopeHooks := MessageScopeHooks + [TScopedWindowProc.Create(lControl)];
+end;
+
+procedure TfrmMain.LeaveMessageScope(const aControls: array of TControl);
+begin
+  for var lControl in aControls do
+    for var i := High(MessageScopeHooks) downto Low(MessageScopeHooks) do
+      if TScopedWindowProc(MessageScopeHooks[i]).swpControl = lControl then begin
+        MessageScopeHooks[i].Free;
+        Delete(MessageScopeHooks, i, 1);
+      end;
+end;
+
+function TfrmMain.AddNav: TxeNavFrame;
+begin
+  var lFrom := FrontNav;
+  lFrom.FollowingView.ShowPendingNow;
+  Result := NewNav;
+  Result.Visible := False;
+  var lPage := AddViewPage;
+  lPage.Caption := tbsView.Caption;
+  lPage.TabVisible := False;
+  lPage.OnShow := tbsViewShow;
+  var lView := NewView(Result, lPage);
+  Result.FrontView := lView;
+  lView.TakeLook(lFrom.FollowingView);
+  Result.TakeFrom(lFrom, Files);
+  xeSetDoubleBuffered(Result);
+  xeSetDoubleBuffered(lView);
+  JoinMessageScope([Result.vstNav, Result.edEditorIDSearch, Result.edFormIDSearch, lView.vstView]);
+  tcNavs.Tabs.Add('');
+  NameTree(lFrom);
+  NameTree(Result);
+  tcNavs.Visible := True;
+  PutTreeInFront(Result);
+end;
+
+procedure TfrmMain.NameTree(aNavigation: TxeFrame);
+begin
+  for var i := Low(Navs) to Min(High(Navs), Pred(tcNavs.Tabs.Count)) do
+    if Navs[i] = aNavigation then
+      tcNavs.Tabs[i] := Navs[i].ShortCaption.Replace('&', '&&');
+end;
+
+procedure TfrmMain.PutTreeInFront(aNav: TxeNavFrame);
+begin
+  if aNav = FrontNav then
+    Exit;
+
+  var lOld := FrontNav;
+  lOld.FollowingView.ShowPendingNow;
+  var lSharedPage := not Assigned(ViewOn(pgMain.ActivePage));
+  ClearReferencedByListData;
+
+  FrontNav := aNav;
+  MenuView := aNav.FrontView;
+  for var i := Low(Navs) to High(Navs) do
+    if Navs[i] = aNav then
+      tcNavs.TabIndex := i;
+  mniMasterAndLeafsEnabled.Checked := aNav.ConflictView.OnlyMasterAndLeafs;
+  mniMasterAndLeafsDisabled.Checked := not mniMasterAndLeafsEnabled.Checked;
+
+  Inc(ActiveRecordLock);
+  try
+    aNav.Refresh;
+    aNav.Visible := True;
+    lOld.Visible := False;
+    for var lView in aNav.Views do
+      PageOf(lView).TabVisible := True;
+    if not lSharedPage then
+      pgMain.ActivePage := PageOf(aNav.FrontView);
+    for var lView in lOld.Views do
+      PageOf(lView).TabVisible := False;
+  finally
+    Dec(ActiveRecordLock);
+  end;
+
+  if not InNestedLoop then begin
+    FrontView.CheckViewForChange;
+    FrontView.TakeTurn;
+  end;
+  UpdateReferencedBy(True);
+  if (pgMain.ActivePage = tbsReferencedBy) and not tbsReferencedBy.TabVisible then
+    pgMain.ActivePage := PageOf(FrontView);
+  FrontView.ShowInLegend;
+  aNav.ShowPathNow;
+  if Assigned(pgMain.ActivePage) then
+    pgMain.ActivePage.Visible := True;
+end;
+
+procedure TfrmMain.AskToCloseTree(aNav: TxeNavFrame);
+begin
+  PostMessage(Handle, WM_USER + 8, WPARAM(aNav), 0);
+end;
+
+procedure TfrmMain.WMUserCloseTree(var Message: TMessage);
+begin
+  if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
+    Exit;
+  for var lNav in Navs do
+    if WPARAM(lNav) = Message.WParam then begin
+      CloseTree(lNav);
+      Exit;
+    end;
+end;
+
+procedure TfrmMain.CloseTree(aNav: TxeNavFrame);
+begin
+  if aNav = Navs[0] then
+    Exit;
+  for var lView in aNav.Views do
+    if not lView.EndEdit then
+      Exit;
+
+  var lIndex := High(Navs);
+  while Navs[lIndex] <> aNav do
+    Dec(lIndex);
+  if aNav = FrontNav then
+    PutTreeInFront(Navs[Pred(lIndex)]);
+  Delete(Navs, lIndex, 1);
+  tcNavs.Tabs.Delete(lIndex);
+  for var i := Low(Navs) to High(Navs) do
+    if Navs[i] = FrontNav then
+      tcNavs.TabIndex := i;
+  tcNavs.Visible := Length(Navs) > 1;
+
+  aNav.CloseDown;
+  var lHooked: TArray<TControl> := [aNav.vstNav, aNav.edEditorIDSearch, aNav.edFormIDSearch];
+  try
+    for var lView in aNav.Views do
+      FreeView(lView);
+  finally
+    aNav.FrontView := nil;
+    aNav.Views := nil;
+    aNav.Free;
+    LeaveMessageScope(lHooked);
+  end;
+end;
+
+procedure TfrmMain.FreeView(aView: TxeViewFrame);
+begin
+  var lPage := PageOf(aView);
+  var lTree := aView.vstView;
+  try
+    aView.CloseDown;
+  finally
+    aView.Free;
+    LeaveMessageScope([lTree]);
+    lPage.Free;
+  end;
+end;
+
+procedure TfrmMain.mniNavNewTreeClick(Sender: TObject);
+begin
+  UserWasActive := True;
+  if CanOpenTree then
+    AddNav;
+end;
+
+procedure TfrmMain.tcNavsChange(Sender: TObject);
+begin
+  if InRange(tcNavs.TabIndex, Low(Navs), High(Navs)) then
+    PutTreeInFront(Navs[tcNavs.TabIndex]);
+end;
+
+procedure TfrmMain.tcNavsChanging(Sender: TObject; var AllowChange: Boolean);
+begin
+  AllowChange := IsFree and not InNestedLoop;
+end;
+
+procedure TfrmMain.tcNavsMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if not (Button in [mbMiddle, mbRight]) then
+    Exit;
+  var lTab := tcNavs.IndexOfTabAt(X, Y);
+  if not InRange(lTab, Low(Navs), High(Navs)) then
+    Exit;
+  if Button = mbMiddle then
+    AskToCloseTree(Navs[lTab])
+  else begin
+    MenuNav := Navs[lTab];
+    mniNavTabNew.Enabled := CanOpenTree;
+    mniNavTabClose.Enabled := xeContext.LoaderDone and (lTab > 0);
+    var lPoint := tcNavs.ClientToScreen(Point(X, Y));
+    pmuNavTab.Popup(lPoint.X, lPoint.Y);
+  end;
+end;
+
+procedure TfrmMain.mniNavTabCloseClick(Sender: TObject);
+begin
+  AskToCloseTree(MenuNav);
+end;
+
 function TfrmMain.AddView: TxeViewFrame;
 begin
-  var lPage := TTabSheet.Create(Self);
+  var lPage := AddViewPage;
   try
-    lPage.PageControl := pgMain;
-    lPage.PageIndex := tbsReferencedBy.PageIndex;
-    Result := NewView(lPage);
+    Result := NewView(FrontNav, lPage);
   except
     lPage.Free;
     raise;
@@ -5564,7 +5802,7 @@ begin
 
   Result.TakeLook(FollowingView);
   xeSetDoubleBuffered(Result);
-  MessageScopeHooks := MessageScopeHooks + [TScopedWindowProc.Create(Result.vstView)];
+  JoinMessageScope([Result.vstView]);
 end;
 
 procedure TfrmMain.CreateMemos;
@@ -6682,6 +6920,7 @@ begin
       FrontView.CheckViewForChange;
   finally
     Script := nil;
+    FrontNav.DropGoneNodes;
     ScriptPath := '';
     ScriptRunning := False;
   end;
@@ -7070,10 +7309,10 @@ begin
     PresetCategory := 'ActiveModGroups';
     if (Length(AllModGroups) < 1) or (ShowModal = mrOk) then begin
       SaveModGroupsSelection(SelectedModGroups);
-      WasModGroupsExist := ModGroupsExist;
-      ModGroupsExist := SelectedModGroups.Activate(FrontNav.ConflictView);
-      if WasModGroupsExist or ModGroupsExist then begin
-        FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist;
+      WasModGroupsExist := FrontNav.ModGroupsExist;
+      FrontNav.ModGroupsExist := SelectedModGroups.Activate(FrontNav.ConflictView);
+      if WasModGroupsExist or FrontNav.ModGroupsExist then begin
+        FrontNav.ConflictView.ModGroupsEnabled := FrontNav.ModGroupsExist;
         FrontNav.ResetAllConflict;
         PostResetActiveTree;
       end;
@@ -7194,7 +7433,6 @@ var
   i                           : Integer;
   lActiveRecord               : IwbMainRecord;
   Container                   : IwbContainerElementRef;
-  Node                        : PVirtualNode;
   DialogResult                : Integer;
 begin
   if not xeContext.Settings.EditAllowed then
@@ -7244,16 +7482,7 @@ begin
 
         GroupRecord := MainRecord.ChildGroup;
 
-        if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then begin
-          Node := FrontNav.FindNodeForElement(MainRecord);
-          if Assigned(Node) then
-            FrontNav.vstNav.DeleteNode(Node);
-          if Assigned(GroupRecord) then begin
-            Node := FrontNav.FindNodeForElement(GroupRecord);
-            if Assigned(Node) then
-              FrontNav.vstNav.DeleteNode(Node);
-          end;
-        end;
+        FrontNav.DropNodes(MainRecord);
 
         MainRecord.Remove;
         if Assigned(GroupRecord) then
@@ -7345,7 +7574,7 @@ var
 begin
   (Sender as TMenuItem).Checked := True;
   WasModGroupsEnabled := FrontNav.ConflictView.ModGroupsEnabled;
-  FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist and mniModGroupsEnabled.Checked;
+  FrontNav.ConflictView.ModGroupsEnabled := FrontNav.ModGroupsExist and mniModGroupsEnabled.Checked;
   if WasModGroupsEnabled <> FrontNav.ConflictView.ModGroupsEnabled then begin
     FrontNav.ResetAllConflict;
     PostResetActiveTree;
@@ -7354,9 +7583,9 @@ end;
 
 procedure TfrmMain.mniModGroupsClick(Sender: TObject);
 begin
-  mniModGroupsEnabled.Visible := ModGroupsExist;
-  mniModGroupsDisabled.Visible := ModGroupsExist;
-  mniModGroupsEnabled.Checked := FrontNav.ConflictView.ModGroupsEnabled and ModGroupsExist;
+  mniModGroupsEnabled.Visible := FrontNav.ModGroupsExist;
+  mniModGroupsDisabled.Visible := FrontNav.ModGroupsExist;
+  mniModGroupsEnabled.Checked := FrontNav.ConflictView.ModGroupsEnabled and FrontNav.ModGroupsExist;
   mniModGroupsDisabled.Checked := not mniModGroupsEnabled.Checked;
 end;
 
@@ -7865,6 +8094,8 @@ begin
       Result := CmpPtr(aLeft.ElementID, aRight.ElementID);
     end));
 
+  for var lNav in Navs do
+    lNav.SortDue := lNav <> FrontNav;
   FrontNav.NavUpdate(True);
   lParents := TList<PVirtualNode>.Create;
   FrontNav.vstNav.BeginUpdate;
@@ -8416,7 +8647,6 @@ end;
 
 procedure TfrmMain.mniViewHeaderRemoveClick(Sender: TObject);
 var
-  Node                        : PVirtualNode;
   Element                     : IwbElement;
   DialogResult                : Integer;
   MainRecord                  : IwbMainRecord;
@@ -8457,16 +8687,7 @@ begin
   try
     GroupRecord := MainRecord.ChildGroup;
 
-    if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then begin
-      Node := FrontNav.FindNodeForElement(MainRecord);
-      if Assigned(Node) then
-        FrontNav.vstNav.DeleteNode(Node);
-      if Assigned(GroupRecord) then begin
-        Node := FrontNav.FindNodeForElement(GroupRecord);
-        if Assigned(Node) then
-          FrontNav.vstNav.DeleteNode(Node);
-      end;
-    end;
+    FrontNav.DropNodes(MainRecord);
 
     Element.Remove;
     if Assigned(GroupRecord) then
@@ -9428,7 +9649,7 @@ begin
     FrontNav.AssignPersWrldChild or
     FrontNav.ConflictView.ModGroupsEnabled or
     FrontNav.ConflictView.OnlyMasterAndLeafs or
-    xeQuickShowConflicts or
+    FrontNav.ConflictView.QuickShowConflicts or
     not FrontNav.InheritConflictByParent then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
@@ -9654,7 +9875,7 @@ begin
     not FrontNav.FilterForCleaning or
     FrontNav.ConflictView.ModGroupsEnabled or
     FrontNav.ConflictView.OnlyMasterAndLeafs or
-    xeQuickShowConflicts then begin
+    FrontNav.ConflictView.QuickShowConflicts then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
     Exit;
@@ -9815,7 +10036,8 @@ begin
   Settings.WriteInteger('Nav','FilesSort', i);
   Settings.UpdateFile;
   for var lNav in Navs do
-    lNav.SortAgain;
+    lNav.SortDue := lNav <> FrontNav;
+  FrontNav.SortAgain;
 end;
 
 procedure TfrmMain.mniNavHiddenClick(Sender: TObject);
@@ -10590,7 +10812,8 @@ begin
       TStyleManager.TrySetStyle(GetSelectedTheme, False);
       ApplySpreadsheetColor;
     end;
-    FrontNav.vstNav.Font := pnlFontRecords.Font;
+    for var lNav in Navs do
+      lNav.vstNav.Font := pnlFontRecords.Font;
     for var lView in AllViews do begin
       lView.ApplyViewHeaderColor;
       lView.TakeFont(pnlFontRecords.Font);
@@ -10631,7 +10854,8 @@ begin
     xeContext.Settings.ClampFormID := cbClampFormID.Checked;
     xeContext.Settings.ResetModifiedOnSave := cbResetModifiedOnSave.Checked;
     xeContext.Settings.AlwaysSaveOnam := cbAlwaysSaveOnam.Checked or xeContext.Settings.AlwaysSaveOnamForce;
-    FrontNav.ConflictView.AlignArrayElements := cbAlignArrayElements.Checked;
+    for var lNav in Navs do
+      lNav.ConflictView.AlignArrayElements := cbAlignArrayElements.Checked;
     wbManualCleaningHide := cbManualCleaningHide.Checked;
     wbManualCleaningAllow := cbManualCleaningAllow.Checked;
     xeContext.Settings.ConvertIntFormID := cbConvertIntFormID.Checked;
@@ -10958,6 +11182,7 @@ begin
     end;
   end;
 
+  mniMainNewTree.Visible := CanOpenTree;
   mniMainPluggyLink.Visible := (lGameDef.GameMode = gmTES4) or FileExists(xeContext.Settings.DataPath + 'xEdit\xEditLink.ini');
   if lGameDef.GameMode <> gmTES4 then
     mniMainPluggyLink.Caption := 'GameLink';
@@ -10990,6 +11215,7 @@ var
   i                           : Integer;
   Nodes                       : TNodeArray;
 begin
+  mniNavNewTree.Visible := CanOpenTree;
   var lGameDef := xeContext.GameDefObj;
   mniNavTest.Visible := DebugHook <> 0;
 
@@ -12357,7 +12583,7 @@ end;
 
 procedure TfrmMain.tbsViewShow(Sender: TObject);
 begin
-  tbsView.TabVisible := True;
+  PageOf(FollowingView).TabVisible := True;
   pnlNav.Show;
   var lNode := FrontNav.vstNav.FocusedNode;
   if FrontNav.vstNavLastChangeNode <> lNode then
@@ -13642,8 +13868,8 @@ begin
               end;
             end;
 
-        ModGroupsExist := ModGroups.Activate(FrontNav.ConflictView);
-        FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist;
+        FrontNav.ModGroupsExist := ModGroups.Activate(FrontNav.ConflictView);
+        FrontNav.ConflictView.ModGroupsEnabled := FrontNav.ModGroupsExist;
         mniModGroupsEnabled.Checked := FrontNav.ConflictView.ModGroupsEnabled;
         mniModGroupsDisabled.Checked := not FrontNav.ConflictView.ModGroupsEnabled;
 
@@ -13990,7 +14216,8 @@ begin
     end;
   finally
     if xeContext.FirstLoadComplete then begin
-      FrontNav.vstNav.PopupMenu := pmuNav;
+      for var lNav in Navs do
+    lNav.vstNav.PopupMenu := pmuNav;
       bnMainMenu.Enabled := True;
     end;
     PostAddMessage('[' + wbFormatElapsedTime(Now - lLoaderStartTime) + '] Background Loader: finished');

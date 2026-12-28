@@ -5177,6 +5177,7 @@ type
     destructor Destroy; override; final;
     procedure Hide(const aElement: IwbElement);
     procedure Show(const aElement: IwbElement);
+    procedure TakeFrom(aOther: TwbHiddenSet);
     function Contains(const aElement: IwbElement): Boolean;
     function ContainsID(aElementID: Pointer): Boolean;
     function IsHidden(const aElement: IwbElement): Boolean;
@@ -32356,6 +32357,13 @@ begin
     hsMembers.Remove(lID);
     lMember.ResetConflict;
   end;
+end;
+
+procedure TwbHiddenSet.TakeFrom(aOther: TwbHiddenSet);
+begin
+  hsMembers.Clear;
+  for var lPair in aOther.hsMembers do
+    hsMembers.Add(lPair.Key, lPair.Value);
 end;
 
 function TwbHiddenSet.Contains(const aElement: IwbElement): Boolean;

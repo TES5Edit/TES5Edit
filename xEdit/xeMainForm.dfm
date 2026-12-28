@@ -1476,6 +1476,22 @@ object frmMain: TfrmMain
       Align = alLeft
       BevelOuter = bvNone
       TabOrder = 3
+      object tcNavs: TTabControl
+        Left = 0
+        Top = 0
+        Width = 455
+        Height = 23
+        Align = alTop
+        TabOrder = 0
+        TabStop = False
+        Tabs.Strings = (
+          'All')
+        TabIndex = 0
+        Visible = False
+        OnChange = tcNavsChange
+        OnChanging = tcNavsChanging
+        OnMouseUp = tcNavsMouseUp
+      end
     end
   end
   object pnlCancel: TPanel
@@ -1533,6 +1549,10 @@ object frmMain: TfrmMain
     object mniNavOpenInNewView: TMenuItem
       Caption = 'Open in new View Tab'
       OnClick = mniNavOpenInNewViewClick
+    end
+    object mniNavNewTree: TMenuItem
+      Caption = 'New Navigation Tree'
+      OnClick = mniNavNewTreeClick
     end
     object N3: TMenuItem
       Caption = '-'
@@ -2357,6 +2377,18 @@ object frmMain: TfrmMain
       OnClick = mniRefByVWDClick
     end
   end
+  object pmuNavTab: TPopupMenu
+    Left = 152
+    Top = 184
+    object mniNavTabNew: TMenuItem
+      Caption = 'New Navigation Tree'
+      OnClick = mniNavNewTreeClick
+    end
+    object mniNavTabClose: TMenuItem
+      Caption = 'Close Navigation Tree'
+      OnClick = mniNavTabCloseClick
+    end
+  end
   object pmuViewTab: TPopupMenu
     Left = 760
     Top = 208
@@ -2435,6 +2467,11 @@ object frmMain: TfrmMain
         GroupIndex = 4
         OnClick = mniMainLocalizationEditorClick
       end
+    end
+    object mniMainNewTree: TMenuItem
+      Caption = 'New Navigation Tree'
+      GroupIndex = 4
+      OnClick = mniNavNewTreeClick
     end
     object mniMainPluggyLink: TMenuItem
       Caption = 'Pluggy Link'

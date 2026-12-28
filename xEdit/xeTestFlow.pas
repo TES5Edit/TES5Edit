@@ -397,6 +397,12 @@ begin
     var lTab := pgMain.TabRect(lPage.TabIndex);
     aFlow.Add(['tab at', BoolToStr(pgMain.IndexOfTabAt(lTab.CenterPoint.X, lTab.CenterPoint.Y) = lPage.TabIndex, True)]);
     pgMainMouseUp(pgMain, mbMiddle, [], lTab.CenterPoint.X, lTab.CenterPoint.Y);
+  end else if lVerb = 'tree' then begin
+    tcNavs.TabIndex := Pred(StrToInt(aStep[1]));
+    tcNavsChange(tcNavs);
+  end else if lVerb = 'closetree' then begin
+    var lTab := tcNavs.TabRect(Pred(StrToInt(aStep[1])));
+    tcNavsMouseUp(tcNavs, mbMiddle, [], lTab.CenterPoint.X, lTab.CenterPoint.Y);
   end else if lVerb = 'remove' then begin
     pmuNavPopup(nil);
     ClickItem(mniNavRemove);

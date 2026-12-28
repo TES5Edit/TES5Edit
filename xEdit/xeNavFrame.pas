@@ -111,11 +111,15 @@ type
     vstNavLastCollapsedChildrenCleanup: UInt64;
     FilterRun: TwbRecordFilterRun;
     nfGroupsOfRecords: set of Byte;
+    nfFilterName: string;
+    nfSweptAt: UInt64;
     procedure ColorPath;
     {--- IxeNavigation ---}
     function GetConflictView: TwbConflictView;
   public
     ConflictView: TwbConflictView;
+    ModGroupsExist: Boolean;
+    SortDue: Boolean;
     Views: TArray<TxeViewFrame>;
     FrontView: TxeViewFrame;
 
@@ -144,6 +148,14 @@ type
     procedure TakeMenus(aNodeMenu, aHeaderMenu: TPopupMenu);
     procedure TakeHeight(aHeight: Integer; aScaleNodes: Boolean);
     procedure TakeColors(aTreeLines: TColor; aSelectionBlend: Byte);
+
+    procedure TakeFrom(aOther: TxeNavFrame; const aFiles: TwbFiles);
+    procedure CloseDown;
+    function ShortCaption: string;
+    function IsFiltered: Boolean;
+    procedure Refresh;
+    procedure DropNodes(const aElement: IwbElement);
+    procedure DropGoneNodes;
 
     function FollowingView: TxeViewFrame;
     procedure AddFile(const aFile: IwbFile);
@@ -222,6 +234,7 @@ begin
   ConflictView.QuickShowConflicts := xeQuickShowConflicts;
   RecordFilter := TwbRecordFilter.Create;
   inherited CreateFor(aOwner, aHost);
+  vstNav.NodeDataSize := SizeOf(TNavNodeData);
 end;
 
 destructor TxeNavFrame.Destroy;
@@ -236,7 +249,6 @@ begin
   nfGroupsOfRecords := [1, 6, 7];
   if gcVWDAsQuestChildren in xeContext.GameDefObj.Capabilities then
     Include(nfGroupsOfRecords, 10);
-  vstNav.NodeDataSize := SizeOf(TNavNodeData);
 end;
 
 procedure TxeNavFrame.TakeMenus(aNodeMenu, aHeaderMenu: TPopupMenu);
@@ -254,6 +266,113 @@ procedure TxeNavFrame.TakeColors(aTreeLines: TColor; aSelectionBlend: Byte);
 begin
   vstNav.Colors.TreeLineColor := aTreeLines;
   vstNav.SelectionBlendFactor := aSelectionBlend;
+end;
+
+procedure TxeNavFrame.TakeFrom(aOther: TxeNavFrame; const aFiles: TwbFiles);
+begin
+  TakeScale(aOther);
+  var lTree := aOther.vstNav;
+  vstNav.Font := lTree.Font;
+  vstNav.Indent := lTree.Indent;
+  vstNav.Margin := lTree.Margin;
+  vstNav.TextMargin := lTree.TextMargin;
+  TakeColors(lTree.Colors.TreeLineColor, lTree.SelectionBlendFactor);
+  TakeHeight(lTree.DefaultNodeHeight, False);
+  vstNav.Header.Height := lTree.Header.Height;
+  vstNav.Header.SortColumn := lTree.Header.SortColumn;
+  vstNav.Header.SortDirection := lTree.Header.SortDirection;
+  for var i := 0 to Pred(vstNav.Header.Columns.Count) do begin
+    vstNav.Header.Columns[i].Position := lTree.Header.Columns[i].Position;
+    vstNav.Header.Columns[i].Width := lTree.Header.Columns[i].Width;
+  end;
+  TakeGame;
+  ConflictView.TakeFrom(aOther.ConflictView);
+  ModGroupsExist := aOther.ModGroupsExist;
+  vstNav.BeginUpdate;
+  try
+    for var lFile in aFiles do
+      AddFile(lFile);
+  finally
+    vstNav.EndUpdate;
+  end;
+end;
+
+procedure TxeNavFrame.CloseDown;
+begin
+  if not Assigned(vstNav) then
+    Exit;
+  vstNav.OnChange := nil;
+  vstNav.OnFocusChanged := nil;
+  vstNav.Clear;
+end;
+
+function TxeNavFrame.ShortCaption: string;
+begin
+  if FilterApplied then
+    Result := nfFilterName
+  else
+    Result := 'All';
+end;
+
+function TxeNavFrame.IsFiltered: Boolean;
+begin
+  Result := not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions);
+end;
+
+procedure TxeNavFrame.Refresh;
+begin
+  if IsFiltered then begin
+    if nfSweptAt <> wbGlobalModifedGeneration then begin
+      nfSweptAt := wbGlobalModifedGeneration;
+      DropGoneNodes;
+    end;
+  end else
+    NavUpdate(False);
+  if SortDue then begin
+    SortDue := False;
+    SortAgain;
+  end;
+end;
+
+procedure TxeNavFrame.DropNodes(const aElement: IwbElement);
+
+  procedure Drop(const aOne: IwbElement);
+  begin
+    var lNode := FindNodeForElement(aOne);
+    if Assigned(lNode) then
+      vstNav.DeleteNode(lNode);
+  end;
+
+var
+  lRecord: IwbMainRecord;
+begin
+  if not IsFiltered then
+    Exit;
+  var lGroup: IwbGroupRecord := nil;
+  if Supports(aElement, IwbMainRecord, lRecord) then
+    lGroup := lRecord.ChildGroup;
+  Drop(aElement);
+  if Assigned(lGroup) then
+    Drop(lGroup);
+end;
+
+procedure TxeNavFrame.DropGoneNodes;
+begin
+  if not IsFiltered then
+    Exit;
+  vstNav.BeginUpdate;
+  try
+    var lNode := vstNav.GetLast;
+    while Assigned(lNode) do begin
+      var lBefore := vstNav.GetPrevious(lNode);
+      var lData: PNavNodeData := vstNav.GetNodeData(lNode);
+      if Assigned(lData) and Assigned(lData.Element) and not Assigned(lData.Element._File) then
+        vstNav.DeleteNode(lNode);
+      lNode := lBefore;
+    end;
+  finally
+    vstNav.EndUpdate;
+  end;
 end;
 
 function TxeNavFrame.FollowingView: TxeViewFrame;
@@ -1888,6 +2007,7 @@ begin
 
   FilterApplied := False;
   lblFilterHint.Visible := False;
+  Host.NameTree(Self);
   vstNav.BeginUpdate;
   try
     vstNav.Clear;
@@ -1910,6 +2030,7 @@ begin
   FilterForCleaning := InheritConflictByParent and (FilterCriteria = []) and
     not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild);
   lblFilterHint.Visible := True;
+  Host.NameTree(Self);
 end;
 
 procedure TxeNavFrame.RequireNoFilterRunning;
@@ -2262,12 +2383,12 @@ end;
 
 procedure TxeNavFrame.DisableConflictViewModes;
 begin
-  if ConflictView.ModGroupsEnabled or ConflictView.OnlyMasterAndLeafs or xeQuickShowConflicts then begin
+  if ConflictView.ModGroupsEnabled or ConflictView.OnlyMasterAndLeafs or ConflictView.QuickShowConflicts then begin
     if ConflictView.ModGroupsEnabled then
       wbProgress('Disabling ModGroups');
     if ConflictView.OnlyMasterAndLeafs then
       wbProgress('Disabling "Only Show Master and Leafs"');
-    if xeQuickShowConflicts then
+    if ConflictView.QuickShowConflicts then
       wbProgress('Disabling "Quick Show Conflict" mode');
     ConflictView.ModGroupsEnabled := False;
     ConflictView.OnlyMasterAndLeafs := False;
@@ -2355,6 +2476,8 @@ var
 begin
   RequireNoFilterRunning;
 
+  if not FilterPreset then
+    nfFilterName := 'Filter';
   FilterFiles := nil;
 
   PersCellNode := nil;
@@ -2782,6 +2905,7 @@ end;
 
 procedure TxeNavFrame.FilterConflicts(aSelectedFiles: Boolean);
 begin
+  nfFilterName := 'Conflicts';
   RecordFilter.Clear;
   RecordFilter.Ask(rcConflictThis);
   RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
@@ -2797,6 +2921,7 @@ end;
 
 procedure TxeNavFrame.FilterCleaning(aSelectedFiles: Boolean);
 begin
+  nfFilterName := 'Cleaning';
   RecordFilter.Clear;
   DisableConflictViewModes;
   ApplyFilterPreset(aSelectedFiles, False);

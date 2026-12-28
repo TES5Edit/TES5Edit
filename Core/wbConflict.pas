@@ -49,6 +49,7 @@ type
     constructor Create(aContext: TwbGameContext);
     destructor Destroy; override; final;
     procedure RulesChanged;
+    procedure TakeFrom(aOther: TwbConflictView);
     procedure Peek(const aRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
     function IsPositionChanged(const aRecord: IwbMainRecord): Boolean;
     function NodeDatasForMainRecord(const aMainRecord: IwbMainRecord; const aFiles: TwbFiles): TwbDynConflictNodeDatas;
@@ -301,6 +302,17 @@ end;
 procedure TwbConflictView.RulesChanged;
 begin
   Inc(cvEpoch);
+end;
+
+procedure TwbConflictView.TakeFrom(aOther: TwbConflictView);
+begin
+  cvQuickShowConflicts := aOther.cvQuickShowConflicts;
+  cvOnlyMasterAndLeafs := aOther.cvOnlyMasterAndLeafs;
+  cvModGroupsEnabled := aOther.cvModGroupsEnabled;
+  cvAlignArrayElements := aOther.cvAlignArrayElements;
+  cvAlignArrayLimit := aOther.cvAlignArrayLimit;
+  cvHidden.TakeFrom(aOther.cvHidden);
+  SetModGroupTargets(aOther);
 end;
 
 procedure TwbConflictView.FollowContextRules;

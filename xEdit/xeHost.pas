@@ -89,6 +89,7 @@ type
     procedure PerformSearch(const aDesc: string; const aAction: TProc);
 
     procedure RunNavCommand(aNavigation: TxeFrame; aCommand: TxeNavCommand);
+    procedure NameTree(aNavigation: TxeFrame);
     procedure ShowPath(aNavigation: TxeFrame; const aPath: string);
     procedure ColorPath(aNavigation: TxeFrame; aConflictAll: TConflictAll; aConflictThis: TConflictThis);
 
