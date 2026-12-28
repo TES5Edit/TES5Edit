@@ -3308,6 +3308,7 @@ type
     function SetDefaultEditValue(const aValue: string): IwbSubRecordDef{Self};
     function SetDefaultNativeValue(const aValue: Variant): IwbSubRecordDef{Self};
     function SetDefaultEditValues(const aValues: array of string): IwbSubRecordDef{Self};
+    function SetSetToDefault(const aCallback: TwbSetToDefaultCallback): IwbSubRecordDef{Self};
     function SetSizeMatch(const aSizeMatch: Boolean = True): IwbSubRecordDef;
     function SetStaticEditInfo(aEditInfo: PwbStringArray): IwbSubRecordDef;
 
@@ -10250,6 +10251,7 @@ type
     function SetDefaultEditValue(const aValue: string): IwbSubRecordDef;
     function SetDefaultNativeValue(const aValue: Variant): IwbSubRecordDef;
     function SetDefaultEditValues(const aValues: array of string): IwbSubRecordDef;
+    function SetSetToDefault(const aCallback: TwbSetToDefaultCallback): IwbSubRecordDef;
     function SetSizeMatch(const aSizeMatch: Boolean = True): IwbSubRecordDef;
     function SetStaticEditInfo(aEditInfo: PwbStringArray): IwbSubRecordDef;
 
@@ -16430,6 +16432,21 @@ begin
     srValue := srValue.SetSummaryLinksToCallback(aCallback);
     srValue := (srValue as IwbDefInternal).SetParent(Self, False) as IwbValueDef;
   end;
+  Result := Self;
+end;
+
+function TwbSubRecordDef.SetSetToDefault(
+  const aCallback: TwbSetToDefaultCallback): IwbSubRecordDef;
+begin
+  if defIsLocked then
+    Exit(TwbSubRecordDef(Duplicate).SetSetToDefault(aCallback));
+
+  if Assigned(srValue) then
+  begin
+    srValue := srValue.SetSetToDefault(aCallback);
+    srValue := (srValue as IwbDefInternal).SetParent(Self, False) as IwbValueDef;
+  end;
+
   Result := Self;
 end;
 
