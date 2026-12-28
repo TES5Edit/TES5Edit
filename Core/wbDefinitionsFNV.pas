@@ -2844,7 +2844,8 @@ begin
   if not wbTryGetContainerFromUnion(aElement, lContainer) then
     Exit;
 
-  case Integer(lContainer.ElementNativeValues['Type']) of
+  var lType: Cardinal := lContainer.ElementNativeValues['Type'];
+  case lType of
     0..3, 8: Result := 1;
     7: Result := 2;
     11: Result := 3;
@@ -2859,7 +2860,8 @@ begin
   if not wbTryGetContainerFromUnion(aElement, lContainer) then
     Exit;
 
-  case Integer(lContainer.ElementNativeValues['Type']) of
+  var lType: Cardinal := lContainer.ElementNativeValues['Type'];
+  case lType of
     0, 1, 8: Result := 1;
     2: Result := 2;
     3: Result := 3;
@@ -2875,7 +2877,8 @@ begin
   if not wbTryGetContainerFromUnion(aElement, lContainer) then
     Exit;
 
-  case Integer(lContainer.ElementNativeValues['Type']) of
+  var lType: Cardinal := lContainer.ElementNativeValues['Type'];
+  case lType of
     0..3, 8, 11: Result := 1;
   end;
 end;
@@ -2888,7 +2891,8 @@ begin
   if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
     Exit;
 
-  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+  var lType: Cardinal := lMainRecord.ElementNativeValues['DATA\Type'];
+  case lType of
     0, 9, 10: Result := 1;
     1, 3: Result := 2;
     4: Result := 3;
@@ -2907,7 +2911,8 @@ begin
   if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
     Exit;
 
-  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+  var lType: Cardinal := lMainRecord.ElementNativeValues['DATA\Type'];
+  case lType of
     0..3, 8: Result := 1;
     4: Result := 2;
   end;

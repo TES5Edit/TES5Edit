@@ -821,7 +821,7 @@ begin
   if not Assigned(lFlags) then
     Exit;
 
-  var lValue := Cardinal(lFlags.NativeValue);
+  var lValue: Cardinal := lFlags.NativeValue;
   if (lValue and $100 <> 0) <> lHasSounds then
     lFlags.NativeValue := lValue xor $100;
 end;
