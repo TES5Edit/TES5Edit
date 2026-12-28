@@ -112,6 +112,7 @@ type
     FilterRun: TwbRecordFilterRun;
     nfGroupsOfRecords: set of Byte;
     nfFilterName: string;
+    nfPresetName: string;
     nfForCleaning: Boolean;
     nfHiddenChanges: Cardinal;
     nfEpoch: Cardinal;
@@ -2045,6 +2046,13 @@ begin
   nfHiddenChanges := ConflictView.Hidden.Changes;
   nfEpoch := ConflictView.Epoch;
   lblFilterHint.Visible := True;
+
+  nfFilterName :=
+  if nfPresetName <> '' then
+    nfPresetName
+  else
+   'Filter';
+
   Host.NameTree(Self);
 end;
 
@@ -2066,6 +2074,7 @@ begin
     ApplyFilter(aSelectedFiles);
   finally
     FilterPreset := False;
+    nfPresetName := ''
   end;
 end;
 
@@ -2540,8 +2549,6 @@ var
 begin
   RequireNoFilterRunning;
 
-  if not FilterPreset then
-    nfFilterName := 'Filter';
   FilterFiles := nil;
 
   PersCellNode := nil;
@@ -2969,7 +2976,8 @@ end;
 
 procedure TxeNavFrame.FilterConflicts(aSelectedFiles: Boolean);
 begin
-  nfFilterName := 'Conflicts';
+  nfPresetName := 'Conflicts';
+
   RecordFilter.Clear;
   RecordFilter.Ask(rcConflictThis);
   RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
@@ -2985,7 +2993,8 @@ end;
 
 procedure TxeNavFrame.FilterCleaning(aSelectedFiles: Boolean);
 begin
-  nfFilterName := 'Cleaning';
+  nfPresetName := 'Cleaning';
+
   RecordFilter.Clear;
   DisableConflictViewModes;
   ApplyFilterPreset(aSelectedFiles, False);
