@@ -11303,7 +11303,7 @@ begin
     wbFormIDCk(GNAM, 'Gift Filter', [FLST], False, cpNormal, False),
     wbUnknown(NAM5, cpNormal, True),
     wbFloat(NAM6, 'Height Min', cpNormal, True),
-    wbFloat(NAM7, 'Unused', cpNormal, True),
+    wbFloat(NAM7, 'Unused'),
     wbFloat(NAM4, 'Height Max'),
     wbStruct(MWGT, 'Weight', [
        wbFloat('Thin'),
