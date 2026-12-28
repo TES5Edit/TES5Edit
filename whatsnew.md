@@ -54,6 +54,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: the rows of items, weapons, object modifications, spells, actors, factions, combat styles, perks, quests, scenes, packages, terminals, planets, biomes, vehicles and placed objects say in one line what is in them when they are closed, and most of them start closed. A weapon's turret data reads "Heading (-45 to 45), Pitch (-90 to 5), Heading Speed 180, Pitch Speed 180, Accuracy 1", an actor's AI data "Very Aggressive, Foolhardy, Helps Allies, Energy Level 50, Morality No Crime, Mood Neutral", and a base form component says its kind and what is in it.
 * Starfield: the closed row of a sound reads "ITM_Aid_Misc_Up [Starfield.esm]", with the event that stops it and its condition only where it has them.
 * Navigation tree, Starfield: the Name column says what a record is where it has no name of its own, as in the games before it: the model of a static, the value of a global, the radius and color of a light, the name and kind of a planet, the condition of a condition form, the only entry of a form list or how many it has. It stays empty for an actor, an item and other kinds that normally have a name.
+* The Editor ID search can be cancelled: when it takes longer than half a second, the Cancel panel shows and xEdit keeps responding. Esc now does what the Cancel button does, in the search and in every other operation that shows it (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -283,6 +284,10 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab: most closed lists that say only how many entries they have use a word for these entries: the navmeshes of a precomputed path are "<3 navmeshes>", the topics a response links to "<2 topics>". Before, such a list repeated its own name: "<3 path>", "<2 link to>". One entry is no longer called an "aliase", a "branche" or a "vertice", and the mods of a Starfield legendary item no longer "modss".
 * Fallout 4, Fallout 76, Starfield: the closed row of a script's property that holds a list with one struct of several members says "<1 struct>". It gave the number of that struct's members, "<6 struct>", as if there were six structs.
 * Starfield: the closed row of a snap template's node names the number it ends in, "display case slot 0".
+* A value entered right after its type was changed, such as the Comparison Value of a condition after Use Global was taken off, keeps what was entered. It went back to 0 the next time its field was opened (contributed by robertgk2017)
+* Skyrim, Fallout 4, Fallout 76 and Starfield: changing the Type of a package's Data Input Value, or the Branch Type in a Skyrim package, now replaces the data that belongs to the old type (contributed by robertgk2017)
+* Starfield: packages know the Data Input Type Scene (contributed by robertgk2017)
+* Scripts: GetNativeValue and SetNativeValue on the Radius (XRDS) of a placed light now use the full radius, as the View tab and GetEditValue do, instead of the stored difference to the base light (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

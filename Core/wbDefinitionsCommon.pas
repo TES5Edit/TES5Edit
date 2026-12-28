@@ -175,6 +175,10 @@ type
                             const aDefaultB : Single = 0)
                                             : IwbRecordMemberDef;
 
+    {>>> String Enum Defs <<<} //2
+    function wbPACKDataInputTypeEnum     : IwbStringDefFormater;
+    function wbPACKProcedureTreeTypeEnum : IwbStringDefFormater;
+
     {>>> Enum Defs <<<} //12
     function wbBlendModeEnum: IwbEnumDef;
     function wbBodyPartIndexEnum: IwbEnumDef;
@@ -373,7 +377,7 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //20
+{>>> After Set Callbacks <<<} //21
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -384,6 +388,7 @@ procedure wbLCTNCellAfterSet                      (const aElement: IwbElement; c
 procedure wbMESGDNAMAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDataInputTypeAfterSet             (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPACKDateAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbPACKProcedureTreeTypeAfterSet         (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKNumRanksAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRKETypeAfterSet                  (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbPERKPRUCAfterSet                      (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -683,10 +688,6 @@ function wbFromVersion (aVersion: Integer; const aValue: IwbValueDef): IwbValueD
 {>>> NamedIndex Defs <<<} //2
 function wbIdxAddonNode      : TwbNamedIndex;
 function wbIdxCollisionLayer : TwbNamedIndex;
-
-{>>> String Enum Defs <<<} //1
-function wbPACKDataInputTypeEnum     : IwbStringDefFormater;
-function wbPACKProcedureTreeTypeEnum : IwbStringDefFormater;
 
 {>>> Enum Defs <<<} //27
 function wbActorImpactMaterialEnum       : IwbEnumDef;
@@ -1452,7 +1453,7 @@ begin
       wbProgressCallback('<Warning: Worldspace Bounds in ' + lMainRecord.Name + ' are abnormally large and can cause performance issues in game>');
 end;
 
-{>>> After Set Callbacks <<<} //20
+{>>> After Set Callbacks <<<} //21
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -1630,18 +1631,67 @@ begin
   if VarSameValue(aOldValue, aNewValue) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit(True) then try
-    var lContainer := aElement.Container;
-    var lValue := lContainer.ElementBySignature[CNAM];
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
 
-    if (aNewValue = 'Bool') or (aNewValue = 'Int') or (aNewValue = 'Float') or (aNewValue = 'ObjectList') then
-      if Assigned(lValue) then
-        lValue.SetToDefault
+  var lStructDef: IwbSubRecordStructDef;
+  if not Supports(lContainer.Def, IwbSubRecordStructDef, lStructDef) then
+    Exit;
+
+  var lSignature: TwbSignature;
+  case IndexText(aElement.EditValue, [
+    'Bool',
+    'Float',
+    'Int',
+    'Location',
+    'ObjectList',
+    'Scene',
+    'SingleRef',
+    'TargetSelector',
+    'Topic'])
+  of
+    0,1,2,4: lSignature := CNAM;
+    3:       lSignature := PLDT;
+    5:       lSignature := STSC;
+    6,7:     lSignature := PTDA;
+    8:       lSignature := if aElement.ContainingMainRecord.Version <= 19 then TPIC else PDTO;
+  else
+    Exit;
+  end;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    var lHasData := False;
+    for var lIndex := Pred(lContainer.ElementCount) downto 0 do
+    begin
+      var lData: IwbHasSignature;
+      if not Supports(lContainer.Elements[lIndex], IwbHasSignature, lData) or (lData.Signature = ANAM) then
+        Continue;
+
+      if lData.Signature <> lSignature then
+        lData.Remove
       else
-        lContainer.Add('CNAM', True)
-    else
-      if Assigned(lValue) then
-        lValue.Remove;
+      begin
+        if lSignature = CNAM then
+          lData.SetToDefault;
+
+        lHasData := True;
+      end;
+    end;
+
+    if lHasData or (wbCopyIsRunning > 0) then
+      Exit;
+
+    for var lMemberIdx := 0 to Pred(lStructDef.MemberCount) do
+      for var lTemplate in lContainer.GetAssignTemplates(lMemberIdx) do
+      begin
+        var lTemplateDef: IwbSignatureDef;
+        if Supports(lTemplate.Def, IwbSignatureDef, lTemplateDef) and (lTemplateDef.DefaultSignature = lSignature) then begin
+          lContainer.Assign(lMemberIdx, lTemplate, False);
+          Exit;
+        end;
+      end;
   finally
     wbEndInternalEdit;
   end;
@@ -1679,6 +1729,61 @@ begin
       aElement.NativeValue := 0;
   finally
     wbEndInternalEdit;
+  end;
+end;
+
+procedure wbPACKProcedureTreeTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if (VarToStr(aOldValue) = '') or VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  if wbCopyIsRunning > 0 then
+    Exit;
+
+  var lBranch: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lBranch) then
+    Exit;
+
+  var lBranchDef: IwbSubRecordStructDef;
+  if not Supports(lBranch.Def, IwbSubRecordStructDef, lBranchDef) then
+    Exit;
+
+  for var lMemberIdx := 0 to Pred(lBranchDef.MemberCount) do
+  begin
+    if not SameText(lBranchDef.Members[lMemberIdx].Name, 'Branch Data') then
+      Continue;
+
+    var lTemplates := lBranch.GetAssignTemplates(lMemberIdx);
+    if Length(lTemplates) <> 1 then
+      Exit;
+
+    var lOldData := lBranch.ElementBySortOrder[lMemberIdx] as IwbContainerElementRef;
+    if Assigned(lOldData) and lOldData.Def.Equals(lTemplates[0].Def) then
+      Exit;
+
+    if aElement.ContextObj.BeginInternalEdit(True) then try
+      if Assigned(lOldData) then
+        lOldData.SortOrder := High(Integer);
+
+      var lNewData := lBranch.Assign(lMemberIdx, lTemplates[0], False) as IwbContainerElementRef;
+      if not Assigned(lOldData) then
+        Exit;
+
+      var lNewDataDef := lNewData.Def as IwbSubRecordStructDef;
+      for var lDataIdx := 0 to Pred(lNewDataDef.MemberCount) do
+        for var lOldIdx := 0 to Pred(lOldData.ElementCount) do
+          if SameText(lOldData.Elements[lOldIdx].Def.Name, lNewDataDef.Members[lDataIdx].Name) then
+            lNewData.Assign(lDataIdx, lOldData.Elements[lOldIdx], False);
+
+      lOldData.Remove;
+    finally
+      wbEndInternalEdit;
+    end;
+
+    Exit;
   end;
 end;
 
@@ -6204,7 +6309,10 @@ end;
 
 procedure wbREFRRadiusToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  if not (Assigned(aElement) and (aType in [ctCheck, ctFromEditValue, ctFromNativeValue, ctToStr, ctToEditValue, ctToNativeValue])) then
+  if not (Assigned(aElement) and
+     (aType in [ctCheck, ctFromEditValue, ctFromNativeValue, ctToEditValue,
+                ctToNativeValue, ctToStr, ctToSummary]))
+  then
     Exit;
 
   var lMainRecord := aElement.ContainingMainRecord;
@@ -6244,7 +6352,7 @@ begin
 
       aValue := FloatToStr(lValue - lRadius, lFS);
     end;
-    ctToStr, ctToEditValue, ctToNativeValue: begin
+    ctToEditValue, ctToNativeValue, ctToStr, ctToSummary: begin
       if not TryStrToFloat(aValue, lValue, lFS) then
         Exit;
 
@@ -6794,21 +6902,22 @@ begin
 
   var lType := lANAM.EditValue;
 
-  if MatchText(lType, ['Bool', 'Float', 'Int', 'ObjectList']) then
-    Result := 0
-  else
-  if SameText(lType, 'Location') then
-    Result := 2
-  else
-  if MatchText(lType, ['SingleRef', 'TargetSelector']) then
-    Result := 3
-  else
-  if SameText(lType, 'Topic') then
-  begin
-    if aContainer.ContainingMainRecord.Version <= 19 then
-      Result := 4
-    else
-      Result := 1;
+  case IndexText(lType, [
+    'Bool',
+    'Float',
+    'Int',
+    'Location',
+    'ObjectList',
+    'SingleRef',
+    'TargetSelector',
+    'Topic'])
+  of
+    0,1,2,4: Result := 0;
+    3:       Result := 2;
+    5,6:     Result := 3;
+    7: begin
+      Result := if aContainer.ContainingMainRecord.Version <= 19 then 4 else 1;
+    end;
   end;
 end;
 
@@ -6824,14 +6933,11 @@ begin
 
   var lType := lANAM.EditValue;
 
-  if MatchText(lType, ['Random', 'Sequence', 'Stacked']) then
-    Result := 0
-  else
-  if SameText(lType, 'Simultaneous') then
-    Result := 1
-  else
-  if SameText(lType, 'Procedure') then
-    Result := 2;
+  case IndexText(lType, ['Procedure', 'Random', 'Sequence', 'Simultaneous', 'Stacked']) of
+    1,2,4: Result := 0;
+    3:     Result := 1;
+    0:     Result := 2;
+  end;
 end;
 
 function wbPACKProcedureTreePFODecider(const aContainer: IwbContainerElementRef): Integer;
@@ -8116,24 +8222,39 @@ begin
   Result := wbNamedIndex('CollisionLayer', True);
 end;
 
-{>>> String Enum Defs <<<} //1
+{>>> String Enum Defs <<<} //2
 
-function wbPACKDataInputTypeEnum: IwbStringDefFormater;
+function TwbGameDefCommon.wbPACKDataInputTypeEnum: IwbStringDefFormater;
 begin
-  Result :=
-    wbStringEnum([
-      'Bool',
-      'Float',
-      'Int',
-      'Location',
-      'ObjectList',
-      'SingleRef',
-      'TargetSelector',
-      'Topic'
+  case GameMode of
+    gmSF1:
+      Result := wbStringEnum([
+        'Bool',
+        'Float',
+        'Int',
+        'Location',
+        'ObjectList',
+        'Scene',
+        'SingleRef',
+        'TargetSelector',
+        'Topic'
     ]);
+  else
+    Result :=
+      wbStringEnum([
+        'Bool',
+        'Float',
+        'Int',
+        'Location',
+        'ObjectList',
+        'SingleRef',
+        'TargetSelector',
+        'Topic'
+      ]);
+  end;
 end;
 
-function wbPACKProcedureTreeTypeEnum: IwbStringDefFormater;
+function TwbGameDefCommon.wbPACKProcedureTreeTypeEnum: IwbStringDefFormater;
 begin
   Result :=
     wbStringEnum([

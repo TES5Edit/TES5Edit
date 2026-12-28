@@ -15474,12 +15474,13 @@ begin
                  Supports(uContainer.GetValueDef, IwbResolvableDef, ResolvableDef) then begin
                 if (uContainer.ElementCount = 1) then begin // At this point it is usually the default choice set by default
                   uContainer.RemoveElement(0);
+                  lIsNewUnion := True;
                 end;
                 if (uContainer.ElementCount = 0) then begin
                   BasePtr := nil;
                   var lResolvedDef: IwbValueDef;
                   UnionDoInit(ResolvableDef, uContainer as IwbContainer, BasePtr, nil, lResolvedDef);
-                  lIsNewUnion := uContainer.ElementCount > 0;
+                  lIsNewUnion := lIsNewUnion or (uContainer.ElementCount > 0);
                 end;
               end;
               if (not aOnlySK or GetIsInSK(cntElements[j].SortOrder)) then begin
@@ -27193,7 +27194,7 @@ begin
             RefuseEntryAtMaxCount;
             ValueDef := ArrayDef.Element;
             if ValueDef.DefType = dtResolvable then
-              ValueDef := (ValueDef as IwbResolvableDef).ResolveDef(nil, nil, aElement);
+              ValueDef := Resolve(ValueDef, nil, nil, aElement);
             if dfUnionStaticResolve in ValueDef.DefFlags then
               ValueDef := Resolve(ValueDef, nil, nil, aElement);
             case ValueDef.DefType of
@@ -27243,10 +27244,15 @@ end;
 function TwbSubRecord.AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
-  if TryGetUnionList(lList) then
-    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK)
-  else if GetAlignable then begin
+
+  if TryGetUnionList(lList) then begin
+    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK);
+
+    if Assigned(Result) then
+      lList.MoveElementTo(Result, aMemoryIndex);
+  end else if GetAlignable then begin
     Result := Assign(wbAssignAdd, aElement, aOnlySK);
+
     if Assigned(Result) then
       MoveElementTo(Result, aMemoryIndex);
   end else
@@ -27272,7 +27278,7 @@ end;
 
 function TwbSubRecord.FormIDsAreInData: Boolean;
 begin
-  Result := IsReflection(srDef) and (not (esModified in eStates) or not ContainsUnreadableReflection);
+  Result := IsReflection(srDef) and not ContainsUnreadableReflection;
 end;
 
 procedure TwbSubRecord.ReportRequiredMasters(aMasters: TwbFilesSet; aAsNew: Boolean; Recursive: Boolean = True; Initial: Boolean = false);
@@ -28638,6 +28644,9 @@ begin
   BeginUpdate;
   try
     DoInit(False);
+
+    if IsReflection(srDef) and (LayoutCoversData or ContainsUnreadableReflection) then
+      Exit(inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount));
 
     if not FormIDsAreInData then
       Result := inherited MastersUpdated(aOld, aNew, aOldCount, aNewCount);
@@ -35791,10 +35800,18 @@ begin
   if (lArrayDef.ElementCount <> -1) and (lArrayDef.ElementCount <> -2) and (lArrayDef.ElementCount <> -4) then
     Exit;
 
+  if (Length(dcDataStorage) > 0) and
+     (dcDataBasePtr = @dcDataStorage[0]) and
+     not (dcfStorageInvalid in dcFlags) and
+     (Int64(lArrayDef.PrefixCount[dcDataBasePtr]) <> Length(cntElements))
+  then
+    InvalidateStorage;
+
   if (Length(dcDataStorage) < 1) or (dcDataBasePtr <> @dcDataStorage[0]) then begin
     InvalidateStorage;
     UpdateStorageFromElements;
   end;
+
   lArrayDef.SetPrefixCount(dcDataBasePtr, Length(cntElements));
 end;
 
@@ -36005,9 +36022,7 @@ end;
 
 procedure TwbArray.InitLinkedArray;
 begin
-  var lLinkedArray := LinkedArray;
-  if Assigned(lLinkedArray) then
-    lLinkedArray.DoInit(False);
+  FillLinkedArray(Length(cntElements));
 end;
 
 function TwbArray.LinkedArray: TwbArray;
@@ -36445,20 +36460,36 @@ begin
   ResolvableDef.AfterLoad(aContainer);
 end;
 
+function ListEntryOf(const aElement: IwbElement): IwbElement;
+begin
+  Result := aElement;
+
+  var lUnion: IwbContainerElementRef;
+  var lMember: IwbContainerElementRef;
+
+  while Supports(Result, IwbContainerElementRef, lUnion) and lUnion.TryGetUnionMember(lMember) and (lMember.ElementType = etUnion) do
+    Result := lMember;
+end;
+
 function TwbUnion.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
 begin
   var lList: IwbContainerElementRef;
-  if (aIndex <> wbAssignThis) and TryGetUnionList(lList) then
-    Result := lList.CanAssign(aIndex, aElement, aCheckDontShow)
-  else
-    Result := inherited;
+  if (aIndex = wbAssignThis) or not TryGetUnionList(lList) then
+    Exit(inherited);
+
+  var lEntry := ListEntryOf(aElement);
+
+  Result := lList.CanAssign(aIndex, lEntry, aCheckDontShow);
+
+  if Result and Assigned(lEntry) and (lEntry.ElementType = etUnion) then
+    Result := (lList.ValueDef as IwbArrayDef).Element.CanAssign(lList, wbAssignThis, lEntry.ResolvedValueDef);
 end;
 
 function TwbUnion.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
   if (aIndex <> wbAssignThis) and TryGetUnionList(lList) then
-    Result := lList.Assign(aIndex, aElement, aOnlySK)
+    Result := lList.Assign(aIndex, ListEntryOf(aElement), aOnlySK)
   else
     Result := inherited;
 end;
@@ -36475,9 +36506,12 @@ end;
 function TwbUnion.AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 begin
   var lList: IwbContainerElementRef;
-  if TryGetUnionList(lList) then
-    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK)
-  else
+  if TryGetUnionList(lList) then begin
+
+    Result := lList.AssignAligned(aIndex, aMemoryIndex, aElement, aOnlySK);
+    if Assigned(Result) then
+      lList.MoveElementTo(Result, aMemoryIndex);
+  end else
     Result := inherited;
 end;
 
@@ -37102,6 +37136,8 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
+  GetResolvedValueDef;
+
   var lValue := '';
   BeginUpdate;
   try
@@ -37134,6 +37170,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -38809,6 +38847,7 @@ begin
   SelfRef := IwbContainerElementRef(Self);
 
   DoInit(False);
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -39632,7 +39671,10 @@ end;
 
 function TwbValueBase.GetDataSize: Integer;
 begin
-  if not Assigned(dcDataBasePtr) and not (dcfStorageInvalid in dcFlags) then
+  if not Assigned(dcDataBasePtr) and
+     not (dcfStorageInvalid in dcFlags) and
+     not ((csInit in cntStates) and (dfArrayLinked in vbValueDef.DefFlags))
+  then
     Result := vbValueDef.DefaultSize[nil, nil, Self]
   else
     Result := inherited GetDataSize;
@@ -39861,6 +39903,8 @@ begin
       raise Exception.Create(GetName + ' can not be edited.');
   end;
 
+  GetResolvedValueDef;
+
   BeginUpdate;
   try
     if aValue <> GetEditValue then begin
@@ -39886,6 +39930,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try
@@ -39916,6 +39962,8 @@ begin
     if not ContextObj.Settings.EditAllowed then
       raise Exception.Create(GetName + ' can not be edited.');
   end;
+
+  GetResolvedValueDef;
 
   BeginUpdate;
   try

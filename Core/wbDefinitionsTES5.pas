@@ -9338,7 +9338,8 @@ begin
     wbRStruct('Procedure Tree', [
       wbString(ANAM, 'Branch Type')
         .SetFormaterOnValue(wbPACKProcedureTreeTypeEnum)
-        .SetDefaultEditValue('Procedure'),
+        .SetDefaultEditValue('Procedure')
+        .SetAfterSet(wbPACKProcedureTreeTypeAfterSet),
       wbCITCReq,
       wbConditions,
       wbRUnion('Branch Data', wbPACKProcedureTreeBranchDecider, [
