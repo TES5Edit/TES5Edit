@@ -192,7 +192,7 @@ type
     procedure ReInitTree(aNoGameMaster: Boolean; aFiles: TwbFiles);
     procedure FilterDone;
     procedure RequireNoFilterRunning;
-    procedure ApplyFilterPreset(aSelectedFiles, aFlat: Boolean);
+    procedure ApplyFilterPreset(aSelectedFiles, aFlat: Boolean; const aName: string = 'Filter');
     function LastBelow(aNode: PVirtualNode): PVirtualNode;
     function PreviousBelow(aStart, aNode: PVirtualNode): PVirtualNode;
     function IsInSight(aNode: PVirtualNode): Boolean;
@@ -213,7 +213,7 @@ type
     function NodeDatasForMainRecord(const aMainRecord: IwbMainRecord): TwbDynConflictNodeDatas;
     procedure ResetAllConflict;
     procedure DisableConflictViewModes;
-    procedure ApplyFilter(aSelectedFiles: Boolean);
+    procedure ApplyFilter(aSelectedFiles: Boolean; const aName: string = 'Filter');
     procedure RemoveFilter;
     procedure FilterConflicts(aSelectedFiles: Boolean);
     procedure FilterCleaning(aSelectedFiles: Boolean);
@@ -2075,7 +2075,7 @@ begin
     raise Exception.Create('The filter can not be changed while one is being applied.');
 end;
 
-procedure TxeNavFrame.ApplyFilterPreset(aSelectedFiles, aFlat: Boolean);
+procedure TxeNavFrame.ApplyFilterPreset(aSelectedFiles, aFlat: Boolean; const aName: string);
 begin
   FlattenBlocks := aFlat;
   FlattenCellChilds := aFlat;
@@ -2084,7 +2084,7 @@ begin
 
   FilterPreset := True;
   try
-    ApplyFilter(aSelectedFiles);
+    ApplyFilter(aSelectedFiles, aName);
   finally
     FilterPreset := False;
   end;
@@ -2529,7 +2529,7 @@ begin
   Result := Assigned(aElement);
 end;
 
-procedure TxeNavFrame.ApplyFilter(aSelectedFiles: Boolean);
+procedure TxeNavFrame.ApplyFilter(aSelectedFiles: Boolean; const aName: string);
 type
   TCheckFilterNode = reference to function(aCheckConflict: Boolean): Boolean;
 var
@@ -2561,8 +2561,7 @@ var
 begin
   RequireNoFilterRunning;
 
-  if not FilterPreset then
-    nfFilterName := 'Filter';
+  nfFilterName := aName;
   FilterFiles := nil;
 
   PersCellNode := nil;
@@ -2990,7 +2989,6 @@ end;
 
 procedure TxeNavFrame.FilterConflicts(aSelectedFiles: Boolean);
 begin
-  nfFilterName := 'Conflicts';
   RecordFilter.Clear;
   RecordFilter.Ask(rcConflictThis);
   RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
@@ -2998,7 +2996,7 @@ begin
 
   FilterNoGameMaster := xeVeryQuickShowConflicts;
   try
-    ApplyFilterPreset(aSelectedFiles, True);
+    ApplyFilterPreset(aSelectedFiles, True, 'Conflicts');
   finally
     FilterNoGameMaster := False;
   end;
@@ -3006,10 +3004,9 @@ end;
 
 procedure TxeNavFrame.FilterCleaning(aSelectedFiles: Boolean);
 begin
-  nfFilterName := 'Cleaning';
   RecordFilter.Clear;
   DisableConflictViewModes;
-  ApplyFilterPreset(aSelectedFiles, False);
+  ApplyFilterPreset(aSelectedFiles, False, 'Cleaning');
 end;
 
 procedure TxeNavFrame.edFileNameFilterKeyPress(Sender: TObject; var Key: Char);
