@@ -1337,32 +1337,86 @@ begin
 end;
 
 procedure wbRPLDAfterLoad(const aElement: IwbElement);
+
+  function TryGetPoints(const aMainRecord: IwbMainRecord; aAreaIdx: Integer; out aPoints: IwbContainerElementRef): Boolean;
+  begin
+    Result := False;
+
+    var lAreas: IwbContainerElementRef;
+    if not Supports(aMainRecord.ElementByName['Region Areas'], IwbContainerElementRef, lAreas) then
+      Exit;
+
+    var lArea: IwbContainerElementRef;
+    if not Supports(lAreas.Elements[aAreaIdx], IwbContainerElementRef, lArea) then
+      Exit;
+
+    Result := Supports(lArea.ElementBySignature['RPLD'], IwbContainerElementRef, aPoints);
+  end;
+
+  function SignedArea(const aPoints: IwbContainerElementRef): Double;
+  begin
+    Result := 0;
+
+    var lCount := aPoints.ElementCount;
+    if lCount < 3 then
+      Exit;
+
+    var lPoint := aPoints.Elements[Pred(lCount)] as IwbContainerElementRef;
+    var lLastX: Double := lPoint.Elements[0].NativeValue;
+    var lLastY: Double := lPoint.Elements[1].NativeValue;
+
+    for var lPointIdx := 0 to Pred(lCount) do
+    begin
+      lPoint := aPoints.Elements[lPointIdx] as IwbContainerElementRef;
+
+      var lX: Double := lPoint.Elements[0].NativeValue;
+      var lY: Double := lPoint.Elements[1].NativeValue;
+
+      Result := Result + lLastX * lY - lX * lLastY;
+
+      lLastX := lX;
+      lLastY := lY;
+    end;
+  end;
+
 begin
   if not Assigned(aElement) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit then try
-    var lContainerElementRef : IwbContainerElementRef;
-    if not Supports(aElement, IwbContainerElementRef, lContainerElementRef) then
+  if aElement.ContextObj.BeginInternalEdit then
+  try
+    var lMainRecord: IwbMainRecord;
+    if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
       Exit;
 
-    var NeedsFlip := False;
-    var lCount := lContainerElementRef.ElementCount;
-    if lCount > 1 then begin
-      var a := StrToFloat((lContainerElementRef.Elements[0] as IwbContainerElementRef).Elements[0].Value);
-      var b := StrToFloat((lContainerElementRef.Elements[Pred(lCount)] as IwbContainerElementRef).Elements[0].Value);
-      case CompareValue(a, b) of
-        EqualsValue: begin
-          a := StrToFloat((lContainerElementRef.Elements[0] as IwbContainerElementRef).Elements[1].Value);
-          b := StrToFloat((lContainerElementRef.Elements[Pred(lCount)] as IwbContainerElementRef).Elements[1].Value);
-          NeedsFlip := CompareValue(a, b) = GreaterThanValue;
-        end;
-        GreaterThanValue:
-          NeedsFlip := True;
+    var lMaster := lMainRecord.Master;
+    if not Assigned(lMaster) then
+      Exit;
+
+    var lPoints: IwbContainerElementRef;
+    if not Supports(aElement, IwbContainerElementRef, lPoints) then
+      Exit;
+
+    var lArea := aElement.Container;
+    var lAreaIdx := lArea.Container.IndexOf(lArea);
+
+    var lMasterPoints: IwbContainerElementRef;
+    if not TryGetPoints(lMaster, lAreaIdx, lMasterPoints) then
+      for var lOverrideIdx := 0 to Pred(lMaster.OverrideCount) do
+      begin
+        var lOverride := lMaster.Overrides[lOverrideIdx];
+        if lOverride.Equals(lMainRecord) then
+          Exit;
+
+        if TryGetPoints(lOverride, lAreaIdx, lMasterPoints) then
+          Break;
       end;
-    end;
-    if NeedsFlip then
-      lContainerElementRef.ReverseElements;
+
+    if not Assigned(lMasterPoints) then
+      Exit;
+
+    if SignedArea(lPoints) * SignedArea(lMasterPoints) < 0 then
+      lPoints.ReverseElements;
   finally
     wbEndInternalEdit;
   end;

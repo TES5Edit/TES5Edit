@@ -295,6 +295,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4: the components of an item that has Component Display Indices stand in the order they are stored in, as each index belongs to the component at the same place. They were sorted by FormID while the indices were not, so an index stood beside another component. Removing a component, or dropping the whole list onto another version of the item, stored the components sorted, so that the indices then belonged to others; after a drop the comparison still called the two versions identical. After removing a component, remove its index too. Components without display indices are sorted as before.
 * Cleanup Injected no longer takes an entry out of a list whose entries are referred to by their place or number, such as the edge links of a navmesh or, in Skyrim, the nodes of a skill's perk tree. What referred to the entries behind it, or to the one taken out, then meant another one or none. Such an entry stays now, and the message says that not all injected references could be removed. A script is still emptied as a whole.
 * Fallout 76: a region that places objects lost them when it was copied into a plugin, and xEdit could end without a message; adding such data to a region did the same. The number of objects is worked out from the size of their data, and where there were none yet, the size was worked out from the number of objects.
+* REGN \ Region Areas \ Points - Apply Fixups now matches the order of the points to the master. It could turn them away from it before (contributed by robertgk2017)
+* FO4/FO76 \ NPC_ \ Morph Keys - The order set by Apply Fixups is now saved (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

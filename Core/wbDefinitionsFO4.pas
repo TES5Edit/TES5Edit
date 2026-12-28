@@ -2006,7 +2006,9 @@ begin
         Exit;
 
       lKeys.SortBySortOrder;
+      lKeys.ResetMemoryOrder;
       lValues.SortBySortOrder;
+      lValues.ResetMemoryOrder;
     finally
       Free;
     end;

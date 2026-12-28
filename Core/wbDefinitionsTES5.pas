@@ -11685,8 +11685,7 @@ begin
     ),
     wbWeatherImageSpaces,
     IsSSE(
-      wbWeatherVolumetricLighting
-        .SetRequired,
+      wbWeatherVolumetricLighting.IncludeFlag(dfInNewRecord),
       nil
      ),
     wbWeatherDirectionalLighting,
