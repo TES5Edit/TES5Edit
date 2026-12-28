@@ -3873,11 +3873,14 @@ type
     function GetFlagHasGetCP(aIndex: Integer): Boolean;
     function GetFlagDef(aIndex : Integer): IwbFlagDef;
     function FindFlag(aName: string; out aFlagDef: IwbFlagDef): Boolean;
+    function GetUnusedMask: Int64;
 
     function SetDontShowMaskPath(const aPath: string; aInvert: Boolean): IwbFlagsDef;
     function SetFlagHasDontShow(aIndex: Integer; const aDontShow: TwbDontShowCallback): IwbFlagsDef;
     function SetFlagHasGetCP(aIndex: Integer; const aGetCP: TwbGetConflictPriority): IwbFlagsDef;
 
+    property UnusedMask: Int64
+      read GetUnusedMask;
     property BaseFlagsDef: IwbFlagsDef
       read GetBaseFlagsDef;
 
@@ -11947,6 +11950,7 @@ type
     function GetFlagHasGetCP(aIndex: Integer): Boolean;
     function GetFlagDef(aIndex : Integer): IwbFlagDef;
     function FindFlag(aName: string; out aFlagDef: IwbFlagDef): Boolean;
+    function GetUnusedMask: Int64;
 
     function SetDontShowMaskPath(const aPath: string; aInvert: Boolean): IwbFlagsDef;
     function SetFlagHasDontShow(aIndex: Integer; const aDontShow: TwbDontShowCallback): IwbFlagsDef;
@@ -17796,6 +17800,26 @@ begin
   end;
 end;
 
+procedure wbBringUnusedBits(const aTarget, aSource: IwbElement);
+var
+  lTargetDef, lSourceDef : IwbIntegerDef;
+  lFlags                 : IwbFlagsDef;
+  lTarget, lSource       : IwbDataContainer;
+begin
+  if not Supports(aTarget.ResolvedValueDef, IwbIntegerDef, lTargetDef) or not Supports(lTargetDef.Formater[aTarget], IwbFlagsDef, lFlags) or
+     (lFlags.UnusedMask = 0) or not Supports(aSource.ResolvedValueDef, IwbIntegerDef, lSourceDef) or
+     not Supports(aSource, IwbDataContainer, lSource) or not Supports(aTarget, IwbDataContainer, lTarget) then
+    Exit;
+
+  var lOwn := lTargetDef.ToInt(lTarget.DataBasePtr, lTarget.DataEndPtr, aTarget);
+  var lNew := (lOwn and not lFlags.UnusedMask) or (lSourceDef.ToInt(lSource.DataBasePtr, lSource.DataEndPtr, aSource) and lFlags.UnusedMask);
+  if lNew <> lOwn then
+    if lTargetDef.IntType = itU64 then
+      aTarget.NativeValue := UInt64(lNew)
+    else
+      aTarget.NativeValue := lNew;
+end;
+
 function TwbIntegerDef.Assign(const aTarget : IwbElement;
                                     aIndex  : Integer;
                               const aSource : IwbElement;
@@ -17805,7 +17829,9 @@ begin
   if Assigned(inFormater) then
     Result := inFormater.Assign(aTarget, aIndex, aSource, aOnlySK)
   else
-    Result := inherited Assign(aTarget, aIndex, aSource, aOnlySK)
+    Result := inherited Assign(aTarget, aIndex, aSource, aOnlySK);
+  if not aOnlySK then
+    wbBringUnusedBits(aTarget, aSource);
 end;
 
 procedure TwbIntegerDef.BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
@@ -17948,9 +17974,12 @@ var
 begin
   if aValue = '' then
     i := 0
-  else if Assigned(inFormater) then
-    i := inFormater.FromEditValue(aValue, aElement)
-  else
+  else if Assigned(inFormater) then begin
+    i := inFormater.FromEditValue(aValue, aElement);
+    var lFlags: IwbFlagsDef;
+    if Supports(GetFormater(aElement), IwbFlagsDef, lFlags) then
+      i := i or (ToInt(aBasePtr, aEndPtr, aElement) and lFlags.UnusedMask);
+  end else
     i := StrToInt64(aValue);
 
   if Assigned(inOverlayCallback) then
@@ -20766,6 +20795,11 @@ begin
     then
       aCP := cpIgnore;
   end;
+end;
+
+function TwbFlagsDef.GetUnusedMask: Int64;
+begin
+  Result := flgUnusedMask;
 end;
 
 function TwbFlagsDef.GetFlagHasDontShow(aIndex: Integer): Boolean;
@@ -26579,6 +26613,8 @@ begin
     end;
   end;
   Result := inherited Assign(aTarget, aIndex, aSource, aOnlySK);
+  if not aOnlySK then
+    wbBringUnusedBits(aTarget, aSource);
 end;
 
 function TwbResolvableDef.SetToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;

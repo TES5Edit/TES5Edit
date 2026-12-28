@@ -315,6 +315,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A copy of a partial form has the members the partial form holds, such as a location's lists of added and removed references, or a quest's scripts, in Fallout 4 and later. It had the Editor ID alone.
 * "[Deep] copy as override (with overwriting) into...", with which a plugin is merged into its master, emptied records of the master that the plugin holds as partial forms: the master's own quest, cell, location or worldspace became a partial form with little more than its Editor ID. A version of the record that loads before the partial form keeps its data now and gets what the partial form holds.
 * With `-AllowMakePartial`, Remove "Identical to Master" records and Quick Auto Clean keep a partial form that holds something of its own, such as the lists of a location in Fallout 4 and later. They removed partial forms without records below them whatever they held.
+* Copying a record, or editing its flags, keeps flag bits that xEdit has no name for and calls unused. They were cleared without a word, though the games' own records set some of them, such as bits of a package's Interrupt Flags in Skyrim. As before, the View tab does not show them and they do not count as a conflict.
 
 # What's New in xEdit 4.1.5t?
 
