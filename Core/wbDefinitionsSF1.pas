@@ -5092,6 +5092,20 @@ begin
     'Take Hit Damage'
     ];
 
+  var wbPerkActivityNamesSameForms := function(const aText: string; const aTree: TJsonObject): Boolean
+  begin
+    if aText = '' then
+      Exit(False);
+
+    var lText := TJsonObject.Create;
+    try
+      lText.FromJSON(aText);
+      Result := lText.A['Stream'].ToJSON = aTree.A['Stream'].ToJSON;
+    finally
+      lText.Free;
+    end;
+  end;
+
   var wbVirtualPerkActivityUpdateJSON := procedure(const aElement: IwbElement)
   var
     lATAV: IwbElement;
@@ -5113,6 +5127,10 @@ begin
     if not Assigned(lElement) then
       Exit;
 
+    // the tree is being made from the text
+    if esInternalLoad in lElement.ElementStates then
+      Exit;
+
     lATAV := lContainer.ElementBySignature['ATAV'];
     if not Assigned(lATAV) then Exit;
 
@@ -5125,7 +5143,9 @@ begin
         if lMarked then
           lATAV.SetElementState(esInternalLoad);
         try
-          lATAV.EditValue := JsonRoot.ToJSON(False);
+          // a copied activity has the text of its source already
+          if not wbIsWholeAssign or not wbPerkActivityNamesSameForms(lATAV.Value, JsonRoot) then
+            lATAV.EditValue := JsonRoot.ToJSON(False);
         finally
           if lMarked then
             lATAV.SetElementState(esInternalLoad, True);
@@ -5320,10 +5340,9 @@ begin
     if VarSameValue(aOldValue, aNewValue) then
       Exit;
 
-    // Don't update from here if not triggered from master update
-    // since the root NULL will trigger an update on manual edits.
-    if not (fsMastersUpdating in aElement._File.FileStates) then
-        Exit;
+    // the root does it once when a record is copied
+    if wbIsWholeAssign then
+      Exit;
 
     wbVirtualPerkActivityUpdateJSON(aElement);
   end;

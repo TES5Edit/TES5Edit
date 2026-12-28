@@ -2595,6 +2595,10 @@ type
     procedure TryAssignMembers(const aSource: IwbElement); override; final;
 
     procedure AddRequiredElements;
+    function VirtualMemberFor(const aElement: IwbElement): IwbElement;
+    procedure ElementAssigned(const aElement, aSource: IwbElement); override; final;
+    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function VirtualMemberIndex: Integer;
     function Add(const aName: string; aSilent: Boolean): IwbElement; override; final;
 
     function GetValue: string; override; final;
@@ -27343,6 +27347,15 @@ begin
     inherited ReportRequiredMasters(aMasters, aAsNew, False, False)
   else
     inherited;
+
+  if Assigned(eContainer) then begin
+    var lOwner := IwbContainerInternal(eContainer).ContainerObj;
+    if lOwner is TwbSubRecordStruct then begin
+      var lVirtual := TwbSubRecordStruct(lOwner).VirtualMemberFor(Self);
+      if Assigned(lVirtual) then
+        lVirtual.ReportRequiredMasters(aMasters, aAsNew);
+    end;
+  end;
 end;
 
 // a union that is resolved by the size of the subrecord gives a value of another size other members
@@ -34770,6 +34783,62 @@ begin
   end;
 end;
 
+// a virtual member shows what a stored one has as text; it is there from the first reading of that text on
+function TwbSubRecordStruct.VirtualMemberIndex: Integer;
+begin
+  for Result := 0 to Pred(srcDef.MemberCount) do
+    if [dfDontSave, dfDontAssign] * srcDef.Members[Result].DefFlags = [dfDontSave] then
+      Exit;
+  Result := -1;
+end;
+
+function TwbSubRecordStruct.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+var
+  SelfRef : IwbContainerElementRef;
+  lMember : IwbContainerElementRef;
+begin
+  SelfRef := IwbContainerElementRef(Self);
+
+  if VirtualMemberIndex >= 0 then
+    for var lIndex := 0 to Pred(srcDef.MemberCount) do
+      if Supports(GetElementBySortOrder(lIndex + GetAdditionalElementCount), IwbContainerElementRef, lMember) then
+        lMember.GetElementCount;
+
+  Result := inherited;
+end;
+
+// the virtual member that shows the FormIDs a stored one has as text
+function TwbSubRecordStruct.VirtualMemberFor(const aElement: IwbElement): IwbElement;
+begin
+  Result := nil;
+  if not Assigned(aElement.Def) or (dfDontSave in aElement.Def.DefFlags) or not aElement.CanContainFormIDs then
+    Exit;
+
+  var lIndex := VirtualMemberIndex;
+  if lIndex >= 0 then
+    Result := GetElementBySortOrder(lIndex + GetAdditionalElementCount);
+end;
+
+procedure TwbSubRecordStruct.ElementAssigned(const aElement, aSource: IwbElement);
+begin
+  inherited;
+
+  var lSource := aSource.Container;
+  if not Assigned(lSource) or not srcDef.Equals(lSource.Def) or (aElement.SortOrder <> aSource.SortOrder) then
+    Exit;
+
+  var lVirtual := (lSource as TObject as TwbSubRecordStruct).VirtualMemberFor(aSource);
+  if not Assigned(lVirtual) then
+    Exit;
+
+  wbBeginWholeAssign; // the stored member has come along
+  try
+    Assign(lVirtual.SortOrder, lVirtual, False);
+  finally
+    wbEndWholeAssign;
+  end;
+end;
+
 procedure TwbSubRecordStruct.AddRequiredElements;
 var
   CurrentDefPos : Integer;
@@ -34881,9 +34950,13 @@ begin
     ReleaseElements;
     AddRequiredElements;
 
+    var lVirtualIndex := VirtualMemberIndex;
     if Assigned(lElementAsContainer) then
       for var lContainedElementIdx := 0 to Pred(lElementAsContainer.ElementCount) do begin
         var lContainedElement := lElementAsContainer.Elements[lContainedElementIdx];
+        if (lVirtualIndex >= 0) and (lContainedElement.SortOrder = lVirtualIndex) then
+          Continue; // it comes with the stored one
+
         if not aOnlySK or GetIsInSK(lContainedElement.SortOrder) then begin
           var lSortOrder := lContainedElement.SortOrder;
           var lReplaced := False;

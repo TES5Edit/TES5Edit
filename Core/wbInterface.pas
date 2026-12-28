@@ -11234,6 +11234,7 @@ type
     {---IwbDef---}
     function GetDefType: TwbDefType; override; final;
     function GetDefTypeName: string; override; final;
+    function CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean; override; final;
 
     {---IwbValueDef---}
     function ToString(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override; final;
@@ -26705,6 +26706,11 @@ begin
 end;
 
 { TwbEmptyDef }
+
+function TwbEmptyDef.CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean;
+begin
+  Result := (aIndex = Low(Integer)) and not (dfDontAssign in defFlags) and Equals(aDef);
+end;
 
 constructor TwbEmptyDef.Clone(const aSource: TwbDef);
 begin
