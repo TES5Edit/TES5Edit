@@ -312,6 +312,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FNV \ Conditions \ GetPCMiscStat - Stats 16, 18, 19 and 23 have their New Vegas names: Health From Stimpaks, Health From Food, Water Consumed and Times Slept (reported on Discord)
 * FNV \ CHAL \ DATA, SNAM, XNAM - The fields that depend on Type are decoded: Body Part, Weapon Actor Value, Creature Type, Type of Hit, Weapon Category, Misc Stat, and the target, item or list of the challenge. Changing the Type clears them (contributed by robertgk2017)
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
+* A copy of a partial form has the members the partial form holds, such as a location's lists of added and removed references, or a quest's scripts, in Fallout 4 and later. It had the Editor ID alone.
 
 # What's New in xEdit 4.1.5t?
 

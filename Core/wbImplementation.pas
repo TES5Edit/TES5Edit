@@ -1639,6 +1639,7 @@ type
     function IdentityWriteRefusal(const aEditorID: string): string;
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
+    procedure TakePartialForm(const aSource: IwbMainRecord);
     function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
     function IdentityAssignRefusal(const aSource: IwbMainRecord; out aKept: string): string;
     function ReleaseNameEdges: Boolean;
@@ -18122,6 +18123,30 @@ begin
     Result := ', ' + string(lHasSignature.Signature);
 end;
 
+procedure TwbMainRecord.TakePartialForm(const aSource: IwbMainRecord);
+begin
+  var lSource := aSource as IwbContainerElementRef;
+  var lSelfRef := Self as IwbContainerElementRef;
+  DoInit(True);
+  BeginUpdate;
+  wbBeginWholeAssign;
+  try
+    for var i := High(cntElements) downto GetAdditionalElementCount do
+      RemoveElement(i, True);
+    for var i := 0 to Pred(lSource.ElementCount) do begin
+      var lElement := lSource.Elements[i];
+      if not PartialFormKeeps(lElement.SortOrder, lElement) or
+         ((dfNoCopyAsOverride in lElement.Def.DefFlags) and GetMasterOrSelf.Equals(aSource.MasterOrSelf)) then
+        Continue;
+      Assign(lElement.SortOrder, lElement, False);
+    end;
+    CollapseStorage(nil, True);
+  finally
+    wbEndWholeAssign;
+    EndUpdate;
+  end;
+end;
+
 function TwbMainRecord.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 var
   MainRecord    : IwbMainRecord;
@@ -29669,7 +29694,9 @@ var
           if not (cfAsNew in aFlags) and (lResult as TObject as TwbMainRecord).IsEmbeddedReference then
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
           else
-            Result.Assign(wbAssignThis, aElement, False);
+            Result.Assign(wbAssignThis, aElement, False)
+        else if aSource.IsPartialForm and lResult.IsPartialForm then
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource);
 
         if not lResult.IsDeleted and ((aSource.EditorID <> '') or (aRules.EditorID <> '')) and not lByIdentity then begin
           if ContextObj.BeginInternalEdit(True) then try
