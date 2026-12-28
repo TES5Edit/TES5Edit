@@ -5389,6 +5389,13 @@ var
       Include(Result, cfAllowOverwrite);
   end;
 
+  function CopyWithChildren(const aRecord: IwbMainRecord; const aRules: TwbCopyRules): IwbElement;
+  begin
+    if (aOptions.Mode <> cmNew) and not flContextObj.GameDefObj.IsMorrowind then
+      AddCopy(aRecord, PathFlags, aRules);
+    Result := AddCopy(aRecord.ChildGroup, PathFlags, aRules);
+  end;
+
 begin
   lFile := Self;
   lMultiple := TwbCopyOptions.IsMultiple(aElements);
@@ -5442,7 +5449,7 @@ begin
         if aOptions.DeepCopy and Supports(aElements[j], IwbMainRecord, lMainRecord) and
            (lMainRecord as TObject as TwbMainRecord).DeepCopiesChildGroup then begin
           wbProgress(aOptions.Operation + ' ' + wbCurrentProgress);
-          aResult[j] := AddCopy(lMainRecord.ChildGroup, PathFlags, lRules);
+          aResult[j] := CopyWithChildren(lMainRecord, lRules);
           wbProgress('');
         end else begin
           wbCurrentProgress := Format('[%s] into [%s]', [aElements[j].FullPath, lFile.FullPath]);
@@ -5471,7 +5478,7 @@ begin
        (lMainRecord as TObject as TwbMainRecord).DeepCopiesChildGroup then begin
       wbCurrentProgress := Format('[%s] into [%s]', [lMainRecord.ChildGroup.FullPath, lFile.FullPath]);
       wbProgress(aOptions.Operation + ' ' + wbCurrentProgress);
-      aResult[0] := AddCopy(lMainRecord.ChildGroup, PathFlags, lCallbackOnly);
+      aResult[0] := CopyWithChildren(lMainRecord, lCallbackOnly);
       wbProgress('');
       if Supports(aResult[0], IwbGroupRecord, lCopiedGroup) then
         lMainRecord := lCopiedGroup.ChildrenOf
