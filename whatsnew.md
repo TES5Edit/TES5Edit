@@ -58,6 +58,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
+* The script function NifTextureListUVRange found textures only in meshes of the first Skyrim. It lists the texture sets of the lit shapes in those of Fallout 3, New Vegas, Skyrim Special Edition and Fallout 4 too now (not the textures of a material file or of an effect shader).
 * Scripts: an entry or a text that was taken out of a plugin with RemoveElement still says what it said there; a FormID read as one that can not be resolved, a text of a localized plugin as four odd characters. Put into another plugin with AddElement or InsertElement, it refers to the same record and holds the same text; before, it pointed to whatever the number means there. If the other plugin lacks a master for it, both functions say so and change nothing. Whole records and groups still go in as they are: copy them instead.
 * Scripts: a name or an editor ID put into a record with AddElement or InsertElement shows at once in what Name and EditorID answer.
 * Skyrim, Fallout 3 and New Vegas, LOD of trees: where a plugin takes the last trees out of one part of a worldspace, the LOD of the game's archives stayed for that part and showed trees that are gone, with the pictures of other kinds. An empty block is written there now, together with the blocks of the other parts.

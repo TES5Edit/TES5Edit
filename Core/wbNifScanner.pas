@@ -23,15 +23,7 @@ type
   TNifCheckSet = set of TNifCheck;
 
   TNodeRef = Integer;
-  TNiFlags = ShortInt;
   TNiFloat = Single;
-  TNiVector3 = packed record
-    X, Y, Z: TNiFloat;
-  end;
-  TNiMatrix33 = array [0..2, 0..2] of TNiFloat;
-  TNiColor4 = packed record
-    R, G, B, A: TNiFloat;
-  end;
   TNiTexCoord = packed record
     X, Y: TNiFloat;
   end;
@@ -131,58 +123,6 @@ type
     procedure Load(aStream: TStream); override; final;
   end;
 
-  TNodeNiTriShape = class(TBaseNiNode)
-  public
-    ExtraData: array of TNodeRef;
-    Controller: TNodeRef;
-    Flags: TNiFlags;
-    UnknownShort1: word;
-    Translation: TNiVector3;
-    Rotation: TNiMatrix33;
-    Scale: TNiFloat;
-    Properties: array of TNodeRef;
-    CollisionObject: TNodeRef;
-    ShapeData: TNodeRef;
-    SkinInstance: TNodeRef;
-    MaterialName: array of string;
-    MaterialExtraData: array of integer;
-    ActiveMaterial: integer;
-    DirtyFlag: Boolean;
-    BSProperties: array of TNodeRef;
-    procedure Load(aStream: TStream); override;
-  end;
-
-  TNodeNiTriShapeData = class(TBaseNiNode)
-  public
-    NumVertices: word;
-    KeepFlags: Byte;
-    CompressFlags: Byte;
-    HasVertices: Boolean;
-    Vertices: array of TNiVector3;
-    BSNumUVSets: word;
-    SkyrimMaterial: Cardinal;
-    HasNormals: Boolean;
-    Normals: array of TNiVector3;
-    Tangents: array of TNiVector3;
-    Bitangents: array of TNiVector3;
-    Center: TNiVector3;
-    Radius: TNiFloat;
-    HasVertexColors: Boolean;
-    VertexColors: array of TNiColor4;
-    UVSets: array of array of TNiTexCoord;
-    procedure Load(aStream: TStream); override; final;
-  end;
-
-  TNodeNiTriStrips = class(TNodeNiTriShape)
-  public
-    procedure Load(aStream: TStream); override; final;
-  end;
-
-  TNodeBSLODTriShape = class(TNodeNiTriShape)
-  public
-    procedure Load(aStream: TStream); override; final;
-  end;
-
   TNiFile = class
   public
     Header: TNiHeader;
@@ -190,7 +130,6 @@ type
     constructor Create;
     destructor Destroy; override; final;
     function Load(aStream: TStream): Boolean;
-    function GetNode(aRef: TNodeRef): TBaseNiNode;
   end;
 
 function NifBlockList(const aNifData: TBytes; aBlocks: TStrings): Boolean;
@@ -204,8 +143,10 @@ var
 implementation
 
 uses
+  System.Math,
   wbDataFormat,
-  wbDataFormatNif;
+  wbDataFormatNif,
+  wbNifMath;
 
 const
   // Fallout 76: from here on a shader property starts with its name, and names a material or holds textures of its own
@@ -511,122 +452,6 @@ begin
 end;
 
 //===========================================================================
-procedure TNodeNiTriShape.Load(aStream: TStream);
-var
-  i: Integer;
-  n: Cardinal;
-begin
-  inherited;
-  Name := ReadString;
-  n := ReadCount(4); // Num Extra Data List
-  if n > 0 then begin
-    SetLength(ExtraData, n);
-    for i := Low(ExtraData) to High(ExtraData) do
-      ExtraData[i] := data.ReadInt32;
-  end;
-  Controller := data.ReadInt32;
-  Flags := data.ReadUInt16;
-  if (NiFile.Header.Version >= $14020007) and (NiFile.Header.UserVersion >= 11) and (NiFile.Header.UserVersion2 >= 26) then
-    UnknownShort1 := data.ReadUInt16;
-  aStream.Read(Translation, SizeOf(Translation));
-  aStream.Read(Rotation, SizeOf(Rotation));
-  Scale := data.ReadSingle;
-  if (NiFile.Header.Version < $14020007) or (NiFile.Header.UserVersion <= 11) then begin
-    n := ReadCount(4); // Num Properties
-    if n > 0 then begin
-      SetLength(Properties, n);
-      for i := Low(Properties) to High(Properties) do
-        Properties[i] := data.ReadInt32;
-    end;
-  end;
-  CollisionObject := data.ReadInt32;
-  ShapeData := data.ReadInt32;
-  SkinInstance := data.ReadInt32;
-  if NiFile.Header.Version >= $14020007 then begin
-    n := ReadCount(8); // Num Materials
-    if n > 0 then begin
-      SetLength(MaterialName, n);
-      for i := Low(MaterialName) to High(MaterialName) do
-        MaterialName[i] := ReadString;
-      SetLength(MaterialExtraData, n);
-      for i := Low(MaterialExtraData) to High(MaterialExtraData) do
-        MaterialExtraData[i] := data.ReadInt32;
-    end;
-    ActiveMaterial := data.ReadInt32;
-    DirtyFlag := data.ReadBoolean;
-    SetLength(BSProperties, 2);
-    for i := Low(BSProperties) to High(BSProperties) do
-      BSProperties[i] := data.ReadInt32;
-  end;
-end;
-
-//===========================================================================
-procedure TNodeNiTriShapeData.Load(aStream: TStream);
-var
-  i: Integer;
-  n: Cardinal;
-begin
-  inherited;
-  data.ReadInt32;
-  NumVertices := data.ReadUInt16;
-  KeepFlags := data.ReadByte;
-  CompressFlags := data.ReadByte;
-  HasVertices := data.ReadBoolean;
-  if HasVertices then begin
-    SetLength(Vertices, NumVertices);
-    aStream.Read(Vertices[0], SizeOf(TNiVector3) * NumVertices);
-  end;
-  if (NiFile.Header.Version >= $14020007) and (NiFile.Header.UserVersion >= 11) then
-    BSNumUVSets := data.ReadUInt16;
-  if (NiFile.Header.Version >= $14020007) and (NiFile.Header.UserVersion = 12) then
-    SkyrimMaterial := data.ReadUInt32;
-  HasNormals := data.ReadBoolean;
-  if HasNormals then begin
-    SetLength(Normals, NumVertices);
-    aStream.Read(Normals[0], SizeOf(TNiVector3) * NumVertices);
-    if BSNumUVSets and 61440 <> 0 then begin
-      SetLength(Tangents, NumVertices);
-      aStream.Read(Tangents[0], SizeOf(TNiVector3) * NumVertices);
-    end;
-    if BSNumUVSets and 61440 <> 0 then begin
-      SetLength(Bitangents, NumVertices);
-      aStream.Read(Bitangents[0], SizeOf(TNiVector3) * NumVertices);
-    end;
-  end;
-  aStream.Read(Center, SizeOf(Center));
-  Radius := data.ReadSingle;
-  HasVertexColors := data.ReadBoolean;
-  if HasVertexColors then begin
-    SetLength(VertexColors, NumVertices);
-    aStream.Read(VertexColors[0], SizeOf(TNiColor4) * NumVertices);
-  end;
-  // number of uv sets
-  n := BSNumUVSets and 1;
-  if n > 0 then begin
-    SetLength(UVSets, n);
-    for i := Low(UVSets) to High(UVSets) do begin
-      SetLength(UVSets[i], NumVertices);
-      aStream.Read(UVSets[i][0], SizeOf(TNiTexCoord) * NumVertices);
-    end;
-  end;
-  // don't need the rest
-end;
-
-//===========================================================================
-procedure TNodeNiTriStrips.Load(aStream: TStream);
-begin
-  // same as NiTriShape loader
-  inherited;
-end;
-
-//===========================================================================
-procedure TNodeBSLODTriShape.Load(aStream: TStream);
-begin
-  // same as NiTriShape loader
-  inherited;
-end;
-
-//===========================================================================
 constructor TNiFile.Create;
 begin
   //
@@ -642,19 +467,6 @@ begin
     for i := Low(Nodes) to High(Nodes) do
       if Assigned(Nodes[i]) then
         Nodes[i].Free;
-end;
-
-//===========================================================================
-function TNiFile.GetNode(aRef: TNodeRef): TBaseNiNode;
-var
-  i: integer;
-begin
-  Result := nil;
-  for i := Low(Nodes) to High(Nodes) do
-    if Assigned(Nodes[i]) and (Nodes[i].Index = aRef) then begin
-      Result := Nodes[i];
-      Break;
-    end;
 end;
 
 //===========================================================================
@@ -680,14 +492,6 @@ begin
       Nodes[i] := TNodeNiNode.Create(Self, i)
     else if NodeType = 'BSXFlags' then
       Nodes[i] := TNodeBSXFlags.Create(Self, i)
-    else if NodeType = 'NiTriShape' then
-      Nodes[i] := TNodeNiTriShape.Create(Self, i)
-    else if NodeType = 'NiTriShapeData' then
-      Nodes[i] := TNodeNiTriShapeData.Create(Self, i)
-    else if NodeType = 'BSLODTriShape' then
-      Nodes[i] := TNodeBSLODTriShape.Create(Self, i)
-    else if NodeType = 'NiTriStrips' then
-      Nodes[i] := TNodeNiTriStrips.Create(Self, i)
     else if NodeType = 'BSFadeNode' then
       Nodes[i] := TNodeBSFadeNode.Create(Self, i)
     else if NodeType = 'BSShaderTextureSet' then
@@ -700,7 +504,8 @@ begin
       Nodes[i] := TNodeBSEffectShaderProperty.Create(Self, i)
     else if NodeType = 'NiAlphaProperty' then
       Nodes[i] := TNodeNiAlphaProperty.Create(Self, i)
-    else if (NodeType = 'BSTriShape') or (NodeType = 'BSSubIndexTriShape') or (NodeType = 'BSMeshLODTriShape') or
+    else if (NodeType = 'NiTriShape') or (NodeType = 'NiTriStrips') or (NodeType = 'BSLODTriShape') or
+      (NodeType = 'BSTriShape') or (NodeType = 'BSSubIndexTriShape') or (NodeType = 'BSMeshLODTriShape') or
       (NodeType = 'BSDynamicTriShape') or (NodeType = 'BSSegmentedTriShape') or (NodeType = 'BSGeometry') then
       Nodes[i] := TNodeNamed.Create(Self, i)
     else
@@ -833,16 +638,57 @@ end;
 //===========================================================================
 // Get the list of textures within UV range from Nif data into aTextures
 function NifTexturesUVRange(const aNifData: TBytes; UVRange: Single; aTextures: TStrings): Boolean;
+
+  function CoordsOf(aShape: TwbNifBlock): TVector2Array;
+  begin
+    Result := nil;
+    if aShape.IsNiObject('BSTriShape', True) then begin
+      Result := aShape.GetTexCoord;
+      var lSkin := aShape.GetSkin;
+      if (Length(Result) = 0) and Assigned(lSkin) then begin
+        var lPartition := lSkin.Elements['Skin Partition'];
+        if Assigned(lPartition) then
+          lPartition := lPartition.LinksTo;
+        if Assigned(lPartition) then
+          Result := TwbNifBlock(lPartition).GetTexCoord;
+      end;
+    end else if aShape.IsNiObject('NiTriBasedGeom', True) then begin
+      var lData := aShape.Elements['Data'];
+      if Assigned(lData) then
+        lData := lData.LinksTo;
+      if Assigned(lData) then
+        Result := TwbNifBlock(lData).GetTexCoord;
+    end;
+  end;
+
+  function Tiled(const aCoords: TVector2Array): Boolean;
+  begin
+    for var lCoord in aCoords do
+      if not (IsNan(lCoord.x) or IsNan(lCoord.y)) then
+        if (Abs(lCoord.x) > UVRange) or (Abs(lCoord.y) > UVRange) then
+          Exit(True);
+    Result := False;
+  end;
+
+  function TexturesOf(aShape: TwbNifBlock): TdfElement;
+  begin
+    Result := nil;
+    var lShader := aShape.PropertyByType('BSLightingShaderProperty');
+    if not Assigned(lShader) then
+      lShader := aShape.PropertyByType('BSShaderPPLightingProperty');
+    if not Assigned(lShader) then
+      Exit;
+    var lSet := lShader.Elements['Texture Set'];
+    if Assigned(lSet) then
+      lSet := lSet.LinksTo;
+    if Assigned(lSet) then
+      Result := lSet.Elements['Textures'];
+  end;
+
 var
   bs: TBytesStream;
   nif: TNiFile;
-  n: TBaseNiNode;
-  TriShape: TNodeNiTriShape;
-  TriShapeData: TNodeNiTriShapeData;
-  BSShader: TNodeBSLightingShaderProperty;
-  BSTexture: TNodeBSShaderTextureSet;
-  i, j, k: integer;
-  tiled: Boolean;
+  lNif: TwbNifFile;
 begin
   Result := False;
 
@@ -856,72 +702,28 @@ begin
 
   bs := TBytesStream.Create(aNifData);
   nif := TNiFile.Create;
+  lNif := TwbNifFile.Create;
   try
     if not nif.Load(bs) then
       Exit;
-    for i := Low(nif.Nodes) to High(nif.Nodes) do begin
-      n := nif.Nodes[i];
-      if not Assigned(n) then
+    lNif.LaterGames := True;
+    lNif.LoadFromData(aNifData);
+    for var i := 0 to Pred(lNif.BlocksCount) do begin
+      var lCoords := CoordsOf(lNif.Blocks[i]);
+      if (Length(lCoords) = 0) or Tiled(lCoords) then
         Continue;
-
-      if n is TNodeNiTriShape then begin
-        TriShape := TNodeNiTriShape(n);
-        n := nif.GetNode(TriShape.ShapeData);
-        if not (n is TNodeNiTriShapeData) then
-          Continue;
-        TriShapeData := TNodeNiTriShapeData(n);
-        if Length(TriShape.BSProperties) = 0 then
-          Continue;
-        // check UVs
-        if (TriShapeData.NumVertices = 0) or (Length(TriShapeData.UVSets) = 0) then
-          Continue;
-        tiled := False;
-        for j := Low(TriShapeData.UVSets) to High(TriShapeData.UVSets) do
-          if not tiled then
-            for k := Low(TriShapeData.UVSets[j]) to High(TriShapeData.UVSets[j]) do
-              if (TriShapeData.UVSets[j][k].X < -UVRange) or
-                 (TriShapeData.UVSets[j][k].X > UVRange) or
-                 (TriShapeData.UVSets[j][k].Y < -UVRange) or
-                 (TriShapeData.UVSets[j][k].Y > UVRange)
-              then begin
-                tiled := True;
-                Break;
-              end;
-
-        // skip tiled textures
-        if tiled then
-          Continue;
-
-        BSShader := nil;
-        for j := Low(TriShape.BSProperties) to High(TriShape.BSProperties) do begin
-          n := nif.GetNode(TriShape.BSProperties[j]);
-          if n is TNodeBSLightingShaderProperty then begin
-            BSShader := TNodeBSLightingShaderProperty(n);
-            Break;
-          end;
-        end;
-
-        if not Assigned(BSShader) then
-          Continue;
-
-        n := nif.GetNode(BSShader.TextureSet);
-        if n is TNodeBSShaderTextureSet then begin
-          BSTexture := TNodeBSShaderTextureSet(n);
-          if Length(BSTexture.Textures) > 0 then
-            for j := Low(BSTexture.Textures) to High(BSTexture.Textures) do
-              aTextures.AddObject(BSTexture.Textures[j], Pointer(j));
-        end;
-      end;
+      var lTextures := TexturesOf(lNif.Blocks[i]);
+      if Assigned(lTextures) then
+        for var j := 0 to Pred(lTextures.Count) do
+          aTextures.AddObject(lTextures[j].EditValue, Pointer(j));
     end;
     StringsRemoveEmptyAndTrim(aTextures);
     Result := True;
   finally
+    lNif.Free;
     nif.Free;
     bs.Free;
   end;
 end;
-
-
-
 
 end.
