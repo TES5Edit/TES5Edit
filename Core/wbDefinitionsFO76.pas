@@ -2328,6 +2328,10 @@ var
 begin
   Result := 0;
 
+  // without data the size of the subrecord is made from this count
+  if not Assigned(aBasePtr) then
+    Exit;
+
   if not wbTryGetContainerFromUnion(aElement, Container) then
     Exit;
 
