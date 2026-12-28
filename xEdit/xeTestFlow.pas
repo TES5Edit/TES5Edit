@@ -497,7 +497,28 @@ begin
     finally
       FrontNav.FilterPreset := False;
     end;
-  end else if lVerb = 'find' then begin
+  end else if lVerb = 'name' then
+    FrontNav.edFileNameFilter.Text := IfThen(Length(aStep) > 1, aStep[High(aStep)], '')
+  else if lVerb = 'andfile' then begin
+    for var lFile in Files do
+      if SameText(lFile.FileName, aStep[1]) then
+        FrontNav.vstNav.Selected[FrontNav.FindNodeForElement(lFile)] := True;
+  end else if lVerb = 'insight' then begin
+    var lNames := '';
+    for var lNode in FrontNav.SelectedInSight do
+      lNames := lNames + ' [' + FrontNav.vstNav.Text[lNode, 0, False] + ']';
+    var lFocused: string := '-';
+    var lFocusedNode := FrontNav.FocusedInSight;
+    if Assigned(lFocusedNode) then
+      lFocused := FrontNav.vstNav.Text[lFocusedNode, 0, False];
+    aFlow.Add(['insight', 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount), 'taken' + lNames, 'focus ' + lFocused]);
+  end else if lVerb = 'cleanfilter' then
+    FrontNav.FilterCleaning(False)
+  else if lVerb = 'removeitm' then begin
+    aFlow.Add(['removeitm', 'allowed ' + BoolToStr(FrontNav.FilterForCleaning, True), 'hidden ' + IntToStr(FrontNav.ConflictView.Hidden.Count)]);
+    mniNavRemoveIdenticalToMasterClick(nil);
+  end
+  else if lVerb = 'find' then begin
     FrontNav.edEditorIDSearch.Text := aStep[1];
     Application.ProcessMessages;
     var lLines := mmoMessages.Lines.Count;
