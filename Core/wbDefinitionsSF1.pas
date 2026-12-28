@@ -1003,6 +1003,95 @@ begin
   aValue := FloatToStrF(lStoredValue, ffFixed, 40, 6);
 end;
 
+function wbBIOMTerrainMask(const aElement: IwbElement): Integer;
+begin
+  var lPart: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lPart) then
+    Exit(-1);
+
+  var lSignature := (lPart as IwbHasSignature).Signature;
+  if (lSignature <> LNAM) and (lSignature <> ANAM) then
+    Exit(Ord(lSignature[0]) - Ord('T'));
+
+  var lMask := lPart.ElementNativeValues['Mask'];
+  if not VarIsOrdinal(lMask) or (lMask > 6) then
+    Exit(-1);
+
+  Result := lMask;
+end;
+
+function wbBIOMNoiseTextureDecider(const aContainer: IwbContainerElementRef): Integer;
+begin
+  Result := -1;
+  if not Assigned(aContainer) then
+    Exit;
+
+  if aContainer.ElementCount > 0 then
+    Result := wbBIOMTerrainMask(aContainer.Elements[0]);
+end;
+
+procedure wbBIOMTerrainDataAfterLoad(const aElement: IwbElement);
+begin
+  var lTerrainData: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lTerrainData) then
+    Exit;
+
+  var lEntries: TArray<IwbContainerElementRef>;
+
+  SetLength(lEntries, 7);
+
+  var lEntry: IwbContainerElementRef;
+  var lSorted := True;
+
+  for var lIndex1 := 0 to Pred(lTerrainData.ElementCount) do
+    if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
+      for var lIndex2 := 0 to Pred(lEntry.ElementCount) do
+      begin
+        var lMask := wbBIOMTerrainMask(lEntry.Elements[lIndex2]);
+        if not InRange(lMask, Low(lEntries), High(lEntries)) then
+          Continue;
+
+        if (lIndex2 = 0) and not Assigned(lEntries[lMask]) then
+          lEntries[lMask] := lEntry
+        else if not lEntry.Equals(lEntries[lMask]) then
+          lSorted := False;
+      end;
+
+  if lSorted then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    for var lIndex1 := Pred(lTerrainData.ElementCount) downto 0 do
+      if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
+      begin
+        for var lIndex2 := Pred(lEntry.ElementCount) downto 0 do
+        begin
+          var lPart := lEntry.Elements[lIndex2];
+          var lMask := wbBIOMTerrainMask(lPart);
+
+          if not InRange(lMask, Low(lEntries), High(lEntries)) then
+            Continue;
+
+          var lTarget := lEntries[lMask];
+          if not Assigned(lTarget) or
+             lTarget.Equals(lEntry) or
+             Assigned(lTarget.ElementBySortOrder[lPart.SortOrder])
+          then
+            Continue;
+
+          lTarget.Assign(lPart.SortOrder, lPart, False);
+          lEntry.RemoveElement(lIndex2, True);
+        end;
+
+        if lEntry.ElementCount = 0 then
+          lTerrainData.RemoveElement(lIndex, True);
+      end;
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
 function wbNormalizeBIOMScale(const aElement: IwbElement; aFloat: Extended): Extended;
 begin
   if aFloat <= 0.0 then
@@ -11246,35 +11335,41 @@ begin
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
-//    wbRStructs('Terrain Data', 'Terrain Data', [
-    wbRArrayS('Terrain Data', wbRUnion('Terrain Data', [
-      wbStructSK(LNAM, [0, 1, 2], 'Main Data', [
-        wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
-        wbFormIDCk('Land Texture', [LTEX]),
-        wbFormIDCk('Ground Cover', [NULL, GCVR]).IncludeFlag(dfSummaryExcludeNULL)
-      ]).SetSummaryKeyOnValue([0, 1, 2])
-        .SetSummaryPrefixSuffixOnValue(0, '', ':')
-        .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
-        .SetSummaryDelimiterOnValue(' ')
-        .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbStructSK(ANAM, [0, 1, 2], 'Alternate Data', [
-        wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
-        wbFormIDCk('Land Texture', [LTEX]),
-        wbFormIDCk('Ground Cover', [GCVR, NULL]).IncludeFlag(dfSummaryExcludeNULL)
-      ]).SetSummaryKeyOnValue([0, 1, 2])
-        .SetSummaryPrefixSuffixOnValue(0, '', ':')
-        .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
-        .SetSummaryDelimiterOnValue(' ')
-        .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbString(TX00, 'Base - Noise Data Texture'),
-      wbString(UX00, 'Flow - Noise Data Texture'),
-      wbString(VX00, 'FlatOuter - Noise Data Texture'),
-      wbString(WX00, 'FlatIn - Noise Data Texture'),
-      wbString(XX00, 'Talus - Noise Data Texture'),
-      wbString(YX00, 'Solid - Noise Data Texture')
-    ])).SetSummaryName('Entries'),
+    wbRArrayS('Terrain Data',
+      wbRStructSK([0], 'Terrain Data', [
+        wbStructSK(LNAM, [0], 'Main Data', [
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbFormIDCk('Land Texture', [LTEX]),
+          wbFormIDCk('Ground Cover', [NULL, GCVR]).IncludeFlag(dfSummaryExcludeNULL)
+        ]).SetSummaryKeyOnValue([0, 1, 2])
+          .SetSummaryPrefixSuffixOnValue(0, '', ':')
+          .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
+        wbStructSK(ANAM, [0], 'Alternate Data', [
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbFormIDCk('Land Texture', [LTEX]),
+          wbFormIDCk('Ground Cover', [GCVR, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+        ]).SetSummaryKeyOnValue([1, 2])
+          .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
+        wbRUnion('Noise Data Texture', wbBIOMNoiseTextureDecider, [
+          wbString(TX00, 'Base - Noise Data Texture'),
+          wbString(UX00, 'Flow - Noise Data Texture'),
+          wbString(VX00, 'FlatOuter - Noise Data Texture'),
+          wbString(WX00, 'FlatIn - Noise Data Texture'),
+          wbString(XX00, 'Talus - Noise Data Texture'),
+          wbString(YX00, 'Solid - Noise Data Texture')
+        ])
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, '(alternate ', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfAllowAnyMember)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ).SetAfterLoad(wbBIOMTerrainDataAfterLoad)
+     .SetSummaryName('Entries'),
     wbString(TX16, 'Ground Layer Normal'),
     wbStruct(BTPS, 'Unknown Terrain Settings', [
       wbBIOMBTPSStruct('Base'),
