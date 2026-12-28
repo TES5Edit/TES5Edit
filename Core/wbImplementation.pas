@@ -1639,7 +1639,8 @@ type
     function IdentityWriteRefusal(const aEditorID: string): string;
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
-    procedure TakePartialForm(const aSource: IwbMainRecord);
+    procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
+    function KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
     function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
     function IdentityAssignRefusal(const aSource: IwbMainRecord; out aKept: string): string;
     function ReleaseNameEdges: Boolean;
@@ -18123,7 +18124,13 @@ begin
     Result := ', ' + string(lHasSignature.Signature);
 end;
 
-procedure TwbMainRecord.TakePartialForm(const aSource: IwbMainRecord);
+function TwbMainRecord.KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
+begin
+  Result := aSource.IsPartialForm and not (GetIsPartialForm or GetIsDeleted) and (aSource._File.LoadOrder > GetFile.LoadOrder) and
+    not (fsHasDeletionList in aSource._File.FileStates);
+end;
+
+procedure TwbMainRecord.TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
 begin
   var lSource := aSource as IwbContainerElementRef;
   var lSelfRef := Self as IwbContainerElementRef;
@@ -18131,8 +18138,9 @@ begin
   BeginUpdate;
   wbBeginWholeAssign;
   try
-    for var i := High(cntElements) downto GetAdditionalElementCount do
-      RemoveElement(i, True);
+    if not aKeepData then
+      for var i := High(cntElements) downto GetAdditionalElementCount do
+        RemoveElement(i, True);
     for var i := 0 to Pred(lSource.ElementCount) do begin
       var lElement := lSource.Elements[i];
       if not PartialFormKeeps(lElement.SortOrder, lElement) or
@@ -29601,6 +29609,7 @@ var
     var lCreated := False;
     var lReplaced: IwbMainRecord := nil;
     var lHeldIndex: Int64 := -1;
+    var lKeepsData := False;
 
     if lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags) then begin
       var lSourceWhy := (aSource as TObject as TwbMainRecord).DeletionRefusal(True);
@@ -29637,7 +29646,8 @@ var
           lAction := coDelete;
         case lAction of
           coCopy: begin
-            if not Equals(Result.Container) or
+            lKeepsData := (Result as TObject as TwbMainRecord).KeepsDataUnder(aSource);
+            if not lKeepsData and not Equals(Result.Container) or
                (lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not lKept) then begin
               if lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags) and not lKept then begin
                 var lHeldWhy := (Result as TObject as TwbMainRecord).DeletionRefusal(True);
@@ -29687,16 +29697,18 @@ var
             lResult.IsPartialForm := True
           else
             lResult.IsPartialForm := False;
-        end else
+        end else if not lKeepsData then
           lResult.IsPartialForm := True;
 
-        if lOntoTombstone or not (lResult.IsPartialForm or lResult.IsDeleted) then
+        if lKeepsData then
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, True)
+        else if lOntoTombstone or not (lResult.IsPartialForm or lResult.IsDeleted) then
           if not (cfAsNew in aFlags) and (lResult as TObject as TwbMainRecord).IsEmbeddedReference then
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
           else
             Result.Assign(wbAssignThis, aElement, False)
         else if aSource.IsPartialForm and lResult.IsPartialForm then
-          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource);
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, False);
 
         if not lResult.IsDeleted and ((aSource.EditorID <> '') or (aRules.EditorID <> '')) and not lByIdentity then begin
           if ContextObj.BeginInternalEdit(True) then try
