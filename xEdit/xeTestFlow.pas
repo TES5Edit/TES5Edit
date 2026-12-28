@@ -662,13 +662,30 @@ begin
 end;
 
 procedure TxeTestFlowHelper.FlowPicture(aFlow: TxeTestFlow; const aName: string);
+var
+  lBitmap : Vcl.Graphics.TBitmap;
+
+  procedure PaintTrees(aParent: TWinControl);
+  begin
+    for var i := 0 to Pred(aParent.ControlCount) do
+      if aParent.Controls[i].Visible and (aParent.Controls[i] is TWinControl) then
+        if aParent.Controls[i] is TVirtualEditTree then begin
+          var lTree := TVirtualEditTree(aParent.Controls[i]);
+          var lWindow := lTree.ClientRect;
+          OffsetRect(lWindow, -lTree.OffsetXY.X, -lTree.OffsetXY.Y);
+          lTree.PaintTree(lBitmap.Canvas, lWindow, ScreenToClient(lTree.ClientToScreen(Point(0, 0))), [poBackground, poColumnColor, poDrawFocusRect, poDrawSelection, poGridLines]);
+        end else
+          PaintTrees(TWinControl(aParent.Controls[i]));
+  end;
+
 begin
   RedrawWindow(Handle, nil, 0, RDW_UPDATENOW or RDW_ALLCHILDREN);
-  var lBitmap := Vcl.Graphics.TBitmap.Create;
+  lBitmap := Vcl.Graphics.TBitmap.Create;
   try
     lBitmap.PixelFormat := pf24bit;
     lBitmap.SetSize(ClientWidth, ClientHeight);
     PaintTo(lBitmap.Canvas, 0, 0);
+    PaintTrees(Self);
     var lPicture := TPngImage.Create;
     try
       lPicture.Assign(lBitmap);
