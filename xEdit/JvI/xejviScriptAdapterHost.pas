@@ -38,6 +38,7 @@ uses
   xeFileSelectForm,
   xeInit,
   xeMainForm,
+  xeNavFrame,
   xejviScriptAdapterContainer,
   xejviScriptArguments;
 
@@ -170,7 +171,7 @@ end;
 
 procedure _FilterApplied(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := frmMain.FilterApplied;
+  Value := frmMain.FrontNav.FilterApplied;
 end;
 
 procedure _ClearMessages(var Value: Variant; Args: TJvInterpreterArgs);
@@ -309,7 +310,7 @@ var
   MainRecord: IwbMainRecord;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then
-    Value := frmMain.ConflictView.IsPositionChanged(MainRecord)
+    Value := frmMain.FrontNav.ConflictView.IsPositionChanged(MainRecord)
   else
     JvInterpreterError(ieDirectInvalidArgument, 0);
 end;
@@ -364,9 +365,9 @@ begin
     RequireEditable(Element);
     RequireNotFileHeader(Element);
     RequireRemovable(Element);
-    Node := frmMain.FindNodeForElement(Element);
+    Node := frmMain.FrontNav.FindNodeForElement(Element);
     if Assigned(Node) then begin
-      NodeData := frmMain.vstNav.GetNodeData(Node);
+      NodeData := frmMain.FrontNav.vstNav.GetNodeData(Node);
       frmMain.LetGoOfRecords;
       if Element.Equals(NodeData.Container) then
         NodeData.Container := nil;
@@ -376,7 +377,7 @@ begin
       NodeData.Element := nil;
       NodeData.Container := nil;
       Element := nil;
-      frmMain.vstNav.DeleteNode(Node);
+      frmMain.FrontNav.vstNav.DeleteNode(Node);
       Value := True;
     end;
   end;
@@ -389,7 +390,7 @@ var
   ConflictThis: TConflictThis;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    frmMain.ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
+    frmMain.FrontNav.ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
     Value := ConflictThis;
   end else
     JvInterpreterError(ieDirectInvalidArgument, 0);
@@ -402,7 +403,7 @@ var
   ConflictThis: TConflictThis;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    frmMain.ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
+    frmMain.FrontNav.ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
     Value := ConflictAll;
   end else
     JvInterpreterError(ieDirectInvalidArgument, 0);
@@ -415,9 +416,9 @@ var
   NodeData: PNavNodeData;
 begin
   if Supports(IInterface(Args.Values[0]), IwbElement, Element) then begin
-    Node := frmMain.FindNodeForElement(Element);
+    Node := frmMain.FrontNav.FindNodeForElement(Element);
     if Assigned(Node) then begin
-      NodeData := frmMain.vstNav.GetNodeData(Node);
+      NodeData := frmMain.FrontNav.vstNav.GetNodeData(Node);
       Value := NodeData.ConflictThis;
     end;
   end else
@@ -431,9 +432,9 @@ var
   NodeData: PNavNodeData;
 begin
   if Supports(IInterface(Args.Values[0]), IwbElement, Element) then begin
-    Node := frmMain.FindNodeForElement(Element);
+    Node := frmMain.FrontNav.FindNodeForElement(Element);
     if Assigned(Node) then begin
-      NodeData := frmMain.vstNav.GetNodeData(Node);
+      NodeData := frmMain.FrontNav.vstNav.GetNodeData(Node);
       Value := NodeData.ConflictAll;
     end;
   end else
@@ -477,7 +478,7 @@ begin
   Value := caUnknown;
   if Length(NodeDatas) > 0 then
     if Assigned(NodeDatas[0].Container) then
-      Value := frmMain.ConflictLevelForChildNodeDatas(NodeDatas, Args.Values[i+1], Args.Values[i+2], frmMain.ConflictView,
+      Value := frmMain.ConflictLevelForChildNodeDatas(NodeDatas, Args.Values[i+1], Args.Values[i+2], frmMain.FrontNav.ConflictView,
         procedure(const aMessage: string) begin frmMain.PostAddMessage(aMessage); end)
     else
       Value := frmMain.ConflictLevelForNodeDatas(@NodeDatas[0], Length(NodeDatas), Args.Values[i+1], Args.Values[i+2]);
@@ -491,9 +492,9 @@ begin
   aNode := nil;
   aColumn := -1;
   MainRecord := aElement.ContainingMainRecord;
-  if not Assigned(MainRecord) or not Assigned(frmMain) or not Assigned(frmMain.ConflictView) then
+  if not Assigned(MainRecord) or not Assigned(frmMain) or not Assigned(frmMain.FrontNav.ConflictView) then
     Exit;
-  Result := TwbConflictTree.CreateForMainRecord(frmMain.ConflictView, MainRecord, frmMain.Files,
+  Result := TwbConflictTree.CreateForMainRecord(frmMain.FrontNav.ConflictView, MainRecord, frmMain.Files,
     procedure(const aMessage: string) begin frmMain.PostAddMessage(aMessage); end);
   try
     aNode := Result.NodeFor(aElement, aColumn);
@@ -582,8 +583,8 @@ var
   MainRecord: IwbMainRecord;
 begin
   if Supports(IInterface(Args.Values[0]), IwbMainRecord, MainRecord) then begin
-    frmMain.vstNav.EndUpdate;
-    if not frmMain.vstNav.Enabled then frmMain.vstNav.Enabled := True;
+    frmMain.FrontNav.vstNav.EndUpdate;
+    if not frmMain.FrontNav.vstNav.Enabled then frmMain.FrontNav.vstNav.Enabled := True;
     frmMain.JumpTo(MainRecord, Boolean(Args.Values[1]));
   end else
     JvInterpreterError(ieDirectInvalidArgument, 0);
@@ -591,11 +592,11 @@ end;
 
 procedure _ApplyFilter(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  frmMain.FilterPreset := True; // skip filter dialog
+  frmMain.FrontNav.FilterPreset := True; // skip filter dialog
   try
     frmMain.mniNavFilterApplyClick(nil);
   finally
-    frmMain.FilterPreset := False;
+    frmMain.FrontNav.FilterPreset := False;
   end;
 end;
 
@@ -693,10 +694,10 @@ begin
   if not Assigned(List) then
     Exit;
 
-  Nodes := frmMain.vstNav.GetSortedSelection(True);
+  Nodes := frmMain.FrontNav.vstNav.GetSortedSelection(True);
 
   for i := Low(Nodes) to High(Nodes) do begin
-    NodeData := frmMain.vstNav.GetNodeData(Nodes[i]);
+    NodeData := frmMain.FrontNav.vstNav.GetNodeData(Nodes[i]);
     if not Assigned(NodeData) then
       Continue;
     Element := NodeData.Element;
@@ -740,10 +741,10 @@ var
 begin
   var lList := TStrings(ObjectArgument(Args.Values[0], TStrings, 0, True, 'Expected a TStrings or TStringList'));
 
-  Nodes := frmMain.vstNav.GetSortedSelection(True);
+  Nodes := frmMain.FrontNav.vstNav.GetSortedSelection(True);
 
   for i := Low(Nodes) to High(Nodes) do begin
-    NodeData := frmMain.vstNav.GetNodeData(Nodes[i]);
+    NodeData := frmMain.FrontNav.vstNav.GetNodeData(Nodes[i]);
     if not Assigned(NodeData) then
       Continue;
     Element := NodeData.Element;

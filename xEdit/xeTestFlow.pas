@@ -45,6 +45,7 @@ uses
   wbRecordFilter,
 
   xeInit,
+  xeNavFrame,
   xeMainForm,
   xeTestControlPoints,
   xeTestHost,
@@ -214,7 +215,7 @@ end;
 function TxeTestFlowHelper.FlowQuiet: Boolean;
 begin
   Result := not InNestedLoop and Enabled and pnlClient.Enabled and not tmrReferencedByFilterApply.Enabled;
-  for var lView in Views do
+  for var lView in AllViews do
     if lView.tmrPendingSetActive.Enabled or lView.tmrUpdateColumnWidths.Enabled or lView.tmrViewFilterApply.Enabled then
       Result := False;
 end;
@@ -251,8 +252,8 @@ function TxeTestFlowHelper.FlowNavText(aNode: PVirtualNode): string;
 begin
   if not Assigned(aNode) then
     Exit('-');
-  Result := vstNav.Text[aNode, 0, False];
-  var lData: PNavNodeData := vstNav.GetNodeData(aNode);
+  Result := FrontNav.vstNav.Text[aNode, 0, False];
+  var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(aNode);
   if Assigned(lData) and Assigned(lData.Element) then begin
     Result := lData.Element.Name;
     if Assigned(lData.Element._File) then
@@ -264,9 +265,9 @@ function TxeTestFlowHelper.FlowNavNode(const aPath: TArray<string>): PVirtualNod
 begin
   Result := nil;
   for var lName in aPath do begin
-    var lNode := vstNav.GetFirstChild(Result);
+    var lNode := FrontNav.vstNav.GetFirstChild(Result);
     while Assigned(lNode) and not FlowNavText(lNode).Contains(lName) do
-      lNode := vstNav.GetNextSibling(lNode);
+      lNode := FrontNav.vstNav.GetNextSibling(lNode);
     if not Assigned(lNode) then
       raise Exception.Create('no node ' + lName + ' in the navigation tree');
     Result := lNode;
@@ -283,13 +284,13 @@ end;
 
 procedure TxeTestFlowHelper.FlowSelect(const aNodes: TArray<PVirtualNode>);
 begin
-  vstNav.ClearSelection;
+  FrontNav.vstNav.ClearSelection;
   for var lNode in aNodes do begin
     if not Assigned(lNode) then
       raise Exception.Create('no node in the navigation tree');
-    vstNav.FullyVisible[lNode] := True;
-    vstNav.FocusedNode := lNode;
-    vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Selected[lNode] := True;
   end;
 end;
 
@@ -348,19 +349,19 @@ begin
     aFlow.flAnswer := IfThen(SameText(aStep[1], 'yes'), IntToStr(mrYes), IntToStr(mrNo)).ToInteger
   else if lVerb = 'select' then begin
     for var i := 1 to High(aStep) do
-      lNodes := lNodes + [FindNodeForElement(FlowRecord(aStep[i]))];
+      lNodes := lNodes + [FrontNav.FindNodeForElement(FlowRecord(aStep[i]))];
     FlowSelect(lNodes);
   end else if lVerb = 'burst' then begin
     for var i := 1 to High(aStep) do
-      FlowSelect([FindNodeForElement(FlowRecord(aStep[i]))]);
+      FlowSelect([FrontNav.FindNodeForElement(FlowRecord(aStep[i]))]);
   end else if lVerb = 'selectfile' then begin
     for var lFile in Files do
       if SameText(lFile.FileName, aStep[1]) then
-        FlowSelect([FindNodeForElement(lFile)]);
+        FlowSelect([FrontNav.FindNodeForElement(lFile)]);
   end else if lVerb = 'selectgroup' then begin
     for var lFile in Files do
       if SameText(lFile.FileName, aStep[1]) then
-        FlowSelect([FindNodeForElement(lFile.GroupBySignature[StrToSignature(aStep[2])])]);
+        FlowSelect([FrontNav.FindNodeForElement(lFile.GroupBySignature[StrToSignature(aStep[2])])]);
   end else if lVerb = 'selectpath' then
     FlowSelect([FlowNavNode(Copy(aStep, 1))])
   else if lVerb = 'jump' then
@@ -390,9 +391,9 @@ begin
     pmuNavPopup(nil);
     ClickItem(mniNavOpenInNewView);
   end else if lVerb = 'tab' then
-    ShowPage(PageOf(Views[Pred(StrToInt(aStep[1]))]))
+    ShowPage(PageOf(FrontNav.Views[Pred(StrToInt(aStep[1]))]))
   else if lVerb = 'closetab' then begin
-    var lPage := PageOf(Views[Pred(StrToInt(aStep[1]))]);
+    var lPage := PageOf(FrontNav.Views[Pred(StrToInt(aStep[1]))]);
     var lTab := pgMain.TabRect(lPage.TabIndex);
     aFlow.Add(['tab at', BoolToStr(pgMain.IndexOfTabAt(lTab.CenterPoint.X, lTab.CenterPoint.Y) = lPage.TabIndex, True)]);
     pgMainMouseUp(pgMain, mbMiddle, [], lTab.CenterPoint.X, lTab.CenterPoint.Y);
@@ -478,33 +479,33 @@ begin
     pmuNavPopup(nil);
     ClickItem(FindComponent(aStep[1]) as TMenuItem);
   end else if lVerb = 'filter' then begin
-    RecordFilter.Clear;
-    FlattenBlocks := False;
-    FlattenCellChilds := False;
-    AssignPersWrldChild := False;
-    InheritConflictByParent := True;
-    RecordFilter.Ask(rcSignature, True, aStep[1]);
-    FilterPreset := True;
+    FrontNav.RecordFilter.Clear;
+    FrontNav.FlattenBlocks := False;
+    FrontNav.FlattenCellChilds := False;
+    FrontNav.AssignPersWrldChild := False;
+    FrontNav.InheritConflictByParent := True;
+    FrontNav.RecordFilter.Ask(rcSignature, True, aStep[1]);
+    FrontNav.FilterPreset := True;
     try
       mniNavFilterApplyClick(nil);
     finally
-      FilterPreset := False;
+      FrontNav.FilterPreset := False;
     end;
   end else if lVerb = 'find' then begin
-    edEditorIDSearch.Text := aStep[1];
+    FrontNav.edEditorIDSearch.Text := aStep[1];
     Application.ProcessMessages;
     var lLines := mmoMessages.Lines.Count;
     if Length(aStep) > 2 then
-      PostMessage(edEditorIDSearch.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+      PostMessage(FrontNav.edEditorIDSearch.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
     var lReturn: Word := VK_RETURN;
-    edEditorIDSearchKeyDown(edEditorIDSearch, lReturn, []);
+    FrontNav.edEditorIDSearchKeyDown(FrontNav.edEditorIDSearch, lReturn, []);
     Application.ProcessMessages;
     var lEnd := 'as it was';
-    if edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
+    if FrontNav.edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
       lEnd := 'found'
-    else if edEditorIDSearch.Color = wbLighter(clYellow, 0.85) then
+    else if FrontNav.edEditorIDSearch.Color = wbLighter(clYellow, 0.85) then
       lEnd := 'no other'
-    else if edEditorIDSearch.Color = wbLighter(clRed, 0.85) then
+    else if FrontNav.edEditorIDSearch.Color = wbLighter(clRed, 0.85) then
       lEnd := 'none';
     var lSaid := '';
     for var i := lLines to Pred(mmoMessages.Lines.Count) do
@@ -525,7 +526,7 @@ begin
     var lKey := TextToShortCut(aStep[1]);
     var lFocus := GetFocus;
     if lFocus = 0 then
-      lFocus := vstNav.Handle;
+      lFocus := FrontNav.vstNav.Handle;
     aFlow.KeysDown(lKeys);
     SendMessage(lFocus, IfThen(lAlt, IntToStr(WM_SYSKEYDOWN), IntToStr(WM_KEYDOWN)).ToInteger, Byte(lKey), IfThen(lAlt, '536870912', '0').ToInteger);
   end else if lVerb = 'rows' then
@@ -573,13 +574,13 @@ end;
 
 procedure TxeTestFlowHelper.FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
 begin
-  var lNode := vstNav.GetFirstChild(aParent);
+  var lNode := FrontNav.vstNav.GetFirstChild(aParent);
   var lCount := 0;
   while Assigned(lNode) and (lCount < 40) do begin
     aFlow.Add(['nav', StringOfChar(' ', 2 * aLevel) + FlowNavText(lNode)]);
     if aLevel + 1 < aLevels then
       FlowNavRows(aFlow, lNode, aLevel + 1, aLevels);
-    lNode := vstNav.GetNextSibling(lNode);
+    lNode := FrontNav.vstNav.GetNextSibling(lNode);
     Inc(lCount);
   end;
 end;
@@ -633,10 +634,10 @@ begin
     'filter=' + FrontView.edViewFilterName.Text, 'across=' + IntToStr(FrontView.vstView.OffsetXY.X)]);
 
   var lSelected := '';
-  for var lNode in vstNav.GetSortedSelection(False) do
+  for var lNode in FrontNav.vstNav.GetSortedSelection(False) do
     lSelected := lSelected + IfThen(lSelected <> '', '; ') + FlowNavText(lNode);
-  aFlow.Add(['  nav', 'focused=' + FlowNavText(vstNav.FocusedNode), 'selected=' + lSelected, 'path=' + IfThen(lblPath.Visible, lblPath.Text, 'hidden'),
-    'hint=' + IfThen(lblFilterHint.Visible, lblFilterHint.Caption, 'hidden')]);
+  aFlow.Add(['  nav', 'focused=' + FlowNavText(FrontNav.vstNav.FocusedNode), 'selected=' + lSelected, 'path=' + IfThen(lblPath.Visible, lblPath.Text, 'hidden'),
+    'hint=' + IfThen(FrontNav.lblFilterHint.Visible, FrontNav.lblFilterHint.Caption, 'hidden')]);
 
   var lRows := '';
   for var lNode in vstReferencedBy.Nodes(False) do
@@ -647,9 +648,9 @@ begin
   var lForward := TxeViewFrame.TestCanShow(FrontView.ForwardHistory);
   aFlow.Add(['  history', 'back=' + IntToStr(lBack), 'forward=' + IntToStr(lForward)]);
 
-  if Length(Views) < 2 then
+  if Length(FrontNav.Views) < 2 then
     Exit;
-  for var lView in Views do begin
+  for var lView in AllViews do begin
     var lRecords := '';
     for var lData in lView.ActiveRecords do
       if Assigned(lData.Element) then begin

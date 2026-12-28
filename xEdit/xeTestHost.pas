@@ -177,7 +177,6 @@ type
     TestChangeFormIDFallback    : Boolean;
     TestChangeNameApplyHook     : TProc;
     TestChangeNamePlanHook      : TProc;
-    TestNavChangeCount          : Integer;
     TestChangeFormIDCsvAnswered : Boolean;
     TestChangeFormIDOverwriteAnswered : Boolean;
     TestChangeFormIDCancelAfterNo : Boolean;

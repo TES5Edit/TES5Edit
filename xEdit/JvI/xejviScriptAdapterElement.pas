@@ -64,10 +64,10 @@ begin
   if Result then
     case aState of
       esHidden:
-        aValue := frmMain.ConflictView.Hidden.Contains(aElement);
+        aValue := frmMain.FrontNav.ConflictView.Hidden.Contains(aElement);
       esParentHidden: begin
         lContainer := aElement.Container;
-        aValue := Assigned(lContainer) and frmMain.ConflictView.Hidden.IsHidden(lContainer);
+        aValue := Assigned(lContainer) and frmMain.FrontNav.ConflictView.Hidden.IsHidden(lContainer);
       end;
     else
       aValue := True;
@@ -215,7 +215,7 @@ begin
       if TryHiddenState(Element, eState, Was) then begin
         Value := Was;
         if eState = esHidden then
-          frmMain.ConflictView.Hidden.Show(Element);
+          frmMain.FrontNav.ConflictView.Hidden.Show(Element);
       end else begin
         Value := eState in Element.ElementStates;
         Element.SetElementState(eState, True);
@@ -595,7 +595,7 @@ begin
       if TryHiddenState(Element, eState, Was) then begin
         Value := Was;
         if eState = esHidden then
-          frmMain.ConflictView.Hidden.Hide(Element);
+          frmMain.FrontNav.ConflictView.Hidden.Hide(Element);
       end else begin
         Value := eState in Element.ElementStates;
         Element.SetElementState(eState);

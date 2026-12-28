@@ -121,6 +121,7 @@ uses
   xeMainForm in 'xEdit\xeMainForm.pas' {frmMain},
   xeHost in 'xEdit\xeHost.pas',
   xeCells in 'xEdit\xeCells.pas',
+  xeNavFrame in 'xEdit\xeNavFrame.pas' {xeNavFrame: TFrame},
   xeViewFrame in 'xEdit\xeViewFrame.pas' {xeViewFrame: TFrame},
   xeModGroupEditForm in 'xEdit\xeModGroupEditForm.pas',
   xeModGroupSelectForm in 'xEdit\xeModGroupSelectForm.pas',

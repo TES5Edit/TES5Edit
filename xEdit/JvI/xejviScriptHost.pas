@@ -128,7 +128,7 @@ procedure TxejviScript.JvInterpreterProgramSetValue(Sender: TObject;
 var
   i, v: Integer;
 begin
-  with frmMain do
+  with frmMain, FrontNav do
   if SameText(Identifier, 'ScriptProcessElements') then begin
     ScriptProcessElements := [];
     v := V2S(Value);

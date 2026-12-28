@@ -317,6 +317,7 @@ uses
   xeFilterOptionsForm,
   xeFileSelectForm,
   xeInit,
+  xeNavFrame,
   xeLegendForm,
   xeLocalizePluginForm,
   xeLocalizationForm,
@@ -621,10 +622,10 @@ begin
         lHeader.Add('# of inputs this dump was required to record; a reader compares a dump');
         lHeader.Add('# against its own version rather than against the current one.');
         lHeader.Add('#   manifestVersion      = 2');
-        lHeader.Add('#   ModGroupsEnabled     = ' + BoolToStr(ConflictView.ModGroupsEnabled, True));
-        lHeader.Add('#   OnlyShowMasterAndLeafs = ' + BoolToStr(ConflictView.OnlyMasterAndLeafs, True));
-        lHeader.Add('#   wbAlignArrayElements = ' + BoolToStr(ConflictView.AlignArrayElements, True));
-        lHeader.Add('#   wbAlignArrayLimit    = ' + IntToStr(ConflictView.AlignArrayLimit));
+        lHeader.Add('#   ModGroupsEnabled     = ' + BoolToStr(FrontNav.ConflictView.ModGroupsEnabled, True));
+        lHeader.Add('#   OnlyShowMasterAndLeafs = ' + BoolToStr(FrontNav.ConflictView.OnlyMasterAndLeafs, True));
+        lHeader.Add('#   wbAlignArrayElements = ' + BoolToStr(FrontNav.ConflictView.AlignArrayElements, True));
+        lHeader.Add('#   wbAlignArrayLimit    = ' + IntToStr(FrontNav.ConflictView.AlignArrayLimit));
         lHeader.Add('#   wbBuildRefs          = ' + BoolToStr(xeContext.Settings.BuildRefs, True));
         lHeader.Add('#   wbCompareRawData     = ' + BoolToStr(xeContext.Settings.CompareRawData, True));
         lHeader.Add('#   wbTranslationMode    = ' + BoolToStr(xeContext.Settings.TranslationMode, True));
@@ -750,7 +751,7 @@ begin
               if not Assigned(lRec) then
                 Continue;
 
-              ConflictLevelForMainRecord(lRec, lCA, lCT);
+              FrontNav.ConflictLevelForMainRecord(lRec, lCA, lCT);
 
               if lRec.CanHaveEditorID then
                 lEditorID := lRec.EditorID
@@ -771,12 +772,12 @@ begin
                         wbNameConflictThis[lCT]);
 
               if Assigned(lFields) then begin
-                lChain := NodeDatasForMainRecord(lRec);
+                lChain := FrontNav.NodeDatasForMainRecord(lRec);
                 if (Length(lChain) > 1) and Assigned(lChain[0].Element) and lChain[0].Element.Equals(lRec) then begin
                   lChainKey := IntToHex(lRec.LoadOrderFormID.ToCardinal, 8) + cTab + string(lRec.Signature) + cTab;
                   ConflictLevelForChildNodeDatas(lChain, False,
                     lRec.MasterOrSelf.IsInjected and not ((lRec.Signature = 'GMST') or (lRec.Signature = 'DFOB')),
-                    ConflictView,
+                    FrontNav.ConflictView,
                     procedure(const aMessage: string) begin PostAddMessage(aMessage); end,
                     lOnField);
                 end;
@@ -1047,20 +1048,20 @@ begin
     raise Exception.Create('no QUST record could be copied from ' + lGameMaster.FileName);
 
   for i := Low(TestHost.TestNavCopyRecordsA) to High(TestHost.TestNavCopyRecordsA) do begin
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsA[i]);
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsA[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsA[i].Name);
-    vstNav.FullyVisible[lNode] := True;
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsB[i]);
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsB[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsB[i].Name);
-    vstNav.FullyVisible[lNode] := True;
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsC[i]);
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsC[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsC[i].Name);
-    vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FullyVisible[lNode] := True;
     if i = 0 then
-      vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.FocusedNode := lNode;
   end;
   AddMessage(Format('[Test Nav Copy] %d QUST records copied as new into %s and overridden with a changed FULL and priority in %s and again in %s',
     [Length(TestHost.TestNavCopyRecordsA), TestHost.TestNavCopyFileA.FileName, TestHost.TestNavCopyFileB.FileName, TestHost.TestNavCopyFileC.FileName]));
@@ -1142,16 +1143,16 @@ var
   lNode : PVirtualNode;
 begin
   for i := Low(TestHost.TestNavCopyRecordsA) to High(TestHost.TestNavCopyRecordsA) do begin
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsA[i]);
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsA[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsA[i].Name);
-    vstNav.FullyVisible[lNode] := True;
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsB[i]);
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsB[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsB[i].Name);
-    vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FullyVisible[lNode] := True;
     if i = 0 then
-      vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.FocusedNode := lNode;
   end;
 end;
 
@@ -1173,12 +1174,12 @@ var
   end;
 
 begin
-  lNode := FindNodeForElement(TestHost.TestNavCopyFileB);
+  lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyFileB);
   if not Assigned(lNode) then
     raise Exception.Create('no nav node for ' + TestHost.TestNavCopyFileB.FileName);
-  vstNav.ClearSelection;
-  vstNav.Selected[lNode] := True;
-  vstNav.FocusedNode := lNode;
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.Selected[lNode] := True;
+  FrontNav.vstNav.FocusedNode := lNode;
   lBefore := OwnRecords(TestHost.TestNavCopyFileB);
   AddMessage(Format('[Test Nav Copy] injecting the %d own records of %s into %s through Inject Forms into master, start FormID %s, ObjectIDs not preserved',
     [lBefore, TestHost.TestNavCopyFileB.FileName, TestHost.TestNavCopyFileA.FileName, xeTestSwitches.NavCopyStart]));
@@ -1192,7 +1193,7 @@ begin
     TestHost.TestNavCopyPhase := TestNavCopyLastPhase;
     Exit;
   end;
-  vstNav.Expanded[lNode] := True;
+  FrontNav.vstNav.Expanded[lNode] := True;
   TestNavCopyShowPairs;
 end;
 
@@ -1220,14 +1221,14 @@ begin
     Exit;
   end;
 
-  vstNav.ClearSelection;
+  FrontNav.vstNav.ClearSelection;
   for i := Low(TestHost.TestNavCopyRecordsC) to High(TestHost.TestNavCopyRecordsC) do begin
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsC[i]);
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsC[i]);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + TestHost.TestNavCopyRecordsC[i].Name);
-    vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.Selected[lNode] := True;
     if i = 0 then
-      vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.FocusedNode := lNode;
   end;
 
   SetLength(_PreviousCopyIntoSelectedModules, 1);
@@ -1297,13 +1298,13 @@ begin
   AddMessage(Format('[Test Nav Copy] record caches %s: wbCopyIsRunning=%d', [aWhen, wbCopyIsRunning]));
   for i := Low(TestHost.TestNavCopyRecordsC) to High(TestHost.TestNavCopyRecordsC) do begin
     lRecord := TestHost.TestNavCopyRecordsC[i];
-    lNode := FindNodeForElement(lRecord);
+    lNode := FrontNav.FindNodeForElement(lRecord);
     if Assigned(lNode) then
-      lNodeCA := wbNameConflictAll[PNavNodeData(vstNav.GetNodeData(lNode)).ConflictAll] + ' gen ' + IntToStr(PNavNodeData(vstNav.GetNodeData(lNode)).ElementGen)
+      lNodeCA := wbNameConflictAll[PNavNodeData(FrontNav.vstNav.GetNodeData(lNode)).ConflictAll] + ' gen ' + IntToStr(PNavNodeData(FrontNav.vstNav.GetNodeData(lNode)).ElementGen)
     else
       lNodeCA := 'no node';
-    ConflictView.Peek(lRecord, lCA, lCT);
-    ConflictView.Peek(TestHost.TestNavCopyRecordsA[i], lMasterCA, lMasterCT);
+    FrontNav.ConflictView.Peek(lRecord, lCA, lCT);
+    FrontNav.ConflictView.Peek(TestHost.TestNavCopyRecordsA[i], lMasterCA, lMasterCT);
     AddMessage(Format('[Test Nav Copy]   %s: record %s / %s gen %d sorted%s; master %s / %s gen %d sorted%s; node %s',
       [lRecord.EditorID, wbNameConflictAll[lCA], wbNameConflictThis[lCT], lRecord.ElementGeneration, SortedFlags(lRecord),
        wbNameConflictAll[lMasterCA], wbNameConflictThis[lMasterCT], TestHost.TestNavCopyRecordsA[i].ElementGeneration, SortedFlags(TestHost.TestNavCopyRecordsA[i]),
@@ -1318,10 +1319,10 @@ var
 begin
   TestNavCopyCacheReport('before the post paint');
   if xeTestSwitches.NavCopyNoTouch then begin
-    lNode := FindNodeForElement(TestHost.TestNavCopyRecordsC[0]);
+    lNode := FrontNav.FindNodeForElement(TestHost.TestNavCopyRecordsC[0]);
     if Assigned(lNode) then begin
-      vstNav.ScrollIntoView(lNode, True);
-      vstNav.Repaint;
+      FrontNav.vstNav.ScrollIntoView(lNode, True);
+      FrontNav.vstNav.Repaint;
     end;
     DoProcessMessages;
     lImage := GetFormImage;
@@ -1348,12 +1349,12 @@ var
   lColor  : TColor;
   lAction : TItemEraseAction;
 begin
-  lNode := vstNav.GetFirstInitialized;
+  lNode := FrontNav.vstNav.GetFirstInitialized;
   while Assigned(lNode) do begin
     lColor := clNone;
     lAction := eaDefault;
-    vstNavBeforeItemErase(vstNav, vstNav.Canvas, lNode, Default(TRect), lColor, lAction);
-    lNode := vstNav.GetNextInitialized(lNode);
+    FrontNav.vstNavBeforeItemErase(FrontNav.vstNav, FrontNav.vstNav.Canvas, lNode, Default(TRect), lColor, lAction);
+    lNode := FrontNav.vstNav.GetNextInitialized(lNode);
   end;
 end;
 
@@ -1373,9 +1374,9 @@ var
   lRow      : string;
   lVerdict  : string;
 begin
-  lNode := vstNav.GetFirstInitialized;
+  lNode := FrontNav.vstNav.GetFirstInitialized;
   while Assigned(lNode) do begin
-    lNodeData := vstNav.GetNodeData(lNode);
+    lNodeData := FrontNav.vstNav.GetNodeData(lNode);
     if Assigned(lNodeData) and Supports(lNodeData.Element, IwbMainRecord, lRecord) and (lRecord.Signature <> xeContext.GameDefObj.HeaderSignature) then
       if lRecord._File.Equals(TestHost.TestNavCopyFileA) or lRecord._File.Equals(TestHost.TestNavCopyFileB) or lRecord._File.Equals(TestHost.TestNavCopyFileC) then begin
         SetLength(lNodes, Succ(Length(lNodes)));
@@ -1385,7 +1386,7 @@ begin
         SetLength(lGens, Succ(Length(lGens)));
         lGens[High(lGens)] := lRecord.ElementGeneration;
       end;
-    lNode := vstNav.GetNextInitialized(lNode);
+    lNode := FrontNav.vstNav.GetNextInitialized(lNode);
   end;
 
   if aWithTruth then
@@ -1393,7 +1394,7 @@ begin
       lRecords[i].ResetConflict;
 
   for i := Low(lRecords) to High(lRecords) do begin
-    lNodeData := vstNav.GetNodeData(lNodes[i]);
+    lNodeData := FrontNav.vstNav.GetNodeData(lNodes[i]);
     lRecord := lRecords[i];
     lRow := aPhase + cTab +
             lRecord._File.FileName + cTab +
@@ -1405,12 +1406,12 @@ begin
             IntToStr(lNodeData.ElementGen) + cTab +
             IntToStr(lGens[i]);
     if aWithTruth then begin
-      ConflictLevelForMainRecord(lRecord, lCA, lCT);
+      FrontNav.ConflictLevelForMainRecord(lRecord, lCA, lCT);
       if lRecord._File.Equals(TestHost.TestNavCopyFileC) then begin
         var lCA2: TConflictAll;
         var lCT2: TConflictThis;
         lRecord.ResetConflict;
-        ConflictLevelForMainRecord(lRecord, lCA2, lCT2);
+        FrontNav.ConflictLevelForMainRecord(lRecord, lCA2, lCT2);
         if (lCA2 <> lCA) or (lCT2 <> lCT) then
           AddMessage(Format('[Test Nav Copy] SECOND fresh computation differs for %s: first %s / %s, second %s / %s',
             [lRecord.EditorID, wbNameConflictAll[lCA], wbNameConflictThis[lCT], wbNameConflictAll[lCA2], wbNameConflictThis[lCT2]]));
@@ -1448,13 +1449,13 @@ var
   lChain : TDynViewNodeDatas;
   lKey   : string;
 begin
-  lChain := NodeDatasForMainRecord(aRecord);
+  lChain := FrontNav.NodeDatasForMainRecord(aRecord);
   if Length(lChain) < 2 then
     Exit;
   lKey := 'field' + cTab + aRecord._File.FileName + cTab + IntToHex(aRecord.LoadOrderFormID.ToCardinal, 8) + cTab;
   ConflictLevelForChildNodeDatas(lChain, False,
     aRecord.MasterOrSelf.IsInjected and not ((aRecord.Signature = 'GMST') or (aRecord.Signature = 'DFOB')),
-    ConflictView,
+    FrontNav.ConflictView,
     procedure(const aMessage: string) begin PostAddMessage(aMessage); end,
     procedure(const aNodeDatas: TDynViewNodeDatas; aConflictAll: TConflictAll)
     var
@@ -2010,7 +2011,7 @@ var
     var lBuilt := FrontView.ViewTree.IsStale;
     for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
       if Supports(FrontView.ActiveRecords[i].Element, IwbMainRecord, lRecord) then
-        ConflictLevelForMainRecord(lRecord, lConflictAll, lConflictThis);
+        FrontNav.ConflictLevelForMainRecord(lRecord, lConflictAll, lConflictThis);
     lLines.Add(Format('# treestale %d'#9'%s'#9'%s', [aEntry, BoolToStr(lBuilt, True), BoolToStr(FrontView.ViewTree.IsStale, True)]));
   end;
 
@@ -2085,7 +2086,7 @@ var
     var lToggle: TProc :=
       procedure
       begin
-        ConflictView.QuickShowConflicts := not ConflictView.QuickShowConflicts;
+        FrontNav.ConflictView.QuickShowConflicts := not FrontNav.ConflictView.QuickShowConflicts;
       end;
     var lSetHeaderStates: TProc<THeaderStates> :=
       procedure(aStates: THeaderStates)
@@ -2124,8 +2125,8 @@ var
         procedure begin FrontView.vstView.TreeStates := FrontView.vstView.TreeStates - lPair.Value end,
         lToggle, lToggle);
     Run('held nav tsVCLDragging',
-      procedure begin vstNav.TreeStates := vstNav.TreeStates + [tsVCLDragging] end,
-      procedure begin vstNav.TreeStates := vstNav.TreeStates - [tsVCLDragging] end,
+      procedure begin FrontNav.vstNav.TreeStates := FrontNav.vstNav.TreeStates + [tsVCLDragging] end,
+      procedure begin FrontNav.vstNav.TreeStates := FrontNav.vstNav.TreeStates - [tsVCLDragging] end,
       lToggle, lToggle);
     for var lHeader in [hsDragging, hsColumnWidthTracking] do
       Run('held header ' + GetEnumName(TypeInfo(THeaderState), Ord(lHeader)),
@@ -2363,7 +2364,7 @@ var
       FrontView.vstView.TreeOptions.PaintOptions := lOptions;
     end;
     lLines.Add(Format('# header %d'#9'heights'#9'nav row %d header %d'#9'view header before %d after %d'#9'font colour before %.8x after %.8x',
-      [aEntry, Integer(vstNav.DefaultNodeHeight), Integer(vstNav.Header.Height), Integer(lHeightBefore), Integer(FrontView.vstView.Header.Height),
+      [aEntry, Integer(FrontNav.vstNav.DefaultNodeHeight), Integer(FrontNav.vstNav.Header.Height), Integer(lHeightBefore), Integer(FrontView.vstView.Header.Height),
       Cardinal(lFontColorBefore), Cardinal(FrontView.vstView.Header.Font.Color)]));
   end;
 
@@ -2382,7 +2383,7 @@ var
 
     function Heights: string;
     begin
-      Result := TreeHeights('nav', vstNav) + TreeHeights('view', FrontView.vstView) + TreeHeights('weapon', vstSpreadSheetWeapon) +
+      Result := TreeHeights('nav', FrontNav.vstNav) + TreeHeights('view', FrontView.vstView) + TreeHeights('weapon', vstSpreadSheetWeapon) +
         TreeHeights('armor', vstSpreadSheetArmor) + TreeHeights('ammo', vstSpreadSheetAmmo) + TreeHeights('referenced by', vstReferencedBy);
     end;
 
@@ -2394,7 +2395,7 @@ var
         Application.ProcessMessages;
       lLines.Add('# style'#9'after'#9 + BoolToStr(lSet, True) + ' ' + TStyleManager.ActiveStyle.Name + Heights);
     end;
-    SetDefaultNodeHeight(vstNav.DefaultNodeHeight + 8);
+    SetDefaultNodeHeight(FrontNav.vstNav.DefaultNodeHeight + 8);
     lLines.Add('# style'#9'row height + 8'#9 + TStyleManager.ActiveStyle.Name + Heights);
   end;
 
@@ -2411,12 +2412,12 @@ var
 
     procedure SelectInNav;
     begin
-      vstNav.ClearSelection;
+      FrontNav.vstNav.ClearSelection;
       for var lRecord in [aRecord, aTarget] do begin
-        var lNode := FindNodeForElement(lRecord);
+        var lNode := FrontNav.FindNodeForElement(lRecord);
         if not Assigned(lNode) then
           raise Exception.Create('no nav node for ' + lRecord.Name);
-        vstNav.Selected[lNode] := True;
+        FrontNav.vstNav.Selected[lNode] := True;
       end;
       if FrontView.tmrPendingSetActive.Enabled then
         FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
@@ -3036,7 +3037,7 @@ var
       function NodeName(aNode: PVirtualNode): string;
       begin
         Result := '?';
-        var lData := PNavNodeData(vstNav.GetNodeData(aNode));
+        var lData := PNavNodeData(FrontNav.vstNav.GetNodeData(aNode));
         var lRec: IwbMainRecord;
         if Assigned(lData) and Supports(lData.Element, IwbMainRecord, lRec) then
           Result := lRec.EditorID + '@' + lRec._File.FileName;
@@ -3055,25 +3056,25 @@ var
         lFiles := lFiles + [Files[i]];
         lFileNames := lFileNames + [Files[i].FileName];
       end;
-      vstNav.ClearSelection;
+      FrontNav.vstNav.ClearSelection;
       var lFocus: PVirtualNode := nil;
       for var i := Low(lSelected) to High(lSelected) do begin
-        var lNode := FindNodeForElement(lSelected[i]);
+        var lNode := FrontNav.FindNodeForElement(lSelected[i]);
         if not Assigned(lNode) then
           raise Exception.Create('no nav node for ' + lNames[i]);
-        vstNav.Selected[lNode] := True;
+        FrontNav.vstNav.Selected[lNode] := True;
         lFocus := lNode;
       end;
-      vstNav.FocusedNode := lFocus;
+      FrontNav.vstNav.FocusedNode := lFocus;
       if FrontView.tmrPendingSetActive.Enabled then
         FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
       for var i := Low(lSelected) to High(lSelected) do
-        vstNav.Selected[FindNodeForElement(lSelected[i])] := True;
+        FrontNav.vstNav.Selected[FrontNav.FindNodeForElement(lSelected[i])] := True;
       var lOrder := '';
-      for var lNode in vstNav.GetSortedSelection(True) do
+      for var lNode in FrontNav.vstNav.GetSortedSelection(True) do
         lOrder := lOrder + ' ' + NodeName(lNode);
-      lLines.Add(Format('# navvwd %d'#9'selection'#9'selected %d:%s'#9'focused %s', [aEntry, vstNav.SelectedCount, lOrder,
-        NodeName(vstNav.FocusedNode)]));
+      lLines.Add(Format('# navvwd %d'#9'selection'#9'selected %d:%s'#9'focused %s', [aEntry, FrontNav.vstNav.SelectedCount, lOrder,
+        NodeName(FrontNav.vstNav.FocusedNode)]));
       for var i := Low(lSelected) to High(lSelected) do
         lLines.Add(Format('# navvwd %d'#9'record %d before'#9'%s: %s', [aEntry, i, lNames[i], RefState(lSelected[i])]));
       for var i := Low(lFiles) to High(lFiles) do
@@ -3151,12 +3152,12 @@ var
       DoSetActiveRecord(IwbMainRecord(nil));
       DoSetActiveRecord(aRecord);
       Application.ProcessMessages;
-      var lNode := FindNodeForElement(aRecord);
+      var lNode := FrontNav.FindNodeForElement(aRecord);
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + aRecord.Name);
-      vstNav.ClearSelection;
-      vstNav.FocusedNode := lNode;
-      vstNav.Selected[lNode] := True;
+      FrontNav.vstNav.ClearSelection;
+      FrontNav.vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.Selected[lNode] := True;
       if FrontView.tmrPendingSetActive.Enabled then
         FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
       var lPartnerSpec := '';
@@ -3546,14 +3547,14 @@ var
 
       procedure TrNavOffers;
       begin
-        var lNode := FindNodeForElement(aTarget._File);
+        var lNode := FrontNav.FindNodeForElement(aTarget._File);
         if not Assigned(lNode) then begin
           TrSay('nav offers', 'no nav node for ' + aTarget._File.FileName);
           Exit;
         end;
-        vstNav.ClearSelection;
-        vstNav.Selected[lNode] := True;
-        vstNav.FocusedNode := lNode;
+        FrontNav.vstNav.ClearSelection;
+        FrontNav.vstNav.Selected[lNode] := True;
+        FrontNav.vstNav.FocusedNode := lNode;
         pmuNavPopup(nil);
         TrSay('nav offers', Format('ONAM item %s'#9'Apply Script %s'#9'header has ONAM %s', [
           BoolToStr(mniMarkallfileswithoutONAMasmodified.Visible, True), BoolToStr(mniNavApplyScript.Visible, True),
@@ -3703,7 +3704,7 @@ begin
         var lHidden := False;
         for var i := Low(Files) to High(Files) do
           if SameText(Files[i].FileName, xeTestSwitches.ViewTreeHide) then begin
-            ConflictView.Hidden.Hide(Files[i]);
+            FrontNav.ConflictView.Hidden.Hide(Files[i]);
             lHidden := True;
           end;
         if not lHidden then
@@ -3847,7 +3848,7 @@ var
     lCA : TConflictAll;
     lCT : TConflictThis;
   begin
-    ConflictLevelForMainRecord(aRecord, lCA, lCT);
+    FrontNav.ConflictLevelForMainRecord(aRecord, lCA, lCT);
     Result := wbNameConflictAll[lCA] + ' / ' + wbNameConflictThis[lCT];
   end;
 
@@ -3875,7 +3876,7 @@ var
       Inc(lCount);
     end;
     SetLength(lNavRecords, lCount);
-    lNavEpoch := ConflictView.Epoch;
+    lNavEpoch := FrontNav.ConflictView.Epoch;
   end;
 
   procedure NavAfter(const aArm: string);
@@ -3884,7 +3885,7 @@ var
     var lStale := 0;
     var lExamples := 0;
     var lCachedStale := 0;
-    var lEpochKept := ConflictView.Epoch = lNavEpoch;
+    var lEpochKept := FrontNav.ConflictView.Epoch = lNavEpoch;
     for var i := Low(lNavRecords) to High(lNavRecords) do begin
       var lGenKept := lNavRecords[i].ElementGeneration = lNavGens[i];
       var lCached := NavVerdict(lNavRecords[i]);
@@ -3921,17 +3922,17 @@ var
     var lPending := False;
     var lRgn := CreateRectRgn(0, 0, 0, 0);
     try
-      if GetUpdateRgn(vstNav.Handle, lRgn, False) > NULLREGION then
-        lPending := RectInRegion(lRgn, vstNav.GetDisplayRect(lPathNode, NoColumn, False));
+      if GetUpdateRgn(FrontNav.vstNav.Handle, lRgn, False) > NULLREGION then
+        lPending := RectInRegion(lRgn, FrontNav.vstNav.GetDisplayRect(lPathNode, NoColumn, False));
     finally
       DeleteObject(lRgn);
     end;
-    vstNav.Repaint;
-    lData := vstNav.GetNodeData(lPathNode);
+    FrontNav.vstNav.Repaint;
+    lData := FrontNav.vstNav.GetNodeData(lPathNode);
     if lData.ConflictAll >= caNoConflict then
       lBack := wbLighter(ConflictAllToColor(lData.ConflictAll), 0.85)
     else
-      lBack := vstNav.Color;
+      lBack := FrontNav.vstNav.Color;
     lFont := wbDarker(ConflictThisToColor(lData.ConflictThis));
     var lStale := (lblPath.Color <> lBack) or (lblPath.Font.Color <> lFont);
     if lStale then
@@ -3955,16 +3956,16 @@ var
         lRecord := Files[i].RecordByFormID[lFormID, True, True];
     if not Assigned(lRecord) then
       raise Exception.Create('-testoptionspath: no record ' + xeTestSwitches.OptionsPath);
-    lPathNode := FindNodeForElement(lRecord);
+    lPathNode := FrontNav.FindNodeForElement(lRecord);
     if not Assigned(lPathNode) then
       raise Exception.Create('-testoptionspath: no nav node for ' + lRecord.Name);
-    vstNav.ClearSelection;
-    vstNav.FocusedNode := lPathNode;
-    vstNav.Selected[lPathNode] := True;
-    vstNav.ScrollIntoView(lPathNode, True);
-    vstNav.Repaint;
-    vstNavChange(vstNav, lPathNode);
-    TestHost.TestOptionsColourAll := PNavNodeData(vstNav.GetNodeData(lPathNode)).ConflictAll;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.FocusedNode := lPathNode;
+    FrontNav.vstNav.Selected[lPathNode] := True;
+    FrontNav.vstNav.ScrollIntoView(lPathNode, True);
+    FrontNav.vstNav.Repaint;
+    FrontNav.vstNavChange(FrontNav.vstNav, lPathNode);
+    TestHost.TestOptionsColourAll := PNavNodeData(FrontNav.vstNav.GetNodeData(lPathNode)).ConflictAll;
     lColourSaved := wbColorConflictAll[TestHost.TestOptionsColourAll];
     lLines.Add('# path record' + #9 + lRecord.Name);
     PathCheck('selected');
@@ -3999,8 +4000,8 @@ begin
           TestHost.TestOptionsColourValue := TColor($004080FF);
         TestHost.TestOptionsShown := False;
         var lTemplateBefore := wbActorTemplateHide;
-        lEpochBefore := ConflictView.Epoch;
-        lAlignBefore := ConflictView.AlignArrayElements;
+        lEpochBefore := FrontNav.ConflictView.Epoch;
+        lAlignBefore := FrontNav.ConflictView.AlignArrayElements;
         lNeverShowBefore := xeContext.Settings.HideNeverShow;
         if xeTestSwitches.OptionsNav <> '' then
           NavBefore;
@@ -4033,8 +4034,8 @@ begin
           PathCheck(cArms[lArm]);
         if xeTestSwitches.OptionsNav <> '' then
           NavAfter(cArms[lArm]);
-        lEpochAfter := ConflictView.Epoch;
-        lAlignAfter := ConflictView.AlignArrayElements;
+        lEpochAfter := FrontNav.ConflictView.Epoch;
+        lAlignAfter := FrontNav.ConflictView.AlignArrayElements;
         lNeverShowAfter := xeContext.Settings.HideNeverShow;
         lPass := TestHost.TestOptionsShown and (TestHost.TestOptionsDialogAlign = lAlignBefore) and (TestHost.TestOptionsDialogNeverShow = lNeverShowBefore) and
           ((lAlignAfter <> lAlignBefore) = TestHost.TestOptionsToggle) and ((lNeverShowAfter <> lNeverShowBefore) = TestHost.TestOptionsToggleNeverShow) and
@@ -4069,7 +4070,7 @@ begin
             TestHost.TestOptionsAnswer.Enabled := False;
           end;
           var lWatch := TStopwatch.StartNew;
-          ResetAllConflict;
+          FrontNav.ResetAllConflict;
           lLines.Add(Format('# nav reset all conflict'#9'%d ms', [lWatch.ElapsedMilliseconds]));
           NavAfter(IfThen(lReset = 0, 'toggle then reset', 'restore then reset'));
         end;
@@ -4658,7 +4659,7 @@ begin
       Exit;
     end;
     1: begin
-      if not TestHost.TestGameLinkAnswered or not Assigned(FindComponent('vstNav')) then
+      if not TestHost.TestGameLinkAnswered or not Assigned(FrontNav.vstNav) then
         Exit;
       for var i := 0 to Pred(Screen.CustomFormCount) do
         if Screen.CustomForms[i] is TfrmFileSelect then
@@ -4891,13 +4892,13 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
 
   procedure Select(const aElement: IwbElement);
   begin
-    var lNode := FindNodeForElement(aElement);
+    var lNode := FrontNav.FindNodeForElement(aElement);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + aElement.Name);
-    vstNav.ClearSelection;
-    vstNav.FullyVisible[lNode] := True;
-    vstNav.FocusedNode := lNode;
-    vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Selected[lNode] := True;
   end;
 
   procedure Menus(const aStage: string);
@@ -5011,17 +5012,17 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
 
   procedure CopySelectMany(const aElements: array of IwbElement);
   begin
-    vstNav.ClearSelection;
+    FrontNav.vstNav.ClearSelection;
     for var k := Low(aElements) to High(aElements) do begin
-      var lNode := FindNodeForElement(aElements[k]);
+      var lNode := FrontNav.FindNodeForElement(aElements[k]);
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + aElements[k].Name);
-      vstNav.FullyVisible[lNode] := True;
+      FrontNav.vstNav.FullyVisible[lNode] := True;
       if k = Low(aElements) then
-        vstNav.FocusedNode := lNode;
+        FrontNav.vstNav.FocusedNode := lNode;
     end;
     for var k := Low(aElements) to High(aElements) do
-      vstNav.Selected[FindNodeForElement(aElements[k])] := True;
+      FrontNav.vstNav.Selected[FrontNav.FindNodeForElement(aElements[k])] := True;
   end;
 
   procedure CopyView(const aName: string; const aRecord: IwbMainRecord);
@@ -5106,7 +5107,7 @@ procedure TxeTestFormHelper.TestCheckMenusRunTimer(Sender: TObject);
         for var k := Low(lParts) to High(lParts) do
           lElements[k] := CopyFind(lList, lNames, lParts[k]);
         CopySelectMany(lElements);
-        CopyNav(lMix + ' (' + IntToStr(Length(vstNav.GetSortedSelection(True))) + ' selected)');
+        CopyNav(lMix + ' (' + IntToStr(Length(FrontNav.vstNav.GetSortedSelection(True))) + ' selected)');
       end;
       for var lFile in xeContext.Files do
         lFile.BuildRef;
@@ -5505,7 +5506,7 @@ var
     lKeys : TKeyboardState;
   begin
     aRaised := '';
-    vstNav.FocusedNode := FindNodeForElement(aElement);
+    FrontNav.vstNav.FocusedNode := FrontNav.FindNodeForElement(aElement);
     var lItem := TMenuItem.Create(nil);
     try
       lItem.Caption := aKind;
@@ -5537,7 +5538,7 @@ var
   function Focused: string;
   begin
     Result := '';
-    var lData: PNavNodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
     if Assigned(lData) and Assigned(lData.Element) then
       Result := lData.Element.Name;
   end;
@@ -6262,7 +6263,7 @@ begin
           TestHost.TestCheckMenusSeen := 'Tab ended the edit';
       end);
     Path('typed, then the focus moves to the nav tree', lItem, lTwin, 32, 'c', 'xedit_away_none', 'xedit_away_none', '-',
-      function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('xedit_away_none'); Result := TestPickShown(aLink); vstNav.SetFocus; end);
+      function(aLink: TObject): string begin SelectAllText(aLink); TestPickChars('xedit_away_none'); Result := TestPickShown(aLink); FrontNav.vstNav.SetFocus; end);
     Path('typed with the list open, then Enter', lItem, lTwin, 32, 'c', cAny, cAny, '',
       function(aLink: TObject): string
       begin
@@ -6942,14 +6943,14 @@ var
     for var lKey in aRow.Records do
       lRecords := lRecords + [ViewRec(lModule, lKey)];
     Result := lRecords[0];
-    vstNav.ClearSelection;
+    FrontNav.vstNav.ClearSelection;
     for var i := High(lRecords) downto Low(lRecords) do begin
-      var lNode := FindNodeForElement(lRecords[i]);
+      var lNode := FrontNav.FindNodeForElement(lRecords[i]);
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + lRecords[i].Name);
-      vstNav.FullyVisible[lNode] := True;
-      vstNav.FocusedNode := lNode;
-      vstNav.Selected[lNode] := True;
+      FrontNav.vstNav.FullyVisible[lNode] := True;
+      FrontNav.vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.Selected[lNode] := True;
     end;
     DoSetActiveRecord(IwbMainRecord(nil));
     if Length(lRecords) = 1 then
@@ -6985,15 +6986,15 @@ var
   function NavLine(const aRecord: IwbMainRecord; out aFresh: Boolean): string;
   begin
     aFresh := False;
-    var lNode := vstNav.GetFirstInitialized;
+    var lNode := FrontNav.vstNav.GetFirstInitialized;
     while Assigned(lNode) and (lNode <> TestHost.TestCheckMenusViewNode) do
-      lNode := vstNav.GetNextInitialized(lNode);
+      lNode := FrontNav.vstNav.GetNextInitialized(lNode);
     if not Assigned(lNode) then
       Exit('nav node gone');
-    var lData := PNavNodeData(vstNav.GetNodeData(lNode));
+    var lData := PNavNodeData(FrontNav.vstNav.GetNodeData(lNode));
     if not Assigned(lData) or not aRecord.Equals(lData.Element) then
       Exit('nav node holds another element');
-    var lChecked := (vstNavLastCheckedForChanges = wbGlobalModifedGeneration) and (wbGlobalModifedGeneration <> TestHost.TestCheckMenusViewGlobal);
+    var lChecked := (FrontNav.vstNavLastCheckedForChanges = wbGlobalModifedGeneration) and (wbGlobalModifedGeneration <> TestHost.TestCheckMenusViewGlobal);
     aFresh := (lData.ElementGen = aRecord.ElementGeneration) and (aRecord.ElementGeneration <> TestHost.TestCheckMenusViewGen) and lChecked;
     Result := Format('nav record generation %d -> %d, node %d, global %d -> %d, checked by NavUpdate %s',
       [TestHost.TestCheckMenusViewGen, aRecord.ElementGeneration, lData.ElementGen, TestHost.TestCheckMenusViewGlobal, wbGlobalModifedGeneration,
@@ -7286,7 +7287,7 @@ begin
       TestHost.TestCheckMenusViewBefore := lRow.Snap();
     TestHost.TestCheckMenusViewGen := lRecord.ElementGeneration;
     TestHost.TestCheckMenusViewGlobal := wbGlobalModifedGeneration;
-    TestHost.TestCheckMenusViewNode := FindNodeForElement(lRecord);
+    TestHost.TestCheckMenusViewNode := FrontNav.FindNodeForElement(lRecord);
     TestHost.TestCheckMenusViewKey := lRecord.LoadOrderFormID.ToString + ' ' + lRecord.EditorID;
     TestHost.TestCheckMenusSeen := '';
     TestHost.TestCheckMenusTyped := lRow.Typed;
@@ -7334,7 +7335,7 @@ begin
     Exit;
   end;
 
-  if (vstNavLastCheckedForChanges <> wbGlobalModifedGeneration) and (GetTickCount64 - TestHost.TestCheckMenusViewSince < 10000) then
+  if (FrontNav.vstNavLastCheckedForChanges <> wbGlobalModifedGeneration) and (GetTickCount64 - TestHost.TestCheckMenusViewSince < 10000) then
     Exit;
   TestHost.TestCheckMenusViewActed := False;
   var lRecord := ViewRec(lModule, lRow.Records[0]);
@@ -7394,10 +7395,10 @@ begin
     end;
   end;
   var lTarget := TestHost.TestFormIDSearchTarget;
-  edFormIDSearch.Text := lTarget.LoadOrderFormID.ToString;
+  FrontNav.edFormIDSearch.Text := lTarget.LoadOrderFormID.ToString;
   lKey := VK_RETURN;
   try
-    edFormIDSearchKeyDown(edFormIDSearch, lKey, []);
+    FrontNav.edFormIDSearchKeyDown(FrontNav.edFormIDSearch, lKey, []);
   except
     on E: Exception do begin
       TestHost.TestFormIDSearchTarget := nil;
@@ -7408,11 +7409,11 @@ begin
       Exit;
     end;
   end;
-  if edFormIDSearch.Color = wbLighter(clLime, 0.85) then
+  if FrontNav.edFormIDSearch.Color = wbLighter(clLime, 0.85) then
     TestHost.TestFormIDSearchResult := 'found, with a node'
-  else if edFormIDSearch.Color = wbLighter(clYellow, 0.85) then
+  else if FrontNav.edFormIDSearch.Color = wbLighter(clYellow, 0.85) then
     TestHost.TestFormIDSearchResult := 'found, without a node'
-  else if edFormIDSearch.Color = wbLighter(clRed, 0.85) then
+  else if FrontNav.edFormIDSearch.Color = wbLighter(clRed, 0.85) then
     TestHost.TestFormIDSearchResult := 'not found'
   else
     TestHost.TestFormIDSearchResult := 'no result';
@@ -7796,7 +7797,7 @@ var
 begin
   for var i := Low(Files) to High(Files) do
     TestHost.TestDeltaPatchLines.Add('file' + #9 + aWhen + #9 + Files[i].FileName + #9 +
-      'member=' + BoolToStr(ConflictView.Hidden.Contains(Files[i]), True) + #9 + 'hidden=' + BoolToStr(ConflictView.Hidden.IsHidden(Files[i]), True));
+      'member=' + BoolToStr(FrontNav.ConflictView.Hidden.Contains(Files[i]), True) + #9 + 'hidden=' + BoolToStr(FrontNav.ConflictView.Hidden.IsHidden(Files[i]), True));
   if xeTestSwitches.DeltaPatchHideRecord = '' then
     Exit;
   lRecord := nil;
@@ -7804,7 +7805,7 @@ begin
     lRecord := TestHost.TestDeltaPatchMasterFile.RecordByFormID[TwbFormID.FromStr(xeTestSwitches.DeltaPatchHideRecord), True, True];
   if Assigned(lRecord) then
     TestHost.TestDeltaPatchLines.Add('record' + #9 + aWhen + #9 + lRecord.Name + #9 +
-      'member=' + BoolToStr(ConflictView.Hidden.Contains(lRecord), True) + #9 + 'hidden=' + BoolToStr(ConflictView.Hidden.IsHidden(lRecord), True));
+      'member=' + BoolToStr(FrontNav.ConflictView.Hidden.Contains(lRecord), True) + #9 + 'hidden=' + BoolToStr(FrontNav.ConflictView.Hidden.IsHidden(lRecord), True));
 end;
 
 procedure TxeTestFormHelper.TestDeltaPatchMenus;
@@ -7830,15 +7831,15 @@ procedure TxeTestFormHelper.TestDeltaPatchMenus;
       TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + '(none)');
       Exit;
     end;
-    var lNode := FindNodeForElement(aFile);
+    var lNode := FrontNav.FindNodeForElement(aFile);
     if not Assigned(lNode) then begin
       TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + aFile.FileName + #9 + '(no nav node)');
       Exit;
     end;
-    vstNav.ClearSelection;
-    vstNav.FullyVisible[lNode] := True;
-    vstNav.FocusedNode := lNode;
-    vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Selected[lNode] := True;
     pmuNavPopup(nil);
     TestHost.TestDeltaPatchLines.Add('menufile' + #9 + aRole + #9 + aFile.FileName);
     Walk(pmuNav.Items, aRole, '');
@@ -7856,7 +7857,7 @@ begin
     else if SameText(Files[i].FileName, xeTestSwitches.DeltaPatchMaster) then
       lModule := Files[i];
   Menus('patch', lPatch);
-  TestHost.TestDeltaPatchLines.Add('menufilter' + #9 + 'applied=' + BoolToStr(FilterApplied, True) + #9 + 'removing');
+  TestHost.TestDeltaPatchLines.Add('menufilter' + #9 + 'applied=' + BoolToStr(FrontNav.FilterApplied, True) + #9 + 'removing');
   mniNavFilterRemoveClick(Self);
   Menus('module', lModule);
   if xeTestSwitches.DeltaPatchCompareTo <> '' then
@@ -7993,17 +7994,17 @@ begin
       Exit;
     end;
   end;
-  if FilterApplied then
+  if FrontNav.FilterApplied then
     mniNavFilterRemoveClick(Self);
-  var lNode := FindNodeForElement(lElement);
+  var lNode := FrontNav.FindNodeForElement(lElement);
   if not Assigned(lNode) then begin
     TestHost.TestDeltaPatchLines.Add('click' + #9 + lIndex + #9 + aSpec + #9 + '(no nav node for ' + lElement.Name + ')');
     Exit;
   end;
-  vstNav.ClearSelection;
-  vstNav.FullyVisible[lNode] := True;
-  vstNav.FocusedNode := lNode;
-  vstNav.Selected[lNode] := True;
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.FullyVisible[lNode] := True;
+  FrontNav.vstNav.FocusedNode := lNode;
+  FrontNav.vstNav.Selected[lNode] := True;
   pmuNavPopup(nil);
   var lComponent := FindComponent(lItemName);
   if not (lComponent is TMenuItem) then begin
@@ -8290,12 +8291,12 @@ begin
   if xeTestSwitches.DeltaPatchHide <> '' then
     for var i := Low(Files) to High(Files) do
       if SameText(Files[i].FileName, xeTestSwitches.DeltaPatchHide) then
-        ConflictView.Hidden.Hide(Files[i]);
+        FrontNav.ConflictView.Hidden.Hide(Files[i]);
   if xeTestSwitches.DeltaPatchHideRecord <> '' then begin
     lRecord := aMaster.RecordByFormID[TwbFormID.FromStr(xeTestSwitches.DeltaPatchHideRecord), True, True];
     if not Assigned(lRecord) then
       raise Exception.Create('no record ' + xeTestSwitches.DeltaPatchHideRecord + ' in ' + aMaster.FileName);
-    ConflictView.Hidden.Hide(lRecord);
+    FrontNav.ConflictView.Hidden.Hide(lRecord);
   end;
   TestDeltaPatchStates('before');
 
@@ -8306,7 +8307,7 @@ begin
     RaiseLastOSError;
   TestHost.TestDeltaPatchLines.Add('# delta patch file = ' + lTarget);
 
-  vstNav.PopupMenu := nil;
+  FrontNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
@@ -8468,7 +8469,7 @@ end;
 
 procedure TxeTestFormHelper.TestEndSessionRefusedTimer(Sender: TObject);
 begin
-  if (LoadersRunning > 0) or (TestHost.TestEndSessionAnswerIndex = 0) or not Assigned(FindComponent('vstNav')) then
+  if (LoadersRunning > 0) or (TestHost.TestEndSessionAnswerIndex = 0) or not Assigned(FrontNav.vstNav) then
     Exit;
   for var i := 0 to Pred(Screen.CustomFormCount) do
     if Screen.CustomForms[i] is TfrmFileSelect then
@@ -8539,7 +8540,7 @@ begin
   if not CopyFile(PChar(xeTestSwitches.EndSessionLoad), PChar(lTarget), True) then
     RaiseLastOSError;
   TestEndSessionAdd('load' + #9 + ExtractFileName(lTarget) + IfThen(xeTestSwitches.EndSessionLoadTerminated, #9'terminated before it starts', ''));
-  vstNav.PopupMenu := nil;
+  FrontNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderError := False;
   wbStartTime := Now;
@@ -8576,8 +8577,8 @@ procedure TxeTestFormHelper.TestEndSessionStage(const aStage: string);
 begin
   if not xeTestSwitches.EndSession or not TestHost.TestEndSessionWritten then
     Exit;
-  TestEndSessionAdd('stage' + #9 + aStage + #9 + 'navtree ' + BoolToStr(Assigned(FindComponent('vstNav')), True) +
-    #9 + 'viewtree ' + BoolToStr(Assigned(FrontView) and Assigned(FrontView.vstView), True) + #9 + 'activerecord ' + BoolToStr(Assigned(FrontView.ActiveRecord), True) +
+  TestEndSessionAdd('stage' + #9 + aStage + #9 + 'navtree ' + BoolToStr(Assigned(FrontNav.vstNav), True) +
+    #9 + 'viewtree ' + BoolToStr(Assigned(FrontView.vstView), True) + #9 + 'activerecord ' + BoolToStr(Assigned(FrontView.ActiveRecord), True) +
     #9 + 'files ' + IntToStr(Length(Files)) + #9 + 'loaderdones ' + IntToStr(TestHost.TestEndSessionLoaderDones));
 end;
 
@@ -9349,7 +9350,7 @@ begin
     if not CopyFile(PChar(xeTestSwitches.DeltaPatchSecond), PChar(lTarget), True) then
       RaiseLastOSError;
     TestHost.TestDeltaPatchLines.Add('# second delta patch file = ' + lTarget);
-    vstNav.PopupMenu := nil;
+    FrontNav.vstNav.PopupMenu := nil;
     bnMainMenu.Enabled := False;
     xeContext.LoaderDone := False;
     xeContext.LoaderError := False;
@@ -9579,18 +9580,18 @@ begin
     TestHost.TestMergeAnswer.OnTimer := TestMergeAnswerTimer;
     TestHost.TestMergeAnswer.Enabled := True;
 
-    lNode := FindNodeForElement(lSource);
+    lNode := FrontNav.FindNodeForElement(lSource);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + lSource.FileName);
-    vstNav.ClearSelection;
-    vstNav.Selected[lNode] := True;
-    vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
     lBefore := OwnRecords(lSource);
     mniNavRenumberFormIDsFromClick(mniNavRenumberFormIDsInject);
     if TestHost.TestMergeNotOffered then
       raise Exception.Create(lTarget.FileName + ' was not offered by the inject''s module picker');
     TestHost.TestMergeLines.Add('inject' + #9 + 'own records before ' + IntToStr(lBefore) + ', after ' + IntToStr(OwnRecords(lSource)));
-    vstNav.ClearSelection;
+    FrontNav.vstNav.ClearSelection;
     lGroups := 0;
     if xeContext.GameDefObj.IsMorrowind then begin
       for var i := 0 to Pred(lSource.ElementCount) do
@@ -9600,11 +9601,11 @@ begin
         end;
       if lGroups = 0 then
         TestHost.TestMergeLines.Add('copy' + #9 + 'no top level group in ' + lSource.FileName + ', nothing to copy');
-      lNode := FindNodeForElement(lSource);
+      lNode := FrontNav.FindNodeForElement(lSource);
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + lSource.FileName);
-      vstNav.Selected[lNode] := True;
-      vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.Selected[lNode] := True;
+      FrontNav.vstNav.FocusedNode := lNode;
       pmuNavPopup(nil);
       if not mniNavMergeIntoMaster.Visible then
         raise Exception.Create('Merge into master is not offered on ' + lSource.FileName);
@@ -9618,12 +9619,12 @@ begin
     end else begin
       for var i := 0 to Pred(lSource.ElementCount) do
         if Supports(lSource.Elements[i], IwbGroupRecord) then begin
-          lNode := FindNodeForElement(lSource.Elements[i]);
+          lNode := FrontNav.FindNodeForElement(lSource.Elements[i]);
           if not Assigned(lNode) then
             raise Exception.Create('no nav node for ' + lSource.Elements[i].Name);
-          vstNav.Selected[lNode] := True;
+          FrontNav.vstNav.Selected[lNode] := True;
           if lGroups = 0 then
-            vstNav.FocusedNode := lNode;
+            FrontNav.vstNav.FocusedNode := lNode;
           Inc(lGroups);
           TestHost.TestMergeLines.Add('selected' + #9 + lSource.Elements[i].Name);
         end;
@@ -10585,13 +10586,13 @@ begin
       lLines.Add('filter' + #9 + 'cleaning applied');
     end;
 
-    lNode := FindNodeForElement(lSource);
+    lNode := FrontNav.FindNodeForElement(lSource);
     if not Assigned(lNode) then
       raise Exception.Create('no nav node for ' + lSource.FileName);
-    vstNav.ClearSelection;
-    vstNav.Selected[lNode] := True;
-    vstNav.FocusedNode := lNode;
-    vstNav.Expanded[lNode] := True;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Expanded[lNode] := True;
     pmuNavPopup(nil);
     lLines.Add('menu' + #9 + 'renumber ' + BoolToStr(mniNavRenumberFormIDsFrom.Visible, True) + #9 +
       'compact ' + BoolToStr(mniNavCompactFormIDs.Visible, True) + #9 + 'inject ' + BoolToStr(mniNavRenumberFormIDsInject.Visible, True) +
@@ -10599,8 +10600,8 @@ begin
     if xeContext.GameDefObj.IsLightSupported then
       lLines.Add('compactitems' + #9 + StripHotkey(mniNavCompactFormIDs.Caption) + ' ' + BoolToStr(mniNavCompactFormIDs.Visible, True) + #9 +
         StripHotkey(mniNavCompactFormIDsMedium.Caption) + ' ' + BoolToStr(mniNavCompactFormIDsMedium.Visible, True));
-    lLines.Add('call' + #9 + lItem.Name + #9 + 'expanded ' + BoolToStr(vstNav.Expanded[lNode], True) + #9 +
-      'filterhint ' + BoolToStr(lblFilterHint.Visible, True));
+    lLines.Add('call' + #9 + lItem.Name + #9 + 'expanded ' + BoolToStr(FrontNav.vstNav.Expanded[lNode], True) + #9 +
+      'filterhint ' + BoolToStr(FrontNav.lblFilterHint.Visible, True));
 
     TestHost.TestRenumberAnswer := TTimer.Create(Self);
     TestHost.TestRenumberAnswer.Interval := 100;
@@ -10632,7 +10633,7 @@ begin
     AddUnused('answers', xeTestSwitches.RenumberAnswers, TestHost.TestRenumberAnswerIndex);
     if TestHost.TestRenumberFallback then
       lLines.Add('fallback' + #9 + 'a dialog was answered with no listed answer');
-    lLines.Add('after' + #9 + 'expanded ' + BoolToStr(vstNav.Expanded[lNode], True) + #9 +
+    lLines.Add('after' + #9 + 'expanded ' + BoolToStr(FrontNav.vstNav.Expanded[lNode], True) + #9 +
       'progress "' + wbCurrentProgress + '"' + #9 + 'page ' + pgMain.ActivePage.Name);
     AddOwn('after', lOwn, lBefore);
     AddFiles('after');
@@ -11148,12 +11149,12 @@ begin
     lShowView := SameText(xeTestSwitches.ChangeFormIDOp, 'changerefs') and (xeTestSwitches.ChangeFormIDView = '');
     if SameText(xeTestSwitches.ChangeFormIDOp, 'changerefs') and (xeTestSwitches.ChangeFormIDView <> '') and
        not SameText(xeTestSwitches.ChangeFormIDView, 'none') then begin
-      lNode := FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
+      lNode := FrontNav.FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + xeTestSwitches.ChangeFormIDView);
-      vstNav.ClearSelection;
-      vstNav.FocusedNode := lNode;
-      vstNav.Selected[lNode] := True;
+      FrontNav.vstNav.ClearSelection;
+      FrontNav.vstNav.FocusedNode := lNode;
+      FrontNav.vstNav.Selected[lNode] := True;
       if FrontView.tmrPendingSetActive.Enabled then
         FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
     end;
@@ -11162,50 +11163,50 @@ begin
       QueryPerformanceCounter(xeChangeNameStampBase);
       xeChangeNameStampLines := lLines;
       xeChangeNameStamp('expandstart');
-      vstNav.FullExpand;
+      FrontNav.vstNav.FullExpand;
       var lInitialized := 0;
-      var lCounted := vstNav.GetFirstInitialized;
+      var lCounted := FrontNav.vstNav.GetFirstInitialized;
       while Assigned(lCounted) do begin
         Inc(lInitialized);
-        lCounted := vstNav.GetNextInitialized(lCounted);
+        lCounted := FrontNav.vstNav.GetNextInitialized(lCounted);
       end;
       xeChangeNameStamp('expanded');
       lLines.Add('navdeep' + #9 + 'initialized ' + IntToStr(lInitialized));
     end;
     lFirst := nil;
-    vstNav.ClearSelection;
+    FrontNav.vstNav.ClearSelection;
     if SameText(xeTestSwitches.ChangeFormIDOp, 'batchrefs') or SameText(xeTestSwitches.ChangeFormIDOp, 'localize') then begin
-      lFirst := FindNodeForElement(TestHost.TestChangeFormIDTarget);
+      lFirst := FrontNav.FindNodeForElement(TestHost.TestChangeFormIDTarget);
       if not Assigned(lFirst) then
         raise Exception.Create('no nav node for ' + TestHost.TestChangeFormIDTarget.FileName);
-      vstNav.FocusedNode := lFirst;
-      vstNav.Selected[lFirst] := True;
+      FrontNav.vstNav.FocusedNode := lFirst;
+      FrontNav.vstNav.Selected[lFirst] := True;
     end else if lRefBy then begin
-      lFirst := FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
+      lFirst := FrontNav.FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
       if not Assigned(lFirst) then
         raise Exception.Create('no nav node for ' + xeTestSwitches.ChangeFormIDView);
-      vstNav.FocusedNode := lFirst;
-      vstNav.Selected[lFirst] := True;
+      FrontNav.vstNav.FocusedNode := lFirst;
+      FrontNav.vstNav.Selected[lFirst] := True;
     end else
       for lRecord in TestHost.TestChangeFormIDRecords do begin
-        lNode := FindNodeForElement(lRecord);
+        lNode := FrontNav.FindNodeForElement(lRecord);
         if not Assigned(lNode) then
           raise Exception.Create('no nav node for ' + lRecord.Name);
         if not Assigned(lFirst) then begin
           lFirst := lNode;
-          vstNav.FocusedNode := lNode;
+          FrontNav.vstNav.FocusedNode := lNode;
         end;
-        vstNav.Selected[lNode] := True;
+        FrontNav.vstNav.Selected[lNode] := True;
       end;
     for lSelFile in lSelFiles do begin
-      lNode := FindNodeForElement(lSelFile);
+      lNode := FrontNav.FindNodeForElement(lSelFile);
       if not Assigned(lNode) then
         raise Exception.Create('no nav node for ' + lSelFile.FileName);
       if not Assigned(lFirst) then begin
         lFirst := lNode;
-        vstNav.FocusedNode := lNode;
+        FrontNav.vstNav.FocusedNode := lNode;
       end;
-      vstNav.Selected[lNode] := True;
+      FrontNav.vstNav.Selected[lNode] := True;
     end;
     pmuNavPopup(nil);
     if lRefBy then
@@ -11216,38 +11217,38 @@ begin
       if lNavRoute then
         lViewSpec := lViewSpec.Substring(4);
       if xeTestSwitches.ChangeFormIDPinned <> '' then begin
-        vstNav.ClearSelection;
+        FrontNav.vstNav.ClearSelection;
         lFirst := nil;
         for var lSpec in xeTestSwitches.ChangeFormIDPinned.Split([',']) do begin
-          lNode := FindNodeForElement(FindRecord(lSpec));
+          lNode := FrontNav.FindNodeForElement(FindRecord(lSpec));
           if not Assigned(lNode) then
             raise Exception.Create('no nav node for ' + lSpec);
           if not Assigned(lFirst) then begin
             lFirst := lNode;
-            vstNav.FocusedNode := lNode;
+            FrontNav.vstNav.FocusedNode := lNode;
           end;
-          vstNav.Selected[lNode] := True;
+          FrontNav.vstNav.Selected[lNode] := True;
         end;
-        vstNavChange(vstNav, vstNav.FocusedNode);
+        FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode);
         if FrontView.tmrPendingSetActive.Enabled then
           FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
         FrontView.bnPinned.Down := True;
         FrontView.bnPinnedClick(FrontView.bnPinned);
-        vstNav.ClearSelection;
+        FrontNav.vstNav.ClearSelection;
         lFirst := nil;
         for var lSelected in TestHost.TestChangeFormIDRecords do begin
-          lNode := FindNodeForElement(lSelected);
+          lNode := FrontNav.FindNodeForElement(lSelected);
           if not Assigned(lNode) then
             raise Exception.Create('no nav node for ' + lSelected.Name);
           if not Assigned(lFirst) then begin
             lFirst := lNode;
-            vstNav.FocusedNode := lNode;
+            FrontNav.vstNav.FocusedNode := lNode;
           end;
-          vstNav.Selected[lNode] := True;
+          FrontNav.vstNav.Selected[lNode] := True;
         end;
-        vstNavChange(vstNav, vstNav.FocusedNode);
+        FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode);
       end else if lNavRoute then
-        vstNavChange(vstNav, vstNav.FocusedNode)
+        FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode)
       else
         FrontView.SetActiveRecord(TestHost.TestChangeFormIDRecords);
       if FrontView.tmrPendingSetActive.Enabled then
@@ -11262,7 +11263,7 @@ begin
             lShown := lShown + lShownRecord.EditorID + '@' + lShownRecord._File.FileName;
         end;
         lLines.Add('viewrecords' + #9 + lShown + #9 + 'pinned ' + BoolToStr(FrontView.IsPinned, True) + #9 + 'nav selected ' +
-          IntToStr(vstNav.SelectedCount));
+          IntToStr(FrontNav.vstNav.SelectedCount));
       end;
       var lSource := FindRecord(lViewSpec);
       var lColumn := -1;
@@ -11307,7 +11308,7 @@ begin
       lMenuItem := mniNavChangeFormID;
     if Assigned(lMenuItem) then
       lLines.Add('menu' + #9 + LowerCase(xeTestSwitches.ChangeFormIDOp) + ' ' + BoolToStr(lMenuItem.Visible, True) + #9 + 'selected ' +
-        IntToStr(vstNav.SelectedCount) + #9 + 'focused first ' + BoolToStr(vstNav.FocusedNode = lFirst, True));
+        IntToStr(FrontNav.vstNav.SelectedCount) + #9 + 'focused first ' + BoolToStr(FrontNav.vstNav.FocusedNode = lFirst, True));
     if lMenuItem = mniNavLocalizationSwitch then begin
       lLines.Add('caption' + #9 + StripHotkey(lMenuItem.Caption) + #9 + 'submenu ' + BoolToStr(mniNavLocalization.Visible, True));
       TestChangeFormIDLocalization(lLines, 'before', TestHost.TestChangeFormIDTarget);
@@ -11391,28 +11392,28 @@ begin
                 lShownRecs + #9 + 'path ' + lblPath.Text + lHeads;
             end;
           if lPinnedOp then begin
-            var lPinTarget := vstNav.FocusedNode;
-            vstNav.ClearSelection;
+            var lPinTarget := FrontNav.vstNav.FocusedNode;
+            FrontNav.vstNav.ClearSelection;
             var lFirstPin: PVirtualNode := nil;
             for var lPinSpec in xeTestSwitches.ChangeFormIDPinned.Split([',']) do begin
-              var lPinNode := FindNodeForElement(FindRecord(lPinSpec));
+              var lPinNode := FrontNav.FindNodeForElement(FindRecord(lPinSpec));
               if not Assigned(lPinNode) then
                 raise Exception.Create('Change NAME test: no nav node for ' + lPinSpec);
               if not Assigned(lFirstPin) then begin
                 lFirstPin := lPinNode;
-                vstNav.FocusedNode := lPinNode;
+                FrontNav.vstNav.FocusedNode := lPinNode;
               end;
-              vstNav.Selected[lPinNode] := True;
+              FrontNav.vstNav.Selected[lPinNode] := True;
             end;
-            vstNavChange(vstNav, vstNav.FocusedNode);
+            FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode);
             if FrontView.tmrPendingSetActive.Enabled then
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             FrontView.bnPinned.Down := True;
             FrontView.bnPinnedClick(FrontView.bnPinned);
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := lPinTarget;
-            vstNav.Selected[lPinTarget] := True;
-            vstNavChange(vstNav, lPinTarget);
+            FrontNav.vstNav.ClearSelection;
+            FrontNav.vstNav.FocusedNode := lPinTarget;
+            FrontNav.vstNav.Selected[lPinTarget] := True;
+            FrontNav.vstNavChange(FrontNav.vstNav, lPinTarget);
             if FrontView.tmrPendingSetActive.Enabled then
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             lLines.Add(lPinnedState('before'));
@@ -11423,23 +11424,23 @@ begin
             begin
               var lAll := 0;
               var lInit := 0;
-              var lKid := vstNav.GetFirstChildNoInit(lExpandNode);
+              var lKid := FrontNav.vstNav.GetFirstChildNoInit(lExpandNode);
               while Assigned(lKid) do begin
                 Inc(lAll);
                 if vsInitialized in lKid.States then
                   Inc(lInit);
-                lKid := vstNav.GetNextSiblingNoInit(lKid);
+                lKid := FrontNav.vstNav.GetNextSiblingNoInit(lKid);
               end;
               Result := 'expandgroup' + #9 + aWhen + #9 + 'children ' + IntToStr(lAll) + #9 + 'initialized ' + IntToStr(lInit) +
-                #9 + 'expanded ' + BoolToStr(vstNav.Expanded[lExpandNode], True) + #9 + 'sortcolumn ' +
-                IntToStr(vstNav.Header.SortColumn);
+                #9 + 'expanded ' + BoolToStr(FrontNav.vstNav.Expanded[lExpandNode], True) + #9 + 'sortcolumn ' +
+                IntToStr(FrontNav.vstNav.Header.SortColumn);
             end;
           var lGroupOrder: TFunc<string> := function: string
             begin
               Result := '';
-              var lKid := vstNav.GetFirstChild(lExpandNode);
+              var lKid := FrontNav.vstNav.GetFirstChild(lExpandNode);
               while Assigned(lKid) do begin
-                var lKidData: PNavNodeData := vstNav.GetNodeData(lKid);
+                var lKidData: PNavNodeData := FrontNav.vstNav.GetNodeData(lKid);
                 var lKidRec: IwbMainRecord;
                 if Result <> '' then
                   Result := Result + ',';
@@ -11447,23 +11448,23 @@ begin
                   Result := Result + lKidRec.EditorID
                 else
                   Result := Result + '?';
-                lKid := vstNav.GetNextSibling(lKid);
+                lKid := FrontNav.vstNav.GetNextSibling(lKid);
               end;
             end;
           if lExpandOp then begin
             var lExpandRec := FindRecord(xeTestSwitches.ChangeFormIDView);
-            lExpandNode := FindNodeForElement(lExpandRec.Container);
+            lExpandNode := FrontNav.FindNodeForElement(lExpandRec.Container);
             if not Assigned(lExpandNode) then
               raise Exception.Create('Change NAME test: no nav node for the group of ' + xeTestSwitches.ChangeFormIDView);
-            vstNav.Header.SortColumn := 1;
-            vstNav.Header.SortDirection := sdAscending;
-            vstNav.FullyVisible[lExpandNode] := True;
-            vstNav.Expanded[lExpandNode] := True;
+            FrontNav.vstNav.Header.SortColumn := 1;
+            FrontNav.vstNav.Header.SortDirection := sdAscending;
+            FrontNav.vstNav.FullyVisible[lExpandNode] := True;
+            FrontNav.vstNav.Expanded[lExpandNode] := True;
             lLines.Add(lExpandState('before'));
           end;
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then begin
-            vstNavChange(vstNav, vstNav.FocusedNode);
+            FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode);
             if FrontView.tmrPendingSetActive.Enabled then
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
           end;
@@ -11537,14 +11538,14 @@ begin
             pgMain.ActivePage := tbsMessages;
           lLines.Add('pagestart' + #9 + pgMain.ActivePage.Name);
           lLines.Add('viewstart' + #9 + 'nodes ' + IntToStr(FrontView.vstView.RootNodeCount));
-          var lNavChanges := TestHost.TestNavChangeCount;
+          var lNavChanges := FrontNav.TestNavChangeCount;
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then
-            vstNavLastChangeNode := nil
+            FrontNav.vstNavLastChangeNode := nil
           else if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamenofocus') then
-            vstNav.FocusedNode := nil;
+            FrontNav.vstNav.FocusedNode := nil;
           lLines.Add('pathstart' + #9 + 'visible ' + BoolToStr(lblPath.Visible, True) + #9 + 'focus ' +
-            BoolToStr(Assigned(vstNav.FocusedNode), True) + #9 + 'selected ' + IntToStr(vstNav.SelectedCount));
+            BoolToStr(Assigned(FrontNav.vstNav.FocusedNode), True) + #9 + 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount));
           var lActiveName: TFunc<string> := function: string
             begin
               if Assigned(FrontView.ActiveRecord) then
@@ -11554,21 +11555,21 @@ begin
             end;
           var lPending := xeTestSwitches.ChangeFormIDOp.StartsWith('changenamepending', True);
           if lPending then begin
-            var lTargetNode := vstNav.FocusedNode;
-            var lShownNode := FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
+            var lTargetNode := FrontNav.vstNav.FocusedNode;
+            var lShownNode := FrontNav.FindNodeForElement(FindRecord(xeTestSwitches.ChangeFormIDView));
             if not Assigned(lShownNode) or not Assigned(lTargetNode) then
               raise Exception.Create('Change NAME test: no nav node for ' + xeTestSwitches.ChangeFormIDView);
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := lShownNode;
-            vstNav.Selected[lShownNode] := True;
-            vstNavChange(vstNav, lShownNode);
+            FrontNav.vstNav.ClearSelection;
+            FrontNav.vstNav.FocusedNode := lShownNode;
+            FrontNav.vstNav.Selected[lShownNode] := True;
+            FrontNav.vstNavChange(FrontNav.vstNav, lShownNode);
             if FrontView.tmrPendingSetActive.Enabled then
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             lLines.Add('pending' + #9 + 'shown' + #9 + 'active ' + lActiveName());
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := lTargetNode;
-            vstNav.Selected[lTargetNode] := True;
-            vstNavChange(vstNav, lTargetNode);
+            FrontNav.vstNav.ClearSelection;
+            FrontNav.vstNav.FocusedNode := lTargetNode;
+            FrontNav.vstNav.Selected[lTargetNode] := True;
+            FrontNav.vstNavChange(FrontNav.vstNav, lTargetNode);
             if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamependingmsg') then
               pgMain.ActivePage := tbsMessages;
             lLines.Add('pending' + #9 + 'before' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
@@ -11581,12 +11582,12 @@ begin
             mniNavChangeNameClick(lMenuItem);
             lLines.Add('closinggate' + #9 + 'returned');
             var lF2Key: Word := VK_F2;
-            vstNavKeyDown(vstNav, lF2Key, []);
+            FrontNav.vstNavKeyDown(FrontNav.vstNav, lF2Key, []);
             CloseDeferred := False;
             lLines.Add('closinggate' + #9 + 'f2 returned');
           end else if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamef2') then begin
             var lKey: Word := VK_F2;
-            vstNavKeyDown(vstNav, lKey, []);
+            FrontNav.vstNavKeyDown(FrontNav.vstNav, lKey, []);
           end else if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamedeep') and lMenuItem.Visible then begin
             var lStampHook: TProc := nil;
             lStampHook := procedure
@@ -11639,8 +11640,8 @@ begin
           for var lRefsFile in xeChangeNameRefsFiles do
             lLines.Add('refsbuild' + #9 + 'after' + #9 + lRefsFile.FileName + #9 + BoolToStr(fsRefsBuild in lRefsFile.FileStates, True));
           xeChangeNameRefsFiles := nil;
-          lLines.Add('lastchange' + #9 + 'after' + #9 + 'nil ' + BoolToStr(not Assigned(vstNavLastChangeNode), True) + #9 +
-            'focus ' + BoolToStr(Assigned(vstNavLastChangeNode) and (vstNavLastChangeNode = vstNav.FocusedNode), True));
+          lLines.Add('lastchange' + #9 + 'after' + #9 + 'nil ' + BoolToStr(not Assigned(FrontNav.vstNavLastChangeNode), True) + #9 +
+            'focus ' + BoolToStr(Assigned(FrontNav.vstNavLastChangeNode) and (FrontNav.vstNavLastChangeNode = FrontNav.vstNav.FocusedNode), True));
           if lPending then begin
             lLines.Add('pending' + #9 + 'returned' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'active ' +
               lActiveName());
@@ -11648,14 +11649,14 @@ begin
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             var lFocusName := '<none>';
             var lFocusData: PNavNodeData := nil;
-            if Assigned(vstNav.FocusedNode) then
-              lFocusData := vstNav.GetNodeData(vstNav.FocusedNode);
+            if Assigned(FrontNav.vstNav.FocusedNode) then
+              lFocusData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
             var lFocusRecord: IwbMainRecord;
             if Assigned(lFocusData) and Supports(lFocusData.Element, IwbMainRecord, lFocusRecord) then
               lFocusName := lFocusRecord.EditorID;
             lLines.Add('pending' + #9 + 'settled' + #9 + 'active ' + lActiveName() + #9 + 'focus ' + lFocusName);
           end;
-          lLines.Add('navchange' + #9 + 'during' + #9 + IntToStr(TestHost.TestNavChangeCount - lNavChanges));
+          lLines.Add('navchange' + #9 + 'during' + #9 + IntToStr(FrontNav.TestNavChangeCount - lNavChanges));
           if SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnil') or
              SameText(xeTestSwitches.ChangeFormIDOp, 'changenamelastnilmsg') then begin
             lLines.Add('postcommand' + #9 + 'timer ' + BoolToStr(FrontView.tmrPendingSetActive.Enabled, True) + #9 + 'resetdeferred ' +
@@ -11663,7 +11664,7 @@ begin
             if FrontView.tmrPendingSetActive.Enabled then
               FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
             Application.ProcessMessages;
-            lLines.Add('postcommand' + #9 + 'settled' + #9 + 'navchange ' + IntToStr(TestHost.TestNavChangeCount - lNavChanges) + #9 +
+            lLines.Add('postcommand' + #9 + 'settled' + #9 + 'navchange ' + IntToStr(FrontNav.TestNavChangeCount - lNavChanges) + #9 +
               'page ' + pgMain.ActivePage.Name + #9 + 'active ' + lActiveName());
           end;
           if lPinnedOp then
@@ -11671,7 +11672,7 @@ begin
           if lExpandOp then begin
             lLines.Add(lExpandState('after'));
             lLines.Add('grouporder' + #9 + 'after' + #9 + lGroupOrder());
-            vstNav.Sort(lExpandNode, vstNav.Header.SortColumn, vstNav.Header.SortDirection, True);
+            FrontNav.vstNav.Sort(lExpandNode, FrontNav.vstNav.Header.SortColumn, FrontNav.vstNav.Header.SortDirection, True);
             lLines.Add('grouporder' + #9 + 'resorted' + #9 + lGroupOrder());
           end;
           if lRefByNoteOp then
@@ -11689,22 +11690,22 @@ begin
           if xeChangeNameTerminatedAt <> '' then
             lLines.Add('terminate' + #9 + xeChangeNameTerminatedAt);
           begin
-            var lOrderNode := vstNav.GetFirstInitialized;
+            var lOrderNode := FrontNav.vstNav.GetFirstInitialized;
             while Assigned(lOrderNode) do begin
-              var lOrderData: PNavNodeData := vstNav.GetNodeData(lOrderNode);
+              var lOrderData: PNavNodeData := FrontNav.vstNav.GetNodeData(lOrderNode);
               var lOrderRec: IwbMainRecord;
               if Assigned(lOrderData) and Supports(lOrderData.Element, IwbMainRecord, lOrderRec) and Assigned(lOrderRec._File) and
                  (SameText(lOrderRec._File.FileName, 'M.esm') or SameText(lOrderRec._File.FileName, 'P.esp')) then
                 lLines.Add('navorder' + #9 + 'after' + #9 + lOrderRec._File.FileName + #9 + string(lOrderRec.Signature) + #9 +
-                  lOrderRec.EditorID + #9 + vstNav.Text[lOrderNode, 0, False] + #9 + vstNav.Text[lOrderNode, 1, False]);
-              lOrderNode := vstNav.GetNextInitialized(lOrderNode);
+                  lOrderRec.EditorID + #9 + FrontNav.vstNav.Text[lOrderNode, 0, False] + #9 + FrontNav.vstNav.Text[lOrderNode, 1, False]);
+              lOrderNode := FrontNav.vstNav.GetNextInitialized(lOrderNode);
             end;
             var lFocusRec: IwbMainRecord;
-            if Assigned(vstNav.FocusedNode) and Assigned(vstNav.GetNodeData(vstNav.FocusedNode)) and
-               Supports(PNavNodeData(vstNav.GetNodeData(vstNav.FocusedNode)).Element, IwbMainRecord, lFocusRec) then
-              lLines.Add('navfocus' + #9 + 'after' + #9 + lFocusRec.EditorID + #9 + 'selected ' + IntToStr(vstNav.SelectedCount))
+            if Assigned(FrontNav.vstNav.FocusedNode) and Assigned(FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode)) and
+               Supports(PNavNodeData(FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode)).Element, IwbMainRecord, lFocusRec) then
+              lLines.Add('navfocus' + #9 + 'after' + #9 + lFocusRec.EditorID + #9 + 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount))
             else
-              lLines.Add('navfocus' + #9 + 'after' + #9 + '(none)' + #9 + 'selected ' + IntToStr(vstNav.SelectedCount));
+              lLines.Add('navfocus' + #9 + 'after' + #9 + '(none)' + #9 + 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount));
           end;
           if Assigned(xeChangeNameSavedProgress) then begin
             _wbProgressCallback := xeChangeNameSavedProgress;
@@ -11741,14 +11742,14 @@ begin
           mniNavChangeFormIDClick(lMenuItem);
           if xeTestSwitches.ChangeFormIDTwice then begin
             lLines.Add('returned');
-            vstNav.ClearSelection;
+            FrontNav.vstNav.ClearSelection;
             for var lSecondRecord in TestHost.TestChangeFormIDRecords do begin
-              var lSecondNode := FindNodeForElement(lSecondRecord);
+              var lSecondNode := FrontNav.FindNodeForElement(lSecondRecord);
               if Assigned(lSecondNode) then
-                vstNav.Selected[lSecondNode] := True;
+                FrontNav.vstNav.Selected[lSecondNode] := True;
             end;
-            lLines.Add('second' + #9 + 'selected ' + IntToStr(vstNav.SelectedCount));
-            if vstNav.SelectedCount > 0 then
+            lLines.Add('second' + #9 + 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount));
+            if FrontNav.vstNav.SelectedCount > 0 then
               mniNavChangeFormIDClick(lMenuItem);
           end;
         end;
@@ -11819,8 +11820,8 @@ var
   lFlags    : string;
 begin
   for var i := Low(TestHost.TestChangeFormIDRecords) to High(TestHost.TestChangeFormIDRecords) do begin
-    lNode := FindNodeForElement(TestHost.TestChangeFormIDRecords[i]);
-    lNodeData := vstNav.GetNodeData(lNode);
+    lNode := FrontNav.FindNodeForElement(TestHost.TestChangeFormIDRecords[i]);
+    lNodeData := FrontNav.vstNav.GetNodeData(lNode);
     if not Assigned(lNodeData) then begin
       aLines.Add('node' + #9 + IntToStr(i) + #9 + 'none');
       Continue;
@@ -11831,7 +11832,7 @@ begin
         lFlags := lFlags + ' ' + GetEnumName(TypeInfo(TNavNodeFlag), Ord(lFlag));
     aLines.Add('node' + #9 + IntToStr(i) + #9 + GetEnumName(TypeInfo(TConflictAll), Ord(lNodeData.ConflictAll)) + #9 +
       GetEnumName(TypeInfo(TConflictThis), Ord(lNodeData.ConflictThis)) + #9 + 'flags' + lFlags + #9 +
-      'focused ' + BoolToStr(lNode = vstNav.FocusedNode, True) + #9 + 'selected ' + BoolToStr(vstNav.Selected[lNode], True));
+      'focused ' + BoolToStr(lNode = FrontNav.vstNav.FocusedNode, True) + #9 + 'selected ' + BoolToStr(FrontNav.vstNav.Selected[lNode], True));
   end;
 end;
 
@@ -11993,7 +11994,7 @@ procedure TxeTestFormHelper.TestRefByShow(aLines: TStrings);
 var
   lRecord : IwbMainRecord;
 begin
-  vstNavChange(vstNav, vstNav.FocusedNode);
+  FrontNav.vstNavChange(FrontNav.vstNav, FrontNav.vstNav.FocusedNode);
   if FrontView.tmrPendingSetActive.Enabled then
     FrontView.tmrPendingSetActiveTimer(FrontView.tmrPendingSetActive);
   pgMain.ActivePage := tbsReferencedBy;
@@ -12453,23 +12454,23 @@ var
         lLines.Add('reenter' + #9 + 'click returned');
       end else if lToken.StartsWith('navsort:') then begin
         var lSortParts := lToken.Substring(8).Split([':']);
-        vstNav.Header.SortColumn := StrToIntDef(lSortParts[0], 0);
+        FrontNav.vstNav.Header.SortColumn := StrToIntDef(lSortParts[0], 0);
         if (Length(lSortParts) > 1) and (lSortParts[1] = 'd') then
-          vstNav.Header.SortDirection := sdDescending
+          FrontNav.vstNav.Header.SortDirection := sdDescending
         else
-          vstNav.Header.SortDirection := sdAscending;
-        vstNav.SortTree(vstNav.Header.SortColumn, vstNav.Header.SortDirection);
-        lLines.Add('navsort' + #9 + 'before' + #9 + 'column ' + IntToStr(vstNav.Header.SortColumn) + #9 + 'direction ' +
-          IntToStr(Ord(vstNav.Header.SortDirection)));
-        var lOrderNode := vstNav.GetFirstInitialized;
+          FrontNav.vstNav.Header.SortDirection := sdAscending;
+        FrontNav.vstNav.SortTree(FrontNav.vstNav.Header.SortColumn, FrontNav.vstNav.Header.SortDirection);
+        lLines.Add('navsort' + #9 + 'before' + #9 + 'column ' + IntToStr(FrontNav.vstNav.Header.SortColumn) + #9 + 'direction ' +
+          IntToStr(Ord(FrontNav.vstNav.Header.SortDirection)));
+        var lOrderNode := FrontNav.vstNav.GetFirstInitialized;
         while Assigned(lOrderNode) do begin
-          var lOrderData: PNavNodeData := vstNav.GetNodeData(lOrderNode);
+          var lOrderData: PNavNodeData := FrontNav.vstNav.GetNodeData(lOrderNode);
           var lOrderRec: IwbMainRecord;
           if Assigned(lOrderData) and Supports(lOrderData.Element, IwbMainRecord, lOrderRec) and Assigned(lOrderRec._File) and
              (SameText(lOrderRec._File.FileName, 'M.esm') or SameText(lOrderRec._File.FileName, 'P.esp')) then
             lLines.Add('navorder' + #9 + 'before' + #9 + lOrderRec._File.FileName + #9 + string(lOrderRec.Signature) + #9 +
-              lOrderRec.EditorID + #9 + vstNav.Text[lOrderNode, 0, False] + #9 + vstNav.Text[lOrderNode, 1, False]);
-          lOrderNode := vstNav.GetNextInitialized(lOrderNode);
+              lOrderRec.EditorID + #9 + FrontNav.vstNav.Text[lOrderNode, 0, False] + #9 + FrontNav.vstNav.Text[lOrderNode, 1, False]);
+          lOrderNode := FrontNav.vstNav.GetNextInitialized(lOrderNode);
         end;
       end else if lToken.StartsWith('remove:') then begin
         var lGone := FindNamed(lToken.Substring(7));
@@ -13071,7 +13072,7 @@ var
     for var i := Low(FrontView.ActiveRecords) to High(FrontView.ActiveRecords) do
       if Assigned(FrontView.ActiveRecords[i].Element) then
         lColumns := lColumns + ' ' + FrontView.ActiveRecords[i].Element._File.FileName;
-    ConflictLevelForMainRecord(lMaster, lCA, lCT);
+    FrontNav.ConflictLevelForMainRecord(lMaster, lCA, lCT);
     lLines.Add(string.Join(#9, [aArm, aWhen, 'view', IntToStr(Length(FrontView.ActiveRecords)) + ' columns:' + lColumns,
       wbNameConflictAll[lCA] + ' / ' + wbNameConflictThis[lCT]]));
   end;
@@ -13080,12 +13081,12 @@ var
   var
     lNode : PVirtualNode;
   begin
-    lNode := FindNodeForElement(aElement);
+    lNode := FrontNav.FindNodeForElement(aElement);
     if not Assigned(lNode) then
       raise Exception.Create('no navigation node for ' + aElement.Name);
-    vstNav.ClearSelection;
-    vstNav.FocusedNode := lNode;
-    vstNav.Selected[lNode] := True;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Selected[lNode] := True;
     pmuNavPopup(nil);
   end;
 
@@ -13126,12 +13127,12 @@ var
     lKey  : Word;
     lData : PNavNodeData;
   begin
-    edEditorIDSearch.Text := lMaster.EditorID;
-    vstNav.ClearSelection;
-    vstNav.FocusedNode := vstNav.GetFirst;
+    FrontNav.edEditorIDSearch.Text := lMaster.EditorID;
+    FrontNav.vstNav.ClearSelection;
+    FrontNav.vstNav.FocusedNode := FrontNav.vstNav.GetFirst;
     lKey := VK_RETURN;
-    edEditorIDSearchKeyDown(nil, lKey, []);
-    lData := vstNav.GetNodeData(vstNav.FocusedNode);
+    FrontNav.edEditorIDSearchKeyDown(nil, lKey, []);
+    lData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
     if Assigned(lData) and Assigned(lData.Element) then
       lLines.Add(string.Join(#9, [aArm, aWhen, 'EditorID search', 'found ' + lData.Element.Name + ' in ' + lData.Element._File.FileName]))
     else
@@ -13264,45 +13265,45 @@ begin
     CheckResult := 2;
     try
       if xeTestSwitches.FilterByValue <> '' then
-        RecordFilter.Ask(rcElementValue, True, xeTestSwitches.FilterByValue);
+        FrontNav.RecordFilter.Ask(rcElementValue, True, xeTestSwitches.FilterByValue);
       if SameText(xeTestSwitches.FilterPreset, 'cleaning') then
         mniNavFilterForCleaningClick(nil)
       else if SameText(xeTestSwitches.FilterPreset, 'conflicts') then
         mniNavFilterConflictsClick(nil)
       else begin
-        RecordFilter.Clear;
-        FlattenBlocks := True;
-        FlattenCellChilds := True;
-        AssignPersWrldChild := True;
-        InheritConflictByParent := True;
+        FrontNav.RecordFilter.Clear;
+        FrontNav.FlattenBlocks := True;
+        FrontNav.FlattenCellChilds := True;
+        FrontNav.AssignPersWrldChild := True;
+        FrontNav.InheritConflictByParent := True;
         if (xeTestSwitches.FilterBaseEditorID <> '') or (xeTestSwitches.FilterBaseName <> '') then begin
-          RecordFilter.UseRegex := True;
-          RecordFilter.Ask(rcBaseEditorID, xeTestSwitches.FilterBaseEditorID <> '', xeTestSwitches.FilterBaseEditorID);
-          RecordFilter.Ask(rcBaseName, xeTestSwitches.FilterBaseName <> '', xeTestSwitches.FilterBaseName);
+          FrontNav.RecordFilter.UseRegex := True;
+          FrontNav.RecordFilter.Ask(rcBaseEditorID, xeTestSwitches.FilterBaseEditorID <> '', xeTestSwitches.FilterBaseEditorID);
+          FrontNav.RecordFilter.Ask(rcBaseName, xeTestSwitches.FilterBaseName <> '', xeTestSwitches.FilterBaseName);
         end else if xeTestSwitches.FilterHasVWDMesh <> '' then
-          RecordFilter.Ask(rcHasVWDMesh, True, SameText(xeTestSwitches.FilterHasVWDMesh, 'true'))
+          FrontNav.RecordFilter.Ask(rcHasVWDMesh, True, SameText(xeTestSwitches.FilterHasVWDMesh, 'true'))
         else if xeTestSwitches.FilterScaledActors then
-          RecordFilter.Ask(rcScaledActor)
+          FrontNav.RecordFilter.Ask(rcScaledActor)
         else
-          RecordFilter.Ask(rcPersistent, True, True);
-        FilterPreset := True;
+          FrontNav.RecordFilter.Ask(rcPersistent, True, True);
+        FrontNav.FilterPreset := True;
         try
           mniNavFilterApplyClick(nil);
         finally
-          FilterPreset := False;
+          FrontNav.FilterPreset := False;
         end;
       end;
-      lLines.Add('# after the filter: FilterByElementValue = ' + BoolToStr(rcElementValue in RecordFilter.Criteria, True));
+      lLines.Add('# after the filter: FilterByElementValue = ' + BoolToStr(rcElementValue in FrontNav.RecordFilter.Criteria, True));
       lCount := 0;
-      lNode := vstNav.GetFirst;
+      lNode := FrontNav.vstNav.GetFirst;
       while Assigned(lNode) do begin
-        lData := vstNav.GetNodeData(lNode);
+        lData := FrontNav.vstNav.GetNodeData(lNode);
         if Assigned(lData) and Supports(lData.Element, IwbMainRecord) then begin
           Inc(lCount);
           if xeTestSwitches.FilterPreset = '' then
             lLines.Add(lData.Element.Name + #9 + lData.Element._File.FileName);
         end;
-        lNode := vstNav.GetNext(lNode);
+        lNode := FrontNav.vstNav.GetNext(lNode);
       end;
       lLines.Add('# records left: ' + IntToStr(lCount));
       if xeTestSwitches.FilterImages > 0 then
@@ -13353,94 +13354,94 @@ begin
       lParts.Delimiter := '+';
       lParts.StrictDelimiter := True;
       for var lArm in lArms do begin
-        RecordFilter.Clear;
-        FlattenBlocks := True;
-        FlattenCellChilds := True;
-        AssignPersWrldChild := True;
-        InheritConflictByParent := True;
+        FrontNav.RecordFilter.Clear;
+        FrontNav.FlattenBlocks := True;
+        FrontNav.FlattenCellChilds := True;
+        FrontNav.AssignPersWrldChild := True;
+        FrontNav.InheritConflictByParent := True;
         lParts.DelimitedText := lArm;
         for var lPart in lParts do
           if lPart = 'persistent' then
-            RecordFilter.Ask(rcPersistent, True, True)
+            FrontNav.RecordFilter.Ask(rcPersistent, True, True)
           else if lPart = 'temporary' then
-            RecordFilter.Ask(rcPersistent, True, False)
+            FrontNav.RecordFilter.Ask(rcPersistent, True, False)
           else if lPart = 'unnecessary' then
-            RecordFilter.Ask(rcUnnecessaryPersistent)
+            FrontNav.RecordFilter.Ask(rcUnnecessaryPersistent)
           else if lPart = 'mastertemporary' then
-            RecordFilter.Ask(rcMasterIsTemporary)
+            FrontNav.RecordFilter.Ask(rcMasterIsTemporary)
           else if lPart = 'ismaster' then
-            RecordFilter.Ask(rcOrIsMaster)
+            FrontNav.RecordFilter.Ask(rcOrIsMaster)
           else if lPart = 'poschanged' then
-            RecordFilter.Ask(rcPositionChanged)
+            FrontNav.RecordFilter.Ask(rcPositionChanged)
           else if lPart = 'deleted' then
-            RecordFilter.Ask(rcDeleted)
+            FrontNav.RecordFilter.Ask(rcDeleted)
           else if lPart = 'nested' then begin
-            FlattenBlocks := False;
-            FlattenCellChilds := False;
-            AssignPersWrldChild := False;
+            FrontNav.FlattenBlocks := False;
+            FrontNav.FlattenCellChilds := False;
+            FrontNav.AssignPersWrldChild := False;
           end else if lPart = 'regex' then
-            RecordFilter.UseRegex := True
+            FrontNav.RecordFilter.UseRegex := True
           else if lPart.StartsWith('value=') then
-            RecordFilter.Ask(rcElementValue, True, lPart.Substring(6))
+            FrontNav.RecordFilter.Ask(rcElementValue, True, lPart.Substring(6))
           else if lPart.StartsWith('editorid=') then
-            RecordFilter.Ask(rcEditorID, True, lPart.Substring(9))
+            FrontNav.RecordFilter.Ask(rcEditorID, True, lPart.Substring(9))
           else if lPart.StartsWith('name=') then
-            RecordFilter.Ask(rcName, True, lPart.Substring(5))
+            FrontNav.RecordFilter.Ask(rcName, True, lPart.Substring(5))
           else if lPart.StartsWith('base=') then
-            RecordFilter.Ask(rcBaseEditorID, True, lPart.Substring(5))
+            FrontNav.RecordFilter.Ask(rcBaseEditorID, True, lPart.Substring(5))
           else if lPart.StartsWith('basename=') then
-            RecordFilter.Ask(rcBaseName, True, lPart.Substring(9))
+            FrontNav.RecordFilter.Ask(rcBaseName, True, lPart.Substring(9))
           else if lPart.StartsWith('hide=') then begin
             var lHid := False;
             for var lHideFile in Files do
               for var i := 0 to Pred(lHideFile.RecordCount) do
                 if lHideFile.Records[i].LoadOrderFormID.ToString + '@' + lHideFile.FileName = lPart.Substring(5) then begin
-                  ConflictView.Hidden.Hide(lHideFile.Records[i]);
+                  FrontNav.ConflictView.Hidden.Hide(lHideFile.Records[i]);
                   lHid := True;
                 end;
             if not lHid then
               raise Exception.Create('no record to hide: ' + lPart);
           end else if lPart = 'scaled' then
-            RecordFilter.Ask(rcScaledActor)
+            FrontNav.RecordFilter.Ask(rcScaledActor)
           else if (lPart = 'injected') or (lPart = 'notinjected') then
-            RecordFilter.Ask(rcInjected, True, lPart = 'injected')
+            FrontNav.RecordFilter.Ask(rcInjected, True, lPart = 'injected')
           else if (lPart = 'refinjected') or (lPart = 'notrefinjected') then
-            RecordFilter.Ask(rcReferencesInjected, True, lPart = 'refinjected')
+            FrontNav.RecordFilter.Ask(rcReferencesInjected, True, lPart = 'refinjected')
           else if (lPart = 'vwd') or (lPart = 'notvwd') then
-            RecordFilter.Ask(rcVisibleWhenDistant, True, lPart = 'vwd')
+            FrontNav.RecordFilter.Ask(rcVisibleWhenDistant, True, lPart = 'vwd')
           else if (lPart = 'vwdmesh') or (lPart = 'notvwdmesh') then
-            RecordFilter.Ask(rcHasVWDMesh, True, lPart = 'vwdmesh')
+            FrontNav.RecordFilter.Ask(rcHasVWDMesh, True, lPart = 'vwdmesh')
           else if lPart = 'conflicts' then begin
-            RecordFilter.Ask(rcConflictThis);
-            RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
+            FrontNav.RecordFilter.Ask(rcConflictThis);
+            FrontNav.RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
           end else if lPart = 'overrides' then begin
-            RecordFilter.Ask(rcConflictAll);
-            RecordFilter.ConflictAll := [caOverride, caConflict, caConflictCritical];
+            FrontNav.RecordFilter.Ask(rcConflictAll);
+            FrontNav.RecordFilter.ConflictAll := [caOverride, caConflict, caConflictCritical];
           end else if lPart.StartsWith('basesig=') then
-            RecordFilter.Ask(rcBaseSignature, True, lPart.Substring(8).Replace('/', ','))
+            FrontNav.RecordFilter.Ask(rcBaseSignature, True, lPart.Substring(8).Replace('/', ','))
           else if lPart.StartsWith('sig=') then
-            RecordFilter.Ask(rcSignature, True, lPart.Substring(4).Replace('/', ','))
+            FrontNav.RecordFilter.Ask(rcSignature, True, lPart.Substring(4).Replace('/', ','))
           else
             raise Exception.Create('unknown filter arm part: ' + lPart);
-        FilterPreset := True;
+        FrontNav.FilterPreset := True;
         var lApplyWatch := TStopwatch.StartNew;
         try
           mniNavFilterApplyClick(nil);
         finally
-          FilterPreset := False;
+          FrontNav.FilterPreset := False;
         end;
         lLines.Add('# arm ' + lArm);
         if xeTestSwitches.FilterRefold then
           lLines.Add('# refold: the filter''s apply took ' + IntToStr(lApplyWatch.ElapsedMilliseconds) + ' ms');
         lCount := 0;
-        lNode := vstNav.GetFirst;
+        lNode := FrontNav.vstNav.GetFirst;
         while Assigned(lNode) do begin
-          lData := vstNav.GetNodeData(lNode);
+          lData := FrontNav.vstNav.GetNodeData(lNode);
           if Assigned(lData) and Supports(lData.Element, IwbMainRecord) then begin
             Inc(lCount);
             lLines.Add(lData.Element.Name + #9 + lData.Element._File.FileName);
           end;
-          lNode := vstNav.GetNext(lNode);
+          lNode := FrontNav.vstNav.GetNext(lNode);
         end;
         lLines.Add('# arm ' + lArm + ' records left: ' + IntToStr(lCount));
       end;
@@ -13483,12 +13484,12 @@ var
   begin
     Result := Vcl.Graphics.TBitmap.Create;
     Result.PixelFormat := pf32bit;
-    Result.SetSize(vstNav.ClientWidth, vstNav.ClientHeight);
-    var lDC := GetDC(vstNav.Handle);
+    Result.SetSize(FrontNav.vstNav.ClientWidth, FrontNav.vstNav.ClientHeight);
+    var lDC := GetDC(FrontNav.vstNav.Handle);
     try
       BitBlt(Result.Canvas.Handle, 0, 0, Result.Width, Result.Height, lDC, 0, 0, SRCCOPY);
     finally
-      ReleaseDC(vstNav.Handle, lDC);
+      ReleaseDC(FrontNav.vstNav.Handle, lDC);
     end;
   end;
 
@@ -13542,39 +13543,39 @@ var
 begin
   lAsIs := nil;
   try
-    lNode := vstNav.GetLastVisible;
+    lNode := FrontNav.vstNav.GetLastVisible;
     if not Assigned(lNode) then begin
       aLines.Add('# image: no visible node');
       Exit;
     end;
-    vstNav.ScrollIntoView(lNode, False);
+    FrontNav.vstNav.ScrollIntoView(lNode, False);
     DoProcessMessages;
-    lRow := vstNav.GetDisplayRect(lNode, NoColumn, False);
+    lRow := FrontNav.vstNav.GetDisplayRect(lNode, NoColumn, False);
     lBelow := lRow;
     OffsetRect(lBelow, 0, lRow.Height);
     lBelow.Left := 0;
-    lBelow.Right := vstNav.ClientWidth;
-    aLines.Add(Format('# image: last row %d..%d, client %d x %d, style %s', [lRow.Top, lRow.Bottom, vstNav.ClientWidth,
-      vstNav.ClientHeight, TStyleManager.ActiveStyle.Name]));
-    if lBelow.Bottom > vstNav.ClientHeight then begin
+    lBelow.Right := FrontNav.vstNav.ClientWidth;
+    aLines.Add(Format('# image: last row %d..%d, client %d x %d, style %s', [lRow.Top, lRow.Bottom, FrontNav.vstNav.ClientWidth,
+      FrontNav.vstNav.ClientHeight, TStyleManager.ActiveStyle.Name]));
+    if lBelow.Bottom > FrontNav.vstNav.ClientHeight then begin
       aLines.Add('# image: no empty row below the last node');
       Exit;
     end;
     Step('asis');
 
-    InvalidateRect(vstNav.Handle, @lBelow, False);
-    UpdateWindow(vstNav.Handle);
+    InvalidateRect(FrontNav.vstNav.Handle, @lBelow, False);
+    UpdateWindow(FrontNav.vstNav.Handle);
     Step('invalidrow');
 
     var lStrip := lBelow;
     lStrip.Left := lStrip.Right - lStrip.Width div 4;
-    InvalidateRect(vstNav.Handle, @lStrip, False);
-    UpdateWindow(vstNav.Handle);
+    InvalidateRect(FrontNav.vstNav.Handle, @lStrip, False);
+    UpdateWindow(FrontNav.vstNav.Handle);
     Step('invalidstrip');
 
     for var i := 0 to 40 do begin
       var lY := lBelow.Top + lBelow.Height div 2 + (i mod 3) * lRow.Height;
-      SendMessage(vstNav.Handle, WM_MOUSEMOVE, 0, MakeLParam(10 + i * (vstNav.ClientWidth - 20) div 40, lY));
+      SendMessage(FrontNav.vstNav.Handle, WM_MOUSEMOVE, 0, MakeLParam(10 + i * (FrontNav.vstNav.ClientWidth - 20) div 40, lY));
       DoProcessMessages;
     end;
     Step('mousebelow');
@@ -13583,33 +13584,33 @@ begin
       var lY := lRow.Top + lRow.Height div 2;
       if Odd(i) then
         lY := lBelow.Top + lBelow.Height div 2;
-      SendMessage(vstNav.Handle, WM_MOUSEMOVE, 0, MakeLParam(20 + i * 10, lY));
+      SendMessage(FrontNav.vstNav.Handle, WM_MOUSEMOVE, 0, MakeLParam(20 + i * 10, lY));
       DoProcessMessages;
     end;
     Step('mouseacross');
 
-    for var c := 0 to Pred(vstNav.Header.Columns.Count) do begin
-      vstNav.InvalidateColumn(c);
-      UpdateWindow(vstNav.Handle);
+    for var c := 0 to Pred(FrontNav.vstNav.Header.Columns.Count) do begin
+      FrontNav.vstNav.InvalidateColumn(c);
+      UpdateWindow(FrontNav.vstNav.Handle);
       Step('column' + IntToStr(c));
     end;
 
-    vstNav.Invalidate;
-    UpdateWindow(vstNav.Handle);
+    FrontNav.vstNav.Invalidate;
+    UpdateWindow(FrontNav.vstNav.Handle);
     Step('whole');
   finally
     lAsIs.Free;
   end;
 
   while Assigned(lNode) do begin
-    lData := vstNav.GetNodeData(lNode);
+    lData := FrontNav.vstNav.GetNodeData(lNode);
     if Assigned(lData) and Assigned(lData.Element) then
       aLines.Add(Format('# last visible: %s (level %d, index %d, verdict %s / %s)', [lData.Element.Name,
-        vstNav.GetNodeLevel(lNode), lNode.Index, wbNameConflictAll[lData.ConflictAll], wbNameConflictThis[lData.ConflictThis]]))
+        FrontNav.vstNav.GetNodeLevel(lNode), lNode.Index, wbNameConflictAll[lData.ConflictAll], wbNameConflictThis[lData.ConflictThis]]))
     else
-      aLines.Add(Format('# last visible: (no element) (level %d, index %d)', [vstNav.GetNodeLevel(lNode), lNode.Index]));
+      aLines.Add(Format('# last visible: (no element) (level %d, index %d)', [FrontNav.vstNav.GetNodeLevel(lNode), lNode.Index]));
     lNode := lNode.Parent;
-    if lNode = vstNav.RootNode then
+    if lNode = FrontNav.vstNav.RootNode then
       Break;
   end;
 end;
@@ -13624,13 +13625,13 @@ begin
       lFile := Files[i];
   if not Assigned(lFile) then
     raise Exception.Create('no module ' + xeTestSwitches.FilterRemove);
-  var lNode := FindNodeForElement(lFile);
+  var lNode := FrontNav.FindNodeForElement(lFile);
   if not Assigned(lNode) then
     raise Exception.Create('no nav node for ' + lFile.FileName);
   var lBefore := lFile.RecordCount;
-  vstNav.ClearSelection;
-  vstNav.Selected[lNode] := True;
-  vstNav.FocusedNode := lNode;
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.Selected[lNode] := True;
+  FrontNav.vstNav.FocusedNode := lNode;
   if not xeTestSwitches.FilterBaseline then begin
     TestHost.TestFilterAnswered := '';
     TestHost.TestFilterAnswer := TTimer.Create(Self);
@@ -13674,15 +13675,15 @@ procedure TxeTestFormHelper.TestFilterEdits(aLines: TStrings);
     lValue  : TConflictAll;
   begin
     Result := caUnknown;
-    lData := vstNav.GetNodeData(aNode);
+    lData := FrontNav.vstNav.GetNodeData(aNode);
     if Assigned(lData) and Supports(lData.Element, IwbMainRecord, lRecord) then
-      ConflictLevelForMainRecord(lRecord, Result, lThis);
-    lChild := vstNav.GetFirstChild(aNode);
+      FrontNav.ConflictLevelForMainRecord(lRecord, Result, lThis);
+    lChild := FrontNav.vstNav.GetFirstChild(aNode);
     while Assigned(lChild) do begin
       lValue := Fresh(lChild);
       if lValue > Result then
         Result := lValue;
-      lChild := vstNav.GetNextSibling(lChild);
+      lChild := FrontNav.vstNav.GetNextSibling(lChild);
     end;
   end;
 
@@ -13692,9 +13693,9 @@ procedure TxeTestFormHelper.TestFilterEdits(aLines: TStrings);
     lData : PNavNodeData;
     lKind : string;
   begin
-    lNode := vstNav.GetFirst;
+    lNode := FrontNav.vstNav.GetFirst;
     while Assigned(lNode) do begin
-      lData := vstNav.GetNodeData(lNode);
+      lData := FrontNav.vstNav.GetNodeData(lNode);
       if Assigned(lData) and Assigned(lData.Element) then begin
         if Supports(lData.Element, IwbMainRecord) then
           lKind := 'record'
@@ -13703,11 +13704,11 @@ procedure TxeTestFormHelper.TestFilterEdits(aLines: TStrings);
         else
           lKind := 'group';
         if (lKind <> 'record') or not (fsIsGameMaster in lData.Element._File.FileStates) then
-          aLines.Add('# node' + #9 + aTag + #9 + IntToStr(vstNav.GetNodeLevel(lNode)) + #9 + lKind + #9 +
+          aLines.Add('# node' + #9 + aTag + #9 + IntToStr(FrontNav.vstNav.GetNodeLevel(lNode)) + #9 + lKind + #9 +
             lData.Element._File.FileName + #9 + lData.Element.Name + #9 + 'stored ' + wbNameConflictAll[lData.ConflictAll] + #9 +
             'fresh ' + wbNameConflictAll[Fresh(lNode)]);
       end;
-      lNode := vstNav.GetNext(lNode);
+      lNode := FrontNav.vstNav.GetNext(lNode);
     end;
   end;
 
@@ -13722,8 +13723,8 @@ var
 begin
   xeContext.Settings.DontSave := True;
   EditWarnOk := True;
-  aLines.Add('# edits: autofree ' + BoolToStr(toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions, True) + ', inherit ' +
-    BoolToStr(InheritConflictByParent, True) + ', edit allowed ' + BoolToStr(xeContext.Settings.EditAllowed, True));
+  aLines.Add('# edits: autofree ' + BoolToStr(toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions, True) + ', inherit ' +
+    BoolToStr(FrontNav.InheritConflictByParent, True) + ', edit allowed ' + BoolToStr(xeContext.Settings.EditAllowed, True));
   Report('before');
   for lSpec in xeTestSwitches.FilterEdits.Split([';']) do begin
     lParts := lSpec.Split(['|']);
@@ -13762,11 +13763,11 @@ begin
     DoProcessMessages;
     aLines.Add('# edit' + #9 + lSpec + #9 + 'column ' + IntToStr(lColumn) + #9 + 'now ' + lRecord.ElementEditValues[lParts[2]]);
   end;
-  vstNav.Invalidate;
-  UpdateWindow(vstNav.Handle);
+  FrontNav.vstNav.Invalidate;
+  UpdateWindow(FrontNav.vstNav.Handle);
   DoProcessMessages;
   Report('after');
-  NavUpdate(True);
+  FrontNav.NavUpdate(True);
   DoProcessMessages;
   Report('afternavupdate');
   if xeTestSwitches.FilterRefold then begin
@@ -13792,16 +13793,16 @@ var
     lAll   : TConflictAll;
     lThis  : TConflictThis;
   begin
-    lNode := vstNav.GetLastInitialized;
+    lNode := FrontNav.vstNav.GetLastInitialized;
     while Assigned(lNode) do begin
-      lData := vstNav.GetNodeData(lNode);
+      lData := FrontNav.vstNav.GetNodeData(lNode);
       if Assigned(lData) then begin
         if Supports(lData.Element, IwbMainRecord, lRecord) then begin
           if (lData.OrgConflictAll = caUnknown) or (lRecord.ElementGeneration <> lData.ElementGen) or
-             (lData.ViewEpoch <> ConflictView.Epoch) then begin
-            ConflictLevelForMainRecord(lRecord, lData.OrgConflictAll, lData.OrgConflictThis);
+             (lData.ViewEpoch <> FrontNav.ConflictView.Epoch) then begin
+            FrontNav.ConflictLevelForMainRecord(lRecord, lData.OrgConflictAll, lData.OrgConflictThis);
             lData.ElementGen := lRecord.ElementGeneration;
-            lData.ViewEpoch := ConflictView.Epoch;
+            lData.ViewEpoch := FrontNav.ConflictView.Epoch;
             Inc(lRecomputed);
           end;
           lAll := lData.OrgConflictAll;
@@ -13812,7 +13813,7 @@ var
         end;
         lChild := lNode.FirstChild;
         while Assigned(lChild) do begin
-          lKid := vstNav.GetNodeData(lChild);
+          lKid := FrontNav.vstNav.GetNodeData(lChild);
           if Assigned(lKid) then begin
             if lKid.ConflictAll > lAll then
               lAll := lKid.ConflictAll;
@@ -13824,24 +13825,24 @@ var
         if (lData.ConflictAll <> lAll) or (lData.ConflictThis <> lThis) then begin
           lData.ConflictAll := lAll;
           lData.ConflictThis := lThis;
-          vstNav.InvalidateNode(lNode);
+          FrontNav.vstNav.InvalidateNode(lNode);
           Inc(lChanged);
         end;
       end;
-      lNode := vstNav.GetPreviousInitialized(lNode);
+      lNode := FrontNav.vstNav.GetPreviousInitialized(lNode);
     end;
   end;
 
 begin
   lNodes := 0;
   lRecords := 0;
-  var lNode := vstNav.GetFirstInitialized;
+  var lNode := FrontNav.vstNav.GetFirstInitialized;
   while Assigned(lNode) do begin
     Inc(lNodes);
-    var lData: PNavNodeData := vstNav.GetNodeData(lNode);
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
     if Assigned(lData) and Supports(lData.Element, IwbMainRecord) then
       Inc(lRecords);
-    lNode := vstNav.GetNextInitialized(lNode);
+    lNode := FrontNav.vstNav.GetNextInitialized(lNode);
   end;
   for var lPass := 1 to 3 do begin
     lRecomputed := 0;
@@ -14031,21 +14032,21 @@ procedure TxeTestFormHelper.TestPumpBrowseStep;
 begin
   var lNode := TestHost.TestPumpBrowseNode;
   if Assigned(lNode) then
-    lNode := vstNav.GetNext(lNode)
+    lNode := FrontNav.vstNav.GetNext(lNode)
   else
-    lNode := vstNav.GetFirst;
+    lNode := FrontNav.vstNav.GetFirst;
   while Assigned(lNode) do begin
-    var lData := PNavNodeData(vstNav.GetNodeData(lNode));
+    var lData := PNavNodeData(FrontNav.vstNav.GetNodeData(lNode));
     if Assigned(lData) and Supports(lData.Element, IwbMainRecord) then
       Break;
-    lNode := vstNav.GetNext(lNode);
+    lNode := FrontNav.vstNav.GetNext(lNode);
   end;
   TestHost.TestPumpBrowseNode := lNode;
   if not Assigned(lNode) then
     Exit;
-  vstNav.ClearSelection;
-  vstNav.FocusedNode := lNode;
-  vstNav.Selected[lNode] := True;
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.FocusedNode := lNode;
+  FrontNav.vstNav.Selected[lNode] := True;
   Inc(TestHost.TestPumpBrowseCount);
 end;
 
@@ -14249,9 +14250,9 @@ begin
       PostMessage(lFocus, WM_KEYDOWN, VK_F12, 0);
       PostMessage(lFocus, WM_KEYUP, VK_F12, LPARAM($C0000000));
     end else if SameText(xeTestSwitches.Pump, 'edidsearch') then begin
-      edEditorIDSearch.Text := xeTestSwitches.PumpSearch;
-      PostMessage(edEditorIDSearch.Handle, WM_KEYDOWN, VK_RETURN, 0);
-      PostMessage(edEditorIDSearch.Handle, WM_KEYUP, VK_RETURN, LPARAM($C0000000));
+      FrontNav.edEditorIDSearch.Text := xeTestSwitches.PumpSearch;
+      PostMessage(FrontNav.edEditorIDSearch.Handle, WM_KEYDOWN, VK_RETURN, 0);
+      PostMessage(FrontNav.edEditorIDSearch.Handle, WM_KEYUP, VK_RETURN, LPARAM($C0000000));
     end else if SameText(xeTestSwitches.Pump, 'close') then
       PostMessage(Handle, WM_CLOSE, 0, 0)
     else if SameText(xeTestSwitches.Pump, 'ctrlo') then begin
@@ -14406,7 +14407,7 @@ var
 begin
   lLines := TStringList.Create;
   try
-    WriteStateManifest(lLines, xeContext, ConflictView);
+    WriteStateManifest(lLines, xeContext, FrontNav.ConflictView);
     AddRuntime(lLines, xeContext);
     lLines.Add('runtime.target=' + aTarget.FileName);
     lLines.Add('runtime.version=' + VersionString.ToString);

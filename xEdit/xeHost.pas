@@ -31,6 +31,8 @@ type
   TxeColumnFit = (cfStandard, cfAll, cfText, cfSmart);
   TxePage = (xpView, xpReferencedBy, xpOther);
   TxeViewCommand = (vcAdd, vcRemoveOrClear, vcCreateModGroup);
+  TxeNavCommand = (ncAdd, ncRemove, ncChangeIdentity, ncCreateModGroup);
+  TxeFilesBy = (fbColumn, fbLoadOrder, fbFileName);
 
   TxeViewOptions = class
   public
@@ -75,9 +77,25 @@ type
     function TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
     function AddRequiredMasters(const aTarget: IwbElement; aIndex: Integer; const aSource: IwbElement): Boolean;
 
+    function GetMonospaceFontName: string;
+    function FilesBy: TxeFilesBy;
+    function InfosByPrevious: Boolean;
+
+    function HasScript: Boolean;
+    function ScriptAccepts(const aMainRecord: IwbMainRecord): Boolean;
+    function ReachableIsBuilt: Boolean;
+    procedure BuildAllRef;
+    procedure PerformLongAction(const aDesc, aProgress: string; const aAction: TProc; aCancelable: Boolean = False);
+    procedure PerformSearch(const aDesc: string; const aAction: TProc);
+
+    procedure RunNavCommand(aNavigation: TxeFrame; aCommand: TxeNavCommand);
+    procedure ShowPath(aNavigation: TxeFrame; const aPath: string);
+    procedure ColorPath(aNavigation: TxeFrame; aConflictAll: TConflictAll; aConflictThis: TConflictThis);
+
     function RunViewCommand(aView: TxeFrame; aCommand: TxeViewCommand; aEvenWithChoices: Boolean): Boolean;
     procedure ShowLegend(aShow: Boolean);
 
+    function ViewIsChanging: Boolean;
     procedure ViewChanging(aView: TxeFrame; aShows: Boolean);
     procedure ViewShown(aView: TxeFrame; aKeepPage: Boolean);
     procedure ViewChanged(aView: TxeFrame);
@@ -92,6 +110,7 @@ type
     property Settings: TMemIniFile read GetSettings;
     property ViewOptions: TxeViewOptions read GetViewOptions;
     property Cells: TxeCells read GetCells;
+    property MonospaceFontName: string read GetMonospaceFontName;
   end;
 
   TxeFrame = class(TFrame)

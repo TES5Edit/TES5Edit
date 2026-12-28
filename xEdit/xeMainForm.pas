@@ -60,6 +60,7 @@ uses
 
   xeCells,
   xeHost,
+  xeNavFrame,
   xeViewFrame,
 
 {$IFDEF XE_TEST_CONTROL_POINTS}
@@ -74,30 +75,6 @@ const
 
 type
   TDynBooleans = TArray<Boolean>;
-
-  TNavNodeFlag = (
-    nnfInjected,
-    nnfNotReachable,
-    nnfReferencesInjected,
-    nnfFilterChecked
-  );
-
-  TNavNodeFlags = set of TNavNodeFlag;
-
-  PNavNodeData = ^TNavNodeData;
-  TNavNodeData = record
-    Element         : IwbElement;
-    Container       : IwbContainer;
-    ConflictAll     : TConflictAll;
-    ConflictThis    : TConflictThis;
-    OrgConflictAll  : TConflictAll;
-    OrgConflictThis : TConflictThis;
-    ElementGen      : Integer;
-    ContainerGen    : Integer;
-    ViewEpoch       : Cardinal;
-    MissingElements : TDynElements;
-    Flags           : TNavNodeFlags;
-  end;
 
   TViewNodeFlag = TwbConflictNodeFlag;
   TViewNodeFlags = TwbConflictNodeFlags;
@@ -166,8 +143,7 @@ type
     Data: Pointer;
   end;
 
-  TfrmMain = class(TForm, IxeHost, IxeNavigation)
-    vstNav: TVirtualEditTree;
+  TfrmMain = class(TForm, IxeHost)
     splElements: TSplitter;
     pgMain: TPageControl;
     tbsView: TTabSheet;
@@ -242,12 +218,6 @@ type
     tmrCheckUnsaved: TTimer;
     mniViewRemoveFromSelected: TMenuItem;
     pnlNav: TPanel;
-    pnlNavContent: TPanel;
-    pnlSearch: TPanel;
-    pnlNavTopFormID: TPanel;
-    edFormIDSearch: TLabeledEdit;
-    pnlNavTopEditorID: TPanel;
-    edEditorIDSearch: TLabeledEdit;
     mniSpreadsheetCompareSelected: TMenuItem;
     N7: TMenuItem;
     N8: TMenuItem;
@@ -377,9 +347,6 @@ type
     mniMessagesClear: TMenuItem;
     N21: TMenuItem;
     mniMessagesSaveSelected: TMenuItem;
-    pnlNavBottom: TPanel;
-    edFileNameFilter: TLabeledEdit;
-    lblFilterHint: TLabel;
     N22: TMenuItem;
     mniViewModGroupsReload: TMenuItem;
     N23: TMenuItem;
@@ -437,7 +404,6 @@ type
     mniCreateNewFile: TMenuItem;
     pnlCancel: TPanel;
     btnCancel: TButton;
-    cbRegExFilter: TCheckBox;
     pnlReferencedByTop: TPanel;
     fpnlReferencedByFilter: TFlowPanel;
     lblReferencedByFilterName: TLabel;
@@ -478,31 +444,10 @@ type
     procedure vstReferencedByKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 
     {--- edFormIDSearch ---}
-    procedure edFormIDSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure edFormIDSearchChange(Sender: TObject);
-    procedure edFormIDSearchEnter(Sender: TObject);
 
     {--- edEditorIDSearch ---}
-    procedure edEditorIDSearchChange(Sender: TObject);
-    procedure edEditorIDSearchEnter(Sender: TObject);
-    procedure edEditorIDSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 
     {--- vstNav ---}
-    procedure vstNavBeforeItemErase(Sender: TBaseVirtualTree; TargetCanvas: TCanvas; Node: PVirtualNode; ItemRect: TRect; var ItemColor: TColor; var EraseAction: TItemEraseAction);
-    procedure vstNavChange(Sender: TBaseVirtualTree; Node: PVirtualNode);
-    procedure vstNavCompareNodes(Sender: TBaseVirtualTree; Node1, Node2: PVirtualNode; Column: TColumnIndex; var Result: Integer);
-    procedure vstNavDragAllowed(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; var Allowed: Boolean);
-    procedure vstNavDragOver(Sender: TBaseVirtualTree; Source: TObject; Shift: TShiftState; State: TDragState; Pt: TPoint; Mode: TDropMode; var Effect: Integer; var Accept: Boolean);
-    procedure vstNavExpanding(Sender: TBaseVirtualTree; Node: PVirtualNode; var Allowed: Boolean);
-    procedure vstNavFocusChanged(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex);
-    procedure vstNavFreeNode(Sender: TBaseVirtualTree; Node: PVirtualNode);
-    procedure vstNavGetText(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType; var CellText: string);
-    procedure vstNavHeaderClick(Sender: TVTHeader; const HitInfo: TVTHeaderHitInfo);
-    procedure vstNavIncrementalSearch(Sender: TBaseVirtualTree; Node: PVirtualNode; const SearchText: string; var Result: Integer);
-    procedure vstNavInitChildren(Sender: TBaseVirtualTree; Node: PVirtualNode; var ChildCount: Cardinal);
-    procedure vstNavInitNode(Sender: TBaseVirtualTree; ParentNode, Node: PVirtualNode; var InitialStates: TVirtualNodeInitStates);
-    procedure vstNavKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure vstNavPaintText(Sender: TBaseVirtualTree; const TargetCanvas: TCanvas; Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType);
 
     {--- pmuNavPopup ---}
     procedure pmuNavPopup(Sender: TObject);
@@ -585,6 +530,7 @@ type
     procedure vstSpreadSheetFreeNode(Sender: TBaseVirtualTree; Node: PVirtualNode);
     procedure vstSpreadSheetGetEditText(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; var CellText: string);
     procedure vstSpreadSheetGetText(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType; var CellText: string);
+    procedure vstSpreadSheetHeaderClick(Sender: TVTHeader; const HitInfo: TVTHeaderHitInfo);
     procedure vstSpreadSheetIncrementalSearch(Sender: TBaseVirtualTree; Node: PVirtualNode; const SearchText: string; var Result: Integer);
     procedure vstSpreadSheetNewText(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; const NewText: string);
     procedure vstSpreadSheetPaintText(Sender: TBaseVirtualTree; const TargetCanvas: TCanvas; Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType);
@@ -595,9 +541,7 @@ type
     procedure mniSpreadsheetRebuildClick(Sender: TObject);
 
     {--- actions ---}
-    function GetFocusedNavElementSafely: IwbElement;
 
-    procedure TryViewOrCompareSelectedRecords(aElement: IwbElement);
 
     procedure acBackUpdate(Sender: TObject);
     procedure acBackExecute(Sender: TObject);
@@ -647,10 +591,6 @@ type
     procedure mniMessagesSaveSelectedClick(Sender: TObject);
     procedure pgMainChange(Sender: TObject);
     procedure pgMainMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-    procedure edFileNameFilterChange(Sender: TObject);
-    procedure edFileNameFilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure vstNavKeyPress(Sender: TObject; var Key: Char);
-    procedure pnlNavResize(Sender: TObject);
     procedure mniViewModGroupsReloadClick(Sender: TObject);
     procedure mniModGroupsClick(Sender: TObject);
     procedure mniNavCreateModGroupClick(Sender: TObject);
@@ -696,7 +636,6 @@ type
 
     procedure btnCancelClick(Sender: TObject);
     procedure FormResize(Sender: TObject);
-    procedure cbRegExFilterClick(Sender: TObject);
     procedure vstReferencedByChange(Sender: TBaseVirtualTree; Node: PVirtualNode);
     procedure vstReferencedByGetText(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType; var CellText: string);
     procedure edReferencedByFilterNameKeyDown(Sender: TObject; var Key: Word;
@@ -745,12 +684,7 @@ type
     ReferencedByOriginalColumnIndex: Byte;
 
 
-    vstNavInitChildrenGeneration: UInt64;
-    vstNavLastCollapsedChildrenCleanup: UInt64;
-    vstNavLastChangeNode: Pointer;
 
-    vstNavLastCheckedForChanges : UInt64;
-    NavFocusedElement : IwbElement;
 
     GitHubVersion  : TwbVersion;
     ShowGitHubHint : TDateTime;
@@ -764,7 +698,6 @@ type
     CloseConfirming          : Boolean;
     LongActionDepth          : Integer;
     CancelableLongActionDepth : Integer;
-    NavSearchRunning          : Boolean;
     PluggyChangeDeferred     : Boolean;
 
     function GetRefBySelectionAsMainRecords: TDynMainRecords;
@@ -785,7 +718,6 @@ type
     procedure UpdatePnlCancelPosition;
     procedure UpdatePnlCancelVisible;
   public
-    procedure ConflictLevelForMainRecord(const aMainRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
     function ConflictLevelForChildNodeDatas(const aNodeDatas: TDynViewNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TFieldConflictProc = nil): TConflictAll;
     function ConflictLevelForNodeDatas(const aNodeDatas: PViewNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
 
@@ -794,26 +726,15 @@ type
   protected
 
 
-    procedure InheritStateFromChildren(Node: PVirtualNode; NodeData: PNavNodeData);
 
-    function NodeDatasForMainRecord(const aMainRecord: IwbMainRecord): TDynViewNodeDatas;
 
     procedure ShowChangeReferencedBy(const OldFormID, NewFormID: TwbFormID; const aUpdate: TwbReferenceUpdate; aSilent: Boolean);
     procedure SpreadSheetDrop(const aTarget, aSource: IwbElement);
 
 
-    procedure ClearConflict(Sender: TBaseVirtualTree; Node: PVirtualNode; Data: Pointer; var Abort: Boolean);
 
-    procedure ResetAllConflict;
-    procedure DisableConflictViewModes;
-    procedure ApplyFilterPreset(Sender: TObject; aFlat: Boolean);
-    procedure RequireNoFilterRunning;
-    procedure FilterDone;
     procedure ResetConflictOfAllFiles;
-    procedure NavCleanupCollapsedNodeChildren;
-    function NavCheckForChanges: Boolean;
 
-    procedure NavUpdate(aForce: Boolean);
 
   public
     function AddRequiredMaster(const aMasterFile: IwbFile; const aTargetFile: IwbFile): Boolean;
@@ -835,29 +756,16 @@ type
 
     function SaveChanged(aSilent: Boolean = False; aShowMessageIfNothing: Boolean = False): TwbSaveResult;
     procedure EndQuickCleanAfterFailedSave;
-    function FindNodeForElement(const aElement: IwbElement): PVirtualNode;
-    function FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
-    function FindNodeForElementIn(aParent: PVirtualNode; const aElement: IwbElement): PVirtualNode;
-    function FindNextNodeByEditorID(var aNode: PVirtualNode; const aEditorID: string; aStopAt: UInt64 = 0): Boolean;
     function EditWarn: Boolean;
     function TranslationAllows(const aElement: IwbElement): Boolean;
     function TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
-    function RemovableSelection(ContainsChilds: PBoolean): TNodeArray;
-    function EditableSelection(ContainsChilds: PBoolean): TNodeArray;
 
-    function SelectionIncludesNonCopyNewRecords: Boolean;
-    function SelectionIncludesAnyDeepCopyRecords: Boolean;
-    function SelectionIncludesOnlyDeepCopyRecords: Boolean;
-    function SelectionCopyRefused(aAsNew, aDeep: Boolean): Boolean;
 
     function ByRefSelectionIncludesNonCopyNewRecords(aSelection: TDynMainRecords): Boolean;
     function ByRefSelectionIncludesAnyDeepCopyRecords(aSelection: TDynMainRecords): Boolean;
     function ByRefSelectionIncludesOnlyDeepCopyRecords(aSelection: TDynMainRecords): Boolean;
     function ByRefSelectionCopyRefused(const aSelection: TDynMainRecords; aAsNew, aDeep: Boolean): Boolean;
 
-    function SelectionIncludesOnlyREFR(Selection: TNodeArray): Boolean;
-    function SelectionIncludesAnyNotVWD(Selection: TNodeArray): Boolean;
-    function SelectionIncludesAnyVWD(Selection: TNodeArray): Boolean;
   protected
     procedure SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean = False);
 
@@ -913,22 +821,9 @@ type
     ModGroupsExist : Boolean;
     NewModGroupName: string;
     ShowUnsavedHint: Boolean;
-    ParentedGroupRecordType: set of Byte;
-    procedure ApplyPathColor;
 
   public
-    FilterPreset: Boolean; // new: flag to skip filter window
-    FilterApplied: Boolean;
-    FilterForCleaning: Boolean;
-    FilterNoGameMaster: Boolean;
-    FilterCriteria: TwbRecordCriteria;
-    RecordFilter: TwbRecordFilter;
-    FilterRun: TwbRecordFilterRun;
 
-    FlattenBlocks: Boolean;
-    FlattenCellChilds: Boolean;
-    AssignPersWrldChild: Boolean;
-    InheritConflictByParent: Boolean;
   private
     InitStarted: Boolean;
 
@@ -1001,12 +896,14 @@ type
     procedure UpdateActiveFromPluggyLink;
   public
     Settings: TMemIniFile;
-    ConflictView: TwbConflictView;
     ViewOptions: TxeViewOptions;
     Cells: TxeCells;
-    Views: TArray<TxeViewFrame>;
-    FrontView: TxeViewFrame;
     MenuView: TxeViewFrame;
+    Navs: TArray<TxeNavFrame>;
+    FrontNav: TxeNavFrame;
+    function NewNav: TxeNavFrame;
+    function AllViews: TArray<TxeViewFrame>;
+    function FrontView: TxeViewFrame;
     function FollowingView: TxeViewFrame;
     function PageOf(aView: TxeFrame): TTabSheet;
     function ViewOn(aPage: TTabSheet): TxeViewFrame;
@@ -1038,6 +935,17 @@ type
     procedure ReleaseMessages;
     procedure AskForTurn;
     function ScaleSize(aSize: Integer): Integer;
+    function ViewIsChanging: Boolean;
+    function HasScript: Boolean;
+    function ScriptAccepts(const aMainRecord: IwbMainRecord): Boolean;
+    function ReachableIsBuilt: Boolean;
+    function FilesBy: TxeFilesBy;
+    function InfosByPrevious: Boolean;
+    function GetMonospaceFontName: string;
+    procedure ShowPath(aNavigation: TxeFrame; const aPath: string);
+    procedure ColorPath(aNavigation: TxeFrame; aConflictAll: TConflictAll; aConflictThis: TConflictThis);
+    procedure PerformSearch(const aDesc: string; const aAction: TProc);
+    procedure RunNavCommand(aNavigation: TxeFrame; aCommand: TxeNavCommand);
     function RunViewCommand(aView: TxeFrame; aCommand: TxeViewCommand; aEvenWithChoices: Boolean): Boolean;
     procedure ShowLegend(aShow: Boolean);
     procedure ViewChanging(aView: TxeFrame; aShows: Boolean);
@@ -1049,12 +957,6 @@ type
     function PageInFront(aView: TxeFrame; out aOther: TObject): TxePage;
     procedure ShowPage(aView: TxeFrame; aPage: TxePage; aOther: TObject = nil);
 
-    {--- IxeNavigation ---}
-    function GetConflictView: TwbConflictView;
-    procedure SelectRecords(const aRecords: TDynMainRecords);
-    procedure ShowSelection;
-    function DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean;
-    function IsDragging: Boolean;
     procedure AfterConstruction; override; final;
     destructor Destroy; override; final;
     function CloseQuery: Boolean; override; final;
@@ -1070,7 +972,6 @@ type
     procedure AddFile(const aFile: IwbFile);
     procedure AddFileInternal(const aFile: IwbFile);
 
-    procedure ReInitTree(aNoGameMaster: Boolean; aFiles: TwbFiles);
 
     procedure PostAddMessage(const s: string);
     procedure SendAddFile(const aFile: IwbFile);
@@ -1091,7 +992,6 @@ type
     function ChangeNameGates(out aRecord: IwbMainRecord): Boolean;
     function ChangeNameMoved(const aRecord: IwbMainRecord; const aFile: IwbFile; const aIdentity: string): string;
     procedure ChangeNameRefresh(const aPlan: TwbNameChangePlan; aPage: TTabSheet);
-    function NavPathText(aNode: PVirtualNode): string;
     procedure UpdateReferencedByTabCaption;
   protected
     property ReferencedByItems: TList<TRefByListItem> read ReferencedByFilteredItems;
@@ -1504,11 +1404,6 @@ begin
   wbCurrentAction := '';
 end;
 
-function TfrmMain.FollowingView: TxeViewFrame;
-begin
-  Result := Views[0];
-end;
-
 function TfrmMain.PageOf(aView: TxeFrame): TTabSheet;
 begin
   Result := aView.Parent as TTabSheet;
@@ -1516,7 +1411,7 @@ end;
 
 function TfrmMain.ViewOn(aPage: TTabSheet): TxeViewFrame;
 begin
-  for Result in Views do
+  for Result in AllViews do
     if Result.Parent = aPage then
       Exit;
   Result := nil;
@@ -1524,18 +1419,18 @@ end;
 
 function TfrmMain.NewView(aPage: TTabSheet): TxeViewFrame;
 begin
-  Result := TxeViewFrame.CreateFor(Self, Self, Self, Length(Views) = 0);
+  Result := TxeViewFrame.CreateFor(Self, Self, FrontNav, Length(FrontNav.Views) = 0);
   Result.Name := '';
   Result.Align := alClient;
   Result.TakeMenus(pmuView, pmuViewHeader);
   Result.Parent := aPage;
-  Views := Views + [Result];
+  FrontNav.Views := FrontNav.Views + [Result];
 end;
 
 procedure TfrmMain.PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
 begin
   var lOther := FrontView <> aView;
-  FrontView := aView;
+  FrontNav.FrontView := aView;
   if aShowPage then
     pgMain.ActivePage := PageOf(aView);
   if not lOther then
@@ -1574,7 +1469,7 @@ procedure TfrmMain.WMUserCloseView(var Message: TMessage);
 begin
   if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
     Exit;
-  for var lView in Views do
+  for var lView in AllViews do
     if WPARAM(lView) = Message.WParam then begin
       CloseView(lView);
       Exit;
@@ -1587,13 +1482,13 @@ begin
     Exit;
 
   FollowingView.ShowPendingNow;
-  var lIndex := High(Views);
-  while Views[lIndex] <> aView do
+  var lIndex := High(FrontNav.Views);
+  while FrontNav.Views[lIndex] <> aView do
     Dec(lIndex);
-  var lNext := Views[Pred(lIndex)];
+  var lNext := FrontNav.Views[Pred(lIndex)];
   var lPage := PageOf(aView);
   var lTree := aView.vstView;
-  Delete(Views, lIndex, 1);
+  Delete(FrontNav.Views, lIndex, 1);
   if MenuView = aView then
     MenuView := lNext;
   try
@@ -1617,7 +1512,7 @@ end;
 procedure TfrmMain.DropOtherRows(aView: TxeViewFrame);
 begin
   ClearReferencedByListData;
-  for var lView in Views do
+  for var lView in AllViews do
     if lView <> aView then
       lView.DropRows;
   if FrontView.RowsDropped then
@@ -1632,7 +1527,7 @@ end;
 
 procedure TfrmMain.RebuildViews(aNow: TxeViewFrame);
 begin
-  for var lView in Views do
+  for var lView in AllViews do
     if (lView = aNow) or (lView.ViewShows <> vsNothing) then
       lView.PostResetActiveTree;
   if aNow = FrontView then
@@ -1657,11 +1552,6 @@ end;
 function TfrmMain.GetCells: TxeCells;
 begin
   Result := Cells;
-end;
-
-function TfrmMain.GetConflictView: TwbConflictView;
-begin
-  Result := ConflictView;
 end;
 
 function TfrmMain.IsFree: Boolean;
@@ -1728,13 +1618,13 @@ begin
     Application.CreateForm(TfrmLegend, frmLegend);
     frmLegend.Show;
   end;
-  for var lView in Views do
+  for var lView in AllViews do
     lView.bnLegend.Down := aShow;
 end;
 
 procedure TfrmMain.LegendHidden;
 begin
-  for var lView in Views do
+  for var lView in AllViews do
     lView.bnLegend.Down := False;
 end;
 
@@ -1743,7 +1633,7 @@ begin
   Inc(ActiveRecordLock);
   vstReferencedBy.BeginUpdate;
   if aShows then
-    FrontView := aView as TxeViewFrame;
+    FrontNav.FrontView := aView as TxeViewFrame;
   if aView = FrontView then
     ClearReferencedByListData;
 end;
@@ -1842,52 +1732,6 @@ begin
   pgMainChange(pgMain);
 end;
 
-procedure TfrmMain.SelectRecords(const aRecords: TDynMainRecords);
-begin
-  vstNav.ClearSelection;
-  var lLast: PVirtualNode := nil;
-  for var lRecord in aRecords do begin
-    var lNode := FindNodeForElement(lRecord);
-    if Assigned(lNode) then begin
-      vstNav.FullyVisible[lNode] := True;
-      vstNav.FocusedNode := lNode;
-      vstNav.Selected[lNode] := True;
-      lLast := lNode;
-    end else if Length(aRecords) = 1 then
-      vstNav.FocusedNode := nil;
-  end;
-  if Assigned(lLast) then
-    vstNav.ScrollIntoView(lLast, True);
-end;
-
-procedure TfrmMain.ShowSelection;
-begin
-  vstNavChange(vstNav, vstNav.FocusedNode);
-end;
-
-function TfrmMain.IsDragging: Boolean;
-begin
-  Result := [tsOLEDragging, tsOLEDragPending, tsVCLDragging, tsVCLDragPending] * vstNav.TreeStates <> [];
-end;
-
-function TfrmMain.DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean;
-begin
-  aElement := nil;
-  if aSource = vstNav then begin
-    var lElements: IwbElements := nil;
-    for var lNode in vstNav.DragSelection do begin
-      var lData: PNavNodeData := vstNav.GetNodeData(lNode);
-      if Assigned(lData) and Assigned(lData.Element) then
-        lElements := lElements + [lData.Element];
-    end;
-    if Length(lElements) = 1 then
-      aElement := lElements[0]
-    else if Length(lElements) > 1 then
-      aElement := wbMultipleElements(lElements);
-  end;
-  Result := Assigned(aElement);
-end;
-
 procedure TfrmMain.JumpTo(aInterface: IInterface; aBackward: Boolean);
 begin
   if not ClosedDown then
@@ -1922,7 +1766,7 @@ end;
 procedure TfrmMain.mniViewCopyToSelectedRecordsClick(Sender: TObject);
 begin
   MenuView.CopyToSelectedRecords;
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniViewMoveDownClick(Sender: TObject);
@@ -1938,7 +1782,7 @@ end;
 procedure TfrmMain.mniViewEditClick(Sender: TObject);
 begin
   MenuView.EditElement;
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniViewSetToDefaultClick(Sender: TObject);
@@ -2056,8 +1900,8 @@ begin
   SetLength(Files, Succ(Length(Files)));
   Files[High(Files)] := aFile;
 
-  vstNav.AddChild(nil, Pointer(aFile));
-  aFile._AddRef;
+  for var lNav in Navs do
+    lNav.AddFile(aFile);
 end;
 
 procedure TfrmMain.ScrollToTheLastMessage;
@@ -2162,8 +2006,8 @@ begin
   Result := xeContext.NewFile(xeContext.Settings.DataPath + aFileName, LoadOrder, aIsLight, aIsMedium);
   SetLength(Files, Succ(Length(Files)));
   Files[High(Files)] := Result;
-  vstNav.AddChild(nil, Pointer(Result));
-  Result._AddRef;
+  for var lNav in Navs do
+    lNav.AddFile(Result);
 end;
 
 function TfrmMain.AddNewFileName(const aFileName: string; aTemplate: PwbModuleInfo): IwbFile;
@@ -2188,8 +2032,8 @@ begin
   Result := (xeContext as TwbLoadingGameContext).NewFile(xeContext.Settings.DataPath + aFileName, LoadOrder, aTemplate);
   SetLength(Files, Succ(Length(Files)));
   Files[High(Files)] := Result;
-  vstNav.AddChild(nil, Pointer(Result));
-  Result._AddRef;
+  for var lNav in Navs do
+    lNav.AddFile(Result);
 end;
 
 function GetSanitizedFilename(const aFilename: string): string;
@@ -2554,7 +2398,7 @@ begin
   if wbParallelRefBuilds = 0 then
     Exit;
   MessageScopeCarry(nil);
-  for var lView in Views do
+  for var lView in AllViews do
     for var lData in lView.ActiveRecords do
       MessageScopeCarry(lData.Element);
 end;
@@ -2691,6 +2535,157 @@ begin
   end;
 end;
 
+function TfrmMain.NewNav: TxeNavFrame;
+begin
+  Result := TxeNavFrame.CreateFor(Self, Self);
+  Result.Name := '';
+  Result.Align := alClient;
+  Result.TakeMenus(pmuNav, pmuNavHeaderPopup);
+  Result.Parent := pnlNav;
+  Navs := Navs + [Result];
+end;
+
+function TfrmMain.AllViews: TArray<TxeViewFrame>;
+begin
+  Result := nil;
+  for var lNav in Navs do
+    Result := Result + lNav.Views;
+end;
+
+function TfrmMain.FrontView: TxeViewFrame;
+begin
+  Result := FrontNav.FrontView;
+end;
+
+function TfrmMain.FollowingView: TxeViewFrame;
+begin
+  Result := FrontNav.FollowingView;
+end;
+
+function TfrmMain.ViewIsChanging: Boolean;
+begin
+  Result := ActiveRecordLock > 0;
+end;
+
+function TfrmMain.HasScript: Boolean;
+begin
+  Result := Assigned(Script);
+end;
+
+function TfrmMain.ScriptAccepts(const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := Assigned(Script) and Script.FunctionExists('Filter') and Boolean(CallScriptForElement('Filter', aMainRecord));
+end;
+
+function TfrmMain.ReachableIsBuilt: Boolean;
+begin
+  Result := ReachableBuild;
+end;
+
+function TfrmMain.FilesBy: TxeFilesBy;
+begin
+  if mniNavHeaderFilesLoadOrder.Checked then
+    Result := fbLoadOrder
+  else if mniNavHeaderFilesFileName.Checked then
+    Result := fbFileName
+  else
+    Result := fbColumn;
+end;
+
+function TfrmMain.InfosByPrevious: Boolean;
+begin
+  Result := mniNavHeaderINFObyPreviousINFO.Checked;
+end;
+
+function TfrmMain.GetMonospaceFontName: string;
+begin
+  Result := MonospaceFontName;
+end;
+
+procedure TfrmMain.PerformSearch(const aDesc: string; const aAction: TProc);
+begin
+  var lPage := pgMain.ActivePage;
+  try
+    PerformLongAction(aDesc, '', aAction, True);
+  finally
+    pgMain.ActivePage := lPage;
+  end;
+end;
+
+procedure TfrmMain.ShowPath(aNavigation: TxeFrame; const aPath: string);
+begin
+  if aNavigation <> FrontNav then
+    Exit;
+  if aPath <> '' then
+    lblPath.Text := aPath;
+  lblPath.Visible := aPath <> '';
+end;
+
+procedure TfrmMain.ColorPath(aNavigation: TxeFrame; aConflictAll: TConflictAll; aConflictThis: TConflictThis);
+begin
+  if aNavigation <> FrontNav then
+    Exit;
+  if aConflictAll >= caNoConflict then
+    lblPath.Color := wbLighter(ConflictAllToColor(aConflictAll), 0.85)
+  else
+    lblPath.Color := FrontNav.vstNav.Color;
+  lblPath.Font.Color := wbDarker(ConflictThisToColor(aConflictThis));
+end;
+
+procedure TfrmMain.RunNavCommand(aNavigation: TxeFrame; aCommand: TxeNavCommand);
+
+  procedure Run(aItem: TMenuItem);
+  begin
+    if aItem.Enabled and aItem.Visible then
+      aItem.Click;
+  end;
+
+begin
+  pmuNavPopup(nil);
+  case aCommand of
+    ncRemove:
+      Run(mniNavRemove);
+    ncAdd:
+      if mniNavAdd.Enabled and mniNavAdd.Visible then
+        if mniNavAdd.Count = 1 then
+          mniNavAdd.Items[0].Click
+        else begin
+          var lTree := FrontNav.vstNav;
+          var lRect := lTree.GetDisplayRect(lTree.FocusedNode, 0, True);
+          var lPlace := lTree.ClientToScreen(Point(lRect.Left, lRect.Bottom));
+          pmuNavAdd.Popup(lPlace.X, lPlace.Y);
+        end;
+    ncChangeIdentity:
+      if xeContext.GameDefObj.IsMorrowind then
+        Run(mniNavChangeName)
+      else
+        Run(mniNavChangeFormID);
+  else
+    if mniNavCreateModGroup.Visible then
+      mniNavCreateModGroupClick(nil);
+  end;
+end;
+
+procedure TfrmMain.mniNavFilterApplyClick(Sender: TObject);
+begin
+  FrontNav.ApplyFilter(Sender = mniNavFilterApplySelected);
+end;
+
+procedure TfrmMain.mniNavFilterRemoveClick(Sender: TObject);
+begin
+  FrontNav.RemoveFilter;
+end;
+
+procedure TfrmMain.mniNavFilterConflictsClick(Sender: TObject);
+begin
+  FrontNav.FilterConflicts(Sender = mniNavFilterConflictsSelected);
+end;
+
+procedure TfrmMain.mniNavFilterForCleaningClick(Sender: TObject);
+begin
+  FrontNav.FilterCleaning(Sender = mniNavFilterForCleaningSelected);
+end;
+
 procedure TfrmMain.mniNavHeaderINFOClick(Sender: TObject);
 var
   i: Integer;
@@ -2703,8 +2698,8 @@ begin
     i := 0;
   Settings.WriteInteger('Nav','INFOSort', i);
   Settings.UpdateFile;
-  vstNav.Header.SortTree;
-  vstNav.ScrollIntoView(vstNav.FocusedNode, True);
+  for var lNav in Navs do
+    lNav.SortAgain;
 end;
 
 function TfrmMain.ByRefSelectionIncludesAnyDeepCopyRecords(aSelection: TDynMainRecords): Boolean;
@@ -2756,19 +2751,6 @@ end;
 function TfrmMain.ByRefSelectionIncludesOnlyDeepCopyRecords(aSelection: TDynMainRecords): Boolean;
 begin
   Result := False;
-end;
-
-procedure TfrmMain.cbRegExFilterClick(Sender: TObject);
-begin
-  if edFileNameFilter.Text <> '' then
-    edFileNameFilterChange(Sender);
-end;
-
-procedure TfrmMain.ConflictLevelForMainRecord(const aMainRecord: IwbMainRecord; out aConflictAll: TConflictAll; out aConflictThis: TConflictThis);
-begin
-  ConflictView.LevelForMainRecord(aMainRecord, Files,
-    procedure(const aMessage: string) begin PostAddMessage(aMessage); end,
-    aConflictAll, aConflictThis);
 end;
 
 function TfrmMain.ConflictLevelForNodeDatas(const aNodeDatas: PViewNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
@@ -3229,7 +3211,7 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   MainRecord := NodeData.Element as IwbMainRecord;
 
   var lStop := xeContext.NameReferencesStop;
@@ -3402,9 +3384,9 @@ begin
 
     var lRun := TwbCheckRun.Create;
     try
-      Nodes := vstNav.GetSortedSelection(True);
+      Nodes := FrontNav.vstNav.GetSortedSelection(True);
       for i := Low(Nodes) to High(Nodes) do begin
-        NodeData := vstNav.GetNodeData(Nodes[i]);
+        NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
         if Assigned(NodeData) then begin
           if Assigned(NodeData.Element) then begin
             wbCurrentAction := 'Checking for Errors in ' + NodeData.Element.Name;
@@ -3450,13 +3432,13 @@ var
   MainRecords                 : TDynMainRecords;
   i                           : Integer;
 begin
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(SelectedNodes) < 2 then
     Exit;
 
   SetLength(MainRecords, Length(SelectedNodes));
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-    NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
     MainRecords[i] := NodeData.Element as IwbMainRecord;
   end;
 
@@ -3466,8 +3448,8 @@ end;
 procedure TfrmMain.mniNavOpenInNewViewClick(Sender: TObject);
 begin
   var lRecords: TDynMainRecords := nil;
-  for var lNode in vstNav.GetSortedSelection(True) do begin
-    var lData: PNavNodeData := vstNav.GetNodeData(lNode);
+  for var lNode in FrontNav.vstNav.GetSortedSelection(True) do begin
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
     var lRecord: IwbMainRecord;
     if Assigned(lData) and Supports(lData.Element, IwbMainRecord, lRecord) then
       lRecords := lRecords + [lRecord];
@@ -3480,7 +3462,7 @@ var
   _File        : IwbFile;
   NodeData     : PNavNodeData;
 begin
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -3548,7 +3530,7 @@ begin
     Include(States, fsIsTemporary);
   end;
 
-  vstNav.PopupMenu := nil;
+  FrontNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
@@ -3565,7 +3547,7 @@ var
   CompareFile  : string;
   s            : String;
 begin
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -3614,7 +3596,7 @@ begin
     CopyFile(PChar(FileName), PChar(CompareFile), false);
   end;
 
-  vstNav.PopupMenu := nil;
+  FrontNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
@@ -3682,14 +3664,14 @@ begin
   if not EditWarn then
     Exit;
 
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(SelectedNodes) < 1 then
     Exit;
 
   SetLength(Elements, Length(SelectedNodes));
   j := 0;
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-    NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
     if NodeData.Element.CanCopy then begin
       Elements[j] := NodeData.Element;
       Inc(j);
@@ -3708,10 +3690,10 @@ begin
     Elements);
 
   for i := Low(SelectedNodes) to High(SelectedNodes) do
-    vstNav.IterateSubtree(SelectedNodes[i], ClearConflict, nil);
+    FrontNav.vstNav.IterateSubtree(SelectedNodes[i], FrontNav.ClearConflict, nil);
   PostResetActiveTree;
   if (Length(Elements) > 1) or (Elements[0].ElementType <> etMainRecord) then
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
 end;
 
 function TfrmMain.MergeIntoMasterSource(out aMasters: TArray<IwbFile>): IwbFile;
@@ -3724,12 +3706,12 @@ begin
   aMasters := nil;
   if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode or not xeContext.GameDefObj.IsMorrowind then
     Exit;
-  if vstNav.SelectedCount <> 1 then
+  if FrontNav.vstNav.SelectedCount <> 1 then
     Exit;
-  lNodes := vstNav.GetSortedSelection(True);
+  lNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(lNodes) <> 1 then
     Exit;
-  lData := vstNav.GetNodeData(lNodes[0]);
+  lData := FrontNav.vstNav.GetNodeData(lNodes[0]);
   if not Assigned(lData) or not Supports(lData.Element, IwbFile, lFile) or not lFile.IsEditable then
     Exit;
   for var i := 0 to Pred(lFile.MasterCount[True]) do begin
@@ -3758,7 +3740,7 @@ begin
     Exit;
   end;
 
-  if lblFilterHint.Visible then begin
+  if FrontNav.lblFilterHint.Visible then begin
     ShowMessage('Please ensure the treeview is not fossilized (remove the filter) before using this function.');
     Exit;
   end;
@@ -3805,14 +3787,14 @@ begin
         raise Exception.Create(E.Message);
     end;
   finally
-    var lSourceNode := FindNodeForElement(lSource);
+    var lSourceNode := FrontNav.FindNodeForElement(lSource);
     if Assigned(lSourceNode) then
-      vstNav.IterateSubtree(lSourceNode, ClearConflict, nil);
-    var lTargetNode := FindNodeForElement(lTarget);
+      FrontNav.vstNav.IterateSubtree(lSourceNode, FrontNav.ClearConflict, nil);
+    var lTargetNode := FrontNav.FindNodeForElement(lTarget);
     if Assigned(lTargetNode) then
-      vstNav.IterateSubtree(lTargetNode, ClearConflict, nil);
+      FrontNav.vstNav.IterateSubtree(lTargetNode, FrontNav.ClearConflict, nil);
     PostResetActiveTree;
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
   end;
 end;
 
@@ -3891,13 +3873,13 @@ begin
       Free;
     end;
   end else begin
-    SelectedNodes := vstNav.GetSortedSelection(True);
+    SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
     if Length(SelectedNodes) < 2 then
       Exit;
     SetLength(Modules, Length(SelectedNodes));
     j := 0;
     for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-      NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
       if Supports(NodeData.Element, IwbFile, _File) then
         if Assigned(_File.ModuleInfo) then begin
           Modules[j] := _File.ModuleInfo;
@@ -4060,7 +4042,7 @@ var
   i, Count       : Integer;
   Created        : Integer;
 begin
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(SelectedNodes) < 1 then
     Exit;
 
@@ -4068,7 +4050,7 @@ begin
   Created := 0;
 
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-    NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
 
     if Assigned(NodeData.Element) and (NodeData.Element.ElementType = etFile) then begin
 
@@ -4203,10 +4185,10 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   SetLength(Elements, Length(SelectedNodes));
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-    NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
     Elements[i] := NodeData.Element;
   end;
   lPlan := TwbCleanupInjectedPlan.Plan(Elements);
@@ -4242,162 +4224,9 @@ begin
   end;
 
   for i := Low(SelectedNodes) to High(SelectedNodes) do
-    vstNav.IterateSubtree(SelectedNodes[i], ClearConflict, nil);
+    FrontNav.vstNav.IterateSubtree(SelectedNodes[i], FrontNav.ClearConflict, nil);
   PostResetActiveTree;
-  vstNav.Invalidate;
-end;
-
-function TfrmMain.NavCheckForChanges: Boolean;
-var
-  Node            : PVirtualNode;
-  NodeData        : PNavNodeData;
-  FocusedElements : TDynElements;
-  i               : Integer;
-  _File           : IwbFile;
-begin
-  Result := False;
-  if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then
-    Exit;
-  vstNav.BeginUpdate;
-  try
-    FocusedElements := nil;
-    if Assigned(NavFocusedElement) then begin
-      FocusedElements.Add(NavFocusedElement);
-      NavFocusedElement := nil;
-    end;
-    Node := vstNav.FocusedNode;
-    while Assigned(Node) do begin
-      NodeData := vstNav.GetNodeData(Node);
-      if Assigned(NodeData) then
-        if Assigned(NodeData.Element) then
-          FocusedElements.Add(NodeData.Element);
-      Node := Node.NextSibling;
-    end;
-    Node := vstNav.FocusedNode;
-    if Assigned(Node) then
-      Node := Node.PrevSibling;
-    while Assigned(Node) do begin
-      NodeData := vstNav.GetNodeData(Node);
-      if Assigned(NodeData) then
-        if Assigned(NodeData.Element) then
-          FocusedElements.Add(NodeData.Element);
-      Node := Node.PrevSibling;
-    end;
-    Node := vstNav.FocusedNode;
-    if Assigned(Node) then
-      Node := vstNav.NodeParent[Node];
-    while Assigned(Node) do begin
-      NodeData := vstNav.GetNodeData(Node);
-      if Assigned(NodeData) then
-        if Assigned(NodeData.Element) then
-          FocusedElements.Add(NodeData.Element);
-      Node := vstNav.NodeParent[Node];
-    end;
-
-    Node := vstNav.GetFirstInitialized;
-    while Assigned(Node) do begin
-      NodeData := vstNav.GetNodeData(Node);
-      with NodeData^ do begin
-        if Assigned(Element) and (Element.ElementGeneration <> ElementGen) or
-           Assigned(Container) and (Container.ElementGeneration <> ContainerGen) then begin
-
-          ConflictAll := caUnknown;
-          ConflictThis := ctUnknown;
-          OrgConflictAll := caUnknown;
-          OrgConflictThis := ctUnknown;
-
-           _File := nil;
-
-          if Assigned(Element) then
-            _File := Element._File
-          else
-            _File := Container._File;
-
-          if Assigned(_File) then
-            if _File.FileStates * [fsIsGameMaster, fsIsHardcoded] = [] then
-              vstNav.ReinitNode(Node, True);
-
-          vstNav.InvalidateNode(Node);
-        end;
-      end;
-
-      Node := vstNav.GetNextInitialized(Node);
-    end;
-
-    NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
-    for i := Low(FocusedElements) to High(FocusedElements) do begin
-      if Assigned(NodeData) then
-        if FocusedElements[i].Equals(NodeData.Element) then
-          Exit;
-      Node := FindNodeForElement(FocusedElements[i]);
-      if Assigned(Node) then begin
-        vstNav.ClearSelection;
-        vstNav.FullyVisible[Node] := True;
-        vstNav.FocusedNode := Node;
-        vstNav.Selected[Node] := True;
-        Result := True;
-        Exit;
-      end;
-    end;
-
-  finally
-    vstNav.EndUpdate;
-    NavCleanupCollapsedNodeChildren;
-    vstNavLastCollapsedChildrenCleanup := vstNavInitChildrenGeneration;
-  end;
-end;
-
-procedure TfrmMain.NavCleanupCollapsedNodeChildren;
-var
-  Node     : PVirtualNode;
-  //NodeData : PNavNodeData;
-begin
-  if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then
-    Exit;
-  vstNav.BeginUpdate;
-  try
-    Node := vstNav.GetFirstInitialized;
-    while Assigned(Node) do begin
-      if (Node.ChildCount > 0) and not vstNav.Expanded[Node] then begin
-        //NodeData := vstNav.GetNodeData(Node);
-        vstNav.DeleteChildren(Node);
-      end;
-      Node := vstNav.GetNextInitialized(Node);
-    end;
-  finally
-    vstNav.EndUpdate;
-  end;
-end;
-
-procedure TfrmMain.NavUpdate(aForce: Boolean);
-var
-  CheckFocusedNode: Boolean;
-begin
-  CheckFocusedNode := False;
-  if (xeToolMode in [tmEdit, tmTranslate]) or aForce then begin
-    if Assigned(vstNav) and
-       (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then begin
-
-      if aForce or (xeContext.LoaderDone and ((vstNavLastCollapsedChildrenCleanup <> vstNavInitChildrenGeneration) or (vstNavLastCheckedForChanges <> wbGlobalModifedGeneration))) then begin
-        vstNav.BeginUpdate;
-        try
-          if aForce or (vstNavLastCollapsedChildrenCleanup <> vstNavInitChildrenGeneration) or (vstNavLastCheckedForChanges <> wbGlobalModifedGeneration) then begin
-            NavCleanupCollapsedNodeChildren;
-            vstNavLastCollapsedChildrenCleanup := vstNavInitChildrenGeneration;
-          end;
-          if aForce or (vstNavLastCheckedForChanges <> wbGlobalModifedGeneration) then begin
-            CheckFocusedNode := NavCheckForChanges;
-            vstNavLastCheckedForChanges := wbGlobalModifedGeneration;
-          end;
-        finally
-          vstNav.EndUpdate;
-        end;
-      end;
-      if CheckFocusedNode then
-        if Assigned(vstNav.FocusedNode) then
-          vstNav.ScrollIntoView(vstNav.FocusedNode, False);
-    end;
-  end;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.CleanupRefCache;
@@ -4439,22 +4268,6 @@ begin
     except end;
 end;
 
-procedure TfrmMain.ClearConflict(Sender: TBaseVirtualTree; Node: PVirtualNode; Data: Pointer; var Abort: Boolean);
-var
-  NodeData                    : PNavNodeData;
-begin
-  NodeData := vstNav.GetNodeData(Node);
-  if Assigned(NodeData) then begin
-    with NodeData^ do begin
-      ConflictAll := caUnknown;
-      ConflictThis := ctUnknown;
-      if Assigned(Element) then
-        Element.ResetConflict;
-    end;
-    Sender.InvalidateNode(Node);
-  end;
-end;
-
 function TfrmMain.ConflictLevelForChildNodeDatas(const aNodeDatas: TDynViewNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TFieldConflictProc = nil): TConflictAll;
 begin
   Result := wbConflictLevelForChildNodeDatas(aNodeDatas, aSiblingCompare, aInjected, aView, aOnMessage, aOnField);
@@ -4462,13 +4275,10 @@ end;
 
 procedure TfrmMain.AfterConstruction;
 begin
-  ConflictView := TwbConflictView.Create(xeContext);
-  ConflictView.QuickShowConflicts := xeQuickShowConflicts;
-  RecordFilter := TwbRecordFilter.Create;
   ViewOptions := TxeViewOptions.Create;
   Cells := TxeCells.Create;
-  NewView(tbsView);
-  FrontView := FollowingView;
+  FrontNav := NewNav;
+  FrontNav.FrontView := NewView(tbsView);
   MenuView := FollowingView;
   inherited;
 end;
@@ -4476,20 +4286,22 @@ end;
 destructor TfrmMain.Destroy;
 begin
   Application.UnhookMainWindow(AppWindowHook);
-  FrontView := nil;
   MenuView := nil;
-  var lViews := Views;
-  Views := nil;
-  for var lView in lViews do
-    lView.Free;
+  for var lNav in Navs do begin
+    var lViews := lNav.Views;
+    lNav.FrontView := nil;
+    lNav.Views := nil;
+    for var lView in lViews do
+      lView.Free;
+  end;
+  FrontNav := nil;
+  Navs := nil;
   inherited;
   for var lHook in MessageScopeHooks do
     lHook.Free;
   MessageScopeHooks := nil;
   FreeAndNil(ViewOptions);
   FreeAndNil(Cells);
-  FreeAndNil(RecordFilter);
-  FreeAndNil(ConflictView);
   FreeAndNil(ReferencedByAllItems);
   FreeAndNil(ReferencedByFilteredItems);
   FreeAndNil(NewMessages);
@@ -4602,7 +4414,7 @@ begin
     end;
 
   if lRead then begin
-    SelectRootNodes(vstNav);
+    SelectRootNodes(FrontNav.vstNav);
     ApplyScript(xeScriptToRun, lScript);
   end else begin
     PostAddMessage('Could not open script: ' + xeScriptToRun + lReadError);
@@ -4674,10 +4486,10 @@ begin
   pgMain.ActivePage := tbsMessages;
   Application.OnMessage := ApplicationMessage;
   Application.OnIdle := ApplicationIdle;
-  MessageScopeHooks := [TScopedWindowProc.Create(vstNav), TScopedWindowProc.Create(FollowingView.vstView),
+  MessageScopeHooks := [TScopedWindowProc.Create(FrontNav.vstNav), TScopedWindowProc.Create(FollowingView.vstView),
     TScopedWindowProc.Create(vstSpreadSheetWeapon), TScopedWindowProc.Create(vstSpreadsheetArmor),
     TScopedWindowProc.Create(vstSpreadSheetAmmo), TScopedWindowProc.Create(vstReferencedBy),
-    TScopedWindowProc.Create(edEditorIDSearch), TScopedWindowProc.Create(edFormIDSearch)];
+    TScopedWindowProc.Create(FrontNav.edEditorIDSearch), TScopedWindowProc.Create(FrontNav.edFormIDSearch)];
   lblPath.DoubleBuffered := True;
 
   wbDisplayLoadOrderFormID := True;
@@ -4687,11 +4499,7 @@ begin
   xeContext.Settings.FlagsAsArray := True;
   xeContext.Settings.RequireLoadOrder := not xeContext.Settings.UseFalsePlugins;
   ShowUnsavedHint := True;
-  ParentedGroupRecordType := [1, 6, 7];
-  if gcVWDAsQuestChildren in xeContext.GameDefObj.Capabilities then
-    Include(ParentedGroupRecordType, 10);
-
-  vstNav.NodeDataSize := SizeOf(TNavNodeData);
+  FrontNav.TakeGame;
 
   vstSpreadSheetWeapon.OnGetEditText := vstSpreadSheetGetEditText;
   vstSpreadSheetWeapon.OnCheckHotTrack := vstSpreadSheetCheckHotTrack;
@@ -4822,8 +4630,8 @@ begin
   if i >= ClientWidth then i := ClientWidth - 50;
   pnlNav.Width := i;
 
-  for i := 0 to Pred(vstNav.Header.Columns.Count) do
-    vstNav.Header.Columns[i].Width := Settings.ReadInteger(Name, 'vstNavColumnWidth' + IntToStr(i), vstNav.Header.Columns[i].Width);
+  for i := 0 to Pred(FrontNav.vstNav.Header.Columns.Count) do
+    FrontNav.vstNav.Header.Columns[i].Width := Settings.ReadInteger(Name, 'vstNavColumnWidth' + IntToStr(i), FrontNav.vstNav.Header.Columns[i].Width);
 
   if xeSavesMode then
     AddMessage('Loading saves list from : ' + xeContext.Settings.SavePath)
@@ -5109,8 +4917,8 @@ begin
         end;
 
       mniMasterAndLeafs.Visible := True;
-      mniMasterAndLeafsEnabled.Checked := ConflictView.OnlyMasterAndLeafs;
-      mniMasterAndLeafsDisabled.Checked := not ConflictView.OnlyMasterAndLeafs;
+      mniMasterAndLeafsEnabled.Checked := FrontNav.ConflictView.OnlyMasterAndLeafs;
+      mniMasterAndLeafsDisabled.Checked := not FrontNav.ConflictView.OnlyMasterAndLeafs;
 
       // hold shift to skip building references
       if {$IFDEF XE_TEST_CONTROL_POINTS}not xeTestSwitches.Conflicts and {$ENDIF}(GetKeyState(VK_SHIFT) < 0) then begin
@@ -5180,7 +4988,7 @@ begin
   xeContext.Settings.ClampFormID := Settings.ReadBool('Options', 'ClampFormID', xeContext.Settings.ClampFormID);
   xeContext.Settings.ResetModifiedOnSave := Settings.ReadBool('Options', 'ResetModifiedOnSave', xeContext.Settings.ResetModifiedOnSave);
   xeContext.Settings.AlwaysSaveOnam := Settings.ReadBool('Options', 'AlwaysSaveOnam', xeContext.Settings.AlwaysSaveOnam) or xeContext.Settings.AlwaysSaveOnamForce;
-  ConflictView.AlignArrayElements := Settings.ReadBool('Options', 'AlignArrayElements', ConflictView.AlignArrayElements);
+  FrontNav.ConflictView.AlignArrayElements := Settings.ReadBool('Options', 'AlignArrayElements', FrontNav.ConflictView.AlignArrayElements);
   wbManualCleaningHide := Settings.ReadBool('Options', 'ManualCleaningHide', wbManualCleaningHide);
   wbManualCleaningAllow := Settings.ReadBool('Options', 'ManualCleaningAllow', wbManualCleaningAllow);
   xeContext.Settings.ConvertIntFormID := Settings.ReadBool('Options', 'ConvertIntFormID', xeContext.Settings.ConvertIntFormID);
@@ -5255,330 +5063,10 @@ begin
   end;
 end;
 
-procedure TfrmMain.edEditorIDSearchChange(Sender: TObject);
-begin
-  edEditorIDSearch.Color := clWindow;
-end;
-
-procedure TfrmMain.edEditorIDSearchEnter(Sender: TObject);
-begin
-  edEditorIDSearch.SelectAll;
-end;
-
-function TfrmMain.FindNextNodeByEditorID(var aNode: PVirtualNode; const aEditorID: string; aStopAt: UInt64): Boolean;
-var
-  NodeData : PNavNodeData;
-begin
-  Result := False;
-
-  while Assigned(aNode) do
-  begin
-    var lTick := wbCurrentTick;
-
-    wbCurrentTick := 0;
-    LockProcessMessages;
-
-    try
-      NodeData := vstNav.GetNodeData(aNode);
-
-      if Assigned(NodeData) and
-         Assigned(NodeData.Element) and
-         not ConflictView.Hidden.IsHidden(NodeData.Element)
-      then
-        if StartsWith(vstNav.Text[aNode, 1, False], aEditorID) then
-        begin
-          if vstNav.FullyVisible[aNode] then
-            Exit(True);
-
-          vstNav.FullyVisible[aNode] := True;
-          aNode := vstNav.NodeParent[aNode];
-        end;
-
-      aNode := vstNav.GetNext(aNode);
-    finally
-      UnLockProcessMessages;
-      wbCurrentTick := lTick;
-    end;
-
-    wbTick;
-
-    if (aStopAt > 0) and (GetTickCount64 >= aStopAt) then
-      Exit;
-  end;
-end;
-
-procedure TfrmMain.edEditorIDSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  EditorID : string;
-  Node     : PVirtualNode;
-  Found    : Boolean;
-begin
-  if (Key = VK_RETURN) and (Shift = []) then
-  begin
-    Key := 0;
-    EditorID := Trim(edEditorIDSearch.Text);
-
-    if EditorID = '' then
-    begin
-      edEditorIDSearch.Color := wbLighter(clRed, 0.85);
-      edEditorIDSearch.SelectAll;
-      Exit;
-    end;
-
-    Node := vstNav.FocusedNode;
-    if Assigned(Node) then
-      if not StartsWith(vstNav.Text[Node, 1, False], EditorID) then
-        Node := nil;
-
-    Node :=
-    if Assigned(Node) then
-      vstNav.GetNext(Node)
-    else
-      vstNav.GetFirst;
-
-    Found :=
-    if xeContext.LoaderDone then
-      FindNextNodeByEditorID(Node, EditorID, GetTickCount64 + 500)
-    else
-      FindNextNodeByEditorID(Node, EditorID);
-
-    if not Found and Assigned(Node) then
-    begin
-      var lPage := pgMain.ActivePage;
-
-      NavSearchRunning := True;
-
-      try
-        try
-          PerformLongAction('Searching for Editor ID "' + EditorID + '"', '', procedure
-          begin
-            Found := FindNextNodeByEditorID(Node, EditorID);
-          end, True);
-        except
-          on E: EAbort do begin
-            edEditorIDSearch.Color := clWindow;
-            Exit;
-          end;
-        end;
-      finally
-        NavSearchRunning := False;
-        pgMain.ActivePage := lPage;
-
-        if edEditorIDSearch.CanFocus then
-          ActiveControl := edEditorIDSearch;
-      end;
-    end;
-
-    if Found then
-    begin
-      edEditorIDSearch.Color := wbLighter(clLime, 0.85);
-      vstNav.ClearSelection;
-      vstNav.FocusedNode := Node;
-      vstNav.Selected[vstNav.FocusedNode] := True;
-    end else if edEditorIDSearch.Color = wbLighter(clLime, 0.85) then
-      edEditorIDSearch.Color := wbLighter(clYellow, 0.85)
-    else
-      edEditorIDSearch.Color := wbLighter(clRed, 0.85);
-
-    edEditorIDSearch.SelectAll;
-  end;
-end;
-
-procedure TfrmMain.edFileNameFilterChange(Sender: TObject);
-var
-  SearchText : string;
-  Node       : PVirtualNode;
-  FilterRegex: TPerlRegEx;
-begin
-  edFileNameFilter.Color := clWindow;
-  SearchText := edFileNameFilter.Text;
-  if not cbRegExFilter.Checked then
-    SearchText := SearchText.ToLowerInvariant;
-  with vstNav do begin
-    BeginUpdate;
-    FilterRegex := TPerlRegEx.Create;
-    try
-      try
-        FilterRegex.RegEx := SearchText;
-        FilterRegex.Options := [preCaseLess];
-        Node := GetFirst;
-        while Assigned(Node) do begin
-          if (SearchText <> '') and cbRegExFilter.Checked then
-          begin
-            FilterRegex.Subject := Text[Node, 0, False];
-            IsVisible[Node] := FilterRegex.Match;
-          end
-          else
-            IsVisible[Node] := not ((SearchText <> '') and
-              not Text[Node, 0, False].ToLowerInvariant.Contains(SearchText));
-          Node := GetNextSibling(Node);
-        end;
-      except
-        on E: ERegularExpressionError do
-        begin
-          edFileNameFilter.Color := wbLighter(clRed, 0.85);
-          // Ignore regex errors that can occur while typing
-        end;
-      end;
-    finally
-      EndUpdate;
-      FilterRegex.Free;
-    end;
-  end;
-end;
-
-procedure TfrmMain.edFileNameFilterKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  FocusedNode: PVirtualNode;
-  Node : PVirtualNode;
-begin
-  case Key of
-    VK_RETURN, VK_UP: begin
-      vstNav.SetFocus;
-      FocusedNode := vstNav.FocusedNode;
-      if Assigned(FocusedNode) then
-        for Node in vstNav.VisibleNodes(nil) do begin
-          if Node = FocusedNode then
-            Exit;
-        end;
-      vstNav.FocusedNode := vstNav.GetFirstVisible;
-    end;
-  end;
-end;
-
 procedure TfrmMain.edFilterNoBeepOnEnterKeyPress(Sender: TObject; var Key: Char);
 begin
   if CharInSet(Key, [#13, #27]) then
     Key := #0;
-end;
-
-procedure TfrmMain.edFormIDSearchChange(Sender: TObject);
-begin
-  edFormIDSearch.Color := clWindow;
-end;
-
-procedure TfrmMain.edFormIDSearchEnter(Sender: TObject);
-begin
-  edFormIDSearch.SelectAll;
-end;
-
-procedure TfrmMain.edFormIDSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  s                           : string;
-  FormID                      : TwbFormID;
-  FileID                      : TwbFileID;
-  _File                       : IwbFile;
-  MainRecord                  : IwbMainRecord;
-  Node                        : PVirtualNode;
-  i, j, tmp                   : Integer;
-
-begin
-  if (Key = VK_RETURN) and (Shift = []) then begin
-    Key := 0;
-
-    s := Trim(edFormIDSearch.Text);
-
-    if xeContext.Settings.ConvertIntFormID then
-      if not StartsText('0', s) and not StartsText('0x', s) then
-        if TryStrToInt(s, tmp) then
-        begin
-          s := IntToHex(tmp, 8);
-          edFormIDSearch.Text := s;
-        end else
-          s := '00000000';
-
-    if StartsText('0x', s) then
-      s := ReplaceText(s, '0x', '');
-
-    FormID := TwbFormID.FromStrDef(s, 0);
-    FileID := FormID.FileID[xeContext.SlotLayout];
-    if not FormID.IsNull then begin
-      _File := nil;
-      j := Low(Files);
-      while (j <= High(Files)) and not Assigned(_File) do begin
-        if Files[j].HasLoadOrderFileID and (Files[j].LoadOrderFileID = FileID) then
-          _File := Files[j];
-        Inc(j);
-      end;
-      while Assigned(_File) do begin
-        FormID.FileID[xeContext.SlotLayout] := TwbFileID.CreateFull(_File.MasterCount[True]);
-        MainRecord := _File.RecordByFormID[FormID, True, True];
-        if Assigned(MainRecord) then begin
-          Node := FindNodeForElement(MainRecord);
-          if not Assigned(Node) then
-            for i := 0 to Pred(MainRecord.OverrideCount) do begin
-              // don't search in hidden elements
-              if ConflictView.Hidden.IsHidden(MainRecord.Overrides[i]) then
-                Continue;
-              Node := FindNodeForElement(MainRecord.Overrides[i]);
-              if Assigned(Node) then
-                Break;
-            end;
-          if Assigned(Node) then begin
-            edFormIDSearch.Color := wbLighter(clLime, 0.85);
-            JumpTo(MainRecord, False);
-  //          vstNav.ClearSelection;
-  //          vstNav.FocusedNode := FindNodeForElement(MainRecord);
-  //          vstNav.Selected[vstNav.FocusedNode] := True;
-  //          SetActiveRecord(MainRecord);
-          end
-          else begin
-            edFormIDSearch.Color := wbLighter(clYellow, 0.85);
-            JumpTo(MainRecord, False);
-  //          SetActiveRecord(MainRecord);
-          end;
-          edFormIDSearch.SelectAll;
-          Exit;
-        end;
-        _File := nil;
-        while (j <= High(Files)) and not Assigned(_File) do begin
-          if Files[j].HasLoadOrderFileID and (Files[j].LoadOrderFileID = FileID) then
-            _File := Files[j];
-          Inc(j);
-        end;
-      end;
-    end;
-    edFormIDSearch.Color := wbLighter(clRed, 0.85);
-    edFormIDSearch.SelectAll;
-  end;
-end;
-
-function TfrmMain.EditableSelection(ContainsChilds: PBoolean): TNodeArray;
-var
-  NodeData                    : PNavNodeData;
-  Element                     : IwbElement;
-  i, j                        : Integer;
-begin
-  SetLength(Result, 0);
-  if Assigned(ContainsChilds) then
-    ContainsChilds^ := False;
-
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-  if xeContext.Settings.TranslationMode then
-    Exit;
-
-  Result := vstNav.GetSortedSelection(True);
-  j := Low(Result);
-  for i := Low(Result) to High(Result) do begin
-    NodeData := vstNav.GetNodeData(Result[i]);
-    if not Assigned(NodeData) then
-      Continue;
-    Element := NodeData.Element;
-    if not Assigned(Element) then
-      Continue;
-    if not Element.IsEditable then
-      Continue;
-
-    if Assigned(ContainsChilds) then
-      ContainsChilds^ := ContainsChilds^ or
-        (Assigned(NodeData.Container) and (NodeData.Container.ElementCount > 0));
-
-    if i <> j then
-      Result[j] := Result[i];
-    Inc(j);
-  end;
-  SetLength(Result, j);
 end;
 
 function TfrmMain.EditWarn: Boolean;
@@ -5769,90 +5257,6 @@ begin
     Result := s;
 end;
 
-function TfrmMain.FindNodeForElement(const aElement: IwbElement): PVirtualNode;
-var
-  Node                        : PVirtualNode;
-  NodeData                    : PNavNodeData;
-
-  REFR                        : IwbMainRecord;
-  Position                    : TwbVector;
-  CellGRUP                    : IwbGroupRecord;
-  CELL                        : IwbMainRecord;
-  WorldGRUP                   : IwbGroupRecord;
-  WRLD                        : IwbMainRecord;
-  GridCell                    : TwbGridCell;
-begin
-  if not Assigned(aElement) then
-    Exit(nil);
-
-  Node := FindNodeOrAncestorForElement(aElement);
-  NodeData := vstNav.GetNodeData(Node);
-  if Assigned(NodeData) then
-    if aElement.Equals(NodeData.Element) or aElement.Equals(NodeData.Container) then
-      Exit(Node);
-
-  if FilterApplied and AssignPersWrldChild then
-    //may be a persistent reference that has been assigned to a
-    //temporary world CELL by the filter
-    if Supports(aElement, IwbMainRecord, REFR) then
-      if REFR.GetPosition(Position) then
-        if Supports(REFR.Container, IwbGroupRecord, CellGRUP) then
-          if Supports(CellGRUP.ChildrenOf, IwbMainRecord, CELL) then
-            if CELL.Signature = 'CELL' then
-              if CELL.IsPersistent then
-                if Supports(CELL.Container, IwbGroupRecord, WorldGRUP) then
-                  if Supports(WorldGRUP.ChildrenOf, IwbMainRecord, WRLD) then
-                    if WRLD.Signature = 'WRLD' then begin
-                      GridCell := WRLD.GameDefObj.PositionToGridCell(Position);
-                      CELL := WRLD.ChildByGridCell[GridCell];
-                      if Assigned(CELL) then begin
-                        Node := FindNodeForElement(CELL);
-                        if Assigned(Node) then
-                          Exit(FindNodeForElementIn(Node, aElement));
-                      end;
-                    end;
-
-  Result := nil;
-end;
-
-function TfrmMain.FindNodeForElementIn(aParent: PVirtualNode; const aElement: IwbElement): PVirtualNode;
-var
-  NodeData                    : PNavNodeData;
-begin
-  if not Assigned(aElement) then
-    Exit(nil);
-  Result := vstNav.GetFirstChild(aParent);
-  while Assigned(Result) do begin
-    NodeData := vstNav.GetNodeData(Result);
-    if Assigned(NodeData) then
-      if aElement.Equals(NodeData.Element) or aElement.Equals(NodeData.Container) then
-        Exit;
-    Result := vstNav.GetNextSibling(Result);
-  end;
-end;
-
-function TfrmMain.FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
-var
-  Container                   : IwbContainer;
-  Node                        : PVirtualNode;
-begin
-  if not Assigned(aElement) then
-    Exit(nil);
-
-  Container := aElement.Container;
-  if Assigned(Container) then
-    Node := FindNodeOrAncestorForElement(Container)
-  else
-    Node := vstNav.RootNode;
-
-  if Assigned(Node) then begin
-    Result := FindNodeForElementIn(Node, aElement);
-    if not Assigned(Result) then
-      Result := Node;
-  end else
-    Result := nil;
-end;
-
 procedure TfrmMain.SaveLogs(aAllowReplace: Boolean);
 begin
   xeSaveLogs(mmoMessages.Lines.Text, aAllowReplace);
@@ -6006,9 +5410,9 @@ begin
   if Assigned(Settings) then begin
     if Assigned(pnlNav) then
       Settings.WriteInteger(Name, 'pnlNavWidth', pnlNav.Width);
-    if Assigned(vstNav) then
-      for i := 0 to Pred(vstNav.Header.Columns.Count) do
-        Settings.WriteInteger(Name, 'vstNavColumnWidth' + IntToStr(i), vstNav.Header.Columns[i].Width);
+    if Assigned(FrontNav.vstNav) then
+      for i := 0 to Pred(FrontNav.vstNav.Header.Columns.Count) do
+        Settings.WriteInteger(Name, 'vstNavColumnWidth' + IntToStr(i), FrontNav.vstNav.Header.Columns[i].Width);
 
       Settings.WriteInteger(Name, 'WindowState', Integer(WindowState));
       Settings.WriteInteger(Name, 'Left', Left);
@@ -6046,10 +5450,10 @@ begin
 {$ENDIF}
   LockWindowUpdate(Handle);
   try
-    for var lView in Views do
+    for var lView in AllViews do
       lView.CloseDown;
-    vstNav.Free;
-    for var lView in Views do
+    FrontNav.vstNav.Free;
+    for var lView in AllViews do
       lView.vstView.Free;
     vstSpreadSheetWeapon.Free;
     vstSpreadSheetArmor.Free;
@@ -6259,7 +5663,7 @@ begin
       if ForceDirectories(ExtractFilePath(xeSettingsFileName)) then
         Settings := TxeSettingsFile.Create(xeSettingsFileName, AddMessage);
     if Assigned(Settings) then begin
-      xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', vstNav);
+      xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', FrontNav.vstNav);
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', FollowingView.vstView);
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontRecords', pnlTop);
       xeLoadAndApplyFontAndScale(Settings, 'UI', 'FontMessages', mmoMessages);
@@ -6305,7 +5709,7 @@ begin
   UpdateTreeLineColor;
 
   Caption := Application.Title;
-  RowHeight := vstNav.DefaultNodeHeight;
+  RowHeight := FrontNav.vstNav.DefaultNodeHeight;
 
   if Screen.Fonts.IndexOf('Consolas') >= 0 then
     MonospaceFontName := 'Consolas'
@@ -6362,8 +5766,6 @@ begin
 end;
 
 procedure TfrmMain.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  NavNode                     : PVirtualNode;
 begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
   if (Key = Ord('S')) and (Shift = [ssCtrl]) then
@@ -6386,7 +5788,7 @@ begin
   if Assigned(vstSpreadsheetArmor) then vstSpreadsheetArmor.UpdateHotTrack;
   if Assigned(vstSpreadSheetAmmo) then vstSpreadSheetAmmo.UpdateHotTrack;
 
-  for var lView in Views do
+  for var lView in AllViews do
     if Assigned(lView.vstView) then begin
       lView.vstView.UpdateHotTrack;
       if Key = VK_SHIFT then
@@ -6399,10 +5801,10 @@ begin
     Exit;
   end;
 
-  if Assigned(vstNav) then begin
-    vstNav.UpdateHotTrack;
+  if Assigned(FrontNav.vstNav) then begin
+    FrontNav.vstNav.UpdateHotTrack;
     if Key = VK_SHIFT then
-      vstNav.Header.Options := vstNav.Header.Options + [hoAutoSpring];
+      FrontNav.vstNav.Header.Options := FrontNav.vstNav.Header.Options + [hoAutoSpring];
   end;
 
   if (
@@ -6413,7 +5815,7 @@ begin
   then begin
     if not Assigned(FollowingView.vstView) then
       Exit;
-    if not Assigned(vstNav) then
+    if not Assigned(FrontNav.vstNav) then
       Exit;
     if not ((pgMain.ActivePage = PageOf(FrontView)) or (pgMain.ActivePage = tbsReferencedBy)) then
       Exit;
@@ -6424,60 +5826,8 @@ begin
     lView.vstView.BeginUpdate;
     try
       var lPlace := lView.KeepPlace;
-      case Key of
-        VK_UP: begin
-          NavNode := vstNav.FocusedNode;
-          if not Assigned(NavNode) then
-            NavNode := vstNav.GetLast
-          else
-            NavNode := vstNav.GetPreviousVisible(NavNode);
-          if Assigned(NavNode) then begin
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := NavNode;
-            vstNav.Selected[vstNav.FocusedNode] := True;
-          end;
-        end;
-        VK_DOWN: begin
-          NavNode := vstNav.FocusedNode;
-          if not Assigned(NavNode) then
-            NavNode := vstNav.GetFirst
-          else
-            NavNode := vstNav.GetNextVisible(NavNode);
-          if Assigned(NavNode) then begin
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := NavNode;
-            vstNav.Selected[vstNav.FocusedNode] := True;
-          end;
-        end;
-        VK_LEFT: begin
-          NavNode := vstNav.FocusedNode;
-          if Assigned(NavNode) then
-            NavNode := vstNav.NodeParent[NavNode];
-          if Assigned(NavNode) then begin
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := NavNode;
-            vstNav.Selected[vstNav.FocusedNode] := True;
-            vstNav.Expanded[vstNav.FocusedNode] := False;
-          end;
-        end;
-        VK_RIGHT: begin
-          NavNode := vstNav.FocusedNode;
-          if Assigned(NavNode) then begin
-            vstNav.Expanded[NavNode] := True;
-            NavNode := vstNav.GetFirstVisibleChild(NavNode);
-          end;
-          if Assigned(NavNode) then begin
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := NavNode;
-            vstNav.Selected[vstNav.FocusedNode] := True;
-          end;
-        end;
-      else
-        Exit;
-      end;
-      if Assigned(NavNode) then begin
+      if FrontNav.MoveFocus(Key) then
         lView.GoToPlace(lPlace);
-      end;
     finally
       lView.vstView.EndUpdate;
     end;
@@ -6489,16 +5839,16 @@ begin
   if Assigned(vstSpreadSheetWeapon) then vstSpreadSheetWeapon.UpdateHotTrack;
   if Assigned(vstSpreadsheetArmor) then vstSpreadsheetArmor.UpdateHotTrack;
   if Assigned(vstSpreadSheetAmmo) then vstSpreadSheetAmmo.UpdateHotTrack;
-  for var lView in Views do
+  for var lView in AllViews do
     if Assigned(lView.vstView) then begin
       lView.vstView.UpdateHotTrack;
       if Key = VK_SHIFT then
         lView.ShiftChanged(False);
     end;
-  if Assigned(vstNav) then begin
-    vstNav.UpdateHotTrack;
+  if Assigned(FrontNav.vstNav) then begin
+    FrontNav.vstNav.UpdateHotTrack;
     if Key = VK_SHIFT then
-      vstNav.Header.Options := vstNav.Header.Options - [hoAutoSpring];
+      FrontNav.vstNav.Header.Options := FrontNav.vstNav.Header.Options - [hoAutoSpring];
   end;
 end;
 
@@ -6585,32 +5935,6 @@ begin
     Node := vstReferencedBy.GetNext(Node);
   end;
   SetLength(Result, j);
-end;
-
-procedure TfrmMain.InheritStateFromChildren(Node: PVirtualNode; NodeData: PNavNodeData);
-var
-  ChildNode                   : PVirtualNode;
-  ChildData                   : PNavNodeData;
-begin
-  ChildNode := vstNav.GetFirstChild(Node);
-  while Assigned(ChildNode) do begin
-    ChildData := vstNav.GetNodeData(ChildNode);
-
-    if ChildData.ConflictAll > NodeData.ConflictAll then
-      NodeData.ConflictAll := ChildData.ConflictAll;
-
-    if ChildData.ConflictThis > NodeData.ConflictThis then
-      NodeData.ConflictThis := ChildData.ConflictThis;
-
-    if (nnfInjected in ChildData.Flags) then
-      Include(NodeData.Flags, nnfInjected);
-    if (nnfNotReachable in ChildData.Flags) then
-      Include(NodeData.Flags, nnfNotReachable);
-    if (nnfReferencesInjected in ChildData.Flags) then
-      Include(NodeData.Flags, nnfReferencesInjected);
-
-    ChildNode := vstNav.GetNextSibling(ChildNode);
-  end;
 end;
 
 procedure TfrmMain.jbhGitHubBalloonClick(Sender: TObject);
@@ -6936,7 +6260,7 @@ begin
   ViewOptions.ColumnFit := TxeColumnFit(i);
   Settings.WriteInteger('View','ColumnWidth', i);
   Settings.UpdateFile;
-  for var lView in Views do
+  for var lView in AllViews do
     lView.UpdateColumnWidths;
 end;
 
@@ -6958,11 +6282,11 @@ begin
   if Length(lPlan.Rows) < 1 then
     Exit;
 
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(SelectedNodes) < 2 then
     Exit;
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-    NodeData := vstNav.GetNodeData(SelectedNodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(SelectedNodes[i]);
     if Assigned(NodeData) and Supports(NodeData.Element, IwbMainRecord, MainRecord) then
       MainRecords := MainRecords + [MainRecord];
   end;
@@ -7036,9 +6360,9 @@ begin
         end);
     finally
       for i := Low(SelectedNodes) to High(SelectedNodes) do
-        vstNav.IterateSubtree(SelectedNodes[i], ClearConflict, nil);
+        FrontNav.vstNav.IterateSubtree(SelectedNodes[i], FrontNav.ClearConflict, nil);
       MenuView.PostResetActiveTree;
-      vstNav.Invalidate;
+      FrontNav.vstNav.Invalidate;
       UnLockProcessMessages;
     end;
   finally
@@ -7055,7 +6379,7 @@ var
 begin
   UserWasActive := True;
 
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   if Assigned(NodeData) and Supports(NodeData.Element, IwbFile, _File) then begin
     sl := TStringList.Create;
     try
@@ -7186,14 +6510,14 @@ begin
     if not Assigned(StartNode) then
       Continue;
 
-    Node := vstNav.GetLast(StartNode);
+    Node := FrontNav.vstNav.GetLast(StartNode);
     if not Assigned(Node) then
       Node := StartNode;
 
     while Assigned(Node) do
     begin
-      var NextNode := vstNav.GetPrevious(Node);
-      var NodeData: PNavNodeData := vstNav.GetNodeData(Node);
+      var NextNode := FrontNav.vstNav.GetPrevious(Node);
+      var NodeData: PNavNodeData := FrontNav.vstNav.GetNodeData(Node);
 
       if Assigned(NodeData) and Assigned(NodeData.Element) then
         if ScriptCanProcessElement(NodeData.Element) then
@@ -7276,7 +6600,7 @@ begin
       pgMain.ActivePage := tbsMessages;
 
     if not aRefByMode then
-      SelectedNodes := vstNav.GetSortedSelection(True)
+      SelectedNodes := FrontNav.vstNav.GetSortedSelection(True)
     else
       SelectedElements := GetRefBySelectionAsElements;
 
@@ -7292,8 +6616,8 @@ begin
         s := 'Applying script';
       PerformLongAction(s, '', procedure
       begin
-        vstNav.BeginUpdate;
-        NavCleanupCollapsedNodeChildren;
+        FrontNav.vstNav.BeginUpdate;
+        FrontNav.NavCleanupCollapsedNodeChildren;
         try
           try
             if Script.FunctionExists('Initialize') and not Script.FunctionIsEmpty('Initialize') then begin
@@ -7343,8 +6667,8 @@ begin
           end;
 
         finally
-          NavCleanupCollapsedNodeChildren;
-          vstNav.EndUpdate;
+          FrontNav.NavCleanupCollapsedNodeChildren;
+          FrontNav.vstNav.EndUpdate;
         end;
       end);
     finally
@@ -7353,7 +6677,7 @@ begin
         wbProgressUnlock;
     end;
 
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
     if pgMain.ActivePage = PageOf(FrontView) then
       FrontView.CheckViewForChange;
   finally
@@ -7747,10 +7071,10 @@ begin
     if (Length(AllModGroups) < 1) or (ShowModal = mrOk) then begin
       SaveModGroupsSelection(SelectedModGroups);
       WasModGroupsExist := ModGroupsExist;
-      ModGroupsExist := SelectedModGroups.Activate(ConflictView);
+      ModGroupsExist := SelectedModGroups.Activate(FrontNav.ConflictView);
       if WasModGroupsExist or ModGroupsExist then begin
-        ConflictView.ModGroupsEnabled := ModGroupsExist;
-        ResetAllConflict;
+        FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist;
+        FrontNav.ResetAllConflict;
         PostResetActiveTree;
       end;
     end;
@@ -7809,7 +7133,7 @@ begin
     Elements,
     AfterCopyDisable);
 
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniRefByCopyIntoClick(Sender: TObject);
@@ -7834,7 +7158,7 @@ begin
     (Sender = mniRefByCopyOverrideIntoWithOverwriting) or (Sender = mniRefByDeepCopyOverrideIntoWithOverwriting),
     Elements);
 
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniRefByMarkModifiedClick(Sender: TObject);
@@ -7859,7 +7183,7 @@ begin
     MainRecords := nil;
   end);
 
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.mniRefByRemoveClick(Sender: TObject);
@@ -7907,7 +7231,7 @@ begin
   lActiveRecord := lView.ActiveRecord;
 
   DropOtherRows(lView);
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     for i := Low(MainRecords) to High(MainRecords) do begin
       MainRecord := MainRecords[i];
@@ -7920,14 +7244,14 @@ begin
 
         GroupRecord := MainRecord.ChildGroup;
 
-        if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then begin
-          Node := FindNodeForElement(MainRecord);
+        if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then begin
+          Node := FrontNav.FindNodeForElement(MainRecord);
           if Assigned(Node) then
-            vstNav.DeleteNode(Node);
+            FrontNav.vstNav.DeleteNode(Node);
           if Assigned(GroupRecord) then begin
-            Node := FindNodeForElement(GroupRecord);
+            Node := FrontNav.FindNodeForElement(GroupRecord);
             if Assigned(Node) then
-              vstNav.DeleteNode(Node);
+              FrontNav.vstNav.DeleteNode(Node);
           end;
         end;
 
@@ -7938,10 +7262,10 @@ begin
       end;
     end;
 
-    NavUpdate(True);
+    FrontNav.NavUpdate(True);
 
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
   end;
 
   MainRecords := nil;
@@ -7979,9 +7303,9 @@ begin
     Exit;
   if GetKeyState(VK_CONTROL) >= 0 then
     Exit;
-  edFormIDSearch.Text := s;
+  FrontNav.edFormIDSearch.Text := s;
   Key := VK_RETURN;
-  edFormIDSearchKeyDown(edFormIDSearch, Key, []);
+  FrontNav.edFormIDSearchKeyDown(FrontNav.edFormIDSearch, Key, []);
 end;
 
 procedure TfrmMain.mniMessagesClearClick(Sender: TObject);
@@ -8020,10 +7344,10 @@ var
   WasModGroupsEnabled: Boolean;
 begin
   (Sender as TMenuItem).Checked := True;
-  WasModGroupsEnabled := ConflictView.ModGroupsEnabled;
-  ConflictView.ModGroupsEnabled := ModGroupsExist and mniModGroupsEnabled.Checked;
-  if WasModGroupsEnabled <> ConflictView.ModGroupsEnabled then begin
-    ResetAllConflict;
+  WasModGroupsEnabled := FrontNav.ConflictView.ModGroupsEnabled;
+  FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist and mniModGroupsEnabled.Checked;
+  if WasModGroupsEnabled <> FrontNav.ConflictView.ModGroupsEnabled then begin
+    FrontNav.ResetAllConflict;
     PostResetActiveTree;
   end;
 end;
@@ -8032,16 +7356,16 @@ procedure TfrmMain.mniModGroupsClick(Sender: TObject);
 begin
   mniModGroupsEnabled.Visible := ModGroupsExist;
   mniModGroupsDisabled.Visible := ModGroupsExist;
-  mniModGroupsEnabled.Checked := ConflictView.ModGroupsEnabled and ModGroupsExist;
+  mniModGroupsEnabled.Checked := FrontNav.ConflictView.ModGroupsEnabled and ModGroupsExist;
   mniModGroupsDisabled.Checked := not mniModGroupsEnabled.Checked;
 end;
 
 procedure TfrmMain.mniMasterAndLeafsClick(Sender: TObject);
 begin
   (Sender as TMenuItem).Checked := True;
-  if ConflictView.OnlyMasterAndLeafs <> mniMasterAndLeafsEnabled.Checked then begin
-    ConflictView.OnlyMasterAndLeafs := mniMasterAndLeafsEnabled.Checked;
-    ResetAllConflict;
+  if FrontNav.ConflictView.OnlyMasterAndLeafs <> mniMasterAndLeafsEnabled.Checked then begin
+    FrontNav.ConflictView.OnlyMasterAndLeafs := mniMasterAndLeafsEnabled.Checked;
+    FrontNav.ResetAllConflict;
     PostResetActiveTree;
   end;
 end;
@@ -8059,8 +7383,8 @@ var
 begin
   if Sender = mniNavAdd then Exit;
 
-  FocusedNode := vstNav.FocusedNode;
-  NodeData := vstNav.GetNodeData(FocusedNode);
+  FocusedNode := FrontNav.vstNav.FocusedNode;
+  NodeData := FrontNav.vstNav.GetNodeData(FocusedNode);
   if Assigned(NodeData) and Supports(NodeData.Element, IwbContainerElementRef, Container) then begin
     BeSilent := False;
     CountToAdd := 1;
@@ -8080,8 +7404,8 @@ begin
       Element := Container.Add(StringReplace((Sender as TMenuItem).Caption, '&', '', [rfReplaceAll]), BeSilent);
 
     if Assigned(Element) then begin
-      NavFocusedElement := Element;
-      NavUpdate(True);
+      FrontNav.NavFocusedElement := Element;
+      FrontNav.NavUpdate(True);
       if Supports(Element, IwbMainRecord, MainRecord) then
         DoSetActiveRecord(MainRecord)
       else
@@ -8194,7 +7518,7 @@ begin
     Exit;
   end;
 
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   if not Assigned(NodeData) then
     Exit;
   if not Supports(NodeData.Element, IwbFile, _File) then
@@ -8350,7 +7674,7 @@ begin
   if not xeContext.LoaderDone then
     Exit;
 
-  SelectedNodes := vstNav.GetSortedSelection(True);
+  SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(SelectedNodes) < 1 then
     Exit;
 
@@ -8359,7 +7683,7 @@ begin
   SetLength(MainRecords, Length(SelectedNodes));
   for i := Low(SelectedNodes) to High(SelectedNodes) do begin
     Node := SelectedNodes[i];
-    NodeData := vstNav.GetNodeData(Node);
+    NodeData := FrontNav.vstNav.GetNodeData(Node);
     if not Assigned(NodeData) then
       Continue;
     if not Supports(NodeData.Element, IwbMainRecord, MainRecords[k]) then
@@ -8369,15 +7693,15 @@ begin
 
     Inc(k);
 
-    if Node = vstNav.RootNode then
+    if Node = FrontNav.vstNav.RootNode then
       Continue;
     Node := Node.Parent;
-    if Node = vstNav.RootNode then
+    if Node = FrontNav.vstNav.RootNode then
       Continue;
     Node := Node.Parent;
-    if Node = vstNav.RootNode then
+    if Node = FrontNav.vstNav.RootNode then
       Continue;
-    NodeData := vstNav.GetNodeData(Node);
+    NodeData := FrontNav.vstNav.GetNodeData(Node);
     if not Assigned(NodeData) then
       Continue;
     if not Supports(NodeData.Element, IwbMainRecord, MainRecord) then
@@ -8419,27 +7743,27 @@ begin
       MainRecord.IsVisibleWhenDistant := True;
   end;
 
-  vstNav.ClearSelection;
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.BeginUpdate;
   try
     SelectedNodes := nil;
     for i := Low(CellNodes) to High(CellNodes) do begin
-      vstNav.Expanded[CellNodes[i]] := False;
-      vstNav.FullExpand(CellNodes[i]);
+      FrontNav.vstNav.Expanded[CellNodes[i]] := False;
+      FrontNav.vstNav.FullExpand(CellNodes[i]);
     end;
     for i := Low(MainRecords) to High(MainRecords) do begin
-      Node := FindNodeForElement(MainRecords[i]);
+      Node := FrontNav.FindNodeForElement(MainRecords[i]);
       if not Assigned(Node) then
         Continue;
-      vstNav.FocusedNode := Node;
-      vstNav.Selected[Node] := True;
+      FrontNav.vstNav.FocusedNode := Node;
+      FrontNav.vstNav.Selected[Node] := True;
     end;
-    SelectedNodes := vstNav.GetSortedSelection(True);
+    SelectedNodes := FrontNav.vstNav.GetSortedSelection(True);
     if Length(SelectedNodes) < 1 then
       Exit;
-    vstNav.FocusedNode := SelectedNodes[0];
+    FrontNav.vstNav.FocusedNode := SelectedNodes[0];
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
   end;
 end;
 
@@ -8452,12 +7776,12 @@ begin
   if CloseDeferred or not xeContext.GameDefObj.IsMorrowind or xeContext.Settings.TranslationMode or
      not xeContext.Settings.EditAllowed or not xeContext.LoaderDone then
     Exit;
-  if vstNav.SelectedCount <> 1 then
+  if FrontNav.vstNav.SelectedCount <> 1 then
     Exit;
-  var lNodes := vstNav.GetSortedSelection(True);
+  var lNodes := FrontNav.vstNav.GetSortedSelection(True);
   if Length(lNodes) <> 1 then
     Exit;
-  lNodeData := vstNav.GetNodeData(lNodes[0]);
+  lNodeData := FrontNav.vstNav.GetNodeData(lNodes[0]);
   if not Assigned(lNodeData) or not Supports(lNodeData.Element, IwbMainRecord, aRecord) or not aRecord.IsEditable then begin
     aRecord := nil;
     Exit;
@@ -8541,36 +7865,33 @@ begin
       Result := CmpPtr(aLeft.ElementID, aRight.ElementID);
     end));
 
-  NavUpdate(True);
+  FrontNav.NavUpdate(True);
   lParents := TList<PVirtualNode>.Create;
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
-    lNode := vstNav.GetFirstInitialized;
+    lNode := FrontNav.vstNav.GetFirstInitialized;
     while Assigned(lNode) do begin
-      lNodeData := vstNav.GetNodeData(lNode);
+      lNodeData := FrontNav.vstNav.GetNodeData(lNode);
       if Assigned(lNodeData) and Supports(lNodeData.Element, IwbMainRecord, lRecord) and IsAffected(lRecord) then begin
         lNodeData.ConflictAll := caUnknown;
         lNodeData.ConflictThis := ctUnknown;
-        vstNav.InvalidateNode(lNode);
-        if not lParents.Contains(vstNav.NodeParent[lNode]) then
-          lParents.Add(vstNav.NodeParent[lNode]);
+        FrontNav.vstNav.InvalidateNode(lNode);
+        if not lParents.Contains(FrontNav.vstNav.NodeParent[lNode]) then
+          lParents.Add(FrontNav.vstNav.NodeParent[lNode]);
       end;
-      lNode := vstNav.GetNextInitialized(lNode);
+      lNode := FrontNav.vstNav.GetNextInitialized(lNode);
     end;
     for var lParent in lParents do
-      vstNav.Sort(lParent, vstNav.Header.SortColumn, vstNav.Header.SortDirection, False);
+      FrontNav.vstNav.Sort(lParent, FrontNav.vstNav.Header.SortColumn, FrontNav.vstNav.Header.SortDirection, False);
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
     lParents.Free;
   end;
-  if Assigned(vstNav.FocusedNode) and not FollowingView.IsPinned then begin
-    ApplyPathColor;
-    lblPath.Text := NavPathText(vstNav.FocusedNode);
-    lblPath.Visible := True;
-  end;
+  if Assigned(FrontNav.vstNav.FocusedNode) and not FollowingView.IsPinned then
+    FrontNav.ShowPathNow;
 
-  var lLastChange := vstNavLastChangeNode;
-  vstNavLastChangeNode := vstNav.FocusedNode;
+  var lLastChange := FrontNav.vstNavLastChangeNode;
+  FrontNav.vstNavLastChangeNode := FrontNav.vstNav.FocusedNode;
   try
     var lShown := Assigned(FrontView.ActiveRecord) and IsAffected(FrontView.ActiveRecord);
     for var lOne in FrontView.ActiveRecords do
@@ -8597,11 +7918,11 @@ begin
       pgMain.ActivePage := PageOf(FrontView);
     if Assigned(ViewOn(pgMain.ActivePage)) then
       PutInFront(ViewOn(pgMain.ActivePage), False);
-    for var lView in Views do
+    for var lView in AllViews do
       if not lView.RowsDropped then
         NameView(lView, lView.ShortCaption);
   finally
-    vstNavLastChangeNode := lLastChange;
+    FrontNav.vstNavLastChangeNode := lLastChange;
   end;
   UpdateReferencedByTabCaption;
 end;
@@ -8847,11 +8168,11 @@ begin
   AnyErrors := False;
   _File := nil;
   NewFormID := TwbFormID.Null;
-  Nodes := vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.vstNav.GetSortedSelection(True);
 
   // renumber to destination file if several records were selected or Shift is pressed
   if (Length(Nodes) > 1) or (GetKeyState(VK_SHIFT) < 0) then begin
-    NodeData := vstNav.GetNodeData(Nodes[0]);
+    NodeData := FrontNav.vstNav.GetNodeData(Nodes[0]);
     if not Assigned(NodeData) then
       Exit;
     if not Assigned(NodeData.Element) then
@@ -8895,7 +8216,7 @@ begin
 
   var lYesToAll := False;
   for j := Low(Nodes) to High(Nodes) do begin
-    NodeData := vstNav.GetNodeData(Nodes[j]);
+    NodeData := FrontNav.vstNav.GetNodeData(Nodes[j]);
     if not Assigned(NodeData) then
       Continue;
     if not Assigned(NodeData.Element) then
@@ -8974,7 +8295,7 @@ begin
       NodeData.ConflictAll := caUnknown;
       NodeData.ConflictThis := ctUnknown;
       NodeData.Flags := [];
-      vstNav.InvalidateNode(vstNav.FocusedNode);
+      FrontNav.vstNav.InvalidateNode(FrontNav.vstNav.FocusedNode);
 
       if Length(lUpdate.Items) > 0 then
         ShowChangeReferencedBy(OldFormID, NewFormID, lUpdate, Assigned(_File) );
@@ -9080,9 +8401,9 @@ begin
   if not Assigned(lRecord) then
     Exit;
   if mniViewHeaderHidden.Checked then
-    ConflictView.Hidden.Hide(lRecord)
+    FrontNav.ConflictView.Hidden.Hide(lRecord)
   else
-    ConflictView.Hidden.Show(lRecord);
+    FrontNav.ConflictView.Hidden.Show(lRecord);
   RebuildViews(nil);
 end;
 
@@ -9132,18 +8453,18 @@ begin
     lNewMainRecord := nil;
 
   DropOtherRows(MenuView);
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     GroupRecord := MainRecord.ChildGroup;
 
-    if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then begin
-      Node := FindNodeForElement(MainRecord);
+    if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then begin
+      Node := FrontNav.FindNodeForElement(MainRecord);
       if Assigned(Node) then
-        vstNav.DeleteNode(Node);
+        FrontNav.vstNav.DeleteNode(Node);
       if Assigned(GroupRecord) then begin
-        Node := FindNodeForElement(GroupRecord);
+        Node := FrontNav.FindNodeForElement(GroupRecord);
         if Assigned(Node) then
-          vstNav.DeleteNode(Node);
+          FrontNav.vstNav.DeleteNode(Node);
       end;
     end;
 
@@ -9151,9 +8472,9 @@ begin
     if Assigned(GroupRecord) then
       GroupRecord.Remove;
 
-    NavUpdate(True);
+    FrontNav.NavUpdate(True);
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
   end;
 
   MainRecord := nil;
@@ -9221,13 +8542,13 @@ begin
   
   // called from menu, xEdit mode, worldspaces from selection
   if Assigned(Sender) then begin
-    Selection := vstNav.GetSortedSelection(True);
+    Selection := FrontNav.vstNav.GetSortedSelection(True);
     if Length(Selection) < 1 then
       Exit;
 
     var lSelectedFiles: TwbFiles := nil;
     for i := Low(Selection) to High(Selection) do begin
-      NodeData := vstNav.GetNodeData(Selection[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(Selection[i]);
       if Supports(NodeData.Element, IwbFile, _File) then
         lSelectedFiles := lSelectedFiles + [_File];
     end;
@@ -9495,7 +8816,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := RemovableSelection(@ContainsChilds);
+  Selection := FrontNav.RemovableSelection(@ContainsChilds);
 
   if Length(Selection) < 1 then
     Exit;
@@ -9504,7 +8825,7 @@ begin
     Exit;
 
   if Length(Selection) = 1 then begin
-    NodeData := vstNav.GetNodeData(Selection[0]);
+    NodeData := FrontNav.vstNav.GetNodeData(Selection[0]);
     Element := NodeData.Element;
     if ContainsChilds then
       DialogResult := MessageDlg('Are you sure you want to permanently remove ' + Element.Name + ' and all other records it contains?', mtWarning, [mbYes, mbNo], 0)
@@ -9521,10 +8842,10 @@ begin
   if DialogResult <> mrYes then
     Exit;
 
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     for i := Low(Selection) to High(Selection) do begin
-      NodeData := vstNav.GetNodeData(Selection[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(Selection[i]);
       Element := NodeData.Element;
 
       GroupRecord := nil;
@@ -9535,12 +8856,12 @@ begin
       Element.Remove;
       if Assigned(GroupRecord) then
         GroupRecord.Remove;
-      if not (toAutoFreeOnCollapse in vstNav.TreeOptions.AutoOptions) then
-        vstNav.DeleteNode(Selection[i]);
+      if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then
+        FrontNav.vstNav.DeleteNode(Selection[i]);
     end;
-    NavUpdate(True);
+    FrontNav.NavUpdate(True);
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
   end;
 
 end;
@@ -9565,7 +8886,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := FrontNav.vstNav.GetSortedSelection(True);
 
   if Length(Selection) < 1 then
     Exit;
@@ -9573,7 +8894,7 @@ begin
   if not EditWarn then
     Exit;
 
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     StartTick := GetTickCount64;
     wbStartTime := Now;
@@ -9586,13 +8907,13 @@ begin
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
       if Assigned(StartNode) then
-        Node := vstNav.GetLast(StartNode)
+        Node := FrontNav.vstNav.GetLast(StartNode)
       else
         Node := nil;
 
       while Assigned(Node) do begin
-        NextNode := vstNav.GetPrevious(Node);
-        NodeData := vstNav.GetNodeData(Node);
+        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Supports(NodeData.Element, IwbMainRecord, MainRecord) and
           MainRecord.ApplyNeededVisibleWhenDistant(
@@ -9601,7 +8922,7 @@ begin
               AddMessage(aMessage);
             end) then begin
           Inc(ChangeCount);
-          vstNav.DeleteNode(Node);
+          FrontNav.vstNav.DeleteNode(Node);
         end;
 
         Node := NextNode;
@@ -9625,9 +8946,9 @@ begin
     AddMessage('[Setting VWD for all REFR with VWD Mesh] ' + ' Processed Records: ' + IntToStr(Count) +
       ' Change Records: ' + IntToStr(ChangeCount) +
       ' Elapsed Time: ' + wbFormatElapsedTime( Now - wbStartTime));
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
   end;
 end;
@@ -9649,7 +8970,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := FrontNav.vstNav.GetSortedSelection(True);
 
   if Length(Selection) < 1 then
     Exit;
@@ -9657,7 +8978,7 @@ begin
   if not EditWarn then
     Exit;
 
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     PerformLongAction(sJustWaitScan, '', procedure
     var
@@ -9670,13 +8991,13 @@ begin
         for i := Low(Selection) to High(Selection) do begin
           StartNode := Selection[i];
           if Assigned(StartNode) then
-            Node := vstNav.GetLast(StartNode)
+            Node := FrontNav.vstNav.GetLast(StartNode)
           else
             Node := nil;
 
           while Assigned(Node) do begin
-            NextNode := vstNav.GetPrevious(Node);
-            NodeData := vstNav.GetNodeData(Node);
+            NextNode := FrontNav.vstNav.GetPrevious(Node);
+            NodeData := FrontNav.vstNav.GetNodeData(Node);
 
             if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
               if j > High(Records) then
@@ -9706,9 +9027,9 @@ begin
         CopyInto(False, False, False, False, False, lPlan.Records, TwbVisibleWhenDistantCopyPlan.AfterCopy);
     end);
 
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
   end;
 end;
@@ -10021,10 +9342,10 @@ begin
     end;
   SetLength(Cells, k);
   for i := Low(Cells) to High(Cells) do begin
-    Node := FindNodeForElement(Cells[i]);
+    Node := FrontNav.FindNodeForElement(Cells[i]);
     if not Assigned(Node) then
       Continue;
-    vstNav.Expanded[Node] := False;
+    FrontNav.vstNav.Expanded[Node] := False;
   end;
 end;
 
@@ -10053,7 +9374,7 @@ procedure TfrmMain.btnCancelClick(Sender: TObject);
 var
   lMsg: TMsg;
 begin
-  if NavSearchRunning then begin
+  if FrontNav.NavSearchRunning then begin
     wbForceTerminate := True;
     Exit;
   end;
@@ -10095,20 +9416,20 @@ begin
 
   UserWasActive := True;
 
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := FrontNav.vstNav.GetSortedSelection(True);
 
   if Length(Selection) < 1 then
     Exit;
 
-  if not FilterApplied or
-    (FilterCriteria - [rcDeleted, rcBaseFormID, rcHasVWDMesh, rcHasPrecombinedMesh, rcCanConflict, rcScript] <> []) or
-    FlattenBlocks or
-    FlattenCellChilds or
-    AssignPersWrldChild or
-    ConflictView.ModGroupsEnabled or
-    ConflictView.OnlyMasterAndLeafs or
+  if not FrontNav.FilterApplied or
+    (FrontNav.FilterCriteria - [rcDeleted, rcBaseFormID, rcHasVWDMesh, rcHasPrecombinedMesh, rcCanConflict, rcScript] <> []) or
+    FrontNav.FlattenBlocks or
+    FrontNav.FlattenCellChilds or
+    FrontNav.AssignPersWrldChild or
+    FrontNav.ConflictView.ModGroupsEnabled or
+    FrontNav.ConflictView.OnlyMasterAndLeafs or
     xeQuickShowConflicts or
-    not InheritConflictByParent then begin
+    not FrontNav.InheritConflictByParent then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
     Exit;
@@ -10117,7 +9438,7 @@ begin
   if not EditWarn then
     Exit;
 
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     StartTick := GetTickCount64;
     wbStartTime := Now;
@@ -10134,12 +9455,12 @@ begin
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
       if Assigned(StartNode) then
-        Node := vstNav.GetLast(StartNode)
+        Node := FrontNav.vstNav.GetLast(StartNode)
       else
         Node := nil;
       while Assigned(Node) do begin
-        NextNode := vstNav.GetPrevious(Node);
-        NodeData := vstNav.GetNodeData(Node);
+        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
           if Assigned(MainRecord._File) then
@@ -10201,7 +9522,7 @@ begin
       DirtyInfo.NAV := DeletedNAVM;
     end;
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
   end;
 end;
@@ -10324,15 +9645,15 @@ begin
 
   UserWasActive := True;
 
-  Selection := vstNav.GetSortedSelection(True);
+  Selection := FrontNav.vstNav.GetSortedSelection(True);
 
   if Length(Selection) < 1 then
     Exit;
 
-  if not FilterApplied or
-    not FilterForCleaning or
-    ConflictView.ModGroupsEnabled or
-    ConflictView.OnlyMasterAndLeafs or
+  if not FrontNav.FilterApplied or
+    not FrontNav.FilterForCleaning or
+    FrontNav.ConflictView.ModGroupsEnabled or
+    FrontNav.ConflictView.OnlyMasterAndLeafs or
     xeQuickShowConflicts then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
@@ -10343,7 +9664,7 @@ begin
     Exit;
 
   DropOtherRows(FollowingView);
-  vstNav.BeginUpdate;
+  FrontNav.vstNav.BeginUpdate;
   try
     StartTick := GetTickCount64;
     wbStartTime := Now;
@@ -10356,12 +9677,12 @@ begin
     for i := Low(Selection) to High(Selection) do try
       StartNode := Selection[i];
       if Assigned(StartNode) then
-        Node := vstNav.GetLast(StartNode)
+        Node := FrontNav.vstNav.GetLast(StartNode)
       else
         Node := nil;
       while Assigned(Node) do begin
-        NextNode := vstNav.GetPrevious(Node);
-        NodeData := vstNav.GetNodeData(Node);
+        NextNode := FrontNav.vstNav.GetPrevious(Node);
+        NodeData := FrontNav.vstNav.GetNodeData(Node);
 
         if Assigned(NodeData.Element) then begin
           var lAction := wbCleanDecide(NodeData.Element, NodeData.ConflictThis, NodeData.OrgConflictThis, Node.ChildCount,
@@ -10386,7 +9707,7 @@ begin
                 wbCleanApply(lAction, NodeData.Element, NodeData.Container);
                 NodeData.Container := nil;
                 NodeData.Element := nil;
-                vstNav.DeleteNode(Node);
+                FrontNav.vstNav.DeleteNode(Node);
               end;
               if IsRecord then
                 Inc(RemovedCount);
@@ -10423,7 +9744,7 @@ begin
     end;
 
   finally
-    vstNav.EndUpdate;
+    FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
     UpdateReferencedBy(True);
   end;
@@ -10473,22 +9794,10 @@ begin
   if not Assigned(lRecord) then
     Exit;
   lRecord := lRecord.MasterOrSelf;
-  ConflictView.Hidden.Show(lRecord);
+  FrontNav.ConflictView.Hidden.Show(lRecord);
   for var i := 0 to Pred(lRecord.OverrideCount) do
-    ConflictView.Hidden.Show(lRecord.Overrides[i]);
+    FrontNav.ConflictView.Hidden.Show(lRecord.Overrides[i]);
   RebuildViews(nil);
-end;
-
-procedure TfrmMain.mniNavFilterRemoveClick(Sender: TObject);
-begin
-  RequireNoFilterRunning;
-  vstNav.BeginUpdate;
-  try
-    ReInitTree(False, nil);
-    vstNav.TreeOptions.AutoOptions := vstNav.TreeOptions.AutoOptions + [toAutoFreeOnCollapse];
-  finally
-    vstNav.EndUpdate;
-  end;
 end;
 
 procedure TfrmMain.mniNavHeaderFilesClick(Sender: TObject);
@@ -10505,8 +9814,8 @@ begin
     i := 0;
   Settings.WriteInteger('Nav','FilesSort', i);
   Settings.UpdateFile;
-  vstNav.Header.SortTree;
-  vstNav.ScrollIntoView(vstNav.FocusedNode, True);
+  for var lNav in Navs do
+    lNav.SortAgain;
 end;
 
 procedure TfrmMain.mniNavHiddenClick(Sender: TObject);
@@ -10517,17 +9826,17 @@ var
 begin
   UserWasActive := True;
 
-  Nodes := vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.vstNav.GetSortedSelection(True);
   for i := Low(Nodes) to High(Nodes) do begin
-    NodeData := vstNav.GetNodeData(Nodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
     if Assigned(NodeData) and Assigned(NodeData.Element) then begin
       if mniNavHidden.Checked then
-        ConflictView.Hidden.Hide(NodeData.Element)
+        FrontNav.ConflictView.Hidden.Hide(NodeData.Element)
       else
-        ConflictView.Hidden.Show(NodeData.Element);
+        FrontNav.ConflictView.Hidden.Show(NodeData.Element);
       NodeData.ConflictAll := caUnknown;
       NodeData.ConflictThis := ctUnknown;
-      vstNav.InvalidateNode(Nodes[i]);
+      FrontNav.vstNav.InvalidateNode(Nodes[i]);
     end;
   end;
   RebuildViews(nil);
@@ -10543,17 +9852,6 @@ begin
   end;
 
   if wbShrinkButtons then ShrinkButtons else ExpandButtons;
-end;
-
-function TfrmMain.GetFocusedNavElementSafely: IwbElement;
-begin
-  Result := nil;
-
-  var NodeData: PNavNodeData := vstNav.GetNodeData(vstNav.FocusedNode);
-  if not Assigned(NodeData) then
-    Exit;
-
-  Result := NodeData.Element;
 end;
 
 procedure TfrmMain.mniCopyDisplayNameToClipboardClick(Sender: TObject);
@@ -10631,8 +9929,8 @@ begin
   finally
     Free;
   end;
-  vstNav.Invalidate;
-  for var lView in Views do
+  FrontNav.vstNav.Invalidate;
+  for var lView in AllViews do
     lView.vstView.Invalidate;
 end;
 
@@ -10650,8 +9948,8 @@ begin
     Exit;
 
   xeContext.LocalizationHandler.ChangeLanguage(s);
-  vstNav.Invalidate;
-  for var lView in Views do
+  FrontNav.vstNav.Invalidate;
+  for var lView in AllViews do
     lView.vstView.Invalidate;
 
   for i := Low(Files) to High(Files) do
@@ -10676,7 +9974,7 @@ begin
   if not xeContext.Settings.EditAllowed then
     Exit;
 
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
 
   if not Assigned(NodeData) then
     Exit;
@@ -10773,7 +10071,7 @@ begin
           end;
         end);
 
-      vstNav.Invalidate;
+      FrontNav.vstNav.Invalidate;
       ok := true;
 
     finally
@@ -10825,7 +10123,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := EditableSelection(nil);
+  Selection := FrontNav.EditableSelection(nil);
 
   if Length(Selection) < 1 then
     Exit;
@@ -10844,7 +10142,7 @@ begin
       i                         : Integer;
     begin
       for i := Low(Selection) to High(Selection) do begin
-        NodeData := vstNav.GetNodeData(Selection[i]);
+        NodeData := FrontNav.vstNav.GetNodeData(Selection[i]);
         if Assigned(NodeData.Element) then
           Inc(Changed, NodeData.Element.ApplyFixups);
       end;
@@ -10873,7 +10171,7 @@ begin
 
   UserWasActive := True;
 
-  Selection := EditableSelection(@ContainsChilds);
+  Selection := FrontNav.EditableSelection(@ContainsChilds);
 
   if Length(Selection) < 1 then
     Exit;
@@ -10886,7 +10184,7 @@ begin
     i                           : Integer;
   begin
     for i := Low(Selection) to High(Selection) do begin
-      NodeData := vstNav.GetNodeData(Selection[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(Selection[i]);
       Element := NodeData.Element;
       if Assigned(Element) then
         Element.MarkModifiedRecursive(AllElementTypes);
@@ -10925,11 +10223,11 @@ var
 
     SourceFile := nil;
 
-    Nodes := vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.vstNav.GetSortedSelection(True);
     if (Length(Nodes) <> 1) then
       Exit;
 
-    NodeData := vstNav.GetNodeData(Nodes[0]);
+    NodeData := FrontNav.vstNav.GetNodeData(Nodes[0]);
     if not Assigned(NodeData) then
       Exit;
     if not Assigned(NodeData.Element) then
@@ -10937,7 +10235,7 @@ var
     if not Supports(NodeData.Element, IwbFile, SourceFile) then
       Exit;
 
-    if lblFilterHint.Visible then begin
+    if FrontNav.lblFilterHint.Visible then begin
       ShowMessage('Please ensure the treeview is not fossilized (remove the filter) before using this function.');
       Exit;
     end;
@@ -11188,7 +10486,7 @@ var
       'Are you sure you wish to continue?', mtWarning, mbYesNo, 0, mbNo) = mrYes;
 
     if Result then
-      vstNav.Expanded[Nodes[0]] := False;
+      FrontNav.vstNav.Expanded[Nodes[0]] := False;
   end;
 
 begin
@@ -11204,510 +10502,8 @@ begin
       end;
     end);
     SourceFile.FinishFormIDChange(lPlan);
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
   end;
-end;
-
-procedure TfrmMain.mniNavFilterApplyClick(Sender: TObject);
-type
-  TCheckFilterNode = reference to function(aCheckConflict: Boolean): Boolean;
-var
-  Node, NextNode              : PVirtualNode;
-  FileNode, NextFileNode      : PVirtualNode;
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-  _File                       : IwbFile;
-  MainRecordCount             : Cardinal;
-  GroupRecord                 : IwbGroupRecord;
-  i                           : Integer;
-
-  PersCellChecked             : Boolean;
-  PersCellNode                : PVirtualNode;
-
-  Node2, NextNode2            : PVirtualNode;
-  NodeData2                   : PNavNodeData;
-  MainRecord2                 : IwbMainRecord;
-  FoundAny                    : Boolean;
-  GridCell                    : TwbGridCell;
-  Position                    : TwbVector;
-
-  Cells                       : TArray<TArray<TArray<PVirtualNode>>>;
-  FileFiltered                : TArray<Integer>;
-
-  CheckFilterNode             : TCheckFilterNode;
-
-  FilterFiles : TwbFiles;
-begin
-  RequireNoFilterRunning;
-
-  FilterFiles := nil;
-
-  PersCellNode := nil;
-  PersCellChecked := False;
-
-  if not FilterPreset then
-    with TfrmFilterOptions.Create(nil) do try
-      SetSettings(Settings);
-
-      cbByNotReachableStatus.Enabled := ReachableBuild;
-
-      if ShowModal <> mrOk then
-        Exit;
-
-      GetFilter(RecordFilter);
-
-      FlattenBlocks := cbFlattenBlocks.Checked;
-      FlattenCellChilds := cbFlattenCellChilds.Checked;
-      AssignPersWrldChild := cbAssignPersWrldChild.Checked;
-      InheritConflictByParent := cbInherit.Checked;
-    finally
-      Free;
-    end;
-
-  SetLength(FileFiltered, Length(Files));
-
-  try
-    FilterRun := TwbRecordFilterRun.Create(RecordFilter, ConflictView, ReachableBuild, function(const aMainRecord: IwbMainRecord): Boolean
-    begin
-      Result :=
-        Assigned(Script) and
-        Script.FunctionExists('Filter') and
-        Boolean(CallScriptForElement('Filter', aMainRecord));
-    end);
-
-    if FilterRun.NeedsReferencedBy then
-      BuildAllRef;
-    if not FilterRun.KeepsReferences then
-      AssignPersWrldChild := False;
-
-    CheckFilterNode := function(aCheckConflict: Boolean): Boolean
-    begin
-      Result := False;
-      if (Node.ChildCount > 0) or (nnfFilterChecked in NodeData.Flags) then
-        Exit;
-      Include(NodeData.Flags, nnfFilterChecked);
-      if (aCheckConflict and not FilterRun.AcceptsVerdict(NodeData.ConflictAll, NodeData.ConflictThis)) or
-         not FilterRun.Accepts(NodeData.Element) then begin
-        vstNav.DeleteNode(Node);
-        Result := True;
-      end;
-    end;
-
-    vstNav.Visible := False;
-    if FilterRun.AcceptsNothing then begin
-      vstNav.Clear;
-      FilterDone;
-    end else begin
-      if (Sender = mniNavFilterApplySelected) or
-         (Sender = mniNavFilterForCleaningSelected) or
-         (Sender = mniNavFilterConflictsSelected) then begin
-
-        with TfrmFileSelect.Create(Self) do try
-          for i := Low(Files) to High(Files) do begin
-            _File := Files[i];
-            CheckListBox1.Items.AddObject(_File.Name, Pointer(_File));
-            _File.ResetTags;
-          end;
-
-          wbCodeBlock(procedure
-          var
-            SelectedNodes : TNodeArray;
-            NodeData      : PNavNodeData;
-            i             : Integer;
-          begin
-            SelectedNodes := vstNav.GetSortedSelection(True);
-            for i := Low(SelectedNodes) to High(SelectedNodes) do begin
-              NodeData := vstNav.GetNodeData(SelectedNodes[i]);
-              if Assigned(NodeData.Element) then
-                NodeData.Element._File.Tag;
-            end;
-          end);
-
-          for i := 0 to Pred(CheckListBox1.Items.Count) do
-            CheckListBox1.Checked[i] := IwbFile(Pointer(CheckListBox1.Items.Objects[i])).IsTagged;
-
-          Caption := 'What files should be added to the navigation treeview before applying the filter?';
-
-          if ShowModal <> mrOk then
-            Exit;
-
-          for i := 0 to Pred(CheckListBox1.Items.Count) do
-            if CheckListBox1.Checked[i] then
-              FilterFiles.Add(IwbFile(Pointer(CheckListBox1.Items.Objects[i])));
-        finally
-          Free;
-        end;
-
-      end;
-      PerformLongAction('Applying Filter', '[Pass 1] Processed Records: 0', procedure
-      var
-        i      : Integer;
-        Count  : Cardinal;
-        Count2 : Cardinal;
-        CountUnfiltered : Cardinal;
-      begin
-        vstNav.BeginUpdate;
-        try
-          ReInitTree(FilterNoGameMaster or xeContext.Settings.TranslationMode, FilterFiles);
-
-          Count := 0;
-          vstNav.TreeOptions.AutoOptions := vstNav.TreeOptions.AutoOptions - [toAutoFreeOnCollapse];
-
-          if FilterRun.LimitsTopGroups then begin
-            FileNode := vstNav.GetLastChild(nil);
-            while Assigned(FileNode) do begin
-              NextFileNode := vstNav.GetPreviousSibling(FileNode);
-              NodeData := vstNav.GetNodeData(FileNode);
-              if Assigned(NodeData) and Assigned(NodeData.Element) and (NodeData.Element.ElementType = etFile) then begin
-                Node := vstNav.GetLastChild(FileNode);
-                while Assigned(Node) do begin
-                  NextNode := vstNav.GetPreviousSibling(Node);
-                  NodeData := vstNav.GetNodeData(Node);
-                  if Assigned(NodeData) and Assigned(NodeData.Element) and (NodeData.Element.ElementType = etGroupRecord) then begin
-                    GroupRecord := NodeData.Element as IwbGroupRecord;
-                    if GroupRecord.GroupType = 0 then begin
-                      if not FilterRun.AcceptsTopGroup(TwbSignature(GroupRecord.GroupLabel)) then
-                        vstNav.DeleteNode(Node);
-                    end;
-                  end;
-                  Node := NextNode;
-                end;
-              end;
-              FileNode := NextFileNode;
-            end;
-          end;
-
-          Node := vstNav.GetLast(nil);
-          while Assigned(Node) do begin
-            wbCurrentProgress := '[Pass 1] Processed Records: ' + Count.ToString;
-            Inc(Count);
-            wbTick;
-
-            NextNode := vstNav.GetPrevious(Node);
-            NodeData := vstNav.GetNodeData(Node);
-            FoundAny := False;
-
-            if Assigned(NodeData.Element) then begin
-
-              if NodeData.Element.ElementType = etMainRecord then begin
-                MainRecord := NodeData.Element as IwbMainRecord;
-
-                if (Node.ChildCount = 0) and not FilterRun.AcceptsChain(MainRecord) then begin
-                  //filter early, can't possibly have a conflict
-                  vstNav.DeleteNode(Node);
-                  Node := NextNode;
-                  Continue;
-                end;
-
-                if MainRecord.IsInjected then
-                  Include(NodeData.Flags, nnfInjected);
-                if MainRecord.IsNotReachable then
-                  Include(NodeData.Flags, nnfNotReachable);
-                if MainRecord.ReferencesInjected then
-                  Include(NodeData.Flags, nnfReferencesInjected);
-
-                Exclude(NodeData.Flags, nnfFilterChecked);
-
-                if not (FlattenCellChilds and AssignPersWrldChild and (MainRecord.Signature = 'CELL')) then
-                  if CheckFilterNode(False) then begin
-                    //filter early
-                    Node := NextNode;
-                    Continue;
-                  end;
-
-                if InheritConflictByParent or (FilterRun.Criteria * [rcConflictAll, rcConflictThis] <> []) then begin
-                  ConflictLevelForMainRecord(MainRecord, NodeData.ConflictAll, NodeData.ConflictThis);
-                  with NodeData^ do begin
-                    OrgConflictAll  := ConflictAll;
-                    OrgConflictThis := ConflictThis;
-                  end;
-                  if not (FlattenCellChilds and AssignPersWrldChild and (MainRecord.Signature = 'CELL')) then
-                    if (Node.ChildCount = 0) and not FilterRun.AcceptsVerdict(NodeData.ConflictAll, NodeData.ConflictThis) then begin
-                      //filter early
-                      vstNav.DeleteNode(Node);
-                      Node := NextNode;
-                      Continue;
-                    end;
-                end;
-
-                if FlattenCellChilds and AssignPersWrldChild then
-                  if (MainRecord.Signature = 'WRLD') then begin
-                    Cells := nil;
-                    PersCellChecked := False;
-                    PersCellNode := nil;
-                  end else if (MainRecord.Signature = 'CELL') and
-                    Supports(MainRecord.Container, IwbGroupRecord, GroupRecord) then
-                    case GroupRecord.GroupType of
-                      5: begin {exterior cell}
-                        if not PersCellChecked then begin
-                          PersCellChecked := True;
-                          PersCellNode := nil;
-                          Cells := nil;
-
-                          Node2 := Node.Parent;
-                          if Assigned(Node2) then begin
-                            NodeData2 := vstNav.GetNodeData(Node2);
-                            if Assigned(NodeData2) and
-                              Supports(NodeData2.Element, IwbGroupRecord, GroupRecord) and
-                              (GroupRecord.GroupType = 5) then begin
-
-                              Node2 := Node2.Parent;
-                              if Assigned(Node2) then begin
-                                NodeData2 := vstNav.GetNodeData(Node2);
-                                if Assigned(NodeData2) and
-                                  Supports(NodeData2.Element, IwbGroupRecord, GroupRecord) and
-                                  (GroupRecord.GroupType = 4) then begin
-
-                                  Node2 := Node2.Parent;
-                                  if Assigned(Node2) then begin
-                                    NodeData2 := vstNav.GetNodeData(Node2);
-                                    if Assigned(NodeData2) and
-                                      Supports(NodeData2.Element, IwbMainRecord, MainRecord2) and
-                                      (MainRecord2.Signature = 'WRLD') then begin
-
-                                      Node2 := vstNav.GetFirstChild(Node2);
-
-                                      while Assigned(Node2) and not Assigned(PersCellNode) do begin
-                                        NodeData2 := vstNav.GetNodeData(Node2);
-                                        if Assigned(NodeData2) and
-                                          Supports(NodeData2.Element, IwbMainRecord, MainRecord2) and
-                                          (MainRecord2.Signature = 'CELL') then
-                                          PersCellNode := Node2;
-
-                                        Node2 := vstNav.GetNextSibling(Node2);
-                                      end;
-
-                                      if Assigned(PersCellNode) then begin
-                                        Node2 := vstNav.GetFirstChild(PersCellNode);
-                                        PersCellNode := nil;
-
-                                        while Assigned(Node2) and not Assigned(PersCellNode) do begin
-                                          NodeData2 := vstNav.GetNodeData(Node2);
-                                          if Assigned(NodeData2) and
-                                            Supports(NodeData2.Element, IwbGroupRecord, GroupRecord) and
-                                            (GroupRecord.GroupType = 8) then begin
-                                            PersCellNode := Node2;
-                                            end;
-
-                                          Node2 := vstNav.GetNextSibling(Node2);
-                                        end;
-
-                                        SetLength(Cells, 1000, 1000);
-
-                                        Node2 := vstNav.GetLastChild(PersCellNode);
-                                        while Assigned(Node2) do begin
-                                          NextNode2 := vstNav.GetPreviousSibling(Node2);
-
-                                          NodeData2 := vstNav.GetNodeData(Node2);
-                                          if Assigned(NodeData2) and
-                                            Supports(NodeData2.Element, IwbMainRecord, MainRecord2) and
-                                            MainRecord2.GetPosition(Position) then begin
-
-                                            GridCell := MainRecord2.GameDefObj.PositionToGridCell(Position);
-                                            with GridCell do begin
-                                              Inc(x, 500);
-                                              Inc(y, 500);
-
-                                              if (x >= Low(Cells)) and (x <= High(Cells)) and
-                                                (y >= Low(Cells[x])) and (y <= High(Cells[x])) then begin
-
-                                                SetLength(Cells[x,y], Succ(Length(Cells[x,y])));
-                                                Cells[x,y, High(Cells[x,y])] := Node2;
-
-                                              end;
-
-                                            end;
-
-                                          end;
-
-                                          Node2 := NextNode2;
-                                        end;
-                                      end;
-                                    end;
-                                  end;
-                                end;
-                              end;
-                            end;
-                          end;
-                        end;
-
-                        if Assigned(PersCellNode) and MainRecord.GetGridCell(GridCell) then begin
-
-                          with GridCell do begin
-                            Inc(x, 500);
-                            Inc(y, 500);
-
-                            if (x >= Low(Cells)) and (x <= High(Cells)) and
-                              (y >= Low(Cells[x])) and (y <= High(Cells[x])) then begin
-
-                              for i := Low(Cells[x,y]) to High(Cells[x,y]) do begin
-
-                                Node2 := Cells[x,y,i];
-                                {NodeData2 :=} vstNav.GetNodeData(Node2);
-                                vstNav.MoveTo(Node2, Node, amAddChildFirst, False);
-                                if not FoundAny then begin
-                                  FoundAny := True;
-                                  NextNode := Node2;
-                                end;
-                              end;
-                              Cells[x,y] := nil;
-
-                            end;
-
-                          end;
-                        end;
-
-                      end;
-                  end;
-              end else if NodeData.Element.ElementType = etGroupRecord then
-                if Supports(NodeData.Element, IwbGroupRecord, GroupRecord) then
-                  if GroupRecord.GroupType = 1 then begin
-                    if Assigned(PersCellNode) then begin
-                      PersCellChecked := False;
-                      PersCellNode := nil;
-                      Cells := nil;
-                    end;
-                  end;
-
-              if FoundAny then begin
-                Node := NextNode;
-                Continue;
-              end;
-
-              if not (vsVisible in Node.States) then begin
-                vstNav.DeleteNode(Node)
-              end else if Node.ChildCount > 0 then begin
-                if
-                  (FlattenBlocks or FlattenCellChilds) and
-                  Supports(NodeData.Element, IwbGroupRecord, GroupRecord) and
-                  (
-                    (FlattenBlocks and (GroupRecord.GroupType in [2..5])) or
-                    (FlattenCellChilds and (GroupRecord.GroupType in [8..10]))
-                  ) then begin
-
-                  vstNav.MoveTo(Node, Node, amInsertBefore, True);
-                  vstNav.DeleteNode(Node);
-
-                end else
-                  if InheritConflictByParent and (PersCellNode <> Node) then
-                    InheritStateFromChildren(Node, NodeData);
-              end else if NodeData.Element.Skipped then begin
-                vstNav.DeleteNode(Node)
-              end else if (FlattenBlocks or FlattenCellChilds) and
-                      Supports(NodeData.Element, IwbGroupRecord, GroupRecord) and
-                      (
-                        (FlattenBlocks and (GroupRecord.GroupType in [2..5])) or
-                        (FlattenCellChilds and (GroupRecord.GroupType in [8..10]))
-                      ) then
-                        vstNav.DeleteNode(Node);
-            end else
-              vstNav.DeleteNode(Node);
-
-            Node := NextNode;
-          end;
-
-
-          Count2 := 0;
-          CountUnfiltered := 0;
-          MainRecordCount := 0;
-
-          vstNav.TreeOptions.AutoOptions := vstNav.TreeOptions.AutoOptions - [toAutoFreeOnCollapse];
-          Node := vstNav.GetLast(nil);
-          while Assigned(Node) do begin
-            NextNode := vstNav.GetPrevious(Node);
-            NodeData := vstNav.GetNodeData(Node);
-            if Assigned(NodeData) and Assigned(NodeData.Element) and (NodeData.Element.ElementType = etFile) then begin
-              if MainRecordCount > 0 then begin
-                _File := NodeData.Element._File;
-                for i := Low(Files) to High(Files) do
-                  if Files[i].Equals(_File) then
-                    Break;
-                FileFiltered[i] := _File.RecordCount - Integer(MainRecordCount);
-              end;
-              MainRecordCount := 0;
-            end;
-            if not CheckFilterNode(True) then begin
-              if Assigned(NodeData) and Assigned(NodeData.Element) and (NodeData.Element.ElementType = etMainRecord) then
-                Inc(MainRecordCount);
-              Inc(CountUnfiltered);
-            end;
-            Node := NextNode;
-            Inc(Count2);
-            wbCurrentProgress := '[Pass 2] Processed Records: ' + Count2.ToString;
-            wbTick;
-          end;
-
-          wbCurrentProgress := '[Pass 1] Processed Records: ' + Count.ToString + ', [Pass 2] Processed Records: ' + Count2.ToString + ', Remaining unfiltered nodes: ' + CountUnfiltered.ToString;
-
-          for i := Low(Files) to High(Files) do
-            if (FileFiltered[i] > 0) and (FileFiltered[i] < Files[i].RecordCount) then
-              wbProgress(Format('[%s] Filtered %.0n of %.0n records',
-                [Files[i].FileName, Min(Files[i].RecordCount, FileFiltered[i]) + 0.0, Files[i].RecordCount + 0.0]));
-
-          FilterDone;
-        finally
-          vstNav.EndUpdate;
-        end;
-      end, True);
-    end;
-  finally
-    CheckFilterNode := nil;
-    FreeAndNil(FilterRun);
-    RecordFilter.Criteria := RecordFilter.Criteria - rcsOneRun;
-    vstNav.Visible := True;
-  end;
-end;
-
-procedure TfrmMain.FilterDone;
-begin
-  FilterApplied := True;
-  FilterCriteria := FilterRun.Criteria;
-  FilterForCleaning := InheritConflictByParent and (FilterCriteria = []) and
-    not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild);
-  lblFilterHint.Visible := True;
-end;
-
-procedure TfrmMain.RequireNoFilterRunning;
-begin
-  if Assigned(FilterRun) then
-    raise Exception.Create('The filter can not be changed while one is being applied.');
-end;
-
-procedure TfrmMain.ApplyFilterPreset(Sender: TObject; aFlat: Boolean);
-begin
-  FlattenBlocks := aFlat;
-  FlattenCellChilds := aFlat;
-  AssignPersWrldChild := aFlat;
-  InheritConflictByParent := True;
-
-  FilterPreset := True;
-  try
-    mniNavFilterApplyClick(Sender);
-  finally
-    FilterPreset := False;
-  end;
-end;
-
-procedure TfrmMain.mniNavFilterConflictsClick(Sender: TObject);
-begin
-  RecordFilter.Clear;
-  RecordFilter.Ask(rcConflictThis);
-  RecordFilter.ConflictThis := [ctIdenticalToMasterWinsConflict, ctConflictWins, ctConflictLoses];
-  RecordFilter.Ask(rcCanConflict, xeVeryQuickShowConflicts);
-
-  FilterNoGameMaster := xeVeryQuickShowConflicts;
-  try
-    ApplyFilterPreset(Sender, True);
-  finally
-    FilterNoGameMaster := False;
-  end;
-end;
-
-procedure TfrmMain.mniNavFilterForCleaningClick(Sender: TObject);
-begin
-  RecordFilter.Clear;
-  DisableConflictViewModes;
-  ApplyFilterPreset(Sender, False);
 end;
 
 procedure TfrmMain.mniNavOptionsClick(Sender: TObject);
@@ -11715,7 +10511,7 @@ procedure TfrmMain.mniNavOptionsClick(Sender: TObject);
   function ConflictSettings: string;
   begin
     Result := Format('%d %d %d %d %d %d', [Ord(wbHideUnused), Ord(xeContext.Settings.HideIgnored),
-      Ord(xeContext.Settings.HideNeverShow), Ord(wbActorTemplateHide), Ord(wbSortFLST), Ord(ConflictView.AlignArrayElements)]);
+      Ord(xeContext.Settings.HideNeverShow), Ord(wbActorTemplateHide), Ord(wbSortFLST), Ord(FrontNav.ConflictView.AlignArrayElements)]);
   end;
 
 var
@@ -11728,7 +10524,7 @@ begin
   lConflictSettings := ConflictSettings;
   lActorTemplateHide := wbActorTemplateHide;
   with TfrmOptions.Create(Self) do try
-    pnlFontRecords.Font := vstNav.Font;
+    pnlFontRecords.Font := FrontNav.vstNav.Font;
     pnlFontMessages.Font := mmoMessages.Font;
     pnlFontViewer.Font := Self.Font; LoadFont(Settings, 'UI', 'FontViewer', pnlFontViewer.Font);
     if xeContext.Settings.TranslationMode then begin
@@ -11762,7 +10558,7 @@ begin
     cbAlwaysSaveOnam.Checked := xeContext.Settings.AlwaysSaveOnam or xeContext.Settings.AlwaysSaveOnamForce;
     if xeContext.Settings.AlwaysSaveOnamForce then
       cbAlwaysSaveOnam.Enabled := False;
-    cbAlignArrayElements.Checked := ConflictView.AlignArrayElements;
+    cbAlignArrayElements.Checked := FrontNav.ConflictView.AlignArrayElements;
     cbManualCleaningHide.Checked := wbManualCleaningHide;
     cbManualCleaningAllow.Checked := wbManualCleaningAllow;
     cbConvertIntFormID.Checked := xeContext.Settings.ConvertIntFormID;
@@ -11794,13 +10590,13 @@ begin
       TStyleManager.TrySetStyle(GetSelectedTheme, False);
       ApplySpreadsheetColor;
     end;
-    vstNav.Font := pnlFontRecords.Font;
-    for var lView in Views do begin
+    FrontNav.vstNav.Font := pnlFontRecords.Font;
+    for var lView in AllViews do begin
       lView.ApplyViewHeaderColor;
       lView.TakeFont(pnlFontRecords.Font);
     end;
     lblPath.Font := pnlFontRecords.Font;
-    ApplyPathColor;
+    FrontNav.ApplyPathColor;
     //pnlTop.Height := Abs(lblPath.Font.Height) + Trunc(20 * (GetCurrentPPIScreen/PixelsPerInch));
     mmoMessages.Font := pnlFontMessages.Font;
     if not xeContext.Settings.TranslationMode then begin
@@ -11820,7 +10616,7 @@ begin
     wbRequireCtrlForDblClick := cbRequireCtrlForDblClick.Checked;
     if Cells.ShowFlagEnumValue <> cbShowFlagEnumValue.Checked then begin
       Cells.ShowFlagEnumValue := cbShowFlagEnumValue.Checked;
-      for var lView in Views do
+      for var lView in AllViews do
         lView.vstView.Invalidate;
       vstSpreadSheetWeapon.Invalidate;
       vstSpreadSheetArmor.Invalidate;
@@ -11835,18 +10631,18 @@ begin
     xeContext.Settings.ClampFormID := cbClampFormID.Checked;
     xeContext.Settings.ResetModifiedOnSave := cbResetModifiedOnSave.Checked;
     xeContext.Settings.AlwaysSaveOnam := cbAlwaysSaveOnam.Checked or xeContext.Settings.AlwaysSaveOnamForce;
-    ConflictView.AlignArrayElements := cbAlignArrayElements.Checked;
+    FrontNav.ConflictView.AlignArrayElements := cbAlignArrayElements.Checked;
     wbManualCleaningHide := cbManualCleaningHide.Checked;
     wbManualCleaningAllow := cbManualCleaningAllow.Checked;
     xeContext.Settings.ConvertIntFormID := cbConvertIntFormID.Checked;
     xeContext.GameDefObj.DefineOptions.Collapse := CollapseOptions;
     wbCollapseBenignArray := cbCollapseBenignArray.Checked;
     if ConflictSettings <> lConflictSettings then begin
-      ResetAllConflict;
+      FrontNav.ResetAllConflict;
       if wbActorTemplateHide <> lActorTemplateHide then
         ResetConflictOfAllFiles;
     end;
-    vstNav.Invalidate;
+    FrontNav.vstNav.Invalidate;
     if (wbShrinkButtons <> cbShrinkButtons.Checked) then
       if cbShrinkButtons.Checked then ShrinkButtons else ExpandButtons;
     wbShrinkButtons := cbShrinkButtons.Checked;
@@ -11872,7 +10668,7 @@ begin
     if PatronSet then
       ShowDeveloperMessage(True);
 
-    SaveFont(Settings, 'UI', 'FontRecords', vstNav.Font);
+    SaveFont(Settings, 'UI', 'FontRecords', FrontNav.vstNav.Font);
     SaveFont(Settings, 'UI', 'FontMessages', mmoMessages.Font);
     SaveFont(Settings, 'UI', 'FontViewer', pnlFontViewer.Font);
     Settings.WriteBool('Options', 'ShowUnsavedHint', ShowUnsavedHint);
@@ -11901,7 +10697,7 @@ begin
     Settings.WriteBool('Options', 'ClampFormID', xeContext.Settings.ClampFormID);
     Settings.WriteBool('Options', 'ResetModifiedOnSave', xeContext.Settings.ResetModifiedOnSave);
     Settings.WriteBool('Options', 'AlwaysSaveOnam', xeContext.Settings.AlwaysSaveOnam or xeContext.Settings.AlwaysSaveOnamForce);
-    Settings.WriteBool('Options', 'AlignArrayElements', ConflictView.AlignArrayElements);
+    Settings.WriteBool('Options', 'AlignArrayElements', FrontNav.ConflictView.AlignArrayElements);
     Settings.WriteBool('Options', 'ManualCleaningHide', wbManualCleaningHide);
     Settings.WriteBool('Options', 'ManualCleaningAllow', wbManualCleaningAllow);
     Settings.WriteBool('Options', 'ConvertIntFormID', xeContext.Settings.ConvertIntFormID);
@@ -11949,12 +10745,6 @@ begin
   {$ENDIF}
 end;
 
-function TfrmMain.NodeDatasForMainRecord(const aMainRecord: IwbMainRecord): TDynViewNodeDatas;
-begin
-  Assert(xeContext.LoaderDone);
-  Result := ConflictView.NodeDatasForMainRecord(aMainRecord, Files);
-end;
-
 procedure TfrmMain.PerformActionOnSelectedFiles(const aDesc: string; const aAction: TProc<IwbFile>);
 var
   Nodes                       : TNodeArray;
@@ -11965,11 +10755,11 @@ var
 begin
   UserWasActive := True;
 
-  Nodes := vstNav.GetSortedSelection(True);
+  Nodes := FrontNav.vstNav.GetSortedSelection(True);
   SetLength(Files, Length(Nodes));
   j := 0;
   for i := Low(Nodes) to High(Nodes) do begin
-    NodeData := vstNav.GetNodeData(Nodes[i]);
+    NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
     if Assigned(NodeData) and Supports(NodeData.Element, IwbFile, _File) then
       if _File.IsEditable then begin
         Files[j] := _File;
@@ -12114,7 +10904,7 @@ begin
   var lTab := pgMain.IndexOfTabAt(X, Y);
   if lTab < 0 then
     Exit;
-  for var lView in Views do
+  for var lView in AllViews do
     if (lView <> FollowingView) and (PageOf(lView).TabIndex = lTab) then begin
       if Button = mbMiddle then
         AskToClose(lView)
@@ -12208,12 +10998,12 @@ begin
   mniNavOtherCodeSiteLogging.Enabled := False;
   {$ENDIF}
 
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
+  NodeData := FrontNav.vstNav.GetNodeData(FrontNav.vstNav.FocusedNode);
   if Assigned(NodeData) then
     Element := NodeData.Element;
 
   mniNavHidden.Visible := Assigned(Element);
-  mniNavHidden.Checked := Assigned(Element) and ConflictView.Hidden.Contains(Element);
+  mniNavHidden.Checked := Assigned(Element) and FrontNav.ConflictView.Hidden.Contains(Element);
 
   mniNavChangeFormID.Visible :=
     not xeContext.Settings.TranslationMode and
@@ -12312,11 +11102,11 @@ begin
   mniNavRemove.Visible :=
     not xeContext.Settings.TranslationMode and
     xeContext.Settings.EditAllowed and
-    (Length(RemovableSelection(nil)) > 0);
+    (Length(FrontNav.RemovableSelection(nil)) > 0);
   mniNavMarkModified.Visible :=
     not xeContext.Settings.TranslationMode and
     xeContext.Settings.EditAllowed and
-    (Length(EditableSelection(nil)) > 0);
+    (Length(FrontNav.EditableSelection(nil)) > 0);
   mniNavApplyFixups.Visible := mniNavMarkModified.Visible and not wbSpeedOverMemory;
 
   mniNavCompareTo.Visible := Supports(Element, IwbFile);
@@ -12363,19 +11153,19 @@ begin
     mniNavCopyAsOverride.Visible := False;
 
   mniNavCopyAsOverrideWithOverwrite.Visible := mniNavCopyAsOverride.Visible;
-  mniNavDeepCopyAsOverride.Visible := mniNavCopyAsOverride.Visible and SelectionIncludesAnyDeepCopyRecords;
+  mniNavDeepCopyAsOverride.Visible := mniNavCopyAsOverride.Visible and FrontNav.SelectionIncludesAnyDeepCopyRecords;
   mniNavDeepCopyAsOverrideWithOverwriting.Visible := mniNavDeepCopyAsOverride.Visible;
-  mniNavCopyAsNewRecord.Visible := mniNavCopyAsOverride.Visible and not SelectionIncludesNonCopyNewRecords;
+  mniNavCopyAsNewRecord.Visible := mniNavCopyAsOverride.Visible and not FrontNav.SelectionIncludesNonCopyNewRecords;
 
   if lGameDef.IsMorrowind and mniNavCopyAsOverride.Visible then begin
-    mniNavCopyAsOverride.Visible := not SelectionCopyRefused(False, False);
+    mniNavCopyAsOverride.Visible := not FrontNav.SelectionCopyRefused(False, False);
     mniNavCopyAsOverrideWithOverwrite.Visible := mniNavCopyAsOverride.Visible;
-    mniNavDeepCopyAsOverride.Visible := mniNavDeepCopyAsOverride.Visible and not SelectionCopyRefused(False, True);
+    mniNavDeepCopyAsOverride.Visible := mniNavDeepCopyAsOverride.Visible and not FrontNav.SelectionCopyRefused(False, True);
     mniNavDeepCopyAsOverrideWithOverwriting.Visible := mniNavDeepCopyAsOverride.Visible;
-    mniNavCopyAsNewRecord.Visible := not SelectionCopyRefused(True, False);
+    mniNavCopyAsNewRecord.Visible := not FrontNav.SelectionCopyRefused(True, False);
   end;
 
-  if mniNavDeepCopyAsOverride.Visible and SelectionIncludesOnlyDeepCopyRecords then begin
+  if mniNavDeepCopyAsOverride.Visible and FrontNav.SelectionIncludesOnlyDeepCopyRecords then begin
     mniNavCopyAsOverride.Visible := False;
     mniNavCopyAsOverrideWithOverwrite.Visible := False;
   end;
@@ -12404,9 +11194,9 @@ begin
   mniNavCompareSelected.Visible := False;
   mniNavOpenInNewView.Visible := False;
   if IsMainRecord then begin
-    Nodes := vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.vstNav.GetSortedSelection(True);
     for i := Low(Nodes) to High(Nodes) do begin
-      NodeData := vstNav.GetNodeData(Nodes[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
       if not Assigned(NodeData) then begin
         Nodes := nil;
         Break;
@@ -12428,9 +11218,9 @@ begin
 
   mniNavCreateModGroup.Visible := False;
   if Supports(Element, IwbFile, _File) then begin
-    Nodes := vstNav.GetSortedSelection(True);
+    Nodes := FrontNav.vstNav.GetSortedSelection(True);
     for i := Low(Nodes) to High(Nodes) do begin
-      NodeData := vstNav.GetNodeData(Nodes[i]);
+      NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
       if not Assigned(NodeData) then begin
         Nodes := nil;
         Break;
@@ -12450,11 +11240,11 @@ begin
 
   mniNavCellChildPers.Visible := False;
   mniNavCellChildTemp.Visible := False;
-  mniNavCellChildNotVWD.Visible := lEditCommands and not lGameDef.IsMorrowind and SelectionIncludesOnlyREFR(NoNodes);
+  mniNavCellChildNotVWD.Visible := lEditCommands and not lGameDef.IsMorrowind and FrontNav.SelectionIncludesOnlyREFR(NoNodes);
   mniNavCellChildVWD.Visible := mniNavCellChildNotVWD.Visible;
   if mniNavCellChildNotVWD.Visible then begin
-    mniNavCellChildNotVWD.Checked := SelectionIncludesAnyNotVWD(NoNodes);
-    mniNavCellChildVWD.Checked := SelectionIncludesAnyVWD(NoNodes);
+    mniNavCellChildNotVWD.Checked := FrontNav.SelectionIncludesAnyNotVWD(NoNodes);
+    mniNavCellChildVWD.Checked := FrontNav.SelectionIncludesAnyVWD(NoNodes);
   end;
 
   mniNavCreateSEQFile.Visible := lGameDef.IsSkyrim and
@@ -12598,7 +11388,7 @@ var
   AnyHidden  : Boolean;
   i          : Integer;
 begin
-  for var lView in Views do
+  for var lView in AllViews do
     if Assigned(Sender) and (lView.vstView = pmuViewHeader.PopupComponent) then
       MenuView := lView;
 
@@ -12648,14 +11438,14 @@ begin
 
   mniViewHeaderJumpTo.Visible := True;
   mniViewHeaderHidden.Visible := True;
-  mniViewHeaderHidden.Checked := ConflictView.Hidden.Contains(MainRecord);
+  mniViewHeaderHidden.Checked := FrontNav.ConflictView.Hidden.Contains(MainRecord);
   mniViewHeaderRemove.Visible := MainRecord.IsRemovable;
 
   MainRecord := MainRecord.MasterOrSelf;
-  AnyHidden := ConflictView.Hidden.Contains(MainRecord);
+  AnyHidden := FrontNav.ConflictView.Hidden.Contains(MainRecord);
   if not AnyHidden then
     for i := 0 to Pred(MainRecord.OverrideCount) do
-      if ConflictView.Hidden.Contains(MainRecord.Overrides[i]) then begin
+      if FrontNav.ConflictView.Hidden.Contains(MainRecord.Overrides[i]) then begin
         AnyHidden := True;
         Break;
       end;
@@ -12673,7 +11463,7 @@ var
   AlignedIndex  : Integer;
   NodeLabel     : String;
 begin
-  for var lView in Views do
+  for var lView in AllViews do
     if Assigned(Sender) and (lView.vstView = pmuView.PopupComponent) then
       MenuView := lView;
 
@@ -12773,21 +11563,6 @@ begin
   end;
 end;
 
-procedure TfrmMain.pnlNavResize(Sender: TObject);
-begin
-  if lblFilterHint.Visible then begin
-    LockWindowUpdate(pnlNav.Handle);
-    try
-      lblFilterHint.AutoSize := False;
-      vstNav.Align := alNone;
-      lblFilterHint.AutoSize := True;
-      vstNav.Align := alClient;
-    finally
-      LockWindowUpdate(0);
-    end;
-  end;
-end;
-
 procedure TfrmMain.PostAddMessage(const s: string);
 var
   t                           : string;
@@ -12814,128 +11589,17 @@ procedure TfrmMain.UpdateTreeLineColor;
 begin
   if wbIsDarkMode then
   begin
-    vstNav.Colors.TreeLineColor := Darker(clWindowText);
-    for var lView in Views do
+    for var lNav in Navs do
+      lNav.TakeColors(Darker(clWindowText), 80);
+    for var lView in AllViews do
       lView.TakeColors(Darker(clWindowText));
-    vstNav.SelectionBlendFactor := 80;
   end
   else
   begin
-    vstNav.Colors.TreeLineColor := clBtnShadow;
-    for var lView in Views do
+    for var lNav in Navs do
+      lNav.TakeColors(clBtnShadow, 64);
+    for var lView in AllViews do
       lView.TakeColors(clBtnShadow);
-    vstNav.SelectionBlendFactor := 64;
-  end;
-end;
-
-procedure TfrmMain.ReInitTree(aNoGameMaster: Boolean; aFiles: TwbFiles);
-var
-  i                           : Integer;
-  _File                       : IwbFile;
-begin
-  if xeQuickClean then begin
-    aFiles := nil;
-    xeContext.ModuleList.ModulesByLoadOrder(False).FilteredByFlag(mfTaggedForPluginMode).FilteredBy(function(aModule: PwbModuleInfo): Boolean
-    begin
-      Result := False;
-      if Assigned(aModule.miFile) then
-        aFiles.Add(aModule._File);
-    end);
-  end else
-    if Length(aFiles) < 1 then
-      aFiles := Files;
-
-  FilterApplied := False;
-  lblFilterHint.Visible := False;
-  vstNav.BeginUpdate;
-  try
-    vstNav.Clear;
-    for i := Low(aFiles) to High(aFiles) do begin
-      _File := aFiles[i];
-      if aNoGameMaster and (_File.FileStates * [fsIsGameMaster, fsIsHardcoded] <> []) then
-        Continue;
-      vstNav.AddChild(nil, Pointer(_File));
-      _File._AddRef;
-    end;
-  finally
-    vstNav.EndUpdate;
-  end;
-end;
-
-function TfrmMain.RemovableSelection(ContainsChilds: PBoolean): TNodeArray;
-var
-  NodeData                    : PNavNodeData;
-  Element                     : IwbElement;
-  i, j                        : Integer;
-begin
-  SetLength(Result, 0);
-  if Assigned(ContainsChilds) then
-    ContainsChilds^ := False;
-
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-  if xeContext.Settings.TranslationMode then
-    Exit;
-
-  Result := vstNav.GetSortedSelection(True);
-  j := Low(Result);
-  for i := Low(Result) to High(Result) do begin
-    NodeData := vstNav.GetNodeData(Result[i]);
-    if not Assigned(NodeData) then
-      Continue;
-    Element := NodeData.Element;
-    if not Assigned(Element) then
-      Continue;
-    if not Element.IsRemovable then
-      Continue;
-
-    if Assigned(ContainsChilds) then
-      ContainsChilds^ := ContainsChilds^ or
-        (Assigned(NodeData.Container) and (NodeData.Container.ElementCount > 0));
-
-    if i <> j then
-      Result[j] := Result[i];
-    Inc(j);
-  end;
-  SetLength(Result, j);
-end;
-
-procedure TfrmMain.ApplyPathColor;
-var
-  NodeData : PNavNodeData;
-begin
-  if FollowingView.IsPinned then
-    Exit;
-  NodeData := vstNav.GetNodeData(vstNav.FocusedNode);
-  if not Assigned(NodeData) then
-    Exit;
-  if NodeData.ConflictAll >= caNoConflict then
-    lblPath.Color := wbLighter(ConflictAllToColor(NodeData.ConflictAll), 0.85)
-  else
-    lblPath.Color := vstNav.Color;
-  lblPath.Font.Color := wbDarker(ConflictThisToColor(NodeData.ConflictThis));
-end;
-
-procedure TfrmMain.ResetAllConflict;
-begin
-  xeContext.ConflictRulesChanged;
-  vstNav.Invalidate;
-end;
-
-procedure TfrmMain.DisableConflictViewModes;
-begin
-  if ConflictView.ModGroupsEnabled or ConflictView.OnlyMasterAndLeafs or xeQuickShowConflicts then begin
-    if ConflictView.ModGroupsEnabled then
-      wbProgress('Disabling ModGroups');
-    if ConflictView.OnlyMasterAndLeafs then
-      wbProgress('Disabling "Only Show Master and Leafs"');
-    if xeQuickShowConflicts then
-      wbProgress('Disabling "Quick Show Conflict" mode');
-    ConflictView.ModGroupsEnabled := False;
-    ConflictView.OnlyMasterAndLeafs := False;
-    ConflictView.QuickShowConflicts := False;
-    xeQuickShowConflicts := False;
-    ResetAllConflict;
   end;
 end;
 
@@ -12961,7 +11625,7 @@ begin
     pnlClient.Enabled := True;
     UpdatePnlCancelVisible;
   end;
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 procedure TfrmMain.ResetAllTags;
@@ -13013,7 +11677,7 @@ begin
       if IsEditable then
         if not HasONAM then
           MarkHeaderModified;
-  vstNav.Invalidate;
+  FrontNav.vstNav.Invalidate;
 end;
 
 function TfrmMain.SaveChanged(aSilent: Boolean = False; aShowMessageIfNothing: Boolean = False): TwbSaveResult;
@@ -13182,175 +11846,6 @@ begin
 {$ENDIF}
 end;
 
-function TfrmMain.SelectionIncludesAnyDeepCopyRecords: Boolean;
-var
-  Selection                   : TNodeArray;
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  GroupRecord                 : IwbGroupRecord;
-  MainRecord                  : IwbMainRecord;
-begin
-  Result := True;
-  Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if Supports(NodeData.Element, IwbGroupRecord, GroupRecord) then
-        Exit;
-      if Supports(NodeData.Element, IwbMainRecord, MainRecord) then
-        if Assigned(MainRecord.ChildGroup) then
-          Exit;
-    end;
-  end;
-  Result := False;
-end;
-
-function TfrmMain.SelectionIncludesAnyNotVWD(Selection: TNodeArray): Boolean;
-var
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-begin
-  Result := False;
-  if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
-        if not MainRecord.IsVisibleWhenDistant then begin
-          Result := True;
-          Exit;
-        end;
-      end;
-    end;
-  end;
-end;
-
-function TfrmMain.SelectionIncludesAnyVWD(Selection: TNodeArray): Boolean;
-var
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-begin
-  Result := False;
-  if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
-        if MainRecord.IsVisibleWhenDistant then begin
-          Result := True;
-          Exit;
-        end;
-      end;
-    end;
-  end;
-end;
-
-function TfrmMain.SelectionIncludesNonCopyNewRecords: Boolean;
-var
-  Selection                   : TNodeArray;
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  GroupRecord                 : IwbGroupRecord;
-  MainRecord                  : IwbMainRecord;
-  Signature                   : TwbSignature;
-begin
-  Result := True;
-  Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
-        Signature := MainRecord.Signature;
-        if (Signature = 'CELL') or (Signature = 'WRLD') or (Signature = 'ROAD') or (Signature = 'LAND') or (Signature = 'PGRD') or (Signature = 'NAVM') or (Signature = 'NAVI') then
-          Exit;
-      end;
-
-      if Supports(NodeData.Element, IwbGroupRecord, GroupRecord) then
-        case GroupRecord.GroupType of
-        0: begin
-          Signature := TwbSignature(GroupRecord.GroupLabel);
-          if (Signature = 'CELL') or (Signature = 'WRLD') then
-            Exit;
-        end;
-        1..6, 9:
-          Exit;
-        end;
-
-    end;
-  end;
-  Result := False;
-end;
-
-function TfrmMain.SelectionCopyRefused(aAsNew, aDeep: Boolean): Boolean;
-begin
-  Result := False;
-  for var lNode in vstNav.GetSortedSelection(True) do begin
-    var lNodeData: PNavNodeData := vstNav.GetNodeData(lNode);
-    if Assigned(lNodeData) and Assigned(lNodeData.Element) and (lNodeData.Element.ElementType in [etMainRecord, etGroupRecord]) then
-      if xeContext.CopyOfferRefusal(lNodeData.Element, aAsNew, aDeep) <> '' then
-        Exit(True);
-  end;
-end;
-
-function TfrmMain.SelectionIncludesOnlyDeepCopyRecords: Boolean;
-var
-  Selection                   : TNodeArray;
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  GroupRecord                 : IwbGroupRecord;
-begin
-  Result := False;
-  Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if Supports(NodeData.Element, IwbGroupRecord, GroupRecord) then
-        Continue;
-      Exit;
-    end;
-  end;
-  Result := True;
-end;
-
-function TfrmMain.SelectionIncludesOnlyREFR(Selection: TNodeArray): Boolean;
-var
-  i                           : Integer;
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-  Signature                   : TwbSignature;
-begin
-  Result := False;
-  if Length(Selection) = 0 then
-    Selection := vstNav.GetSortedSelection(True);
-  if Length(Selection) < 1 then
-    Exit;
-  for i := Low(Selection) to High(Selection) do begin
-    NodeData := vstNav.GetNodeData(Selection[i]);
-    if Assigned(NodeData) then begin
-      if not Supports(NodeData.Element, IwbMainRecord, MainRecord) then
-        Exit;
-      Signature := MainRecord.Signature;
-      if (Signature <> 'REFR') then
-          Exit;
-    end;
-  end;
-  Result := True;
-end;
-
 procedure TfrmMain.SendAddFile(const aFile: IwbFile);
 begin
   SendMessage(Handle, WM_USER + 1, UInt64(Pointer(aFile)), 0);
@@ -13378,7 +11873,7 @@ begin
   var lScopes := Length(MessageScopeMarks);
   try
     MessageScopeOpen;
-    for var lView in Views do
+    for var lView in AllViews do
       for var lData in lView.ActiveRecords do begin
         var lContainer: IwbContainer;
         if Supports(lData.Element, IwbContainer, lContainer) then
@@ -13864,9 +12359,9 @@ procedure TfrmMain.tbsViewShow(Sender: TObject);
 begin
   tbsView.TabVisible := True;
   pnlNav.Show;
-  var lNode := vstNav.FocusedNode;
-  if vstNavLastChangeNode <> lNode then
-    vstNavChange(vstNav, lNode);
+  var lNode := FrontNav.vstNav.FocusedNode;
+  if FrontNav.vstNavLastChangeNode <> lNode then
+    FrontNav.vstNavChange(FrontNav.vstNav, lNode);
 end;
 
 procedure TfrmMain.tmrShutdownTimer(Sender: TObject);
@@ -13929,8 +12424,9 @@ procedure TfrmMain.SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean);
   end;
 
 begin
-  SetTreeHeights(vstNav);
-  for var lView in Views do
+  for var lNav in Navs do
+    lNav.TakeHeight(aHeight, aScaleNodes);
+  for var lView in AllViews do
     lView.TakeHeight(aHeight, aScaleNodes);
   SetTreeHeights(vstSpreadSheetWeapon);
   SetTreeHeights(vstSpreadSheetArmor);
@@ -14017,7 +12513,7 @@ begin
 
   if not Assigned(FrontView.vstView) then
     Exit;
-  if not Assigned(vstNav) then
+  if not Assigned(FrontNav.vstNav) then
     Exit;
 
   if FrontView.IsEditing then
@@ -14208,9 +12704,9 @@ begin
 {$ENDIF}
         if xeToolMode = tmCheckForErrors then begin
           JumpTo(Files[High(Files)].Header, False);
-          vstNav.ClearSelection;
-          vstNav.FocusedNode := vstNav.FocusedNode.Parent;
-          vstNav.Selected[vstNav.FocusedNode] := True;
+          FrontNav.vstNav.ClearSelection;
+          FrontNav.vstNav.FocusedNode := FrontNav.vstNav.FocusedNode.Parent;
+          FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
         end;
         DoSetActiveRecord(nil);
         pgMain.ActivePage := tbsMessages;
@@ -14223,8 +12719,8 @@ begin
               CheckResult := ErrorsCount;
           end else begin
             UserWasActive := True;
-            DisableConflictViewModes;
-            var lClean := TwbQuickClean.Create(Files[High(Files)], ConflictView,
+            FrontNav.DisableConflictViewModes;
+            var lClean := TwbQuickClean.Create(Files[High(Files)], FrontNav.ConflictView,
               procedure(const aText: string) begin PostAddMessage(aText); end,
               procedure(const aText: string) begin wbProgress(aText); end);
             try
@@ -14441,1029 +12937,6 @@ begin
     NodeDatas[11].Element := MainRecord.RecordBySignature['ETYP'];
     NodeDatas[12].Element := MainRecord.RecordBySignature['TNAM'];
   end;
-end;
-
-procedure TfrmMain.vstNavBeforeItemErase(Sender: TBaseVirtualTree;
-  TargetCanvas: TCanvas; Node: PVirtualNode; ItemRect: TRect;
-  var ItemColor: TColor; var EraseAction: TItemEraseAction);
-var
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-begin
-  if xeContext.LoaderDone then begin
-    NodeData := Sender.GetNodeData(Node);
-
-    if Assigned(NodeData) and Assigned(NodeData.Element) and
-      (NodeData.Element.ElementType = etMainRecord) then begin
-      MainRecord := NodeData.Element as IwbMainRecord;
-
-      if (NodeData.ConflictAll = caUnknown) or (MainRecord.ElementGeneration <> NodeData.ElementGen) or
-        (NodeData.ViewEpoch <> ConflictView.Epoch) then begin
-        ConflictLevelForMainRecord(MainRecord, NodeData.ConflictAll, NodeData.ConflictThis);
-        with NodeData^ do begin
-          OrgConflictAll  := ConflictAll;
-          OrgConflictThis := ConflictThis;
-        end;
-        NodeData.ElementGen := MainRecord.ElementGeneration;
-        NodeData.ViewEpoch := ConflictView.Epoch;
-        if MainRecord.IsInjected then
-          Include(NodeData.Flags, nnfInjected)
-        else
-          Exclude(NodeData.Flags, nnfInjected);
-        if MainRecord.IsNotReachable then
-          Include(NodeData.Flags, nnfNotReachable)
-        else
-          Exclude(NodeData.Flags, nnfNotReachable);
-        if MainRecord.ReferencesInjected then
-          Include(NodeData.Flags, nnfReferencesInjected)
-        else
-          Exclude(NodeData.Flags, nnfReferencesInjected);
-      end;
-      if Node = Sender.FocusedNode then
-        ApplyPathColor;
-    end;
-
-    if NodeData.ConflictAll >= caNoConflict then
-      ItemColor := wbLighter(ConflictAllToColor(NodeData.ConflictAll), 0.85)
-    else
-      Exit;
-
-    EraseAction := eaColor;
-  end;
-end;
-
-function TfrmMain.NavPathText(aNode: PVirtualNode): string;
-var
-  NodeData : PNavNodeData;
-  t, u     : string;
-begin
-  Result := '';
-  while Assigned(aNode) do begin
-    if Result <> '' then
-      Result := ' \ ' + Result;
-    t := vstNav.Text[aNode, 0, False];
-    NodeData := vstNav.GetNodeData(aNode);
-    if Assigned(NodeData.Element) and (NodeData.Element.ElementType = etFile) then begin
-      u := vstNav.Text[aNode, 2, False];
-      if u <> '' then
-        u := ' (' + u + ')';
-    end else begin
-      u := vstNav.Text[aNode, 1, False];
-      if u <> '' then
-        u := ' <' + u + '>';
-    end;
-    Result := t + u + Result;
-    aNode := vstNav.NodeParent[aNode];
-  end;
-  Result := ' ' + Result;
-end;
-
-procedure TfrmMain.vstNavChange(Sender: TBaseVirtualTree; Node: PVirtualNode);
-var
-  NodeData                    : PNavNodeData;
-  Element                     : IwbElement;
-
-  HeaderType                  : TwbElementType;
-begin
-  HeaderType := etValue;
-  vstNavLastChangeNode := Node;
-{$IFDEF XE_TEST_CONTROL_POINTS}
-  if Assigned(TestHost) then
-    Inc(TestHost.TestNavChangeCount);
-{$ENDIF}
-  NodeData := Sender.GetNodeData(Sender.FocusedNode);
-  if Assigned(NodeData) then begin
-    Element := NodeData.Element;
-    if Assigned(Element) then begin
-      HeaderType := Element.ElementType;
-      if not (Element.ElementType in [etFile, etMainRecord, etStructChapter]) and not Element.TreeHead then
-        Element := nil;
-    end;
-
-    if not FollowingView.IsPinned then begin
-      ApplyPathColor;
-      lblPath.Text := NavPathText(Node);
-      lblPath.Visible := True;
-    end;
-  end
-  else begin
-    if not FollowingView.IsPinned then
-      lblPath.Visible := False;
-  end;
-
-  if not FollowingView.IsPinned then
-    TryViewOrCompareSelectedRecords(Element);
-
-  if not wbShowGroupRecordCount then
-    if HeaderType = etGroupRecord then
-      HeaderType := etValue;
-
-  case HeaderType of
-    etFile: begin
-      if wbShowFileFlags then
-        Sender.Header.Columns[1].Text := 'Flags'
-      else
-        Sender.Header.Columns[1].Text := '';
-      Sender.Header.Columns[2].Text := 'CRC32';
-    end;
-    etGroupRecord: begin
-      Sender.Header.Columns[1].Text := '';
-      Sender.Header.Columns[2].Text := 'Child Count';
-    end;
-    etStructChapter: begin
-      Sender.Header.Columns[1].Text := 'Type';
-      Sender.Header.Columns[2].Text := 'Name';
-    end;
-  else
-    Sender.Header.Columns[1].Text := 'EditorID';
-    Sender.Header.Columns[2].Text := 'Name';
-  end;
-
-  if ViewOptions.ShowDelay < 1 then begin
-    vstNav.Repaint;
-    FollowingView.RepaintNow;
-    Sleep(10);
-  end;
-end;
-
-function FindSortElement(const aElement: IwbElement): IwbElement;
-var
-  GroupRecord                 : IwbGroupRecord;
-begin
-  if Supports(aElement, IwbGroupRecord, GroupRecord) then begin
-    Result := GroupRecord.ChildrenOf;
-    if Assigned(Result) then
-      Exit;
-  end;
-  Result := aElement;
-end;
-
-procedure TfrmMain.vstNavCompareNodes(Sender: TBaseVirtualTree; Node1,
-  Node2: PVirtualNode; Column: TColumnIndex; var Result: Integer);
-var
-  Element1     : IwbElement;
-  Element2     : IwbElement;
-  Container    : IwbContainerElementRef;
-  SortElement1 : IwbElement;
-  SortElement2 : IwbElement;
-  GroupRecord1 : IwbGroupRecord;
-  GroupRecord2 : IwbGroupRecord;
-  MainRecord1  : IwbMainRecord;
-  MainRecord2  : IwbMainRecord;
-begin
-  Element1 := PNavNodeData(Sender.GetNodeData(Node1)).Element;
-  Element2 := PNavNodeData(Sender.GetNodeData(Node2)).Element;
-  Result := 0;
-
-  if Element1 = Element2 then begin
-    Result := 0;
-    Exit;
-  end;
-
-  if Assigned(Element1) <> Assigned(Element2) then begin
-    if Assigned(Element1) then
-      Result := -1
-    else
-      Result := 1;
-    Exit;
-  end
-  else if not Assigned(Element1) then begin
-    Result := 0;
-    Exit;
-  end;
-
-  if Element1.TreeHead then begin
-    Result := -1;
-    Exit;
-  end else if Element2.TreeHead then begin
-    Result := 1;
-    Exit;
-  end;
-
-  {"ChildrenOf" groups always sort like their owner}
-  SortElement1 := FindSortElement(Element1);
-  SortElement2 := FindSortElement(Element2);
-
-  if Assigned(SortElement1) <> Assigned(SortElement2) then begin
-    if Assigned(SortElement1) then
-      Result := -1
-    else
-      Result := 1;
-    Exit;
-  end
-  else if not Assigned(SortElement1) then begin
-    Result := 0;
-    Exit;
-  end;
-
-  Result := CmpI32(Ord(SortElement1.ElementType), Ord(SortElement2.ElementType));
-  if Result = 0 then
-    case SortElement1.ElementType of
-      etFile: begin
-          Assert(SortElement2.ElementType = etFile);
-
-          if mniNavHeaderFilesLoadOrder.Checked then
-            Column := 0
-          else if mniNavHeaderFilesFileName.Checked then
-            Column := 1;
-
-          case Column of
-            1, 2: Result := CompareText((SortElement1 as IwbFile).FileName, (SortElement2 as IwbFile).FileName);
-          else
-            Result := CmpI32((SortElement1 as IwbFile).LoadOrder, (SortElement2 as IwbFile).LoadOrder);
-          end;
-
-          Exit;
-        end;
-      etGroupRecord: begin
-          Assert(SortElement2.ElementType = etGroupRecord);
-          GroupRecord1 := SortElement1 as IwbGroupRecord;
-          GroupRecord2 := SortElement2 as IwbGroupRecord;
-          Result := CmpW32(GroupRecord1.GroupType, GroupRecord2.GroupType);
-          if Result = 0 then
-            case GroupRecord1.GroupType of
-              0: begin
-                var lLabel1 := TwbSignature(GroupRecord1.GroupLabel);
-                var lLabel2 := TwbSignature(GroupRecord2.GroupLabel);
-                var lName1: string := lLabel1;
-                var lName2: string := lLabel2;
-                if xeSortGroupsByFullName then begin
-                  var lRecordDef: PwbMainRecordDef;
-                  if xeContext.GameDefObj.FindRecordDef(lLabel1, lRecordDef) then
-                    lName1 := lRecordDef.Name;
-                  if xeContext.GameDefObj.FindRecordDef(lLabel2, lRecordDef) then
-                    lName2 := lRecordDef.Name;
-                end;
-                Result := CompareText(
-                  lName1,
-                  lName2);
-              end;
-              2, 3: Result := CmpI32(
-                  Integer(GroupRecord1.GroupLabel),
-                  Integer(GroupRecord2.GroupLabel));
-              4, 5: begin
-                  Result := CmpI32(
-                    LongRecSmall(GroupRecord1.GroupLabel).Hi,
-                    LongRecSmall(GroupRecord2.GroupLabel).Hi);
-                  if Result = 0 then
-                    Result := CmpI32(
-                      LongRecSmall(GroupRecord1.GroupLabel).Lo,
-                      LongRecSmall(GroupRecord2.GroupLabel).Lo);
-                end;
-              1, 6..10: Result := CmpW32(GroupRecord1.GroupLabel, GroupRecord2.GroupLabel);
-            else
-              Assert(False);
-            end;
-        end;
-      etMainRecord: begin
-          Assert(SortElement2.ElementType = etMainRecord);
-          MainRecord1 := SortElement1 as IwbMainRecord;
-          MainRecord2 := SortElement2 as IwbMainRecord;
-          Result := 0;
-          case Column of
-            1: Result := CompareText(MainRecord1.EditorID, MainRecord2.EditorID);
-            2: Result := CompareText(MainRecord1.DisplayNameKey, MainRecord2.DisplayNameKey);
-          end;
-          if Result = 0 then begin
-            Result := CmpI32(MainRecord1.SortPriority, MainRecord2.SortPriority);
-            if xeContext.Settings.SortINFO and mniNavHeaderINFObyPreviousINFO.Checked and (MainRecord1.Signature = 'INFO') and (MainRecord2.Signature = 'INFO') then begin
-              if Supports(MainRecord1.Container, IwbGroupRecord, GroupRecord1) then
-                GroupRecord1.Sort;
-              Result := CmpW32(MainRecord1.SortOrder, MainRecord2.SortOrder);
-            end;
-            if Result = 0 then begin
-              Result := TwbFormID.Compare(MainRecord1.LoadOrderFormID, MainRecord2.LoadOrderFormID);
-              if Result = 0 then
-                Result := CmpW32(Cardinal(Pointer(MainRecord1)), Cardinal(Pointer(MainRecord2)));
-            end;
-          end;
-        end
-    else
-      Result := CmpI32(Element1.SortPriority, Element2.SortPriority);
-      if Result = 0 then
-        Result := CmpI32(Element1.SortOrder, Element2.SortOrder);
-      if (Result = 0) and Assigned(Element1.Container) and Assigned(Element2.Container) and
-         (Element1.Container = Element2.Container) then begin
-        Container := Element1.Container as IwbContainerElementRef;
-        if Container.ElementType = etArray then
-          Result := CmpI32(Container.IndexOf(Element1), Container.IndexOf(Element2));
-      end;
-
-      if Result = 0 then
-        Result := CmpW32(Cardinal(Pointer(Element1)), Cardinal(Pointer(Element2)));
-      Exit;
-    end;
-
-  if Result = 0 then
-    if Element1 <> SortElement1 then begin
-      if Element2 <> SortElement2 then begin
-        {both are groups of the same element }
-        GroupRecord1 := Element1 as IwbGroupRecord;
-        GroupRecord2 := Element2 as IwbGroupRecord;
-        Result := CmpI32(GroupRecord1.GroupType, GroupRecord2.GroupType);
-        if Result = 0 then
-          Result := CmpW32(GroupRecord1.GroupLabel, GroupRecord2.GroupLabel);
-      end
-      else begin
-        {element1 is a group of element2}
-        Result := 1;
-      end;
-    end
-    else begin
-      if Element2 <> SortElement2 then begin
-        {element2 is a group of element1}
-        Result := -1;
-      end
-      else begin
-        {really seems to be the same}
-      end;
-    end;
-end;
-
-procedure TfrmMain.vstNavExpanding(Sender: TBaseVirtualTree; Node: PVirtualNode;
-  var Allowed: Boolean);
-begin
-  // Fullexpand when Alt is pressed
-  // No fullexpand if script is running because it can be hotkeyed to Alt+...
-  // and use JumpTo() command which expands the navigation tree
-  if (GetKeyState(VK_MENU) < 0) and not Assigned(Script) and not NavSearchRunning then
-    Sender.FullExpand(Node);
-end;
-
-procedure TfrmMain.vstNavFocusChanged(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex);
-begin
-  if vstNavLastChangeNode <> Node then
-    vstNavChange(Sender, Node);
-end;
-
-procedure TfrmMain.vstNavFreeNode(Sender: TBaseVirtualTree; Node: PVirtualNode);
-begin
-  with PNavNodeData(Sender.GetNodeData(Node))^ do begin
-    MissingElements := nil;
-    Element := nil;
-    Container := nil;
-    ConflictAll := caUnknown;
-    ConflictThis := ctUnknown;
-    OrgConflictAll := caUnknown;
-    OrgConflictThis := ctUnknown;
-    ElementGen := 0;
-    ContainerGen := 0;
-  end;
-end;
-
-procedure TfrmMain.vstNavGetText(Sender: TBaseVirtualTree;
-  Node: PVirtualNode; Column: TColumnIndex; TextType: TVSTTextType;
-  var CellText: string);
-var
-  Element      : IwbElement;
-  MainRecord   : IwbMainRecord;
-  GroupRecord  : IwbGroupRecord;
-  Chapter      : IwbChapter;
-  _File        : IwbFile;
-  s            : string;
-begin
-  CellText := '';
-
-  Element := PNavNodeData(Sender.GetNodeData(Node)).Element;
-
-  if Assigned(Element) then begin
-    if TextType = ttNormal then begin
-      if Element.ElementType = etGroupRecord then begin
-        GroupRecord := Element as IwbGroupRecord;
-        if Column < 1 then
-          CellText := GroupRecord.ShortName;
-        if wbShowGroupRecordCount and (Column = 2) then
-          if GroupRecord.ElementCount <> 0 then
-            CellText := IntToStr(GroupRecord.ElementCount);
-        Exit;
-      end
-      else if Element.ElementType = etMainRecord then begin
-        MainRecord := Element as IwbMainRecord;
-        case Column of
-          -1, 0: begin
-              if MainRecord.Signature = xeContext.GameDefObj.HeaderSignature then
-                CellText := 'File Header'
-              else begin
-                CellText := MainRecord.LoadOrderFormID.ToDisplayString(xeContext.SlotLayout);
-              end;
-            end;
-          1: CellText := MainRecord.EditorID;
-          2: CellText := MainRecord.DisplayName[True];
-        end;
-        Exit;
-      end
-      else if Element.ElementType = etStructChapter then begin
-        Chapter := Element as IwbChapter;
-        case Column of
-          -1, 0: CellText := Element.Name;
-          1: CellText := Chapter.ChapterTypeName;
-          2: CellText := Chapter.ChapterName;
-        end;
-        Exit;
-      end else if Element.ElementType = etFile then begin
-        _File := Element as IwbFile;
-        case Column of
-          -1, 0: CellText := _File.Name;
-          1: begin
-            s := '';
-            if wbShowFileFlags and Assigned(_File.Header) then begin
-              if _File.Header.IsESM then
-                s := '<ESM>';
-              if _File.Header.IsLight then
-                s := s + '<' + xeContext.GameDefObj.Identity.LightName + '>';
-              if _File.Header.IsMedium then
-                s := s + '<Medium>';
-              if _File.Header.IsUpdate then
-                s := s + '<Update>';
-              if _File.Header.IsLocalized then
-                s := s + '<Localized>';
-            end;
-            CellText := s;
-          end;
-          2: if not (fsIsHardcoded in _File.FileStates) then
-               if _File.CRC32.IsValid then
-                  CellText := _File.CRC32.ToString;
-        end;
-        Exit;
-      end;
-
-      if Column < 1 then
-        CellText := Element.Name
-      else
-        CellText := Element.Value;
-    end
-    else begin
-      if (Column < 1) and (Element.ElementType = etMainRecord) then begin
-        if Supports(Element.Container, IwbGroupRecord, GroupRecord) and (GroupRecord.GroupType in [1, 8..10]) then begin
-          MainRecord := Element as IwbMainRecord;
-          if Assigned(MainRecord.Def) then begin
-            if MainRecord.HasPrecombinedMesh then
-              CellText := '[' + MainRecord.Def.GetName + ']'
-            else
-              CellText := MainRecord.Def.GetName;
-          end else
-            CellText := MainRecord.Signature;
-        end;
-      end;
-    end;
-  end;
-end;
-
-procedure TfrmMain.vstNavHeaderClick(Sender: TVTHeader; const HitInfo: TVTHeaderHitInfo);
-begin
-  with HitInfo do begin
-    UserWasActive := True;
-
-    if Button <> mbLeft then
-      Exit;
-
-    if Sender.SortColumn = Column then
-      if Sender.SortDirection = sdAscending then
-        Sender.SortDirection := sdDescending
-      else
-        Sender.SortDirection := sdAscending
-    else begin
-      Sender.SortColumn := Column;
-    end;
-    vstNav.ScrollIntoView(vstNav.FocusedNode, True);
-  end;
-end;
-
-procedure TfrmMain.vstNavIncrementalSearch(Sender: TBaseVirtualTree; Node: PVirtualNode; const SearchText: string; var Result: Integer);
-var
-  Element                     : IwbElement;
-  MainRecord                  : IwbMainRecord;
-  GroupRecord                 : IwbGroupRecord;
-  _File                       : IwbFile;
-  CompareText                 : string;
-  s                           : string;
-  i                           : Integer;
-begin
-  UserWasActive := True;
-
-  Result := 1;
-
-  CompareText := '';
-
-  Element := PNavNodeData(Sender.GetNodeData(Node)).Element;
-  if Assigned(Element) then
-    if Element.ElementType = etGroupRecord then begin
-      GroupRecord := Element as IwbGroupRecord;
-      if GroupRecord.GroupType = 0 then
-        CompareText := GroupRecord.ShortName;
-    end
-    else if Element.ElementType = etMainRecord then begin
-      MainRecord := Element as IwbMainRecord;
-      case vstNav.Header.SortColumn of
-        -1, 0: begin
-            if MainRecord.Signature = 'TES4' then
-              CompareText := 'File Header'
-            else
-              CompareText := MainRecord.LoadOrderFormID.ToDisplayString(xeContext.SlotLayout);
-          end;
-        1: CompareText := MainRecord.EditorID;
-        2: CompareText := MainRecord.DisplayName[True];
-      end;
-    end
-    else if Element.ElementType = etFile then begin
-      _File := Element as IwbFile;
-      CompareText := _File.FileName;
-    end;
-
-  s := SearchText;
-
-  if Length(s) > Length(CompareText) then
-    Exit;
-
-  for i := 1 to Length(s) do
-    if UpCase(s[i]) <> UpCase(CompareText[i]) then
-      Exit;
-
-  Result := 0;
-end;
-
-procedure TfrmMain.vstNavInitChildren(Sender: TBaseVirtualTree; Node: PVirtualNode; var ChildCount: Cardinal);
-var
-  Container                   : IwbContainerElementRef;
-  NodeData                    : PNavNodeData;
-  ChildNode                   : PVirtualNode;
-  ChildNodeData               : PNavNodeData;
-  i, j                        : Integer;
-begin
-  NodeData := Sender.GetNodeData(Node);
-
-  if Assigned(NodeData) and Supports(NodeData.Container, IwbContainerElementRef, Container) then begin
-    Inc(vstNavInitChildrenGeneration);
-    ChildCount := Container.ElementCount;
-    NodeData.MissingElements := nil;
-
-    ChildNode := Node.FirstChild;
-    if Assigned(ChildNode) then begin
-      for i := 0 to Pred(Integer(ChildCount)) do
-        Container.Elements[i].Found := False;
-      while Assigned(ChildNode) do begin
-        ChildNodeData := Sender.GetNodeData(ChildNode);
-        if Assigned(ChildNodeData) then begin
-          if Assigned(ChildNodeData.Element) then begin
-            if not Container.Equals(ChildNodeData.Element.Container) then begin
-              Sender.DeleteChildren(ChildNode);
-              vstNavFreeNode(Sender, ChildNode);
-              ChildNode.States := ChildNode.States - [vsInitialized, vsChecking,
-                vsCutOrCopy, vsDeleting, vsHasChildren, vsExpanded, vsHeightMeasured];
-            end else
-              ChildNodeData.Element.Found := True;
-          end else begin
-            vstNavFreeNode(Sender, ChildNode);
-            ChildNode.States := ChildNode.States - [vsInitialized, vsChecking,
-              vsCutOrCopy, vsDeleting, vsHasChildren, vsExpanded, vsHeightMeasured];
-          end;
-        end;
-        ChildNode := ChildNode.NextSibling;
-      end;
-      SetLength(NodeData.MissingElements, ChildCount);
-      j := 0;
-      for i := 0 to Pred(Integer(ChildCount)) do
-        if not Container.Elements[i].Found then begin
-          NodeData.MissingElements[j] := Container.Elements[i];
-          Inc(j);
-        end;
-      SetLength(NodeData.MissingElements, j);
-    end;
-  end else
-    ChildCount := 0;
-end;
-
-procedure TfrmMain.vstNavInitNode(Sender: TBaseVirtualTree; ParentNode,
-  Node: PVirtualNode; var InitialStates: TVirtualNodeInitStates);
-var
-  NodeData       : PNavNodeData;
-  ParentNodeData : PNavNodeData;
-  Element        : IwbElement;
-  Container      : IwbContainerElementRef;
-  Container2     : IwbContainerElementRef;
-  GroupRecord    : IwbGroupRecord;
-  MainRecord     : IwbMainRecord;
-  i              : Integer;
-  FoundGroup     : Boolean;
-  SiblingNode    : PVirtualNode;
-  SiblingNodeData: PNavNodeData;
-  AdditionalWorkReq : Boolean;
-begin
-  AdditionalWorkReq := ivsReInit in InitialStates;
-
-  GroupRecord := nil;
-  NodeData := PNavNodeData(Sender.GetNodeData(Node));
-  with NodeData^ do begin
-    ElementGen := 0;
-    ContainerGen := 0;
-    ConflictAll := caUnknown;
-    ConflictThis := ctUnknown;
-    OrgConflictAll := caUnknown;
-    OrgConflictThis := ctUnknown;
-  end;
-
-  GroupRecord := nil;
-  Element := NodeData.Element;
-  ParentNodeData := Sender.GetNodeData(Node.Parent);
-  if Assigned(ParentNodeData) then
-    Container := ParentNodeData.Container as IwbContainerElementRef;
-  if not Assigned(Element) then begin
-    if Assigned(ParentNodeData) then begin
-      i := Length(ParentNodeData.MissingElements);
-      if i > 0 then begin
-        Dec(i);
-        Element := ParentNodeData.MissingElements[i];
-        SetLength(ParentNodeData.MissingElements, i);
-        AdditionalWorkReq := True;
-      end else
-        if Assigned(Container) and (Node.Index < Cardinal(Container.ElementCount)) then begin
-          Element := Container.Elements[Node.Index];
-          if Assigned(Element) and (Element.ElementType = etMainRecord) then
-            if Integer(Succ(Node.Index)) < Container.ElementCount then begin
-              if Supports(Container.Elements[Succ(Node.Index)], IwbGroupRecord, GroupRecord) then begin
-                if (not (GroupRecord.GroupType in ParentedGroupRecordType)) or
-                  ((Element as IwbMainRecord).FormID.ToCardinal <> GroupRecord.GroupLabel) then
-                  GroupRecord := nil;
-              end;
-            end;
-        end;
-      NodeData.Element := Element;
-    end;
-  end;
-
-  if not Assigned(Element) then begin
-    Include(InitialStates, ivsHidden);
-    Exit;
-  end;
-
-  if AdditionalWorkReq then
-    if not Assigned(GroupRecord) then
-      if Supports(Element, IwbMainRecord, MainRecord) then begin
-        GroupRecord := MainRecord.ChildGroup;
-        if Assigned(GroupRecord) then begin
-          FoundGroup := False;
-          SiblingNode := Node.PrevSibling;
-          while not FoundGroup and Assigned(SiblingNode) do begin
-            SiblingNodeData := Sender.GetNodeData(SiblingNode);
-            if GroupRecord.Equals(SiblingNodeData.Element) then
-              FoundGroup := True;
-            SiblingNode := SiblingNode.PrevSibling;
-          end;
-          if not FoundGroup then begin
-            SiblingNode := Node.NextSibling;
-            while not FoundGroup and Assigned(SiblingNode) do begin
-              SiblingNodeData := Sender.GetNodeData(SiblingNode);
-              if GroupRecord.Equals(SiblingNodeData.Element) then begin
-                FoundGroup := True;
-                Break;
-              end;
-              SiblingNode := SiblingNode.NextSibling;
-            end;
-          end;
-          if FoundGroup and Assigned(SiblingNode) then begin
-            Sender.IsVisible[SiblingNode] := False;
-            Sender.HasChildren[SiblingNode] := False;
-            vstNavFreeNode(Sender, SiblingNode);
-          end;
-        end;
-      end;
-
-  if not (Element.ElementType in [etMainRecord, etStructChapter]) and not Element.TreeHead then begin
-    if Supports(Element, IwbContainerElementRef, Container) and (Container.ElementCount > 0) then begin
-      Include(InitialStates, ivsHasChildren);
-      NodeData.Container := IInterface(Container) as IwbContainer;
-    end
-  end else if Assigned(GroupRecord) then begin
-    if GroupRecord.ElementCount > 0 then
-      Include(InitialStates, ivsHasChildren);
-    NodeData.Container := GroupRecord;
-  end else if Element.ElementType = etStructChapter then
-    if Supports(Element, IwbContainerElementRef, Container) and (Container.ElementCount > 0) then
-      for i := 0 to Pred(Container.ElementCount) do
-        if (Container.Elements[i].TreeBranch) and
-            Supports(Container.Elements[i], IwbContainerElementRef, Container2) and (Container2.ElementCount > 0) then begin
-          Include(InitialStates, ivsHasChildren);
-          NodeData.Container := Container.Elements[i] as IwbContainer;
-          Break;
-        end;
-
-  if Supports(Element, IwbGroupRecord, GroupRecord) and (GroupRecord.GroupType in ParentedGroupRecordType) then begin
-    FoundGroup := False;
-    if Node.Index > 0 then begin
-      Container := PNavNodeData(Sender.GetNodeData(Node.Parent)).Container as IwbContainerElementRef;
-      if Assigned(Container) and (Integer(Node.Index) < Container.ElementCount) then begin
-        Element := Container.Elements[Pred(Node.Index)];
-        if (Element.ElementType = etMainRecord) and
-          ((Element as IwbMainRecord).FormID.ToCardinal = GroupRecord.GroupLabel) then begin
-          FoundGroup := True;
-        end;
-      end;
-    end;
-    if AdditionalWorkReq then begin
-      if not FoundGroup then begin
-        MainRecord := GroupRecord.ChildrenOf;
-        if Assigned(MainRecord) then begin
-          SiblingNode := Node.PrevSibling;
-          while not FoundGroup and Assigned(SiblingNode) do begin
-            SiblingNodeData := Sender.GetNodeData(SiblingNode);
-            if MainRecord.Equals(SiblingNodeData.Element) then
-              FoundGroup := True;
-            SiblingNode := SiblingNode.PrevSibling;
-          end;
-          if not FoundGroup then begin
-            SiblingNode := Node.NextSibling;
-            while not FoundGroup and Assigned(SiblingNode) do begin
-              SiblingNodeData := Sender.GetNodeData(SiblingNode);
-              if MainRecord.Equals(SiblingNodeData.Element) then
-                FoundGroup := True;
-              SiblingNode := SiblingNode.NextSibling;
-            end;
-          end;
-        end;
-      end;
-      if not FoundGroup then begin
-        if Assigned(MainRecord) and Assigned(ParentNodeData) then begin
-          for i := High(ParentNodeData.MissingElements) downto Low(ParentNodeData.MissingElements) do
-            if MainRecord.Equals(ParentNodeData.MissingElements[i]) then
-              FoundGroup := True;
-        end;
-      end;
-    end;
-    if FoundGroup then begin
-      Include(InitialStates, ivsHidden);
-      Exclude(InitialStates, ivsHasChildren);
-      NodeData.Container := nil;
-      NodeData.Element := nil;
-      NodeData.MissingElements := nil;
-    end;
-  end;
-
-  with NodeData^ do begin
-    if Assigned(Element) then
-      ElementGen := Element.ElementGeneration;
-    if Assigned(Container) then
-      ContainerGen := Container.ElementGeneration;
-
-    if xeContext.LoaderDone and
-      xeContext.Settings.TranslationMode and
-      Assigned(Element) and
-      (InitialStates * [ivsHidden, ivsHasChildren] = []) and
-      (Element.ElementType = etMainRecord) then begin
-
-      if ConflictThis = ctUnknown then begin
-        MainRecord := Element as IwbMainRecord;
-        ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
-        OrgConflictAll  := ConflictAll;
-        OrgConflictThis := ConflictThis;
-        if MainRecord.IsInjected then
-          Include(NodeData.Flags, nnfInjected)
-        else
-          Exclude(NodeData.Flags, nnfInjected);
-        if MainRecord.IsNotReachable then
-          Include(NodeData.Flags, nnfNotReachable)
-        else
-          Exclude(NodeData.Flags, nnfNotReachable);
-        if MainRecord.ReferencesInjected then
-          Include(NodeData.Flags, nnfReferencesInjected)
-        else
-          Exclude(NodeData.Flags, nnfReferencesInjected);
-      end;
-
-      if ConflictThis < ctIdenticalToMaster then
-        Include(InitialStates, ivsHidden);
-    end;
-  end;
-end;
-
-procedure TfrmMain.vstNavKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  r          : TRect;
-  p          : TPoint;
-  i          : Integer;
-  s, t       : string;
-  Nodes      : TNodeArray;
-  NodeData   : PNavNodeData;
-  MainRecord : IwbMainRecord;
-  Chapter    : IwbChapter;
-  _File      : IwbFile;
-begin
-  if xeContext.LoaderDone then
-    case Key of
-      VK_DELETE: begin
-        pmuNavPopup(nil);
-        if mniNavRemove.Enabled and mniNavRemove.Visible then
-          mniNavRemove.Click;
-      end;
-      VK_INSERT: begin
-        pmuNavPopup(nil);
-        if mniNavAdd.Enabled and mniNavAdd.Visible then begin
-          if mniNavAdd.Count = 1 then
-            mniNavAdd.Items[0].Click
-          else begin
-            r := vstNav.GetDisplayRect(vstNav.FocusedNode, 0, True);
-            p := vstNav.ClientToScreen(Point(r.Left, r.Bottom));
-            pmuNavAdd.Popup(p.X, p.Y);
-          end;
-        end;
-      end;
-      VK_F2: begin
-        pmuNavPopup(nil);
-        if xeContext.GameDefObj.IsMorrowind then begin
-          if mniNavChangeName.Enabled and mniNavChangeName.Visible then
-            mniNavChangeName.Click;
-        end else if mniNavChangeFormID.Enabled and mniNavChangeFormID.Visible then
-          mniNavChangeFormID.Click;
-      end;
-      Ord('M'): if Shift = [ssCtrl] then begin
-        pmuNavPopup(nil);
-        if mniNavCreateModGroup.Visible then
-          mniNavCreateModGroupClick(nil);
-      end;
-    end;
-
-  if ssCtrl in Shift then begin
-    case Key of
-      Ord('C'): begin
-        Key := 0;
-        s := '';
-        Nodes := vstNav.GetSortedSelection(True);
-        for i := Low(Nodes) to High(Nodes) do begin
-          NodeData := vstNav.GetNodeData(Nodes[i]);
-          t := '';
-          if Assigned(NodeData.Element) then
-            with NodeData^ do
-              case Element.ElementType of
-                etMainRecord: begin
-                  MainRecord := Element as IwbMainRecord;
-                  if Shift * [ssShift, ssAlt] = [ssAlt] then
-                    t := MainRecord.Name
-                  else
-                    vstNavGetText(vstNav, Nodes[i], 0, ttNormal, t);
-                end;
-                etStructChapter: begin
-                  Chapter := Element as IwbChapter;
-                  if Shift * [ssShift, ssAlt] = [ssAlt] then
-                    t := Chapter.ChapterName
-                  else
-                    vstNavGetText(vstNav, Nodes[i], 0, ttNormal, t);
-                end;
-                etFile: begin
-                  _File := Element as IwbFile;
-                  if Shift * [ssShift, ssAlt] = [ssAlt] then
-                    t := _File.CRC32.ToString
-                  else
-                    t := _File.FileName;
-                end;
-              else
-                vstNavGetText(vstNav, Nodes[i], 0, ttNormal, t);
-              end;
-          if t <> '' then begin
-            if s <> '' then
-              s := s + CRLF;
-            s := s + t;
-          end;
-
-
-        end;
-
-        if s <> '' then
-          Clipboard.AsText := s;
-        Exit;
-      end;
-    else
-      Exit;
-    end;
-  end;
-end;
-
-procedure TfrmMain.vstNavKeyPress(Sender: TObject; var Key: Char);
-begin
-  if Key = '?' then begin
-    Key := #0;
-    edFileNameFilter.SetFocus;
-  end;
-end;
-
-procedure TfrmMain.TryViewOrCompareSelectedRecords(aElement: IwbElement);
-var
-  _File                       : IwbFile;
-  MainRecord                  : IwbMainRecord;
-begin
-  var MainRecords: TDynMainRecords := nil;
-
-  var SelectedNodes: TNodeArray := vstNav.GetSortedSelection(True);
-  var SelectedNodesCount: Integer := Length(SelectedNodes);
-
-  var Ctrl: Boolean := GetAsyncKeyState(VK_CONTROL) < 0;
-
-  if InRange(SelectedNodesCount, 2, wbAutoCompareSelectedLimit) or (Ctrl and FollowingView.ComparingSiblings) then
-  begin
-    SetLength(MainRecords, SelectedNodesCount);
-
-    var FirstNode: PVirtualNode := nil;
-    var j: Integer := 0;
-
-    for var i := Low(SelectedNodes) to High(SelectedNodes) do
-    begin
-      var NodeData: PNavNodeData := vstNav.GetNodeData(SelectedNodes[i]);
-
-      if not Assigned(NodeData.Element) or not (NodeData.Element.ElementType = etMainRecord) then
-        Continue;
-
-      MainRecords[j] := NodeData.Element as IwbMainRecord;
-
-      if not Assigned(FirstNode) then
-      begin
-        FirstNode := SelectedNodes[i];
-        Inc(j);
-      end
-      else if FirstNode.Parent = SelectedNodes[i].Parent then
-        Inc(j);
-    end;
-
-    SetLength(MainRecords, j);
-  end;
-
-  if Length(MainRecords) > 1 then
-    FollowingView.SetActiveRecord(MainRecords)
-  else if Supports(aElement, IwbMainRecord, MainRecord) then
-    FollowingView.SetActiveRecord(MainRecord)
-  else if Supports(aElement, IwbFile, _File) and (_File.ElementCount > 0) and Supports(_File.Elements[0], IwbMainRecord, MainRecord) then
-    FollowingView.SetActiveRecord(MainRecord)
-  else if Supports(aElement, IwbDataContainer) then
-    FollowingView.SetActiveContainer(aElement as IwbDataContainer)
-  else if ActiveRecordLock < 1 then
-    FollowingView.SetActiveContainer(nil);
-end;
-
-procedure TfrmMain.vstNavPaintText(Sender: TBaseVirtualTree;
-  const TargetCanvas: TCanvas; Node: PVirtualNode; Column: TColumnIndex;
-  TextType: TVSTTextType);
-var
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
-begin
-  TargetCanvas.Font.Color := clWindowText;
-  NodeData := Sender.GetNodeData(Node);
-  MainRecord := nil;
-  if Assigned(NodeData) and Assigned(NodeData.Element) then begin
-    if NodeData.Element.ElementType = etMainRecord then begin
-      MainRecord := NodeData.Element as IwbMainRecord;
-
-      if xeContext.LoaderDone then
-        if (NodeData.ConflictThis = ctUnknown) or (MainRecord.ElementGeneration <> NodeData.ElementGen) or
-          (NodeData.ViewEpoch <> ConflictView.Epoch) then begin
-          ConflictLevelForMainRecord(MainRecord, NodeData.ConflictAll, NodeData.ConflictThis);
-          with NodeData^ do begin
-            OrgConflictAll  := ConflictAll;
-            OrgConflictThis := ConflictThis;
-          end;
-          NodeData.ElementGen := MainRecord.ElementGeneration;
-          NodeData.ViewEpoch := ConflictView.Epoch;
-          if MainRecord.IsInjected then
-            Include(NodeData.Flags, nnfInjected)
-          else
-            Exclude(NodeData.Flags, nnfInjected);
-          if MainRecord.IsNotReachable then
-            Include(NodeData.Flags, nnfNotReachable)
-          else
-            Exclude(NodeData.Flags, nnfNotReachable);
-          if MainRecord.ReferencesInjected then
-            Include(NodeData.Flags, nnfReferencesInjected)
-          else
-            Exclude(NodeData.Flags, nnfReferencesInjected);
-        end;
-
-      if Column = 0 then
-        if MainRecord.Signature <> xeContext.GameDefObj.HeaderSignature then
-          if MonospaceFontName <> '' then
-            TargetCanvas.Font.Name := MonospaceFontName;
-    end else if NodeData.Element.ElementType = etFile then begin
-      if Column = 2 then
-        if MonospaceFontName <> '' then
-          TargetCanvas.Font.Name := MonospaceFontName;
-    end;
-
-    if xeContext.LoaderDone then begin
-      if NodeData.Element.Modified then
-        TargetCanvas.Font.Style := [fsBold];
-      if nnfInjected in NodeData.Flags then
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsItalic]
-      else
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsItalic];
-      if nnfNotReachable in NodeData.Flags then
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsStrikeOut]
-      else
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsStrikeOut];
-      if nnfReferencesInjected in NodeData.Flags then
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsUnderline]
-      else
-        TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsUnderline];
-    end;
-  end;
-
-  if xeContext.LoaderDone then
-    TargetCanvas.Font.Color := wbDarker(ConflictThisToColor(NodeData.ConflictThis));
 end;
 
 procedure TfrmMain.vstSpreadSheetCheckHotTrack(Sender: TBaseVirtualTree; HotNode: PVirtualNode; HotColumn: TColumnIndex; var Allow: Boolean);
@@ -15775,6 +13248,21 @@ begin
     FollowingView.DropForward;
     JumpTo(Element as IwbMainRecord, False);
   end;
+end;
+
+procedure TfrmMain.vstSpreadSheetHeaderClick(Sender: TVTHeader; const HitInfo: TVTHeaderHitInfo);
+begin
+  UserWasActive := True;
+  if HitInfo.Button <> mbLeft then
+    Exit;
+  if Sender.SortColumn <> HitInfo.Column then
+    Sender.SortColumn := HitInfo.Column
+  else if Sender.SortDirection = sdAscending then
+    Sender.SortDirection := sdDescending
+  else
+    Sender.SortDirection := sdAscending;
+  var lTree := Sender.Treeview as TVirtualEditTree;
+  lTree.ScrollIntoView(lTree.FocusedNode, True);
 end;
 
 procedure TfrmMain.vstSpreadSheetIncrementalSearch(Sender: TBaseVirtualTree; Node: PVirtualNode; const SearchText: string; var Result: Integer);
@@ -16154,10 +13642,10 @@ begin
               end;
             end;
 
-        ModGroupsExist := ModGroups.Activate(ConflictView);
-        ConflictView.ModGroupsEnabled := ModGroupsExist;
-        mniModGroupsEnabled.Checked := ConflictView.ModGroupsEnabled;
-        mniModGroupsDisabled.Checked := not ConflictView.ModGroupsEnabled;
+        ModGroupsExist := ModGroups.Activate(FrontNav.ConflictView);
+        FrontNav.ConflictView.ModGroupsEnabled := ModGroupsExist;
+        mniModGroupsEnabled.Checked := FrontNav.ConflictView.ModGroupsEnabled;
+        mniModGroupsDisabled.Checked := not FrontNav.ConflictView.ModGroupsEnabled;
 
 {$IFDEF XE_TEST_CONTROL_POINTS}
         if (xeTestSwitches.Pump <> '') and (xeTestSwitches.PumpDuringLoad = '') then
@@ -16172,13 +13660,13 @@ begin
           if xeTestSwitches.StateManifest <> '' then
             TestWriteStateManifest(lModules.ModulesByLoadOrder(False).FilteredByFlag(mfTaggedForPluginMode)[0]._File);
 {$ENDIF}
-          pnlNavContent.Visible := False;
+          FrontNav.Visible := False;
           try
             mniNavFilterForCleaning.Click;
             JumpTo(lModules.ModulesByLoadOrder(False).FilteredByFlag(mfTaggedForPluginMode)[0]._File.Header, False);
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := vstNav.FocusedNode.Parent;
-            vstNav.Selected[vstNav.FocusedNode] := True;
+            FrontNav.vstNav.ClearSelection;
+            FrontNav.vstNav.FocusedNode := FrontNav.vstNav.FocusedNode.Parent;
+            FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
             DoSetActiveRecord(nil);
             pgMain.ActivePage := tbsMessages;
             mniNavUndeleteAndDisableReferences.Click;
@@ -16196,13 +13684,13 @@ begin
               end;
 
               if WasUnsaved then begin
-                ResetAllConflict;
+                FrontNav.ResetAllConflict;
 
                 mniNavFilterForCleaning.Click;
                 JumpTo(lModules.ModulesByLoadOrder(False).FilteredByFlag(mfTaggedForPluginMode)[0]._File.Header, False);
-                vstNav.ClearSelection;
-                vstNav.FocusedNode := vstNav.FocusedNode.Parent;
-                vstNav.Selected[vstNav.FocusedNode] := True;
+                FrontNav.vstNav.ClearSelection;
+                FrontNav.vstNav.FocusedNode := FrontNav.vstNav.FocusedNode.Parent;
+                FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
                 DoSetActiveRecord(nil);
                 pgMain.ActivePage := tbsMessages;
                 mniNavUndeleteAndDisableReferences.Click;
@@ -16222,9 +13710,9 @@ begin
                   if WasUnsaved then begin
                     mniNavFilterForCleaning.Click;
                     JumpTo(lModules.ModulesByLoadOrder(False).FilteredByFlag(mfTaggedForPluginMode)[0]._File.Header, False);
-                    vstNav.ClearSelection;
-                    vstNav.FocusedNode := vstNav.FocusedNode.Parent;
-                    vstNav.Selected[vstNav.FocusedNode] := True;
+                    FrontNav.vstNav.ClearSelection;
+                    FrontNav.vstNav.FocusedNode := FrontNav.vstNav.FocusedNode.Parent;
+                    FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
                     DoSetActiveRecord(nil);
                     pgMain.ActivePage := tbsMessages;
                     mniNavUndeleteAndDisableReferences.Click;
@@ -16239,8 +13727,8 @@ begin
             if xeTestSwitches.StateManifest <> '' then
               TestWriteStateManifestEnd;
 {$ENDIF}
-            pnlNavContent.Visible := True;
-            vstNav.Invalidate;
+            FrontNav.Visible := True;
+            FrontNav.vstNav.Invalidate;
             xeQuickClean := False;
             wbProgress('Quick Clean mode finished.');
           end;
@@ -16415,7 +13903,7 @@ begin
             UserWasActive := True;
             if EditWarn then begin
               wbStartTime := Now;
-              Counts := wbConflictMakeDeltaPatch(MasterFile, NewFile, ConflictView,
+              Counts := wbConflictMakeDeltaPatch(MasterFile, NewFile, FrontNav.ConflictView,
                 procedure(const aMessage: string) begin PostAddMessage(aMessage); end);
 
               PostAddMessage('[Removing "Identical to Master" records done] ' + ' Processed Records: ' + IntToStr(Counts.Processed) +
@@ -16433,9 +13921,9 @@ begin
             xeQuickClean := True;
             mniNavFilterForCleaning.Click;
             JumpTo(NewFile.Header, False);
-            vstNav.ClearSelection;
-            vstNav.FocusedNode := vstNav.FocusedNode.Parent;
-            vstNav.Selected[vstNav.FocusedNode] := True;
+            FrontNav.vstNav.ClearSelection;
+            FrontNav.vstNav.FocusedNode := FrontNav.vstNav.FocusedNode.Parent;
+            FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
             DoSetActiveRecord(nil);
             pgMain.ActivePage := tbsMessages;
           end);
@@ -16502,7 +13990,7 @@ begin
     end;
   finally
     if xeContext.FirstLoadComplete then begin
-      vstNav.PopupMenu := pmuNav;
+      FrontNav.vstNav.PopupMenu := pmuNav;
       bnMainMenu.Enabled := True;
     end;
     PostAddMessage('[' + wbFormatElapsedTime(Now - lLoaderStartTime) + '] Background Loader: finished');
@@ -16551,7 +14039,7 @@ begin
     end;
     FrontView.ExpandWhenDue;
     if Enabled and pnlClient.Enabled then
-      NavUpdate(False);
+      FrontNav.NavUpdate(False);
     if FrontView.ViewRefreshDue then
       FrontView.ResetActiveTree;
     inherited;
@@ -16562,7 +14050,7 @@ begin
       HintMode := hmDefault;
 
     if HintMode <> FrontView.HintMode then begin
-      for var lView in Views do
+      for var lView in AllViews do
         lView.HintMode := HintMode;
       vstSpreadSheetWeapon.HintMode := HintMode;
       vstSpreadsheetArmor.HintMode := HintMode;
@@ -16624,41 +14112,23 @@ begin
       Exit;
     end;
 
-    Node := FindNodeForElement(MainRecord);
+    Node := FrontNav.FindNodeForElement(MainRecord);
     if not Assigned(Node) then begin
       MainRecord := MainRecord.MasterOrSelf;
       for i := 0 to Pred(MainRecord.OverrideCount) do begin
-        Node := FindNodeForElement(MainRecord.Overrides[i]);
+        Node := FrontNav.FindNodeForElement(MainRecord.Overrides[i]);
         if Assigned(Node) then
           Break;
       end;
     end;
     if Assigned(Node) then begin
-      vstNav.ClearSelection;
-      vstNav.FocusedNode := Node;
-      vstNav.Selected[vstNav.FocusedNode] := True;
+      FrontNav.vstNav.ClearSelection;
+      FrontNav.vstNav.FocusedNode := Node;
+      FrontNav.vstNav.Selected[FrontNav.vstNav.FocusedNode] := True;
       FollowingView.SetActiveRecord(MainRecord);
     end else
       FollowingView.SetActiveRecord(MainRecord);
   end;
-end;
-
-procedure TfrmMain.vstNavDragAllowed(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; var Allowed: Boolean);
-begin
-  Allowed := False;
-  if not Assigned(Node) then
-    Exit;
-  var lNodeData: PNavNodeData := Sender.GetNodeData(Node);
-  if not Assigned(lNodeData) then
-    Exit;
-  if not Supports(lNodeData.Element, IwbMainRecord) then
-    Exit;
-  Allowed := True;
-end;
-
-procedure TfrmMain.vstNavDragOver(Sender: TBaseVirtualTree; Source: TObject; Shift: TShiftState; State: TDragState; Pt: TPoint; Mode: TDropMode; var Effect: Integer; var Accept: Boolean);
-begin
-  Accept := False;
 end;
 
 procedure TfrmMain.WndProc(var Message: TMessage);
@@ -16668,7 +14138,7 @@ begin
   var lStyleChanged := Message.Msg = CM_CUSTOMSTYLECHANGED;
   if lStyleChanged then begin
     wbDarkMode := wbIsDarkMode;
-    for var lView in Views do
+    for var lView in AllViews do
       lView.StyleChanged;
     StyleName := TStyleManager.ActiveStyle.Name;
     if Assigned(Settings) then
@@ -16676,7 +14146,7 @@ begin
         Settings.WriteString('UI', 'Theme', StyleName);
         Settings.UpdateFile;
       end;
-    if Assigned(FrontView) and not ClosedDown then
+    if Assigned(FrontNav) and not ClosedDown then
       UpdateTreeLineColor;
   end;
   var lScopes := Length(MessageScopeMarks);
