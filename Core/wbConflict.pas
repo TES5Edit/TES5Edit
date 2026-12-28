@@ -257,7 +257,7 @@ function wbConflictNodeDatasForContainer(const aContainer: IwbDataContainer; con
 
 function wbConflictMakeDeltaPatch(const aOld, aNew: IwbFile; aTemplate: TwbConflictView; const aOnMessage: TwbConflictMessageProc): TwbDeltaPatchCounts;
 
-function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean): TwbCleanAction;
+function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean; aCountedBelow: Boolean = False): TwbCleanAction;
 procedure wbCleanApply(aAction: TwbCleanAction; const aElement: IwbElement; const aContainer: IwbContainer);
 
 function wbDirtyInfoFor(var aInfos: TwbDirtyInfos; const aPlugin: string; aCRC32: TwbCRC32): PwbDirtyInfo;
@@ -1896,9 +1896,11 @@ type
     cnContainer : IwbContainer;
     cnChildren  : TArray<TwbCleanNode>;
     cnGone      : Boolean;
+    cnCounted   : Boolean;
     cnOwn       : TConflictThis;
     cnThis      : TConflictThis;
     function LiveChildCount: Integer;
+    function AllBelowCounted: Boolean;
     procedure Judge(aView: TwbConflictView; const aFiles: TwbFiles; const aOnMessage: TwbConflictMessageProc);
     function NodeCount: Cardinal;
     function LiveCount(var aMainRecords: Cardinal): Cardinal;
@@ -1961,6 +1963,14 @@ begin
       Inc(Result);
 end;
 
+function TwbCleanNode.AllBelowCounted: Boolean;
+begin
+  Result := True;
+  for var lChild in cnChildren do
+    if not (lChild.cnCounted or Supports(lChild.cnElement, IwbGroupRecord)) or not lChild.AllBelowCounted then
+      Exit(False);
+end;
+
 procedure TwbCleanNode.Judge(aView: TwbConflictView; const aFiles: TwbFiles; const aOnMessage: TwbConflictMessageProc);
 var
   lRecord : IwbMainRecord;
@@ -2004,7 +2014,7 @@ begin
     Inc(Result, lChild.LiveCount(aMainRecords));
 end;
 
-function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean): TwbCleanAction;
+function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean; aCountedBelow: Boolean): TwbCleanAction;
 var
   lRecord : IwbMainRecord;
 
@@ -2114,7 +2124,7 @@ begin
         aAllowMakePartial and
         Supports(aElement, IwbMainRecord, lRecord) and
         lRecord.IsPartialForm and
-        (not Assigned(lRecord.ChildGroup) or (lRecord.ChildGroup.ElementCount = 0)) and
+        (aCountedBelow or not Assigned(lRecord.ChildGroup) or (lRecord.ChildGroup.ElementCount = 0)) and
         not PartialFormHoldsOwn
       )
     ) and
@@ -2126,7 +2136,7 @@ begin
     Result := qcCantRemove
   else if aLiveChildren > 0 then
     Result := qcMakePartial
-  else if not HoldsRecordsBelow then
+  else if aCountedBelow or not HoldsRecordsBelow then
     Result := qcRemove;
 end;
 
@@ -2636,7 +2646,8 @@ var
     if aIsRoot then
       Exit;
     wbTick;
-    var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, lAllowMakePartial);
+    var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, lAllowMakePartial,
+      CountOnly and (aNode.LiveChildCount = 0) and aNode.AllBelowCounted);
     if lAction <> qcKeep then begin
       var lIsRecord := Supports(aNode.cnElement, IwbMainRecord);
       if Assigned(aNode.cnElement._File) then begin
@@ -2646,9 +2657,11 @@ var
       if lAction = qcCantRemove then
         Post('Can''t remove: ' + aNode.cnElement.Name)
       else begin
-        if CountOnly then
-          Post(lOperation + 'ing: ' + aNode.cnElement.Name)
-        else if lAction = qcMakePartial then begin
+        if CountOnly then begin
+          Post(lOperation + 'ing: ' + aNode.cnElement.Name);
+          aNode.cnCounted := lAction = qcRemove;
+          aNode.cnGone := aNode.cnCounted;
+        end else if lAction = qcMakePartial then begin
           Post('Making Partial Form: ' + aNode.cnElement.Name);
           wbCleanApply(lAction, aNode.cnElement, aNode.cnContainer);
         end else begin
