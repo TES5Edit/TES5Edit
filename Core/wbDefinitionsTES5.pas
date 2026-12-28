@@ -57,8 +57,6 @@ type
     wbCNTONoReach: IwbRecordMemberDef;
     wbCNTOsNoReach: IwbSubRecordArrayDef;
     wbAIDT: IwbRecordMemberDef;
-    wbCSDT: IwbRecordMemberDef;
-    wbCSDTs: IwbSubRecordArrayDef;
     wbFULL: IwbSubRecordDef;
     wbFULLReq: IwbSubRecordDef;
     wbDESC: IwbSubRecordDef;
@@ -4698,41 +4696,6 @@ begin
     wbFormIDCk(QNAM, 'Sound - Close', [SNDR])
   ]);
 
-  wbCSDT := wbRStructSK([0], 'Sound Type', [
-    wbInteger(CSDT, 'Type', itU32,wbEnum([
-      {00} 'Left Foot',
-      {01} 'Right Foot',
-      {02} 'Left Back Foot',
-      {03} 'Right Back Foot',
-      {04} 'Idle',
-      {05} 'Aware',
-      {06} 'Attack',
-      {07} 'Hit',
-      {08} 'Death',
-      {09} 'Weapon',
-      {10} 'Movement Loop',
-      {11} 'Conscious Loop',
-      {12} 'Auxiliary 1',
-      {13} 'Auxiliary 2',
-      {14} 'Auxiliary 3',
-      {15} 'Auxiliary 4',
-      {16} 'Auxiliary 5',
-      {17} 'Auxiliary 6',
-      {18} 'Auxiliary 7',
-      {19} 'Auxiliary 8',
-      {20} 'Jump',
-      {21} 'PlayRandom/Loop'
-    ])),
-    wbSoundTypeSounds
-  ]).SetSummaryKey([0, 1])
-    .SetSummaryMemberPrefixSuffix(1, ': ', '')
-    .SetSummaryDelimiter('')
-    .IncludeFlag(dfSummaryMembersNoName)
-    .IncludeFlag(dfSummaryNoSortKey)
-    .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse);
-
-  wbCSDTs := wbRArrayS('Sound Types', wbCSDT);
-
   wbAIDT :=
     wbStruct(AIDT, 'AI Data', [
      {00} wbInteger('Aggression', itU8, wbAggressionEnum).IncludeFlag(dfSummaryNoName),
@@ -8966,7 +8929,7 @@ begin
         5,  'Unique',
         6,  'Doesn''t affect stealth meter',
         7,  'PC Level Mult',
-        8,  'Use Template?',
+        8,  'Has Base Sounds',
         11, 'Protected',
         14, 'Summonable',
         16, 'Doesn''t bleed',
@@ -9096,16 +9059,49 @@ begin
     wbFloat(NAM6, 'Height', cpNormal, True),
     wbFloat(NAM7, 'Weight', cpNormal, True),
     wbInteger(NAM8, 'Sound Level', itU32, wbSoundLevelEnum, cpNormal, True),
-    wbCSDTs,
+    wbRArrayS('Sound Types',
+      wbRStructSK([0], 'Sound Type', [
+        wbInteger(CSDT, 'Type', itU32,wbEnum([
+          {00} 'Left Foot',
+          {01} 'Right Foot',
+          {02} 'Left Back Foot',
+          {03} 'Right Back Foot',
+          {04} 'Idle',
+          {05} 'Aware',
+          {06} 'Attack',
+          {07} 'Hit',
+          {08} 'Death',
+          {09} 'Weapon',
+          {10} 'Movement Loop',
+          {11} 'Conscious Loop',
+          {12} 'Auxiliary 1',
+          {13} 'Auxiliary 2',
+          {14} 'Auxiliary 3',
+          {15} 'Auxiliary 4',
+          {16} 'Auxiliary 5',
+          {17} 'Auxiliary 6',
+          {18} 'Auxiliary 7',
+          {19} 'Auxiliary 8',
+          {20} 'Jump',
+          {21} 'PlayRandom/Loop'
+        ])),
+        wbSoundTypeSounds
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, ': ', '')
+        .SetSummaryDelimiter('')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryNoSortKey)
+        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+    ).SetDontShow(wbActorSoundsDontShow),
     // When CSCR exists CSDT, CSDI, CSDC are not present
-    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_], False, cpNormal, False),
-    wbFormIDCk(DOFT, 'Default outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(SOFT, 'Sleeping outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(DPLT, 'Default Package List', [FLST], False, cpNormal, False),
+    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_]).SetAfterSet(wbActorSoundsInheritAfterSet),
+    wbFormIDCk(DOFT, 'Default outfit', [OTFT]),
+    wbFormIDCk(SOFT, 'Sleeping outfit', [OTFT]),
+    wbFormIDCk(DPLT, 'Default Package List', [FLST]),
     wbFormIDCk(CRIF, 'Crime faction', [FACT])
       .SetFormIDFilter(wbNPCCrimeFactionFilter)
       .SetToStr(wbNPCCrimeFactionToStr),
-    wbFormIDCk(FTST, 'Head texture', [TXST], False, cpNormal, False),
+    wbFormIDCk(FTST, 'Head texture', [TXST]),
     wbFloatColors(QNAM, 'Texture lighting'),
     wbStruct(NAM9, 'Face morph', [
       wbFloat('Nose Long/Short'),
@@ -9144,7 +9140,8 @@ begin
         wbInteger(TINV, 'Interpolation Value', itU32, wbDiv(100)),
         wbInteger(TIAS, 'Preset', itS16)
       ]))
-  ]);
+  ]).SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   wbPKDTInterruptFlags :=
     wbFlags(wbSparseFlags([

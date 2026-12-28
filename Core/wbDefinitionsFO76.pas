@@ -2795,6 +2795,7 @@ end;
 
 procedure wbNPCAfterLoad(const aElement: IwbElement);
 begin
+  wbActorSoundsAfterLoad(aElement);
   wbCheckMorphKeyOrder(aElement);
 end;
 
@@ -13877,7 +13878,7 @@ begin
         {5}  'Unique',
         {6}  'Doesn''t affect stealth meter',
         {7}  'PC Level Mult',
-        {8}  'Has Base Sound Data',
+        {8}  'Has Base Sounds',
         {9}  'Calc For Each Template',
         {10} 'Use Attack Percentage',
         {11} 'Protected',
@@ -13901,7 +13902,8 @@ begin
         {29} 'Is Ghost',
         {30} 'No Bleedout Recovery',
         {31} 'Invulnerable'
-      ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+        ])
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('XP Value Offset', itS16),
       wbUnion('Level', wbACBSLevelDecider, [
         wbInteger('Level', itU16),
@@ -14031,16 +14033,17 @@ begin
     ]).SetSummaryKey([1])
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
-      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse),
-    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_], False, cpNormal, False),
+      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+      .SetDontShow(wbActorSoundsDontShow),
+    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_]).SetAfterSet(wbActorSoundsInheritAfterSet),
     wbFormIDCk(PFRN, 'Power Armor Stand', [FURN]),
-    wbFormIDCk(DOFT, 'Default Outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(SOFT, 'Sleeping Outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(DPLT, 'Default Package List', [FLST], False, cpNormal, False),
-    wbFormIDCk(CRIF, 'Crime Faction', [FACT], False, cpNormal, False),
+    wbFormIDCk(DOFT, 'Default Outfit', [OTFT]),
+    wbFormIDCk(SOFT, 'Sleeping Outfit', [OTFT]),
+    wbFormIDCk(DPLT, 'Default Package List', [FLST]),
+    wbFormIDCk(CRIF, 'Crime Faction', [FACT]),
     wbRArrayS('Head Parts', wbFormIDCk(PNAM, 'Head Part', [HDPT])),
-    wbFormIDCk(HCLF, 'Hair Color', [CLFM], False, cpNormal, False),
-    wbFormIDCk(BCLF, 'Facial Hair Color', [CLFM], False, cpNormal, False),
+    wbFormIDCk(HCLF, 'Hair Color', [CLFM]),
+    wbFormIDCk(BCLF, 'Facial Hair Color', [CLFM]),
     wbStruct(MWGT, 'Weight', [
        wbFloat('Thin'),
        wbFloat('Muscular'),
@@ -14117,7 +14120,8 @@ begin
     wbFormIDCk(CVT2, 'XP Curve Table', [CURV]),
     wbFormIDCk(CVT3, 'EWS Actor Cost Curve Table', [CURV]),
     wbFormIDCk(UNWP, 'Unarmed Weapon', [WEAP])
-  ]).SetAfterLoad(wbNPCAfterLoad);
+  ]).SetAfterLoad(wbNPCAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   wbPKDTInterruptFlags := wbFlags([
     {0x0001} 'Hellos to player',

@@ -2320,6 +2320,11 @@ begin
   end;
 end;
 
+function wbCREASoundsDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := wbActorTemplateUseModelAnimation(aElement) or wbActorSoundsDontShow(aElement);
+end;
+
 function wbActorTemplateUseBaseData(const aElement: IwbElement): Boolean;
 var
   Element    : IwbElement;
@@ -4405,7 +4410,7 @@ begin
     .IncludeFlag(dfSummaryNoSortKey)
     .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse);
 
-  wbCSDTs := wbRArrayS('Sound Types', wbCSDT).SetDontShow(wbActorTemplateUseModelAnimation);
+  wbCSDTs := wbRArrayS('Sound Types', wbCSDT).SetDontShow(wbCREASoundsDontShow);
 
   wbAIDT :=
     wbStruct(AIDT, 'AI Data', [
@@ -4448,61 +4453,61 @@ begin
     ).SetDontShow(wbActorTemplateUseModelAnimation).SetSummaryName('Models'),
     wbModelInfos(NIFT, 'Model List Textures', wbActorTemplateUseModelAnimation),
     wbStruct(ACBS, 'Configuration', [
-    {00} wbInteger('Flags', itU32,
-           wbFlags(wbSparseFlags([
-           0,  'Biped',
-           1,  'Essential',
-           2,  'Weapon & Shield?',
-           3,  'Respawn',
-           4,  'Swims',
-           5,  'Flies',
-           6,  'Walks',
-           7,  'PC Level Mult',
-           8,  'Use Template',
-           9,  'No Low Level Processing',
-           11, 'No Blood Spray',
-           12, 'No Blood Decal',
-           15, 'No Head',
-           16, 'No Right Arm',
-           17, 'No Left Arm',
-           18, 'No Combat in Water',
-           19, 'No Shadow',
-           20, 'No VATS Melee',
-           21, 'Allow PC Dialogue',
-           22, 'Can''t Open Doors',
-           23, 'Immobile',
-           24, 'Tilt Front/Back',
-           25, 'Tilt Left/Right',
-           26, 'No Knockdowns',
-           27, 'Not Pushable',
-           28, 'Allow Pickpocket',
-           29, 'Is Ghost',
-           30, 'No Rotating To Head-track',
-           31, 'Invulnerable'
-           ])).SetFlagHasDontShow(0,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(4,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(5,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(6,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(15, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(16, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(17, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(18, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(19, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(21, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(22, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(23, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(24, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(25, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(28, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
-         ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0,  'Biped',
+        1,  'Essential',
+        2,  'Weapon & Shield?',
+        3,  'Respawn',
+        4,  'Swims',
+        5,  'Flies',
+        6,  'Walks',
+        7,  'PC Level Mult',
+        8,  'Has Base Sounds',
+        9,  'No Low Level Processing',
+        11, 'No Blood Spray',
+        12, 'No Blood Decal',
+        15, 'No Head',
+        16, 'No Right Arm',
+        17, 'No Left Arm',
+        18, 'No Combat in Water',
+        19, 'No Shadow',
+        20, 'No VATS Melee',
+        21, 'Allow PC Dialogue',
+        22, 'Can''t Open Doors',
+        23, 'Immobile',
+        24, 'Tilt Front/Back',
+        25, 'Tilt Left/Right',
+        26, 'No Knockdowns',
+        27, 'Not Pushable',
+        28, 'Allow Pickpocket',
+        29, 'Is Ghost',
+        30, 'No Rotating To Head-track',
+        31, 'Invulnerable'
+        ])).SetFlagHasDontShow(0,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(4,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(5,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(6,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(15, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(16, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(17, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(18, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(19, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(21, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(22, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(23, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(24, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(25, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(28, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       {04} wbInteger('Fatigue', itU16).SetDontShow(wbActorTemplateUseStats),
       {06} wbInteger('Barter gold', itU16).SetDontShow(wbActorTemplateUseAIData),
       {08} wbUnion('Level', wbACBSLevelDecider, [
@@ -4580,11 +4585,15 @@ begin
     wbInteger(NAM5, 'Sound Level', itU32, wbSoundLevelEnum)
       .SetDontShow(wbActorTemplateUseModelAnimation)
       .SetRequired,
-    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA]).SetDontShow(wbActorTemplateUseModelAnimation),
+    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA])
+      .SetAfterSet(wbActorSoundsInheritAfterSet)
+      .SetDontShow(wbActorTemplateUseModelAnimation),
     wbCSDTs,
     wbFormIDCk(CNAM, 'Impact Dataset', [IPDS]).SetDontShow(wbActorTemplateUseModelAnimation),
     wbFormIDCk(LNAM, 'Melee Weapon List', [FLST]).SetDontShow(wbActorTemplateUseTraits)
-  ]).SetUnordered;
+  ]).SetUnordered
+    .SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   RegisterRecordDef(CSTY, 'Combat Style', [
     wbEDIDReq,
@@ -7296,36 +7305,35 @@ begin
     wbFULLActor,
     wbGenericModel(False, wbActorTemplateUseModelAnimation),
     wbStruct(ACBS, 'Configuration', [
-    {00} wbInteger('Flags', itU32,
-           wbFlags(wbSparseFlags([
-           0,  'Female',
-           1,  'Essential',
-           2,  'Is CharGen Face Preset',
-           3,  'Respawn',
-           4,  'Auto-calc stats',
-           7,  'PC Level Mult',
-           8,  'Use Template',
-           9,  'No Low Level Processing',
-           11, 'No Blood Spray',
-           12, 'No Blood Decal',
-           20, 'No VATS Melee',
-           22, 'Can be all races',
-           23, 'Autocalc Service',
-           26, 'No Knockdowns',
-           27, 'Not Pushable',
-           28, 'Unknown 28',
-           30, 'No Rotating To Head-track'
-           ])).SetFlagHasDontShow(0,  wbActorTemplateUseTraits)
-              .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(4,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
-        ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0,  'Female',
+        1,  'Essential',
+        2,  'Is CharGen Face Preset',
+        3,  'Respawn',
+        4,  'Auto-calc stats',
+        7,  'PC Level Mult',
+        9,  'No Low Level Processing',
+        11, 'No Blood Spray',
+        12, 'No Blood Decal',
+        20, 'No VATS Melee',
+        22, 'Can be all races',
+        23, 'Autocalc Service',
+        26, 'No Knockdowns',
+        27, 'Not Pushable',
+        28, 'Unknown 28',
+        30, 'No Rotating To Head-track'
+        ])).SetFlagHasDontShow(0,  wbActorTemplateUseTraits)
+           .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(4,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       {04} wbInteger('Fatigue', itU16)
              .SetDontShow(wbActorTemplateUseStats),
       {06} wbInteger('Barter gold', itU16).SetDontShow(wbActorTemplateUseAIData),

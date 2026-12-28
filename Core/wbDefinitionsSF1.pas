@@ -16654,7 +16654,7 @@ begin
         {5}  'Unique',
         {6}  'Doesn''t affect stealth meter',
         {7}  'PC Level Mult',
-        {8}  'Unknown 8',
+        {8}  'Has Base Sounds',
         {9}  'Calc For Each Template',
         {10} 'Unknown 10',
         {11} 'Protected',
@@ -16883,8 +16883,9 @@ begin
     ]).SetSummaryKey([1, 2])
       .IncludeFlag(dfSummaryMembersAsList)
       .IncludeFlag(dfSummaryNoSortKey)
-      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse),
-    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_]),
+      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+      .SetDontShow(wbActorSoundsDontShow),
+    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_]).SetAfterSet(wbActorSoundsInheritAfterSet),
 //    wbFormIDCk(PFRN, 'Power Armor Stand', [FURN]),
     wbFormIDCk(QSTA, 'Affinity Event Quest', [QUST]),
     wbFormIDCk(BNAM, 'Affinity Event Dialogue', [DLBR]),
@@ -17086,7 +17087,8 @@ begin
       .SetSummaryPrefixSuffixOnValue(0, '{', '}')
       .SetSummaryDelimiterOnValue(' ')
       .IncludeFlagOnValue(dfSummaryMembersNoName)
-  ]);
+  ]).SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   {subrecords checked against Starfield.esm}
   RegisterRecordDef(OMOD, 'Object Modification',

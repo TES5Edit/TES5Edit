@@ -291,6 +291,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * REGN \ Region Areas \ Points - Apply Fixups now matches the order of the points to the master. It could turn them away from it before (contributed by robertgk2017)
 * FO4/FO76 \ NPC_ \ Morph Keys - The order set by Apply Fixups is now saved (contributed by robertgk2017)
 
+## Definition Updates
+* CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, in all games from Oblivion on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
+
 # What's New in xEdit 4.1.5t?
 
 ## Improvements

@@ -340,8 +340,12 @@ var
   _FormVersionDeciders : array of TwbUnionDecider;
   _RecordSizeDeciders : array of TwbUnionDecider;
 
-{>>> Callback Helpers <<<} //1
+{>>> Callback Helpers <<<} //4
 
+function wbActorInheritsSounds(const aMainRecord: IwbMainRecord): Boolean;
+function wbGetActorSounds(const aMainRecord: IwbMainRecord): IwbElement;
+
+procedure wbActorSoundsSyncFlag(const aElement: IwbElement);
 procedure wbRACEHeadDataNormalizeMarkers(const aHeadData: IwbContainerElementRef);
 
 {>>> Add Info Callbacks <<<} //10
@@ -356,8 +360,9 @@ function wbPlacedAddInfo(const aMainRecord: IwbMainRecord): string;
 function wbROADAddInfo  (const aMainRecord: IwbMainRecord): string;
 function wbSCENAddInfo  (const aMainRecord: IwbMainRecord): string;
 
-{>>> After Load Callbacks <<<} //19
+{>>> After Load Callbacks <<<} //20
 procedure wbACBSLevelMultAfterLoad     (const aElement: IwbElement);
+procedure wbActorSoundsAfterLoad       (const aElement: IwbElement);
 procedure wbAVIFSkillAfterLoad         (const aElement: IwbElement);
 procedure wbDOBJObjectsAfterLoad       (const aElement: IwbElement);
 procedure wbLargeRefsAfterLoad         (const aElement: IwbElement);
@@ -377,7 +382,9 @@ procedure wbScrollTypeAfterLoad        (const aElement: IwbElement);
 procedure wbSOUNAfterLoad              (const aElement: IwbElement);
 procedure wbWorldAfterLoad             (const aElement: IwbElement);
 
-{>>> After Set Callbacks <<<} //21
+{>>> After Set Callbacks <<<} //23
+procedure wbActorSoundsAfterSet                   (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbActorSoundsInheritAfterSet            (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbACBSLevelMultAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbBOOKDataFlagsAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbConditionTypeAfterSet                 (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -420,7 +427,8 @@ function wbFlagNavmeshGroundDontSHow       (const aElement: IwbElement): Boolean
 function wbFlagPartialFormDontShow         (const aElement: IwbElement): Boolean;
 function wbFlagREFRSkyMarkerDontShow       (const aElement: IwbElement): Boolean;
 
-{>>> Don't Show Callbacks <<<} //25
+{>>> Don't Show Callbacks <<<} //26
+function wbActorSoundsDontShow      (const aElement: IwbElement): Boolean;
 function wbAlwaysDontShow           (const aElement: IwbElement): Boolean;
 function wbBookTeachesDontSHow      (const aElement: IwbElement): Boolean;
 function wbCellInteriorDontShow     (const aElement: IwbElement): Boolean;
@@ -780,7 +788,40 @@ uses
   wbDefinitionsSignatures,
   wbHelpers;
 
-{>>> Callback Helpers <<<} //1
+{>>> Callback Helpers <<<} //4
+
+function wbActorInheritsSounds(const aMainRecord: IwbMainRecord): Boolean;
+begin
+  var lCSCR := aMainRecord.ElementBySignature[CSCR];
+  Result := Assigned(lCSCR) and (lCSCR.NativeValue <> 0);
+end;
+
+function wbGetActorSounds(const aMainRecord: IwbMainRecord): IwbElement;
+begin
+  Result := aMainRecord.ElementByName['Sound Types'];
+  if not Assigned(Result) then
+    Result := aMainRecord.ElementByName['Actor Sounds'];
+end;
+
+procedure wbActorSoundsSyncFlag(const aElement: IwbElement);
+begin
+  var lContainer: IwbContainerElementRef;
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainerWithValidMainRecord(aElement, lContainer, lMainRecord) then
+    Exit;
+
+  var lHasSounds := Assigned(wbGetActorSounds(lMainRecord));
+  if lHasSounds = wbActorInheritsSounds(lMainRecord) then
+    Exit;
+
+  var lFlags := lMainRecord.ElementByPath['ACBS\Flags'];
+  if not Assigned(lFlags) then
+    Exit;
+
+  var lValue := Cardinal(lFlags.NativeValue);
+  if (lValue and $100 <> 0) <> lHasSounds then
+    lFlags.NativeValue := lValue xor $100;
+end;
 
 procedure wbRACEHeadDataNormalizeMarkers(const aHeadData: IwbContainerElementRef);
 
@@ -955,7 +996,7 @@ begin
   end;
 end;
 
-{>>> After Load Callbacks <<<} //18
+{>>> After Load Callbacks <<<} //20
 
 procedure wbACBSLevelMultAfterLoad(const aElement: IwbElement);
 begin
@@ -967,6 +1008,19 @@ begin
       aElement.NativeValue := 10000;
     if aElement.NativeValue < 100 then
       aElement.NativeValue := 100;
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
+procedure wbActorSoundsAfterLoad(const aElement: IwbElement);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit then
+  try
+    wbActorSoundsSyncFlag(aElement);
   finally
     wbEndInternalEdit;
   end;
@@ -1507,7 +1561,48 @@ begin
       wbProgressCallback('<Warning: Worldspace Bounds in ' + lMainRecord.Name + ' are abnormally large and can cause performance issues in game>');
 end;
 
-{>>> After Set Callbacks <<<} //21
+{>>> After Set Callbacks <<<} //23
+
+procedure wbActorSoundsAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if wbCopyIsRunning > 0 then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    wbActorSoundsSyncFlag(aElement);
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
+procedure wbActorSoundsInheritAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if wbCopyIsRunning > 0 then
+    Exit;
+
+  if aElement.NativeValue = 0 then
+    Exit;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    var lSounds := wbGetActorSounds(lMainRecord);
+    if Assigned(lSounds) then
+      lSounds.Remove;
+  finally
+    wbEndInternalEdit;
+  end;
+end;
 
 procedure wbACBSLevelMultAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 begin
@@ -2410,7 +2505,20 @@ begin
     Exit(True);
 end;
 
-{>>> Don't Show Callbacks <<<} //25
+{>>> Don't Show Callbacks <<<} //26
+
+function wbActorSoundsDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+  if not Assigned(aElement) then
+    Exit;
+
+  var lMainRecord := aElement.ContainingMainRecord;
+  if not Assigned(lMainRecord) then
+    Exit;
+
+  Result := wbActorInheritsSounds(lMainRecord) and not Assigned(wbGetActorSounds(lMainRecord));
+end;
 
 function wbAlwaysDontShow(const aElement: IwbElement): Boolean;
 begin
