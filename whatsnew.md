@@ -307,16 +307,16 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 3 and New Vegas: the package flags "Sit Down" (Use Item At) and "Remain Near Reference to Guard" (Guard) are shown and kept again. Since 4.1.5p they stood one bit too high, so they never showed, and a copy of such a package lost them.
 * "Undelete and Disable References" goes by the filter the tree was made with. A filter that was asked for and then cancelled when it asked for the files could make it refuse a tree filtered for cleaning, or allow a flattened one, and a jump to a reference shown under another cell could miss it.
 * In a filtered tree, records that are gone because their cell was removed, or because a copy with overwriting replaced them, go from the tree wherever the filter shows them.
+* A copy of a partial form has the members the partial form holds, such as a location's lists of added and removed references, or a quest's scripts, in Fallout 4 and later. It had the Editor ID alone.
+* "[Deep] copy as override (with overwriting) into...", with which a plugin is merged into its master, emptied records of the master that the plugin holds as partial forms: the master's own quest, cell, location or worldspace became a partial form with little more than its Editor ID. A version of the record that loads before the partial form keeps its data now and gets what the partial form holds.
+* With `-AllowMakePartial`, Remove "Identical to Master" records and Quick Auto Clean keep a partial form that holds something of its own, such as the lists of a location in Fallout 4 and later. They removed partial forms without records below them whatever they held.
+* Copying a record, or editing its flags, keeps flag bits that xEdit has no name for and calls unused. They were cleared without a word, though the games' own records set some of them, such as bits of a package's Interrupt Flags in Skyrim. As before, the View tab does not show them and they do not count as a conflict.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
 * FNV \ Conditions \ GetPCMiscStat - Stats 16, 18, 19 and 23 have their New Vegas names: Health From Stimpaks, Health From Food, Water Consumed and Times Slept (reported on Discord)
 * FNV \ CHAL \ DATA, SNAM, XNAM - The fields that depend on Type are decoded: Body Part, Weapon Actor Value, Creature Type, Type of Hit, Weapon Category, Misc Stat, and the target, item or list of the challenge. Changing the Type clears them (contributed by robertgk2017)
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
-* A copy of a partial form has the members the partial form holds, such as a location's lists of added and removed references, or a quest's scripts, in Fallout 4 and later. It had the Editor ID alone.
-* "[Deep] copy as override (with overwriting) into...", with which a plugin is merged into its master, emptied records of the master that the plugin holds as partial forms: the master's own quest, cell, location or worldspace became a partial form with little more than its Editor ID. A version of the record that loads before the partial form keeps its data now and gets what the partial form holds.
-* With `-AllowMakePartial`, Remove "Identical to Master" records and Quick Auto Clean keep a partial form that holds something of its own, such as the lists of a location in Fallout 4 and later. They removed partial forms without records below them whatever they held.
-* Copying a record, or editing its flags, keeps flag bits that xEdit has no name for and calls unused. They were cleared without a word, though the games' own records set some of them, such as bits of a package's Interrupt Flags in Skyrim. As before, the View tab does not show them and they do not count as a conflict.
 
 # What's New in xEdit 4.1.5t?
 
