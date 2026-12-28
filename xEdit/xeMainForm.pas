@@ -9877,7 +9877,7 @@ begin
     FrontNav.ConflictView.OnlyMasterAndLeafs or
     FrontNav.ConflictView.QuickShowConflicts then begin
 
-    MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
+    MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled, and nothing hidden. After a change of any of these, or of the options, apply the filter again.', mtError, [mbOk], 0);
     Exit;
   end;
 

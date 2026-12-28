@@ -112,6 +112,9 @@ type
     FilterRun: TwbRecordFilterRun;
     nfGroupsOfRecords: set of Byte;
     nfFilterName: string;
+    nfForCleaning: Boolean;
+    nfHiddenChanges: Cardinal;
+    nfEpoch: Cardinal;
     nfSweptAt: UInt64;
     procedure ColorPath;
     {--- IxeNavigation ---}
@@ -126,7 +129,6 @@ type
     RecordFilter: TwbRecordFilter;
     FilterPreset: Boolean;
     FilterApplied: Boolean;
-    FilterForCleaning: Boolean;
     FilterNoGameMaster: Boolean;
     FilterCriteria: TwbRecordCriteria;
     FlattenBlocks: Boolean;
@@ -153,6 +155,7 @@ type
     procedure CloseDown;
     function ShortCaption: string;
     function IsFiltered: Boolean;
+    function FilterForCleaning: Boolean;
     procedure Refresh;
     procedure DropNodes(const aElement: IwbElement);
     procedure DropGoneNodes;
@@ -312,6 +315,11 @@ begin
     Result := nfFilterName
   else
     Result := 'All';
+end;
+
+function TxeNavFrame.FilterForCleaning: Boolean;
+begin
+  Result := nfForCleaning and (nfHiddenChanges = ConflictView.Hidden.Changes) and (nfEpoch = ConflictView.Epoch);
 end;
 
 function TxeNavFrame.IsFiltered: Boolean;
@@ -2027,8 +2035,10 @@ procedure TxeNavFrame.FilterDone;
 begin
   FilterApplied := True;
   FilterCriteria := FilterRun.Criteria;
-  FilterForCleaning := InheritConflictByParent and (FilterCriteria = []) and
-    not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild);
+  nfForCleaning := InheritConflictByParent and (FilterCriteria = []) and
+    not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild) and not ConflictView.Hidden.InUse;
+  nfHiddenChanges := ConflictView.Hidden.Changes;
+  nfEpoch := ConflictView.Epoch;
   lblFilterHint.Visible := True;
   Host.NameTree(Self);
 end;

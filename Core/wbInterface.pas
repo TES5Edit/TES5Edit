@@ -5171,6 +5171,7 @@ type
   TwbHiddenSet = class
   private
     hsMembers : TDictionary<Pointer, IwbElement>;
+    hsChanges : Cardinal;
     function GetCount: Integer;
   public
     constructor Create;
@@ -5182,7 +5183,9 @@ type
     function ContainsID(aElementID: Pointer): Boolean;
     function IsHidden(const aElement: IwbElement): Boolean;
     function Files: TwbFiles;
+    function InUse: Boolean;
     property Count: Integer read GetCount;
+    property Changes: Cardinal read hsChanges;
   end;
 
 const
@@ -32344,6 +32347,7 @@ begin
   var lID := aElement.ElementID;
   if not hsMembers.ContainsKey(lID) then begin
     hsMembers.Add(lID, aElement);
+    Inc(hsChanges);
     aElement.ResetConflict;
   end;
 end;
@@ -32355,6 +32359,7 @@ begin
   var lID := aElement.ElementID;
   if hsMembers.TryGetValue(lID, lMember) then begin
     hsMembers.Remove(lID);
+    Inc(hsChanges);
     lMember.ResetConflict;
   end;
 end;
@@ -32379,6 +32384,14 @@ end;
 function TwbHiddenSet.IsHidden(const aElement: IwbElement): Boolean;
 begin
   Result := (hsMembers.Count > 0) and aElement.IsHiddenIn(Self);
+end;
+
+function TwbHiddenSet.InUse: Boolean;
+begin
+  Result := False;
+  for var lMember in hsMembers.Values do
+    if Assigned(lMember._File) then
+      Exit(True);
 end;
 
 function TwbHiddenSet.Files: TwbFiles;
