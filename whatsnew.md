@@ -293,6 +293,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, in all games from Oblivion on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
+* FNV \ Conditions \ GetPCMiscStat - Stats 16, 18, 19 and 23 have their New Vegas names: Health From Stimpaks, Health From Food, Water Consumed and Times Slept (reported on Discord)
 
 # What's New in xEdit 4.1.5t?
 
