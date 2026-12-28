@@ -47,6 +47,7 @@ uses
   xeInit,
   xeNavFrame,
   xeMainForm,
+  xeModuleSelectForm,
   xeTestControlPoints,
   xeTestHost,
   xeViewFrame;
@@ -62,6 +63,7 @@ type
     flGeneration : Cardinal;
     flKeys     : TArray<Byte>;
     flAnswer   : TModalResult;
+    flPick     : string;
     flAnswered : TCustomForm;
     flStep     : TTimer;
     flDialogs  : TTimer;
@@ -192,7 +194,14 @@ begin
       Continue;
     flAnswered := lForm;
     Add(['modal', lForm.ClassName, lForm.Caption]);
-    lForm.ModalResult := flAnswer;
+    if (flPick <> '') and (lForm is TfrmModuleSelect) then begin
+      for var lInfo in TfrmModuleSelect(lForm).AllModules do
+        if SameText(lInfo.miName, flPick) then
+          Include(lInfo.miFlags, TfrmModuleSelect(lForm).SelectFlag);
+      flPick := '';
+      lForm.ModalResult := mrOk;
+    end else
+      lForm.ModalResult := flAnswer;
     Exit;
   end;
   flAnswered := nil;
@@ -514,6 +523,19 @@ begin
     aFlow.Add(['insight', 'selected ' + IntToStr(FrontNav.vstNav.SelectedCount), 'taken' + lNames, 'focus ' + lFocused]);
   end else if lVerb = 'cleanfilter' then
     FrontNav.FilterCleaning(False)
+  else if lVerb = 'flatfilter' then begin
+    FrontNav.RecordFilter.Clear;
+    FrontNav.ApplyFilterPreset(False, True);
+  end else if lVerb = 'manual' then
+    wbManualCleaningAllow := True
+  else if lVerb = 'pick' then
+    aFlow.flPick := aStep[1]
+  else if lVerb = 'treetabs' then begin
+    var lTabs := '';
+    for var i := 0 to Pred(tcNavs.Tabs.Count) do
+      lTabs := lTabs + '[' + tcNavs.Tabs[i] + ']';
+    aFlow.Add(['treetabs', lTabs]);
+  end
   else if lVerb = 'removeitm' then begin
     aFlow.Add(['removeitm', 'allowed ' + BoolToStr(FrontNav.FilterForCleaning, True), 'hidden ' + IntToStr(FrontNav.ConflictView.Hidden.Count)]);
     mniNavRemoveIdenticalToMasterClick(nil);

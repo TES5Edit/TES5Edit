@@ -68,6 +68,9 @@ type
     Flags           : TNavNodeFlags;
   end;
 
+  TxeFilterOption = (foFlattenBlocks, foFlattenCellChilds, foAssignPersWrldChild, foInheritConflictByParent);
+  TxeFilterOptions = set of TxeFilterOption;
+
   TxeNavFrame = class(TxeFrame, IxeNavigation)
     lblFilterHint: TLabel;
     vstNav: TVirtualEditTree;
@@ -112,6 +115,7 @@ type
     FilterRun: TwbRecordFilterRun;
     nfGroupsOfRecords: set of Byte;
     nfFilterName: string;
+    nfShownName: string;
     nfForCleaning: Boolean;
     nfHiddenChanges: Cardinal;
     nfEpoch: Cardinal;
@@ -123,6 +127,7 @@ type
     ConflictView: TwbConflictView;
     ModGroupsExist: Boolean;
     SortDue: Boolean;
+    SweepDue: Boolean;
     Views: TArray<TxeViewFrame>;
     FrontView: TxeViewFrame;
 
@@ -131,6 +136,7 @@ type
     FilterApplied: Boolean;
     FilterNoGameMaster: Boolean;
     FilterCriteria: TwbRecordCriteria;
+    ShownOptions: TxeFilterOptions;
     FlattenBlocks: Boolean;
     FlattenCellChilds: Boolean;
     AssignPersWrldChild: Boolean;
@@ -317,7 +323,7 @@ end;
 function TxeNavFrame.ShortCaption: string;
 begin
   if FilterApplied then
-    Result := nfFilterName
+    Result := nfShownName
   else
     Result := 'All';
 end;
@@ -371,6 +377,7 @@ end;
 
 procedure TxeNavFrame.DropGoneNodes;
 begin
+  SweepDue := False;
   if not IsFiltered then
     Exit;
   vstNav.BeginUpdate;
@@ -1796,6 +1803,11 @@ procedure TxeNavFrame.NavUpdate(aForce: Boolean);
 var
   CheckFocusedNode: Boolean;
 begin
+  if IsFiltered then begin
+    if SweepDue and not aForce then
+      DropGoneNodes;
+    Exit;
+  end;
   CheckFocusedNode := False;
   if (xeToolMode in [tmEdit, tmTranslate]) or aForce then begin
     if Assigned(vstNav) and
@@ -1871,7 +1883,7 @@ begin
     if aElement.Equals(NodeData.Element) or aElement.Equals(NodeData.Container) then
       Exit(Node);
 
-  if FilterApplied and AssignPersWrldChild then
+  if FilterApplied and (foAssignPersWrldChild in ShownOptions) then
     //may be a persistent reference that has been assigned to a
     //temporary world CELL by the filter
     if Supports(aElement, IwbMainRecord, REFR) then
@@ -2040,8 +2052,17 @@ procedure TxeNavFrame.FilterDone;
 begin
   FilterApplied := True;
   FilterCriteria := FilterRun.Criteria;
-  nfForCleaning := InheritConflictByParent and (FilterCriteria = []) and
-    not (FlattenBlocks or FlattenCellChilds or AssignPersWrldChild) and not ConflictView.Hidden.InUse;
+  nfShownName := nfFilterName;
+  ShownOptions := [];
+  if FlattenBlocks then
+    Include(ShownOptions, foFlattenBlocks);
+  if FlattenCellChilds then
+    Include(ShownOptions, foFlattenCellChilds);
+  if AssignPersWrldChild then
+    Include(ShownOptions, foAssignPersWrldChild);
+  if InheritConflictByParent then
+    Include(ShownOptions, foInheritConflictByParent);
+  nfForCleaning := (ShownOptions = [foInheritConflictByParent]) and (FilterCriteria = []) and not ConflictView.Hidden.InUse;
   nfHiddenChanges := ConflictView.Hidden.Changes;
   nfEpoch := ConflictView.Epoch;
   lblFilterHint.Visible := True;

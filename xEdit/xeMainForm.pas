@@ -3163,8 +3163,11 @@ begin
               end;
 
               if Assigned(TargetFile) and AddRequiredMasters(sl, TargetFile,
-                mfTemplate in SelectedModules[i].miFlags) then
+                mfTemplate in SelectedModules[i].miFlags) then begin
+                if AllowOverwrite then
+                  FrontNav.SweepDue := True;
                 TargetFile.AddCopies(Elements, lResult, lOptions);
+              end;
             end;
           wbCurrentProgress := '';
         end);
@@ -7487,6 +7490,7 @@ begin
       end;
     end;
 
+    FrontNav.SweepDue := True;
     FrontNav.NavUpdate(True);
 
   finally
@@ -8687,6 +8691,7 @@ begin
     if Assigned(GroupRecord) then
       GroupRecord.Remove;
 
+    FrontNav.SweepDue := True;
     FrontNav.NavUpdate(True);
   finally
     FrontNav.vstNav.EndUpdate;
@@ -9074,6 +9079,7 @@ begin
       if not (toAutoFreeOnCollapse in FrontNav.vstNav.TreeOptions.AutoOptions) then
         FrontNav.vstNav.DeleteNode(Selection[i]);
     end;
+    FrontNav.SweepDue := True;
     FrontNav.NavUpdate(True);
   finally
     FrontNav.vstNav.EndUpdate;
@@ -9632,13 +9638,10 @@ begin
 
   if not FrontNav.FilterApplied or
     (FrontNav.FilterCriteria - [rcDeleted, rcBaseFormID, rcHasVWDMesh, rcHasPrecombinedMesh, rcCanConflict, rcScript] <> []) or
-    FrontNav.FlattenBlocks or
-    FrontNav.FlattenCellChilds or
-    FrontNav.AssignPersWrldChild or
+    (FrontNav.ShownOptions <> [foInheritConflictByParent]) or
     FrontNav.ConflictView.ModGroupsEnabled or
     FrontNav.ConflictView.OnlyMasterAndLeafs or
-    FrontNav.ConflictView.QuickShowConflicts or
-    not FrontNav.InheritConflictByParent then begin
+    FrontNav.ConflictView.QuickShowConflicts then begin
 
     MessageDlg('To use this function you need to apply a filter with *only* the option "Conflict status inherited by parent" active and ModGroups, "Show Master and Leafs", and "Quick Show Conflict" mode disabled.', mtError, [mbOk], 0);
     Exit;

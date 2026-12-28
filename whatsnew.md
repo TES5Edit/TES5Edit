@@ -304,6 +304,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Entries of a sorted list that have the same sort key, for example an actor that is in one faction twice with different ranks, keep their order when a record is copied or edited. In lists like that one the place of their data in memory decided until now, so the same work could be saved differently each time.
 * When a record is copied that has subrecords xEdit does not expect in it (unknown ones, or one twice where there should be one), the messages say which of them are not in the copy. Until now nothing was said of it when the copy was made.
 * Fallout 3 and New Vegas: the package flags "Sit Down" (Use Item At) and "Remain Near Reference to Guard" (Guard) are shown and kept again. Since 4.1.5p they stood one bit too high, so they never showed, and a copy of such a package lost them.
+* "Undelete and Disable References" goes by the filter the tree was made with. A filter that was asked for and then cancelled when it asked for the files could make it refuse a tree filtered for cleaning, or allow a flattened one, and a jump to a reference shown under another cell could miss it.
+* In a filtered tree, records that are gone because their cell was removed, or because a copy with overwriting replaced them, go from the tree wherever the filter shows them.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
