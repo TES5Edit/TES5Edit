@@ -27383,9 +27383,6 @@ begin
     Result := inherited;
 end;
 
-threadvar
-  _AssignDepth : Integer;
-
 function TwbSubRecord.IsReflection(const aDef: IwbNamedDef): Boolean;
 begin
   Result := Assigned(aDef) and (dfIsReflection in aDef.DefFlags);
@@ -27464,7 +27461,7 @@ function TwbSubRecord.LayoutCoversData: Boolean;
 begin
   if srsLayoutChecked in srStates then
     Exit(srsLayoutCovers in srStates);
-  if (_AssignDepth > 0) or (dcfStorageInvalid in dcFlags) then
+  if (wbAssignDepth > 0) or (dcfStorageInvalid in dcFlags) then
     Exit(True);
 
   Result := Covered(Self) = GetDataSize;
@@ -31933,14 +31930,14 @@ begin
   end;
   {$ENDIF}
   BeginUpdate;
-  Inc(_AssignDepth);
+  Inc(wbAssignDepth);
   try
     try
       if Assigned(aElement) and aElement.ContainsUnreadableReflection then
         if not Supports(aElement, IwbMainRecord) or Supports(Self, IwbMainRecord) then
           raise Exception.Create(aElement.Name + ' contains unreadable Reflection and can not be assigned');
 
-      if Assigned(aElement) and (wbCopyIsRunning < 1) and (_AssignDepth = 1) and not aOnlySK then begin
+      if Assigned(aElement) and (wbCopyIsRunning < 1) and (wbAssignDepth = 1) and not aOnlySK then begin
         var lRefusal := AssignRefusal(aIndex, aElement);
         if lRefusal <> '' then
           raise EFormIDNotHeld.Create(lRefusal);
@@ -31961,7 +31958,7 @@ begin
       end;
     end;
   finally
-    Dec(_AssignDepth);
+    Dec(wbAssignDepth);
     EndUpdate;
   {$IFDEF USE_CODESITE}
     if Log then begin

@@ -4960,7 +4960,7 @@ begin
       .SetAfterSet(procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)
         begin
           var lContainer: IwbContainer;
-          if not Supports(aElement, IwbContainer, lContainer) then
+          if (wbAssignDepth > 1) or not Supports(aElement, IwbContainer, lContainer) then
             Exit;
 
           var lSubtype := lContainer.ElementByPath['..\DATA\Subtype'];

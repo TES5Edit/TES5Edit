@@ -6492,6 +6492,9 @@ procedure wbBeginWholeAssign;
 procedure wbEndWholeAssign;
 function wbIsWholeAssign: Boolean;
 
+threadvar
+  wbAssignDepth: Integer;
+
 function StrToSignature(const s: string): TwbSignature;
 function IntToSignature(aInt: Cardinal): TwbSignature; inline;
 
@@ -11256,6 +11259,8 @@ type
     inFormater        : IwbIntegerDefFormater;
     inDefault         : Int64;
     inOverlayCallback : TwbIntOverlayCallback;
+
+    function ReadsShorter(var aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aWide: Cardinal): Boolean;
   protected
     constructor Clone(const aSource: TwbDef); override; final;
     constructor Create(aPriority   : TwbConflictPriority;
@@ -17828,6 +17833,15 @@ function TwbIntegerDef.Assign(const aTarget : IwbElement;
                                     aOnlySK : Boolean)
                                             : IwbElement;
 begin
+  if not aOnlySK and Assigned(inFormater) and ((inFormater as TObject is TwbDivDef) or (inFormater as TObject is TwbDivFDef)) and
+     Equals(aTarget.ValueDef) and Equals(aSource.ValueDef) then begin
+    var lNative := aSource.NativeValue;
+    if VarIsOrdinal(lNative) then begin
+      aTarget.NativeValue := lNative;
+      Exit(nil);
+    end;
+  end;
+
   if Assigned(inFormater) then
     Result := inFormater.Assign(aTarget, aIndex, aSource, aOnlySK)
   else
@@ -17892,7 +17906,8 @@ var
 begin
   Result := '';
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-  if Len < GetExpectedLength then begin
+  var lWide: Cardinal;
+  if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then begin
     if wbCheckExpectedBytes then
       Result := Format('Expected %d bytes of data, found %d', [GetExpectedLength , Len])
   end else begin
@@ -18355,7 +18370,8 @@ const
   PlusMinus : array[Boolean] of string = ('+', '-');
 begin
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-  if (Len < GetExpectedLength) or (inType = it0) then
+  var lWide: Cardinal;
+  if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) or (inType = it0) then
     Result := ''
   else begin
     case inType of
@@ -18388,12 +18404,30 @@ begin
     ndToStr(Result, aBasePtr, aEndPtr, aElement, ctToEditValue);
 end;
 
+function TwbIntegerDef.ReadsShorter(var aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; out aWide: Cardinal): Boolean;
+begin
+  Result := False;
+  if not (inType in [itU16, itU32]) or not Assigned(aElement) or (aElement.ElementType <> etSubRecord) or not Supports(inFormater, IwbFlagsDef) then
+    Exit;
+
+  var lSize := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
+  if (lSize < 1) or (lSize >= NativeUInt(GetExpectedLength)) then
+    Exit;
+
+  aWide := 0;
+  Move(aBasePtr^, aWide, lSize);
+  aBasePtr := @aWide;
+  aEndPtr := PByte(aBasePtr) + GetExpectedLength;
+  Result := True;
+end;
+
 function TwbIntegerDef.ToInt(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Int64;
 var
   Len         : Int64;
 begin
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-  if Len < GetExpectedLength then
+  var lWide: Cardinal;
+  if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then
     Result := 0
   else
     case inType of
@@ -18419,7 +18453,8 @@ function TwbIntegerDef.ToNativeValue(aBasePtr, aEndPtr: Pointer; const aElement:
 var
   i: Int64;
 begin
-  if Int64(NativeUInt(aEndPtr) - NativeUInt(aBasePtr)) < GetExpectedLength then
+  var lWide: Cardinal;
+  if (Int64(NativeUInt(aEndPtr) - NativeUInt(aBasePtr)) < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then
     VarClear(Result)
   else
     if Assigned(inOverlayCallback) then begin
@@ -18481,7 +18516,8 @@ const
   PlusMinus : array[Boolean] of string = ('+', '-');
 begin
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-  if Len < GetExpectedLength then
+  var lWide: Cardinal;
+  if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then
     if Assigned(inFormater) and inFormater.RequiresKey then
       Result := inFormater.ToSortKey(0, aElement)
     else
@@ -18535,7 +18571,8 @@ begin
     Exit;
 
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-  if Len < GetExpectedLength then begin
+  var lWide: Cardinal;
+  if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then begin
     if wbCheckExpectedBytes then
       Result := Format('<Error: Expected %d bytes of data, found %d>', [GetExpectedLength, Len])
   end else begin
@@ -18589,7 +18626,8 @@ begin
       Exit;
 
     Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
-    if Len < GetExpectedLength then begin
+    var lWide: Cardinal;
+    if (Len < GetExpectedLength) and not ReadsShorter(aBasePtr, aEndPtr, aElement, lWide) then begin
       if wbCheckExpectedBytes then
         Result := Format('<Error: Expected %d bytes of data, found %d>', [GetExpectedLength, Len])
     end else begin

@@ -1671,7 +1671,7 @@ begin
     if OldValue <> NewValue then
       lContainerElementRef.ElementNativeValues['..\Comparison Value'] := 0;
 
-    if (aNewValue and 2) and aElement.GameDefObj.IsFallout3 then begin
+    if (aNewValue and 2) and aElement.GameDefObj.IsFallout3 and (wbAssignDepth < 2) then begin
       lContainerElementRef.ElementNativeValues['..\Run On'] := 1;
       if Integer(lContainerElementRef.ElementNativeValues['..\Run On']) = 1 then
         aElement.NativeValue := Byte(aNewValue) and not 2;
