@@ -937,7 +937,7 @@ type
     function RefusesRecordCopy(const aRecord: IwbMainRecord; aFlags: TwbCopyFlags; out aReason: string): Boolean;
     function FormIDRefusal(const aFormID: TwbFormID): string;
     function ContentRefusal(const aSource: IwbElement; aAsOverride: Boolean): string;
-    function RemovesNothing(const aSource: IwbElement): Boolean;
+    function RemovesNothing(const aSource: IwbElement; aFlags: TwbCopyFlags): Boolean;
     function AddCopyAlongPath(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     class function CurrentIdentityIs(const aRecord: IwbMainRecord; const aLowerValue: string): Boolean; static;
     function HoldsCurrentIdentityAtNameKey(const aKey: TwbFormID; const aLowerValue: string): Boolean;
@@ -1621,6 +1621,7 @@ type
     procedure PlaceIfPositionChanged(const aData: IwbDataContainer);
     procedure PlaceEmbeddedReference;
     procedure UpdateInteriorCellGroup;
+    procedure MoveWithChildren(const aGroup: IwbGroupRecord);
     procedure ReRegister(const aFile: IwbFileInternal; const aFileFormID: TwbFormID; const aMoveKey, aMoveBack: TProc);
     procedure RejoinAt(const aFile: IwbFileInternal; const aKey: TwbFormID; const aMoveBack: TProc; const aReferrers: TDynMainRecords);
     procedure NameViewsFailed;
@@ -4900,17 +4901,23 @@ begin
       [lRecord.Name, GetFileName, (lRecord as TObject as TwbMainRecord).DefiningFile.FileName]);
 end;
 
-function TwbFile.RemovesNothing(const aSource: IwbElement): Boolean;
+function TwbFile.RemovesNothing(const aSource: IwbElement; aFlags: TwbCopyFlags): Boolean;
 var
   lRecord : IwbMainRecord;
   lGroup  : IwbGroupRecord;
 begin
   Result := False;
-  if not Assigned(aSource._File) or not (fsHasDeletionList in aSource._File.FileStates) then
+  if not Assigned(aSource._File) then
     Exit;
-  if not Supports(aSource, IwbMainRecord, lRecord) and Supports(aSource, IwbGroupRecord, lGroup) then
+  var lOwnerRemoved := False;
+  if not Supports(aSource, IwbMainRecord, lRecord) and Supports(aSource, IwbGroupRecord, lGroup) then begin
     lRecord := lGroup.ChildrenOf;
-  Result := Assigned(lRecord) and lRecord.IsRemoval and
+    lOwnerRemoved := (cfAllowOverwrite in aFlags) and Assigned(lRecord) and lRecord.IsDeleted and not lRecord.IsDeletionKept and
+      (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) and lGroup.Equals(lRecord.ChildGroup);
+  end;
+  if not lOwnerRemoved and not (fsHasDeletionList in aSource._File.FileStates) then
+    Exit;
+  Result := Assigned(lRecord) and (lOwnerRemoved or lRecord.IsRemoval) and
     not Assigned(GetContainedRecordByLoadOrderFormID(lRecord.LoadOrderFormID, False));
 end;
 
@@ -5334,7 +5341,7 @@ begin
   Inc(wbCopyIsRunning);
   try
     wbTick;
-    if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and RemovesNothing(aSource) then
+    if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and RemovesNothing(aSource, aFlags) then
       Exit(nil);
     lContainer := aSource.Container;
     if Supports(aSource, IwbMainRecord, lMainRecord) and Supports(lContainer, IwbGroupRecord, lGroup) and
@@ -26619,6 +26626,28 @@ begin
     (OldChildGroup as IwbGroupRecordInternal).SetModified(True);
 end;
 
+procedure TwbMainRecord.MoveWithChildren(const aGroup: IwbGroupRecord);
+begin
+  var lSelf := Self as IwbElement;
+  var lChildren := GetChildGroup;
+  var lOld := GetContainer as IwbGroupRecord;
+  if lOld.Equals(aGroup) then
+    Exit;
+  if (lOld.GroupType = 3) and (aGroup.GroupType = 3) then begin
+    UpdateInteriorCellGroup;
+    Exit;
+  end;
+  lOld.RemoveElement(lSelf);
+  aGroup.AddElement(lSelf);
+  if Assigned(lChildren) then begin
+    lOld.RemoveElement(lChildren);
+    aGroup.AddElement(lChildren);
+  end;
+  (aGroup as IwbGroupRecordInternal).SetModified(True);
+  (aGroup as IwbGroupRecordInternal).Sort;
+  (lOld as IwbGroupRecordInternal).SetModified(True);
+end;
+
 procedure TwbMainRecord.UpdateInteriorCellGroup;
 var
   Container        : IwbContainer;
@@ -29695,7 +29724,9 @@ var
         case lAction of
           coCopy: begin
             lKeepsData := (Result as TObject as TwbMainRecord).KeepsDataUnder(aSource);
-            if not lKeepsData and not Equals(Result.Container) or
+            if not lKeepsData and not lByIdentity and Assigned((Result as IwbMainRecord).ChildGroup) then
+              (Result as TObject as TwbMainRecord).MoveWithChildren(Self)
+            else if not lKeepsData and not Equals(Result.Container) or
                (lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not lKept) then begin
               if lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not (cfAsNew in aFlags) and not lKept then begin
                 var lHeldWhy := (Result as TObject as TwbMainRecord).DeletionRefusal(True);
@@ -29844,7 +29875,7 @@ begin
     Exit;
   end;
 
-  if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and (_File as TObject as TwbFile).RemovesNothing(aElement) then
+  if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and (_File as TObject as TwbFile).RemovesNothing(aElement, aFlags) then
     Exit;
 
   var lElementContainerElementRef: IwbContainerElementRef;
@@ -29869,7 +29900,7 @@ begin
               Exit;
             Result := lTargetMainRecord0Dial.ChildGroup;
             if not Assigned(Result) then
-              Result := TwbGroupRecord.Create(Self, 7, lTargetMainRecord0Dial);
+              Result := lTargetMainRecord0Dial.EnsureChildGroup;
 
             if cfDeepCopy in aFlags then begin
               var lContainerElementRef0DialResult: IwbContainerElementRef;
@@ -29950,7 +29981,7 @@ begin
           if Assigned(lTargetMainRecord0Wrld) then begin
             Result := lTargetMainRecord0Wrld.ChildGroup;
             if not Assigned(Result) then
-              Result := TwbGroupRecord.Create(Self, 1, lTargetMainRecord0Wrld);
+              Result := lTargetMainRecord0Wrld.EnsureChildGroup;
 
             if cfDeepCopy in aFlags then begin
               var lContainerElementRef0WrldResult: IwbContainerElementRef;
@@ -29981,7 +30012,7 @@ begin
           if Assigned(lTargetMainRecord0Qust) then begin
             Result := lTargetMainRecord0Qust.ChildGroup;
             if not Assigned(Result) then
-              Result := TwbGroupRecord.Create(Self, 10, lTargetMainRecord0Qust);
+              Result := lTargetMainRecord0Qust.EnsureChildGroup;
 
             if cfDeepCopy in aFlags then begin
               var lContainerElementRef0QustResult: IwbContainerElementRef;
@@ -30050,7 +30081,7 @@ begin
         if Assigned(lTargetMainRecord1) then begin
           Result := lTargetMainRecord1.ChildGroup;
           if not Assigned(Result) then
-            Result := TwbGroupRecord.Create(Self, 6, lTargetMainRecord1);
+            Result := lTargetMainRecord1.EnsureChildGroup;
 
           if cfDeepCopy in aFlags then begin
             var lContainerElementRef1bResult: IwbContainerElementRef;
@@ -30128,7 +30159,7 @@ begin
         if Assigned(lTargetMainRecord35) then begin
           Result := lTargetMainRecord35.ChildGroup;
           if not Assigned(Result) then
-            Result := TwbGroupRecord.Create(Self, 6, lTargetMainRecord35);
+            Result := lTargetMainRecord35.EnsureChildGroup;
 
           if cfDeepCopy in aFlags then begin
             var lContainerElementRef35Result: IwbContainerElementRef;
@@ -30216,7 +30247,7 @@ begin
         if Assigned(lTargetMainRecord8910) then begin
           Result := lTargetMainRecord8910.ChildGroup;
           if not Assigned(Result) then
-            Result := TwbGroupRecord.Create(Self, 7, lTargetMainRecord8910);
+            Result := lTargetMainRecord8910.EnsureChildGroup;
 
           if cfDeepCopy in aFlags then begin
             var lContainerElementRef8910Result: IwbContainerElementRef;
