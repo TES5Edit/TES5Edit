@@ -812,10 +812,9 @@ begin
     end;
 end;
 
-procedure wbConflictInitNodes(const aNodeDatas: PwbConflictNodeDatas;
+procedure wbConflictSettleNodes(const aNodeDatas: PwbConflictNodeDatas;
   const aParentDatas: PwbConflictNodeDatas;
   aNodeCount: Integer;
-  aIndex: Cardinal;
   var aStates: TwbConflictNodeStates;
   const aOnElement: TwbConflictElementProc);
 var
@@ -830,7 +829,6 @@ begin
     ParentData := @aParentDatas[i];
 
     Container := ParentData.Container;
-    NodeData.Element := wbConflictCellElement(ParentData^, aIndex);
     if Assigned(NodeData.Element) then begin
       if Assigned(aOnElement) then
         aOnElement(i, NodeData.Element);
@@ -874,6 +872,18 @@ begin
         else if Supports(Container, IwbSubRecordStruct) then
           Include(aStates, cnsHasChildren);
     end;
+end;
+
+procedure wbConflictInitNodes(const aNodeDatas: PwbConflictNodeDatas;
+  const aParentDatas: PwbConflictNodeDatas;
+  aNodeCount: Integer;
+  aIndex: Cardinal;
+  var aStates: TwbConflictNodeStates;
+  const aOnElement: TwbConflictElementProc);
+begin
+  for var i := 0 to Pred(aNodeCount) do
+    aNodeDatas[i].Element := wbConflictCellElement(aParentDatas[i], aIndex);
+  wbConflictSettleNodes(aNodeDatas, aParentDatas, aNodeCount, aStates, aOnElement);
 end;
 
 function wbConflictRecordRowCount(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer): Integer;
@@ -1381,6 +1391,72 @@ begin
     end;
 end;
 
+function wbConflictSurplusResidue(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc): TConflictAll;
+var
+  lRecord  : IwbMainRecord;
+  lSurplus : TArray<TDynElements>;
+  lStates  : TwbConflictNodeStates;
+
+  function SameRow(const aLeft, aRight: IwbElement): Boolean;
+  var
+    lLeft, lRight : IwbSubRecord;
+  begin
+    Result := aLeft.SortOrder = aRight.SortOrder;
+    if Result and (aLeft.SortOrder = High(Integer)) then
+      Result := Supports(aLeft, IwbSubRecord, lLeft) and Supports(aRight, IwbSubRecord, lRight) and (lLeft.Signature = lRight.Signature);
+  end;
+
+begin
+  Result := caUnknown;
+
+  SetLength(lSurplus, Length(aNodeDatas));
+  var lLeft := 0;
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do
+    if Supports(aNodeDatas[i].Container, IwbMainRecord, lRecord) then begin
+      lSurplus[i] := lRecord.GetSurplusElements;
+      Inc(lLeft, Length(lSurplus[i]));
+    end;
+
+  while lLeft > 0 do begin
+    var lNodes: TwbDynConflictNodeDatas := nil;
+    SetLength(lNodes, Length(aNodeDatas));
+    var lRow: IwbElement := nil;
+    for var i := Low(lSurplus) to High(lSurplus) do
+      for var j := Low(lSurplus[i]) to High(lSurplus[i]) do
+        if Assigned(lSurplus[i, j]) and (not Assigned(lRow) or SameRow(lRow, lSurplus[i, j])) then begin
+          lRow := lSurplus[i, j];
+          lNodes[i].Element := lRow;
+          lSurplus[i, j] := nil;
+          Dec(lLeft);
+          Break;
+        end;
+
+    lStates := [];
+    wbConflictSettleNodes(@lNodes[0], @aNodeDatas[0], Length(lNodes), lStates, nil);
+    var lAll: TConflictAll;
+    if cnsHasChildren in lStates then
+      lAll := wbConflictLevelForChildNodeDatas(lNodes, aSiblingCompare, aInjected, aView, aOnMessage)
+    else
+      lAll := wbConflictLevelForNodeDatas(@lNodes[0], Length(lNodes), aSiblingCompare, aInjected);
+    if lAll > Result then
+      Result := lAll;
+    for var i := Low(aNodeDatas) to High(aNodeDatas) do
+      if lNodes[i].ConflictThis > aNodeDatas[i].ConflictThis then
+        aNodeDatas[i].ConflictThis := lNodes[i].ConflictThis;
+  end;
+end;
+
+function wbConflictResidue(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc): TConflictAll;
+begin
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do
+    if Assigned(aNodeDatas[i].Container) then begin
+      if aNodeDatas[i].Container.ElementType = etMainRecord then
+        Exit(wbConflictSurplusResidue(aNodeDatas, aSiblingCompare, aInjected, aView, aOnMessage));
+      Break;
+    end;
+  Result := wbConflictFlagsResidue(aNodeDatas, aSiblingCompare, aInjected);
+end;
+
 function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc): TConflictAll;
 var
   ChildCount       : Cardinal;
@@ -1469,7 +1545,7 @@ begin
     end;
 
   if ChildCount > 0 then begin
-    ConflictAll := wbConflictFlagsResidue(aNodeDatas, aSiblingCompare, aInjected);
+    ConflictAll := wbConflictResidue(aNodeDatas, aSiblingCompare, aInjected, aView, aOnMessage);
     if ConflictAll > Result then
       Result := ConflictAll;
   end;
@@ -3021,7 +3097,7 @@ begin
           lDatas[i].ConflictThis := lChild.tnDatas[i].ConflictThis;
       end;
     end;
-    var lResidueAll := wbConflictFlagsResidue(lDatas, ctSiblingCompare, ctInjected);
+    var lResidueAll := wbConflictResidue(lDatas, ctSiblingCompare, ctInjected, ctView, ctOnMessage);
     for var i := Low(lDatas) to High(lDatas) do
       if lResidueAll > lDatas[i].ConflictAll then
         lDatas[i].ConflictAll := lResidueAll;

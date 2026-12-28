@@ -1641,7 +1641,8 @@ type
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
     procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
     function KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
-    function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
+    function IsSurplus(const aElement: IwbElement; var aTaken: TwbMemberIndices): Boolean;
+    function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TwbMemberIndices): string;
     function IdentityAssignRefusal(const aSource: IwbMainRecord; out aKept: string): string;
     function ReleaseNameEdges: Boolean;
     function ChainHoldsReferrer(const aReferrer: IwbMainRecord): Boolean;
@@ -1805,6 +1806,7 @@ type
     procedure ClampFormID(aAbove, aTo: Byte);
 
     function ContentEquals(const aMainRecord: IwbMainRecord): Boolean;
+    function GetSurplusElements: TDynElements;
 
     procedure Delete;
     procedure DeleteInto(const aFile: IwbFile);
@@ -18107,19 +18109,38 @@ begin
   TwbLoadingGameContext(mrContextObj).AddNameReferrer(aValue, Self);
 end;
 
-function TwbMainRecord.LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
+function TwbMainRecord.IsSurplus(const aElement: IwbElement; var aTaken: TwbMemberIndices): Boolean;
 begin
-  Result := '';
   var lOrder := aElement.SortOrder;
   if (lOrder < 0) or aElement.Skipped then
+    Exit(False);
+  if lOrder >= mrDef.MemberCount then
+    Exit(True);
+  Result := lOrder in aTaken;
+  Include(aTaken, lOrder);
+end;
+
+function TwbMainRecord.GetSurplusElements: TDynElements;
+var
+  SelfRef : IwbContainerElementRef;
+  lTaken  : TwbMemberIndices;
+begin
+  Result := nil;
+  if not Assigned(mrDef) then
     Exit;
-  if lOrder < mrDef.MemberCount then begin
-    SetLength(aTaken, mrDef.MemberCount);
-    if not aTaken[lOrder] then begin
-      aTaken[lOrder] := True;
-      Exit;
-    end;
-  end;
+  SelfRef := IwbContainerElementRef(Self);
+  DoInit(True);
+  lTaken := [];
+  for var i := Low(cntElements) to High(cntElements) do
+    if IsSurplus(cntElements[i], lTaken) then
+      Result := Result + [ElementAt(i)];
+end;
+
+function TwbMainRecord.LeftOutOfCopy(const aElement: IwbElement; var aTaken: TwbMemberIndices): string;
+begin
+  Result := '';
+  if not IsSurplus(aElement, aTaken) then
+    Exit;
   var lRecord: IwbRecord;
   var lHasSignature: IwbHasSignature;
   if Supports(aElement, IwbRecord, lRecord) then
@@ -18303,7 +18324,7 @@ begin
           _AddRef; _Release;
         end;
 
-        var lTaken: TArray<Boolean> := nil;
+        var lTaken: TwbMemberIndices := [];
         var lLeftOut := '';
         Include(mrStates, mrsAssigningWhole);
         wbBeginWholeAssign;
@@ -28524,7 +28545,7 @@ begin
   Result := GetSignature;
 
   if not Assigned(srDef) then
-    Exit;
+    Exit(Result + ' ' + GetRawDataAsString);
   DoInit(True);
 
   if Assigned(srValueDef) then
@@ -32395,7 +32416,7 @@ begin
     Result := Def.ConflictPriority[Self];
 
   if ContextObj.Settings.TranslationMode then
-    if not (dfTranslatable in Def.DefFlags) then
+    if not Assigned(Def) or not (dfTranslatable in Def.DefFlags) then
       Result := cpIgnore;
 
   if Result = cpFormID then begin
@@ -39234,7 +39255,7 @@ begin
     Result := Def.ConflictPriority[Self];
 
   if ContextObj.Settings.TranslationMode then
-    if not (dfTranslatable in Def.DefFlags) then
+    if not Assigned(Def) or not (dfTranslatable in Def.DefFlags) then
       Result := cpIgnore;
 
   if Result = cpFormID then begin

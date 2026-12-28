@@ -2593,6 +2593,7 @@ type
     procedure ClampFormID(aAbove, aTo: Byte);
 
     function ContentEquals(const aMainRecord: IwbMainRecord): Boolean;
+    function GetSurplusElements: TDynElements;
 
     function ActivateIndexKeys: TwbDefinedKeys;
     function DeactivateIndexKeys: TwbDefinedKeys;
