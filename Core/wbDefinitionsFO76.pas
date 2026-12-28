@@ -9744,7 +9744,14 @@ begin
     wbArray(NNAM, 'Non Connectors',
       wbInteger('Vertex', itU16)),
     IfThen(DefineOptions.SimpleRecords,
-      wbByteArray(MNAM, 'PreCut Map Entries'),
+      wbArrayS(MNAM, 'PreCut Map Entries',
+        wbStructSK([0], 'PreCut Map Entry', [
+          wbFormID('Reference'),
+          wbArray('Triangles',
+            wbByteArray('Triangle', 2),
+          -2).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
+        ]).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)
+      ).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
       wbArrayS(MNAM, 'PreCut Map Entries',
         wbStructSK([0], 'PreCut Map Entry', [
           wbFormID('Reference'),
