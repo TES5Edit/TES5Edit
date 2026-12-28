@@ -25603,6 +25603,13 @@ begin
       SelfRef := Self;
       DoInit(False);
 
+      var lHeld := '';
+      for var k := GetAdditionalElementCount to High(cntElements) do
+        if PartialFormKeeps(cntElements[k].SortOrder, cntElements[k]) and (cntElements[k].SortOrder <> mrDef.KnownSubRecordMemberIndex[ksrEditorID]) then
+          lHeld := lHeld + ', ' + cntElements[k].Name;
+      if lHeld <> '' then
+        wbProgress('[%s]: no longer a partial form, so what it held itself is gone: %s', [GetFullPath, Copy(lHeld, 3)]);
+
       SetModified(True);
       InvalidateStorage;
       ReleaseElements;
