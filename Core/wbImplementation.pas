@@ -247,6 +247,11 @@ type
   TwbContainer = class;
   TwbMainRecord = class;
 
+  TwbElementText = record
+    Element : IwbElement;
+    Text    : string;
+  end;
+
   IwbElementInternal = interface(IwbElement)
     ['{556DF03C-2723-46FC-99C6-F50BB5E66F86}']
     procedure SetContainer(aContainer: TwbContainer);
@@ -297,7 +302,7 @@ type
     eExtendedSortKey   : string;
 
     eExternalRefs      : Integer;
-    eContainerRef      : IwbContainerElementRef;
+    eContainerRef      : IInterface;
     eContextObj        : TwbGameContext;
 
     eUpdateCount       : Integer;
@@ -343,6 +348,9 @@ type
     function BeginResolve: Boolean;
     procedure EndResolve;
     function ElementObj: TwbElement;
+    function MembersFile: IwbFile; virtual;
+    function LeftFile: IwbFile;
+    function WriteForFile(const aFile: IwbFile; const aRecord: IwbMainRecord): TArray<TwbElementText>;
 
     procedure MarkContainersModified;
     procedure NotifyChanged(aContainer: Pointer); virtual;
@@ -392,6 +400,7 @@ type
     function ResetLeafFirst: Boolean; virtual;
     function GetContainer: IwbContainer;
     function GetContainingMainRecord: IwbMainRecord; virtual;
+    function GetOriginRecord: IwbMainRecord;
     function GetContainingSubRecord: IwbSubRecord; virtual;
     function GetFile: IwbFile; virtual;
     function GameDefObj: TwbGameDef; virtual;
@@ -558,6 +567,7 @@ type
     function SaveContextObj: TwbSaveContext;
     function RecordSaveDefObj: TwbSaveDef;
     function RefMainObj: TObject;
+    function MembersFile: IwbFile;
     function ReleaseElements: TDynElementInternals;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer);
     procedure ElementAssigned(const aElement, aSource: IwbElement);
@@ -1659,6 +1669,8 @@ type
     function GameDefObj: TwbGameDef; override; final;
     function RefMainObj: TObject; override; final;
     function ContextObj: TwbGameContext; override; final;
+    function GetFile: IwbFile; override; final;
+    function MembersFile: IwbFile; override; final;
     function GetFormID: TwbFormID; inline;
     function GetFixedFormID: TwbFormID; inline;
     function GetCurrentIdentity(out aIdentity: string; out aHasGrid: Boolean; out aGrid: TwbGridCell): Boolean; overload;
@@ -15241,12 +15253,17 @@ begin
 end;
 
 procedure TwbContainer.InsertElement(aPosition: Integer; const aElement: IwbElement; aMarkModified: Boolean = False);
+var
+  lTexts: TArray<TwbElementText>;
 begin
   InitLinkedArray;
 
   if not Assigned(aElement) then
     Exit;
   DoInit(False);
+
+  if aMarkModified then
+    lTexts := (aElement as IwbElementInternal).ElementObj.WriteForFile(GetFile, GetContainingMainRecord);
 
   SetLength(cntElements, Succ(Length(cntElements)));
 
@@ -15266,6 +15283,8 @@ begin
   if aMarkModified then
     InvalidateStorage;
   ResetMemoryOrder(aPosition);
+  for var lText in lTexts do
+    lText.Element.EditValue := lText.Text;
   if aMarkModified then begin
     SetModified(True);
     ElementChanged(aElement, eContainer);
@@ -21287,6 +21306,19 @@ begin
     end;
     Inc(Result);
   end;
+end;
+
+function TwbMainRecord.GetFile: IwbFile;
+begin
+  if Assigned(eContainer) then
+    Result := inherited GetFile
+  else
+    Result := nil;
+end;
+
+function TwbMainRecord.MembersFile: IwbFile;
+begin
+  Result := inherited GetFile;
 end;
 
 function TwbMainRecord.RefMainObj: TObject;
@@ -32477,11 +32509,36 @@ begin
   Result := TwbElementType(-1);
 end;
 
+function TwbElement.GetOriginRecord: IwbMainRecord;
+begin
+  Result := GetContainingMainRecord;
+  if not Assigned(Result) then
+    if Assigned(eContainer) then
+      Result := IwbContainer(eContainer).OriginRecord
+    else
+      Supports(eContainerRef, IwbMainRecord, Result);
+end;
+
 function TwbElement.GetFile: IwbFile;
 begin
-  if Assigned(eContainer) then begin
-    Result := IwbContainerInternal(eContainer)._File;
-  end else
+  if Assigned(eContainer) then
+    Result := IwbContainerInternal(eContainer).MembersFile
+  else
+    Result := LeftFile;
+end;
+
+function TwbElement.MembersFile: IwbFile;
+begin
+  Result := GetFile;
+end;
+
+function TwbElement.LeftFile: IwbFile;
+var
+  lLeft: IwbContainerInternal;
+begin
+  if Supports(eContainerRef, IwbContainerInternal, lLeft) then
+    Result := lLeft.MembersFile
+  else
     Result := nil;
 end;
 
@@ -33243,6 +33300,112 @@ begin
     eReportMastersGen := eReportMastersGen or $80000000;
 end;
 
+function TwbElement.WriteForFile(const aFile: IwbFile; const aRecord: IwbMainRecord): TArray<TwbElementText>;
+var
+  lTexts   : TArray<TwbElementText>;
+  lOther   : Boolean;
+  lKind    : Boolean;
+  lUsed    : TwbUsedMasters;
+  lFrom    : IwbFile;
+  lFromObj : TwbFile;
+
+  procedure Gather(const aElement: IwbElement);
+  var
+    lContainer : IwbContainerElementRef;
+    lText      : TwbElementText;
+  begin
+    if Assigned(aElement.ValueDef) and (aElement.ValueDef.DefType = dtLString) then
+      if lOther or lKind or (aElement.Localized = tbFalse) then begin
+        lText.Element := aElement;
+        lText.Text := aElement.EditValue;
+        var lID := aElement.StringID;
+        var lStored: string;
+        if ((aElement.Localized = tbTrue) or (lFrom.IsLocalized and (aElement.Localized <> tbFalse))) and (lText.Text <> '') and
+           ((lID = 0) or not ContextObj.LocalizationHandler.GetValue(lID, aElement, lStored)) then
+          raise Exception.Create(aElement.Name + ' has a text that can not be found: ' + lText.Text);
+        lTexts := lTexts + [lText];
+      end;
+    if Supports(aElement, IwbContainerElementRef, lContainer) then
+      for var i := 0 to Pred(lContainer.ElementCount) do
+        Gather(lContainer.Elements[i]);
+  end;
+
+  function Named(const aMaster: IwbFile): Boolean;
+  begin
+    Result := aMaster.Equals(lFromObj);
+    for var i := 0 to Pred(lFromObj.GetMasterCount(True)) do
+      Result := Result or (lUsed[i] and lFromObj.GetMaster(i, True).Equals(aMaster));
+  end;
+
+begin
+  Result := nil;
+  var lSelfRef: IwbElement := Self;
+  lFrom := GetFile;
+  if Assigned(eContainer) or not Assigned(lFrom) or not Assigned(aFile) then
+    Exit;
+  lOther := not lFrom.Equals(aFile);
+  var lOrigin := GetOriginRecord;
+  lKind := Assigned(lOrigin) and Assigned(aRecord) and (lOrigin.Signature <> aRecord.Signature);
+  lFromObj := lFrom as TObject as TwbFile;
+  var lToObj := aFile as TObject as TwbFile;
+  var lNumbers := lOther and (gcMasterSlotsInFormID in ContextObj.GameDefObj.Capabilities) and CanContainFormIDs;
+
+  if lNumbers then begin
+    if ContainsUnreadableReflection then
+      raise Exception.Create(GetName + ' contains unreadable Reflection and can not be put into another module');
+    var lMissing: TwbFiles;
+    var lMasters := TwbFilesSet.Create;
+    try
+      ReportRequiredMasters(lMasters, False);
+      lMissing := aFile.RequiredMastersFor(lMasters);
+    finally
+      lMasters.Free;
+    end;
+    lUsed := Default(TwbUsedMasters);
+    FindUsedMasters(@lUsed);
+    for var lMaster in lMissing do
+      if Named(lMaster) then
+        raise Exception.Create(GetName + ' refers to a record of "' + lMaster.FileName + '", which is no master of "' + aFile.FileName + '"');
+    var lRefusal := lToObj.ContentRefusal(lSelfRef, False);
+    if lRefusal <> '' then
+      raise EFormIDNotHeld.Create(lRefusal);
+  end;
+
+  if lFrom.IsLocalized or aFile.IsLocalized then
+    Gather(lSelfRef);
+  for var lText in lTexts do
+    if aFile.IsLocalized then begin
+      lText.Element.EditValue := sStringID + '00000000';
+      Result := Result + [lText];
+    end else
+      lText.Element.Delocalize;
+
+  if not lNumbers then
+    Exit;
+
+  var lOld, lNew: TwbFileIDs;
+  for var i := 0 to lFromObj.GetMasterCount(True) do begin
+    var lID: TwbFileID;
+    if i < lFromObj.GetMasterCount(True) then
+      lID := lFromObj.GetMasterFileFileID(i, True)
+    else
+      lID := lFromObj.GetFileFileID(True);
+    var lNewID: TwbFileID;
+    if lToObj.TryLoadOrderFileIDtoFileFileID(lFromObj.FileFileIDtoLoadOrderFileID(lID, True), True, lNewID) then begin
+      lOld := lOld + [lID];
+      lNew := lNew + [lNewID];
+    end;
+  end;
+  // a slot behind the plugin's own is its own as well
+  var lOwn: TwbFileID;
+  if lToObj.TryLoadOrderFileIDtoFileFileID(lFromObj.GetResolvedLoadOrderFileID(True), True, lOwn) then
+    for var i := IfThen(lFromObj.flComplexFileFileID, lFromObj.GetFullMasterCount(True), lFromObj.GetMasterCount(True)) to $FC do begin
+      lOld := lOld + [TwbFileID.CreateFull(i)];
+      lNew := lNew + [lOwn];
+    end;
+  MastersUpdated(lOld, lNew, Default(TwbSlotCounts), Default(TwbSlotCounts));
+end;
+
 procedure TwbElement.ReportRequiredMastersForCopy(aMasters: TwbFilesSet; aAsNew, aDeepCopy: Boolean; const aTarget: IwbFile = nil);
 begin
   ReportRequiredMastersForCopy(aMasters, aAsNew, aDeepCopy, aTarget, wbNoCopyRules);
@@ -33303,6 +33466,8 @@ begin
 end;
 
 procedure TwbElement.SetContainer(aContainer: TwbContainer);
+var
+  lLeft: IInterface;
 begin
   if Assigned(aContainer) then begin
     Assert(not Assigned(eContainer));
@@ -33315,13 +33480,20 @@ begin
     eContextObj := nil;
     eContainer := Pointer(IwbContainerInternal(aContainer));
   end else begin
-    if eExternalRefs > 0 then
+    if eExternalRefs > 0 then begin
       eContextObj := ContextObj;
+      if not (Self is TwbGroupRecord) then begin
+        if not (Self is TwbMainRecord) then
+          lLeft := GetOriginRecord;
+        if not Assigned(lLeft) then
+          lLeft := GetFile;
+      end;
+    end;
     eContainer := nil;
   end;
 
   if not Assigned(eContainer) then
-    eContainerRef := nil
+    eContainerRef := lLeft
   else
     if eExternalRefs > 0 then
       eContainerRef := IwbContainerElementRef(aContainer);

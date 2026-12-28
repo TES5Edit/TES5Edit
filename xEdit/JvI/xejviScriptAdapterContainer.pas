@@ -40,7 +40,7 @@ begin
   if Assigned(lMainRecord) then begin
     if lMainRecord.IsEditable then
       Exit;
-  end else if Assigned(aElement._File) and aElement._File.IsEditable then
+  end else if (aElement.ElementType in [etFile, etGroupRecord]) and Assigned(aElement._File) and aElement._File.IsEditable then
     Exit;
   raise Exception.Create(aElement.Path + ': Does not support editing');
 end;

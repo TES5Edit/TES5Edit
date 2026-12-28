@@ -1253,6 +1253,7 @@ type
     function GetElementType: TwbElementType;
     function GetContainer: IwbContainer;
     function GetContainingMainRecord: IwbMainRecord;
+    function GetOriginRecord: IwbMainRecord;
     function GetContainingSubRecord: IwbSubRecord;
     function GetFile: IwbFile;
     function GetReferenceFile: IwbFile;
@@ -1377,6 +1378,9 @@ type
       read GetContainer;
     property ContainingMainRecord: IwbMainRecord
       read GetContainingMainRecord;
+    /// <summary>The main record the element stands in, or stood in when it was taken out.</summary>
+    property OriginRecord: IwbMainRecord
+      read GetOriginRecord;
     property ContainingSubRecord: IwbSubRecord
       read GetContainingSubRecord;
     property _File: IwbFile
@@ -27285,7 +27289,8 @@ begin
     Exit;
   end;
 
-  if aElement._File.IsLocalized and (aElement.Localized <> tbFalse) then begin
+  var lFile := aElement._File;
+  if Assigned(lFile) and lFile.IsLocalized and (aElement.Localized <> tbFalse) and Assigned(aElement.ContainingMainRecord) and Assigned(aElement.ContainingMainRecord._File) then begin
     // set localized string's value
     TryGetStringID(aBasePtr, aEndPtr, aElement, ID);
     ID := aElement.ContextObj.LocalizationHandler.SetValue(ID, aElement, aValue);
@@ -32496,7 +32501,11 @@ begin
   else
     sigElement := '';
 
-  sigRecord := aElement.ContainingMainRecord.Signature;
+  var lRecord := aElement.OriginRecord;
+  if Assigned(lRecord) then
+    sigRecord := lRecord.Signature
+  else
+    sigRecord := '';
 
   if (sigRecord <> 'LSCR') and (sigElement = 'DESC') then Result := lsDLString else // DESC always from dlstrings except LSCR
   if (sigRecord = 'QUST') and (sigElement = 'CNAM') then Result := lsDLString else // quest log entry
@@ -32646,7 +32655,7 @@ function TwbLocalizationHandler.GetLocalizationFileNameByElement(aElement: IwbEl
 begin
   Result := '';
 
-  if not Assigned(aElement) then
+  if not Assigned(aElement) or not Assigned(aElement._File) then
     Exit;
 
   Result := GetLocalizationFileNameByType(aElement._File.FileName, LocalizedValueDecider(aElement));
