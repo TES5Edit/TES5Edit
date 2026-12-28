@@ -1639,6 +1639,7 @@ type
     function IdentityWriteRefusal(const aEditorID: string): string;
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
+    function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
     function IdentityAssignRefusal(const aSource: IwbMainRecord; out aKept: string): string;
     function ReleaseNameEdges: Boolean;
     function ChainHoldsReferrer(const aReferrer: IwbMainRecord): Boolean;
@@ -18100,6 +18101,27 @@ begin
   TwbLoadingGameContext(mrContextObj).AddNameReferrer(aValue, Self);
 end;
 
+function TwbMainRecord.LeftOutOfCopy(const aElement: IwbElement; var aTaken: TArray<Boolean>): string;
+begin
+  Result := '';
+  var lOrder := aElement.SortOrder;
+  if (lOrder < 0) or aElement.Skipped then
+    Exit;
+  if lOrder < mrDef.MemberCount then begin
+    SetLength(aTaken, mrDef.MemberCount);
+    if not aTaken[lOrder] then begin
+      aTaken[lOrder] := True;
+      Exit;
+    end;
+  end;
+  var lRecord: IwbRecord;
+  var lHasSignature: IwbHasSignature;
+  if Supports(aElement, IwbRecord, lRecord) then
+    Result := ', ' + lRecord.DisplaySignature
+  else if Supports(aElement, IwbHasSignature, lHasSignature) then
+    Result := ', ' + string(lHasSignature.Signature);
+end;
+
 function TwbMainRecord.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 var
   MainRecord    : IwbMainRecord;
@@ -18244,6 +18266,8 @@ begin
           _AddRef; _Release;
         end;
 
+        var lTaken: TArray<Boolean> := nil;
+        var lLeftOut := '';
         Include(mrStates, mrsAssigningWhole);
         wbBeginWholeAssign;
         try
@@ -18257,6 +18281,8 @@ begin
                  not GetMasterOrSelf.Equals(Element.ContainingMainRecord.MasterOrSelf) then
                 Continue;
               Assign(Element.SortOrder, Element, aOnlySK);
+              if not aOnlySK then
+                lLeftOut := lLeftOut + LeftOutOfCopy(Element, lTaken);
             end;
           end else
             AddMembersOfNewRecord;
@@ -18289,6 +18315,8 @@ begin
 
         RefreshKnownSubRecords;
         CollapseStorage(nil, True);
+        if lLeftOut <> '' then
+          wbProgress('[%s]: not copied, unexpected in the record: %s', [aElement.FullPath, Copy(lLeftOut, 3)]);
         if not Assigned(aElement) then begin
           var lForcedPrevious := wbBeginForcedInternalEdits(Self);
           try
