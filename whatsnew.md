@@ -56,6 +56,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: the closed row of a sound reads "ITM_Aid_Misc_Up [Starfield.esm]", with the event that stops it and its condition only where it has them.
 * Navigation tree, Starfield: the Name column says what a record is where it has no name of its own, as in the games before it: the model of a static, the value of a global, the radius and color of a light, the name and kind of a planet, the condition of a condition form, the only entry of a form list or how many it has. It stays empty for an actor, an item and other kinds that normally have a name.
 * The Editor ID search can be cancelled: when it takes longer than half a second, the Cancel panel shows and xEdit keeps responding. Esc now does what the Cancel button does, in the search and in every other operation that shows it (contributed by robertgk2017)
+* Apply Filter by element value is faster in most games, most of all in Oblivion, where it takes a third of the time. What it reads of a record is kept until it is done with that record, where parts of it were read again for each of its values.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

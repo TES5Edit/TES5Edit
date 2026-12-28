@@ -84,6 +84,7 @@ type
     procedure PrepareTopGroups;
     function Matches(aCriterion: TwbRecordCriterion; const aText: string): Boolean;
     function HoldsValue(const aElement: IwbElement): Boolean;
+    function RecordHoldsValue(const aMainRecord: IwbMainRecord): Boolean;
     function AcceptsReference(const aMainRecord: IwbMainRecord): Boolean;
     function AcceptsPersistent(const aMainRecord: IwbMainRecord): Boolean;
   public
@@ -105,7 +106,9 @@ implementation
 uses
   System.Classes,
   System.Math,
-  System.SysUtils;
+  System.SysUtils,
+
+  wbImplementation;
 
 const
   rcsBaseRecord       = [rcBaseEditorID, rcBaseName, rcHasVWDMesh];
@@ -420,6 +423,12 @@ begin
       Exit(True);
 end;
 
+function TwbRecordFilterRun.RecordHoldsValue(const aMainRecord: IwbMainRecord): Boolean;
+begin
+  var lKeepAlive := wbCreateMainRecordKeepAliveRoot(aMainRecord);
+  Result := HoldsValue(aMainRecord);
+end;
+
 function TwbRecordFilterRun.Accepts(const aElement: IwbElement): Boolean;
 var
   lMainRecord : IwbMainRecord;
@@ -447,7 +456,7 @@ begin
     Exit;
   if (rcName in frCriteria) and not Matches(rcName, lMainRecord.DisplayName[True]) then
     Exit;
-  if (rcElementValue in frCriteria) and not HoldsValue(lMainRecord) then
+  if (rcElementValue in frCriteria) and not RecordHoldsValue(lMainRecord) then
     Exit;
   if lAsksReference and not AcceptsReference(lMainRecord) then
     Exit;
