@@ -4294,6 +4294,7 @@ begin
   ViewOptions := TxeViewOptions.Create;
   Cells := TxeCells.Create;
   FrontNav := NewNav;
+  FrontNav.vstNav.PopupMenu := nil;
   FrontNav.FrontView := NewView(FrontNav, tbsView);
   MenuView := FollowingView;
   inherited;
