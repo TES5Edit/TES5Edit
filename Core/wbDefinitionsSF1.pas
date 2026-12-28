@@ -991,37 +991,24 @@ begin
   end;
 end;
 
-procedure wbBIOMScaleToStr(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbBIOMSortKeyToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  case aType of
-    ctToStr:
-      begin
-        var lValue: Double;
-        if not TryStrToFloat(aValue, lValue) or IsNan(lValue) or IsInfinite(lValue) or (lValue = 0.0) then
-          Exit;
+  if (aType <> ctToSortKey) or (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) < SizeOf(Single)) then
+    Exit;
 
-        aValue := FloatToStrF(0.01 / lValue, ffFixed, 99, 1);
-      end;
-    ctFromEditValue:
-      begin
-        try
-          var lValue := StrToFloat(aValue);
+  var lStoredValue: Double := PSingle(aBasePtr)^;
+  if IsNan(lStoredValue) or IsInfinite(lStoredValue) then
+    Exit;
 
-          if lValue < 0.0 then
-            lValue := 0.0
-          else if lValue > 10.0 then
-            lValue := 10.0;
+  aValue := FloatToStrF(lStoredValue, ffFixed, 40, 6);
+end;
 
-          aElement.NativeValue := lValue;
-          if lValue <> 0.0 then
-          begin
-            aElement.NativeValue := 0.01 / lValue;
-            aValue := FloatToStr(aElement.NativeValue);
-          end;
-        except
-        end;
-      end ;
-  end;
+function wbNormalizeBIOMScale(const aElement: IwbElement; aFloat: Extended): Extended;
+begin
+  if aFloat <= 0.0 then
+    Exit(0.0);
+
+  Result := 0.01 / Min(aFloat, 10.0);
 end;
 
 function wbQuestStageToStr(aStageIndex : Int64;
@@ -9262,8 +9249,12 @@ begin
     Result := wbStruct(aName, [
       wbFloat('Noise Offset U'),
       wbFloat('Noise Offset V'),
-      wbFloat('Noise Scale U').SetToStr(wbBIOMScaleToStr),
-      wbFloat('Noise Scale V ').SetToStr(wbBIOMScaleToStr),
+      wbFloat('Noise Scale U', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Scale V ', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
       wbFloat('Noise Contrast'),
       wbFloat('Alt Texture Coverage'),
       wbFloat('Alternate Data Contribution Min'),
@@ -11296,8 +11287,12 @@ begin
     wbStruct(BDFS, 'Distant View', [
       wbFloat('Texture Offset U'),
       wbFloat('Texture Offset V'),
-      wbFloat('Texture Scale U').SetToStr(wbBIOMScaleToStr),
-      wbFloat('Texture Scale V').SetToStr(wbBIOMScaleToStr),
+      wbFloat('Texture Scale U', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Texture Scale V', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
       wbFloat,
       wbFloat,
       wbFloat,
