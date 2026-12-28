@@ -314,6 +314,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
 * A copy of a partial form has the members the partial form holds, such as a location's lists of added and removed references, or a quest's scripts, in Fallout 4 and later. It had the Editor ID alone.
 * "[Deep] copy as override (with overwriting) into...", with which a plugin is merged into its master, emptied records of the master that the plugin holds as partial forms: the master's own quest, cell, location or worldspace became a partial form with little more than its Editor ID. A version of the record that loads before the partial form keeps its data now and gets what the partial form holds.
+* With `-AllowMakePartial`, Remove "Identical to Master" records and Quick Auto Clean keep a partial form that holds something of its own, such as the lists of a location in Fallout 4 and later. They removed partial forms without records below them whatever they held.
 
 # What's New in xEdit 4.1.5t?
 

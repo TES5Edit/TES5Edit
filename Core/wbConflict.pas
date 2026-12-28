@@ -1953,6 +1953,58 @@ var
     Result := HoldsRecords(lGroup);
   end;
 
+  function SameContent(const aLeft, aRight: IwbElement): Boolean;
+  var
+    lLeft, lRight : IwbContainerElementRef;
+  begin
+    if not Assigned(aLeft.Def) or not Assigned(aRight.Def) then
+      Exit(False);
+    var lCount := 0;
+    if Supports(aLeft, IwbContainerElementRef, lLeft) then
+      lCount := lLeft.ElementCount;
+    var lOtherCount := 0;
+    if Supports(aRight, IwbContainerElementRef, lRight) then
+      lOtherCount := lRight.ElementCount;
+    if (lCount <> lOtherCount) or (aLeft.DisplaySortKey[True] <> aRight.DisplaySortKey[True]) then
+      Exit(False);
+    for var i := 0 to Pred(lCount) do
+      if not SameContent(lLeft.Elements[i], lRight.Elements[i]) then
+        Exit(False);
+    Result := True;
+  end;
+
+  function MemberOf(const aVersion: IwbMainRecord; aSortOrder: Integer): IwbElement;
+  begin
+    var lVersion := aVersion as IwbContainerElementRef;
+    Result := lVersion.ElementBySortOrder[aSortOrder + lVersion.AdditionalElementCount];
+  end;
+
+  function PartialFormHoldsOwn: Boolean;
+  begin
+    Result := False;
+    var lOwn := lRecord as IwbContainerElementRef;
+    var lMaster := lRecord.Master;
+    var lEditorID: IwbElement := lRecord.RecordBySignature['EDID'];
+    for var i := lOwn.AdditionalElementCount to Pred(lOwn.ElementCount) do begin
+      var lElement := lOwn.Elements[i];
+      if (lElement.ConflictPriority = cpIgnore) or lElement.Equals(lEditorID) then
+        Continue;
+      if not Assigned(lMaster) then
+        Exit(True);
+      var lOther := MemberOf(lMaster, lElement.SortOrder);
+      if not Assigned(lOther) or not SameContent(lElement, lOther) then
+        Exit(True);
+      for var j := 0 to Pred(lMaster.OverrideCount) do begin
+        if lMaster.Overrides[j].Equals(lRecord) then
+          Break;
+        lOther := MemberOf(lMaster.Overrides[j], lElement.SortOrder);
+        if Assigned(lOther) and not SameContent(lElement, lOther) or
+           not Assigned(lOther) and not lMaster.Overrides[j].IsPartialForm then
+          Exit(True);
+      end;
+    end;
+  end;
+
 begin
   Result := qcKeep;
   if not Assigned(aElement) or Supports(aElement, IwbMainRecord, lRecord) and lRecord.IsRemoval then
@@ -1986,7 +2038,8 @@ begin
         aAllowMakePartial and
         Supports(aElement, IwbMainRecord, lRecord) and
         lRecord.IsPartialForm and
-        (not Assigned(lRecord.ChildGroup) or (lRecord.ChildGroup.ElementCount = 0))
+        (not Assigned(lRecord.ChildGroup) or (lRecord.ChildGroup.ElementCount = 0)) and
+        not PartialFormHoldsOwn
       )
     ) and
     not (Supports(aElement, IwbMainRecord, lRecord) and lRecord.MasterOrSelf.IsInjected)
