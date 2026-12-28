@@ -305,6 +305,11 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * When a record is copied that has subrecords xEdit does not expect in it (unknown ones, or one twice where there should be one), the messages say which of them are not in the copy. Until now nothing was said of it when the copy was made.
 * Fallout 3 and New Vegas: the package flags "Sit Down" (Use Item At) and "Remain Near Reference to Guard" (Guard) are shown and kept again. Since 4.1.5p they stood one bit too high, so they never showed, and a copy of such a package lost them.
 
+## Definition Updates
+* CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, in all games from Oblivion on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
+* FNV \ Conditions \ GetPCMiscStat - Stats 16, 18, 19 and 23 have their New Vegas names: Health From Stimpaks, Health From Food, Water Consumed and Times Slept (reported on Discord)
+* FNV \ CHAL \ DATA, SNAM, XNAM - The fields that depend on Type are decoded: Body Part, Weapon Actor Value, Creature Type, Type of Hit, Weapon Category, Misc Stat, and the target, item or list of the challenge (contributed by robertgk2017)
+
 # What's New in xEdit 4.1.5t?
 
 ## Improvements

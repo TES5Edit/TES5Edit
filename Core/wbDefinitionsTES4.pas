@@ -2083,6 +2083,7 @@ begin
           5,  'Flies',
           6,  'Walks',
           7,  'PC Level Offset',
+          8,  'Has Base Sounds',
           9,  'No Low Level Processing',
           11, 'No Blood Spray',
           12, 'No Blood Decal',
@@ -2169,7 +2170,7 @@ begin
       .SetRequired,
     wbString(NAM0, 'Blood Spray'),
     wbString(NAM1, 'Blood Decal'),
-    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA]),
+    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA]).SetAfterSet(wbActorSoundsInheritAfterSet),
     wbRArrayS('Sound Types',
       wbRStructSK([0], 'Sound Type', [
         wbInteger(CSDT, 'Type', itU32,
@@ -2191,8 +2192,11 @@ begin
         .SetSummaryDelimiter('')
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfSummaryNoSortKey)
-        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse))
-  ]).SetUnordered;
+        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+    ).SetDontShow(wbActorSoundsDontShow)
+  ]).SetUnordered
+    .SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   RegisterRecordDef(CSTY, 'Combat Style', [
     wbEDID,

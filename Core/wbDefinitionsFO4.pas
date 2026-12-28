@@ -2019,6 +2019,7 @@ end;
 
 procedure wbNPCAfterLoad(const aElement: IwbElement);
 begin
+  wbActorSoundsAfterLoad(aElement);
   wbCheckMorphKeyOrder(aElement);
 end;
 
@@ -11172,40 +11173,42 @@ begin
     wbPTRN,
     wbSTCP,
     wbStruct(ACBS, 'Configuration', [
-      wbInteger('Flags', itU32, wbFlags([
-      {0}  'Female',
-      {1}  'Essential',
-      {2}  'Is CharGen Face Preset',
-      {3}  'Respawn',
-      {4}  'Auto-calc stats',
-      {5}  'Unique',
-      {6}  'Doesn''t affect stealth meter',
-      {7}  'PC Level Mult',
-      {8}  'Has Base Sound Data',
-      {9}  'Calc For Each Template',
-      {10} 'Use Attack Percentage',
-      {11} 'Protected',
-      {12} 'No Loot',
-      {13} 'No Rumors',
-      {14} 'Summonable',
-      {15} 'Disable Non-Combat Regen',
-      {16} 'Doesn''t bleed',
-      {17} 'Very Simple Actor',
-      {18} 'Has Bleedout Override',
-      {19} 'Swap Gender Anims',
-      {20} 'Simple Actor',
-      {21} 'Unused 21',
-      {22} 'Unused 22',
-      {23} 'No Activation/Hellos',
-      {24} 'Diffuse Alpha Test',
-      {25} 'Disable Combat',
-      {26} 'Spawns Dead',
-      {27} 'Player Protected',
-      {28} 'Do Not Use Load Doors',
-      {29} 'Is Ghost',
-      {30} 'No Bleedout Recovery',
-      {31} 'Invulnerable'
-      ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags([
+        {0}  'Female',
+        {1}  'Essential',
+        {2}  'Is CharGen Face Preset',
+        {3}  'Respawn',
+        {4}  'Auto-calc stats',
+        {5}  'Unique',
+        {6}  'Doesn''t affect stealth meter',
+        {7}  'PC Level Mult',
+        {8}  'Has Base Sounds',
+        {9}  'Calc For Each Template',
+        {10} 'Use Attack Percentage',
+        {11} 'Protected',
+        {12} 'No Loot',
+        {13} 'No Rumors',
+        {14} 'Summonable',
+        {15} 'Disable Non-Combat Regen',
+        {16} 'Doesn''t bleed',
+        {17} 'Very Simple Actor',
+        {18} 'Has Bleedout Override',
+        {19} 'Swap Gender Anims',
+        {20} 'Simple Actor',
+        {21} 'Unused 21',
+        {22} 'Unused 22',
+        {23} 'No Activation/Hellos',
+        {24} 'Diffuse Alpha Test',
+        {25} 'Disable Combat',
+        {26} 'Spawns Dead',
+        {27} 'Player Protected',
+        {28} 'Do Not Use Load Doors',
+        {29} 'Is Ghost',
+        {30} 'No Bleedout Recovery',
+        {31} 'Invulnerable'
+        ])
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('XP Value Offset', itS16),
       wbUnion('Level', wbACBSLevelDecider, [
         wbInteger('Level', itU16),
@@ -11302,7 +11305,7 @@ begin
     wbFormIDCk(GNAM, 'Gift Filter', [FLST], False, cpNormal, False),
     wbUnknown(NAM5, cpNormal, True),
     wbFloat(NAM6, 'Height Min', cpNormal, True),
-    wbFloat(NAM7, 'Unused', cpNormal, True),
+    wbFloat(NAM7, 'Unused'),
     wbFloat(NAM4, 'Height Max'),
     wbStruct(MWGT, 'Weight', [
        wbFloat('Thin'),
@@ -11320,14 +11323,15 @@ begin
     ]).SetSummaryKey([1])
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
-      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse),
-    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_], False, cpNormal, False),
+      .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+      .SetDontShow(wbActorSoundsDontShow),
+    wbFormIDCk(CSCR, 'Inherits Sounds From', [NPC_]).SetAfterSet(wbActorSoundsInheritAfterSet),
     wbFormIDCk(PFRN, 'Power Armor Stand', [FURN]),
-    wbFormIDCk(DOFT, 'Default Outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(SOFT, 'Sleeping Outfit', [OTFT], False, cpNormal, False),
-    wbFormIDCk(DPLT, 'Default Package List', [FLST], False, cpNormal, False),
-    wbFormIDCk(CRIF, 'Crime Faction', [FACT], False, cpNormal, False),
-    wbFormIDCk(FTST, 'Head Texture', [TXST], False, cpNormal, False),
+    wbFormIDCk(DOFT, 'Default Outfit', [OTFT]),
+    wbFormIDCk(SOFT, 'Sleeping Outfit', [OTFT]),
+    wbFormIDCk(DPLT, 'Default Package List', [FLST]),
+    wbFormIDCk(CRIF, 'Crime Faction', [FACT]),
+    wbFormIDCk(FTST, 'Head Texture', [TXST]),
     wbFloatRGBA(QNAM, 'Texture lighting'),
     wbArray(MSDK, 'Morph Keys', wbInteger('Key', itU32, wbMorphValueToStr, wbHexStrToInt)).IncludeFlag(dfNoMove),
     wbArray(MSDV, 'Morph Values', wbFloat('Value')).IncludeFlag(dfNoMove),
@@ -11387,7 +11391,8 @@ begin
     ),
     wbFloat(FMIN, 'Facial Morph Intensity'),
     wbATTX
-  ]).SetAfterLoad(wbNPCAfterLoad);
+  ]).SetAfterLoad(wbNPCAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   wbPKDTInterruptFlags := wbFlags([
     {0x0001} 'Hellos to player',

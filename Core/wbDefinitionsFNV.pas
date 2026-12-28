@@ -2320,6 +2320,11 @@ begin
   end;
 end;
 
+function wbCREASoundsDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := wbActorTemplateUseModelAnimation(aElement) or wbActorSoundsDontShow(aElement);
+end;
+
 function wbActorTemplateUseBaseData(const aElement: IwbElement): Boolean;
 var
   Element    : IwbElement;
@@ -2829,6 +2834,140 @@ begin
     if SubRecord.SubRecordHeaderSize = 8 then
       Exit;
   Result := Container.ElementByName['Type'].NativeValue + 1;
+end;
+
+function wbCHALValue1Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0..3, 8: Result := 1;
+    7: Result := 2;
+    11: Result := 3;
+  end;
+end;
+
+function wbCHALValue2Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0, 1, 8: Result := 1;
+    2: Result := 2;
+    3: Result := 3;
+    7: Result := 4;
+  end;
+end;
+
+function wbCHALValue3Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  case Integer(lContainer.ElementNativeValues['Type']) of
+    0..3, 8, 11: Result := 1;
+  end;
+end;
+
+function wbCHALSNAMDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+    0, 9, 10: Result := 1;
+    1, 3: Result := 2;
+    4: Result := 3;
+    5: Result := 4;
+    6: Result := 5;
+    8: Result := 6;
+    12: Result := 7;
+  end;
+end;
+
+function wbCHALXNAMDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  case Integer(lMainRecord.ElementNativeValues['DATA\Type']) of
+    0..3, 8: Result := 1;
+    4: Result := 2;
+  end;
+end;
+
+function wbCHALSNAMDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if Assigned(lMainRecord.RecordBySignature[SNAM]) then
+    Exit;
+
+  Result := wbCHALSNAMDecider(nil, nil, aElement) = 0;
+end;
+
+function wbCHALXNAMDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := False;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if Assigned(lMainRecord.RecordBySignature[XNAM]) then
+    Exit;
+
+  Result := wbCHALXNAMDecider(nil, nil, aElement) = 0;
+end;
+
+procedure wbCHALTypeAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+begin
+  if not Assigned(aElement) then
+    Exit;
+
+  if VarSameValue(aOldValue, aNewValue) then
+    Exit;
+
+  var lContainer: IwbContainerElementRef;
+  if not Supports(aElement.Container, IwbContainerElementRef, lContainer) then
+    Exit;
+
+  var lMainRecord: IwbMainRecord;
+  if not wbTryGetContainingMainRecord(aElement, lMainRecord) then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    for var lIndex := 4 to 6 do
+      if lIndex < lContainer.ElementCount then
+        lContainer.Elements[lIndex].SetToDefault;
+
+    lMainRecord.RemoveElement('SNAM');
+    lMainRecord.RemoveElement('XNAM');
+  finally
+    wbEndInternalEdit;
+  end;
 end;
 
 procedure TwbGameDefFNV.Define;
@@ -3660,49 +3799,49 @@ begin
 
   wbMiscStatEnum :=
     wbEnum([
-      'Quests Completed',
-      'Locations Discovered',
-      'People Killed',
-      'Creatures Killed',
-      'Locks Picked',
-      'Computers Hacked',
-      'Stimpaks Taken',
-      'Rad-X Taken',
-      'RadAway Taken',
-      'Chems Taken',
-      'Times Addicted',
-      'Mines Disarmed',
-      'Speech Successes',
-      'Pockets Picked',
-      'Pants Exploded',
-      'Books Read',
-      'Bobbleheads Found',
-      'Weapons Created',
-      'People Mezzed',
-      'Captives Rescued',
-      'Sandman Kills',
-      'Paralyzing Punches',
-      'Robots Disabled',
-      'Contracts Completed',
-      'Corpses Eaten',
-      'Mysterious Stranger Visits',
-      'Doctor Bags Used',
-      'Challenges Completed',
-      'Miss Fortunate Occurrences',
-      'Disintegrations',
-      'Have Limbs Crippled',
-      'Speech Failures',
-      'Items Crafted',
-      'Weapon Modifications',
-      'Items Repaired',
-      'Total Things Killed',
-      'Dismembered Limbs',
-      'Caravan Games Won',
-      'Caravan Games Lost',
-      'Barter Amount Traded',
-      'Roulette Games Played',
-      'Blackjack Games Played',
-      'Slots Games Played'
+    {0}  'Quests Completed',
+    {1}  'Locations Discovered',
+    {2}  'People Killed',
+    {3}  'Creatures Killed',
+    {4}  'Locks Picked',
+    {5}  'Computers Hacked',
+    {6}  'Stimpaks Taken',
+    {7}  'Rad-X Taken',
+    {8}  'RadAway Taken',
+    {9}  'Chems Taken',
+    {10} 'Times Addicted',
+    {11} 'Mines Disarmed',
+    {12} 'Speech Successes',
+    {13} 'Pockets Picked',
+    {14} 'Pants Exploded',
+    {15} 'Books Read',
+    {16} 'Health From Stimpaks',
+    {17} 'Weapons Created',
+    {18} 'Health From Food',
+    {19} 'Water Consumed',
+    {20} 'Sandman Kills',
+    {21} 'Paralyzing Punches',
+    {22} 'Robots Disabled',
+    {23} 'Times Slept',
+    {24} 'Corpses Eaten',
+    {25} 'Mysterious Stranger Visits',
+    {26} 'Doctor Bags Used',
+    {27} 'Challenges Completed',
+    {28} 'Miss Fortunate Occurrences',
+    {29} 'Disintegrations',
+    {30} 'Have Limbs Crippled',
+    {31} 'Speech Failures',
+    {32} 'Items Crafted',
+    {33} 'Weapon Modifications',
+    {34} 'Items Repaired',
+    {35} 'Total Things Killed',
+    {36} 'Dismembered Limbs',
+    {37} 'Caravan Games Won',
+    {38} 'Caravan Games Lost',
+    {39} 'Barter Amount Traded',
+    {40} 'Roulette Games Played',
+    {41} 'Blackjack Games Played',
+    {42} 'Slots Games Played'
     ]);
 
   wbPlayerActionEnum :=
@@ -4405,7 +4544,7 @@ begin
     .IncludeFlag(dfSummaryNoSortKey)
     .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse);
 
-  wbCSDTs := wbRArrayS('Sound Types', wbCSDT).SetDontShow(wbActorTemplateUseModelAnimation);
+  wbCSDTs := wbRArrayS('Sound Types', wbCSDT).SetDontShow(wbCREASoundsDontShow);
 
   wbAIDT :=
     wbStruct(AIDT, 'AI Data', [
@@ -4448,61 +4587,61 @@ begin
     ).SetDontShow(wbActorTemplateUseModelAnimation).SetSummaryName('Models'),
     wbModelInfos(NIFT, 'Model List Textures', wbActorTemplateUseModelAnimation),
     wbStruct(ACBS, 'Configuration', [
-    {00} wbInteger('Flags', itU32,
-           wbFlags(wbSparseFlags([
-           0,  'Biped',
-           1,  'Essential',
-           2,  'Weapon & Shield?',
-           3,  'Respawn',
-           4,  'Swims',
-           5,  'Flies',
-           6,  'Walks',
-           7,  'PC Level Mult',
-           8,  'Use Template',
-           9,  'No Low Level Processing',
-           11, 'No Blood Spray',
-           12, 'No Blood Decal',
-           15, 'No Head',
-           16, 'No Right Arm',
-           17, 'No Left Arm',
-           18, 'No Combat in Water',
-           19, 'No Shadow',
-           20, 'No VATS Melee',
-           21, 'Allow PC Dialogue',
-           22, 'Can''t Open Doors',
-           23, 'Immobile',
-           24, 'Tilt Front/Back',
-           25, 'Tilt Left/Right',
-           26, 'No Knockdowns',
-           27, 'Not Pushable',
-           28, 'Allow Pickpocket',
-           29, 'Is Ghost',
-           30, 'No Rotating To Head-track',
-           31, 'Invulnerable'
-           ])).SetFlagHasDontShow(0,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(4,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(5,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(6,  wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(15, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(16, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(17, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(18, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(19, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(21, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(22, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(23, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(24, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(25, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(28, wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
-         ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0,  'Biped',
+        1,  'Essential',
+        2,  'Weapon & Shield?',
+        3,  'Respawn',
+        4,  'Swims',
+        5,  'Flies',
+        6,  'Walks',
+        7,  'PC Level Mult',
+        8,  'Has Base Sounds',
+        9,  'No Low Level Processing',
+        11, 'No Blood Spray',
+        12, 'No Blood Decal',
+        15, 'No Head',
+        16, 'No Right Arm',
+        17, 'No Left Arm',
+        18, 'No Combat in Water',
+        19, 'No Shadow',
+        20, 'No VATS Melee',
+        21, 'Allow PC Dialogue',
+        22, 'Can''t Open Doors',
+        23, 'Immobile',
+        24, 'Tilt Front/Back',
+        25, 'Tilt Left/Right',
+        26, 'No Knockdowns',
+        27, 'Not Pushable',
+        28, 'Allow Pickpocket',
+        29, 'Is Ghost',
+        30, 'No Rotating To Head-track',
+        31, 'Invulnerable'
+        ])).SetFlagHasDontShow(0,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(4,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(5,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(6,  wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(15, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(16, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(17, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(18, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(19, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(21, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(22, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(23, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(24, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(25, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(28, wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       {04} wbInteger('Fatigue', itU16).SetDontShow(wbActorTemplateUseStats),
       {06} wbInteger('Barter gold', itU16).SetDontShow(wbActorTemplateUseAIData),
       {08} wbUnion('Level', wbACBSLevelDecider, [
@@ -4580,11 +4719,15 @@ begin
     wbInteger(NAM5, 'Sound Level', itU32, wbSoundLevelEnum)
       .SetDontShow(wbActorTemplateUseModelAnimation)
       .SetRequired,
-    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA]).SetDontShow(wbActorTemplateUseModelAnimation),
+    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA])
+      .SetAfterSet(wbActorSoundsInheritAfterSet)
+      .SetDontShow(wbActorTemplateUseModelAnimation),
     wbCSDTs,
     wbFormIDCk(CNAM, 'Impact Dataset', [IPDS]).SetDontShow(wbActorTemplateUseModelAnimation),
     wbFormIDCk(LNAM, 'Melee Weapon List', [FLST]).SetDontShow(wbActorTemplateUseTraits)
-  ]).SetUnordered;
+  ]).SetUnordered
+    .SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   RegisterRecordDef(CSTY, 'Combat Style', [
     wbEDIDReq,
@@ -7296,36 +7439,35 @@ begin
     wbFULLActor,
     wbGenericModel(False, wbActorTemplateUseModelAnimation),
     wbStruct(ACBS, 'Configuration', [
-    {00} wbInteger('Flags', itU32,
-           wbFlags(wbSparseFlags([
-           0,  'Female',
-           1,  'Essential',
-           2,  'Is CharGen Face Preset',
-           3,  'Respawn',
-           4,  'Auto-calc stats',
-           7,  'PC Level Mult',
-           8,  'Use Template',
-           9,  'No Low Level Processing',
-           11, 'No Blood Spray',
-           12, 'No Blood Decal',
-           20, 'No VATS Melee',
-           22, 'Can be all races',
-           23, 'Autocalc Service',
-           26, 'No Knockdowns',
-           27, 'Not Pushable',
-           28, 'Unknown 28',
-           30, 'No Rotating To Head-track'
-           ])).SetFlagHasDontShow(0,  wbActorTemplateUseTraits)
-              .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(4,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
-              .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
-              .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
-              .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
-        ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags(wbSparseFlags([
+        0,  'Female',
+        1,  'Essential',
+        2,  'Is CharGen Face Preset',
+        3,  'Respawn',
+        4,  'Auto-calc stats',
+        7,  'PC Level Mult',
+        9,  'No Low Level Processing',
+        11, 'No Blood Spray',
+        12, 'No Blood Decal',
+        20, 'No VATS Melee',
+        22, 'Can be all races',
+        23, 'Autocalc Service',
+        26, 'No Knockdowns',
+        27, 'Not Pushable',
+        28, 'Unknown 28',
+        30, 'No Rotating To Head-track'
+        ])).SetFlagHasDontShow(0,  wbActorTemplateUseTraits)
+           .SetFlagHasDontShow(1,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(3,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(4,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
+           .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
+           .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(27, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(30, wbActorTemplateUseModelAnimation)
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       {04} wbInteger('Fatigue', itU16)
              .SetDontShow(wbActorTemplateUseStats),
       {06} wbInteger('Barter gold', itU16).SetDontShow(wbActorTemplateUseAIData),
@@ -8965,37 +9107,204 @@ begin
     wbSCRI,
     wbDESC,
     wbStruct(DATA, 'Data', [
-      wbInteger('Type', itU32, wbEnum([
-        {00} 'Kill from a Form List',
-        {01} 'Kill a specific FormID',
-        {02} 'Kill any in a category',
-        {03} 'Hit an Enemy',
-        {04} 'Discover a Map Marker',
-        {05} 'Use an Item',
-        {06} 'Acquire an Item',
-        {07} 'Use a Skill',
-        {08} 'Do Damage',
-        {09} 'Use an Item from a List',
+      wbInteger('Type', itU32,
+        wbEnum([
+        {0}  'Kill from a Form List',
+        {1}  'Kill a specific FormID',
+        {2}  'Kill any in a category',
+        {3}  'Hit an Enemy',
+        {4}  'Discover a Map Marker',
+        {5}  'Use an Item',
+        {6}  'Acquire an Item',
+        {7}  'Use a Skill',
+        {8}  'Do Damage',
+        {9}  'Use an Item from a List',
         {10} 'Acquire an Item from a List',
         {11} 'Miscellaneous Stat',
         {12} 'Craft Using an Item',
         {13} 'Scripted Challenge'
-      ])).IncludeFlag(dfSummaryNoName),
+        ])
+      ).IncludeFlag(dfSummaryNoName)
+       .SetAfterSet(wbCHALTypeAfterSet),
       wbInteger('Threshold', itU32),
-      wbInteger('Flags', itU32, wbFlags([
-        'Start Disabled',
-        'Recurring',
-        'Show Zero Progress'
-      ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('Flags', itU32,
+        wbFlags([
+        {0} 'Start Disabled',
+        {1} 'Recurring',
+        {2} 'Show Zero Progress'
+        ])
+      ).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Interval', itU32),
-      wbByteArray('(depends on type)', 2),
-      wbByteArray('(depends on type)', 2),
-      wbByteArray('(depends on type)', 4)
+      wbUnion('Value 1', wbCHALValue1Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Body Part', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Head',
+            {2} 'Chest',
+            {3} 'Left Arm',
+            {4} 'Right Arm',
+            {5} 'Legs',
+            {6} 'Weapon'
+            ])),
+      {2} wbInteger('Skill Result', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Success',
+            {2} 'Failure'
+            ])),
+      {3} wbInteger('Misc Stat', itU16, wbMiscStatEnum)
+      ]),
+      wbUnion('Value 2', wbCHALValue2Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Weapon Actor Value', itU16,
+            wbEnum([], [
+            0,  'None',
+            1,  'Confidence',
+            2,  'Energy',
+            3,  'Responsibility',
+            4,  'Mood',
+            5,  'Strength',
+            6,  'Perception',
+            7,  'Endurance',
+            8,  'Charisma',
+            9,  'Intelligence',
+            10, 'Agility',
+            11, 'Luck',
+            12, 'Action Points',
+            13, 'Carry Weight',
+            14, 'Critical Chance',
+            15, 'Heal Rate',
+            16, 'Health',
+            17, 'Melee Damage',
+            18, 'Damage Resistance',
+            19, 'Poison Resistance',
+            20, 'Rad Resistance',
+            21, 'Speed Multiplier',
+            22, 'Fatigue',
+            23, 'Karma',
+            24, 'XP',
+            25, 'Perception Condition',
+            26, 'Endurance Condition',
+            27, 'Left Attack Condition',
+            28, 'Right Attack Condition',
+            29, 'Left Mobility Condition',
+            30, 'Right Mobility Condition',
+            31, 'Brain Condition',
+            32, 'Barter',
+            34, 'Energy Weapons',
+            35, 'Explosives',
+            36, 'Lockpick',
+            37, 'Medicine',
+            38, 'Melee Weapons',
+            39, 'Repair',
+            40, 'Science',
+            41, 'Guns',
+            42, 'Sneak',
+            43, 'Speech',
+            44, 'Survival',
+            45, 'Unarmed',
+            46, 'Inventory Weight',
+            47, 'Paralysis',
+            48, 'Invisibility',
+            49, 'Chameleon',
+            50, 'Night Eye',
+            51, 'Turbo',
+            52, 'Fire Resistance',
+            53, 'Water Breathing',
+            54, 'Rad Level',
+            55, 'Bloody Mess',
+            56, 'Unarmed Damage',
+            57, 'Assistance',
+            58, 'Electric Resistance',
+            59, 'Frost Resistance',
+            60, 'Energy Resistance',
+            61, 'EMP Resistance',
+            62, 'Variable01',
+            63, 'Variable02',
+            64, 'Variable03',
+            65, 'Variable04',
+            66, 'Variable05',
+            67, 'Variable06',
+            68, 'Variable07',
+            69, 'Variable08',
+            70, 'Variable09',
+            71, 'Variable10',
+            72, 'Ignore Crippled Limbs',
+            73, 'Dehydration',
+            74, 'Hunger',
+            75, 'Sleep Deprivation',
+            76, 'Damage Threshold'
+            ])),
+      {2} wbInteger('Creature Type', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Animal',
+            {2} 'Mutated Animal',
+            {3} 'Mutated Insect',
+            {4} 'Abomination',
+            {5} 'Super Mutant',
+            {6} 'Feral Ghoul',
+            {7} 'Robot',
+            {8} 'Giant'
+            ])),
+      {3} wbInteger('Type of Hit', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Critical Hit',
+            {2} 'Knockdown',
+            {3} 'Cripple Limb'
+            ])),
+      {4} wbInteger('Difficulty', itU16,
+            wbEnum([
+            {0} 'None',
+            {1} 'Very Easy',
+            {2} 'Easy',
+            {3} 'Average',
+            {4} 'Hard',
+            {5} 'Very Hard'
+            ]))
+      ]),
+      wbUnion('Value 3', wbCHALValue3Decider, [
+      {0} wbUnused(2),
+      {1} wbInteger('Weapon Category', itU16,
+            wbEnum([
+            {0}  'None',
+            {1}  'Hand to Hand',
+            {2}  'Melee (1 Hand)',
+            {3}  'Melee (2 Hand)',
+            {4}  'Pistol - Ballistic (1 Hand)',
+            {5}  'Pistol - Energy (1 Hand)',
+            {6}  'Rifle - Ballistic (2 Hand)',
+            {7}  'Rifle - Automatic (2 Hand)',
+            {8}  'Rifle - Energy (2 Hand)',
+            {9}  'Handle (2 Hand)',
+            {10} 'Launcher (2 Hand)',
+            {11} 'Grenade Throw (1 Hand)',
+            {12} 'Land Mine (1 Hand)',
+            {13} 'Mine Drop (1 Hand)',
+            {14} 'Thrown (1 Hand)'
+          ]))
+      ]),
+      wbUnused(2)
     ]).SetSummaryKeyOnValue([0, 1, 3, 2])
       .SetSummaryPrefixSuffixOnValue(2, '{', '}')
       .IncludeFlagOnValue(dfSummaryMembersAsList),
-    wbFormID(SNAM, '(depends on type)'),
-    wbFormID(XNAM, '(depends on type)')
+    wbUnion(SNAM, 'Target / Item', wbCHALSNAMDecider, [
+    {0} wbFormID('Unused'),
+    {1} wbFormIDCk('Form List', [FLST]),
+    {2} wbFormIDCk('Actor', [CREA,NPC_]),
+    {3} wbFormIDCk('Map Marker', [REFR]),
+    {4} wbFormIDCk('Ingestible', [ALCH]),
+    {5} wbFormIDCk('Object', [ALCH,ARMO,IMOD,MISC,WEAP]),
+    {6} wbFormIDCk('Creature', [CREA]),
+    {7} wbFormIDCk('Object', [ALCH,CHIP,MISC])
+    ]).SetDontShow(wbCHALSNAMDontShow),
+    wbUnion(XNAM, 'Weapon / Location List', wbCHALXNAMDecider, [
+    {0} wbFormID('Unused'),
+    {1} wbFormIDCk('Weapon List', [FLST]),
+    {2} wbFormIDCk('Location List', [FLST])
+    ]).SetDontShow(wbCHALXNAMDontShow)
   ]);
 
   RegisterRecordDef(CHIP, 'Casino Chip', [

@@ -1996,6 +1996,11 @@ begin
   end;
 end;
 
+function wbCREASoundsDontShow(const aElement: IwbElement): Boolean;
+begin
+  Result := wbActorTemplateUseModelAnimation(aElement) or wbActorSoundsDontShow(aElement);
+end;
+
 function wbActorTemplateUseBaseData(const aElement: IwbElement): Boolean;
 var
   Element    : IwbElement;
@@ -3965,7 +3970,7 @@ begin
           5,  'Flies',
           6,  'Walks',
           7,  'PC Level Mult',
-          8,  'Use Template',
+          8,  'Has Base Sounds',
           9,  'No Low Level Processing',
           11, 'No Blood Spray',
           12, 'No Blood Decal',
@@ -3994,8 +3999,8 @@ begin
            .SetFlagHasDontShow(6,  wbActorTemplateUseModelAnimation)
            .SetFlagHasDontShow(7,  wbActorTemplateUseStats)
            .SetFlagHasDontShow(9,  wbActorTemplateUseBaseData)
-           .SetFlagHasDontShow(10, wbActorTemplateUseModelAnimation)
            .SetFlagHasDontShow(11, wbActorTemplateUseModelAnimation)
+           .SetFlagHasDontShow(12, wbActorTemplateUseModelAnimation)
            .SetFlagHasDontShow(15, wbActorTemplateUseModelAnimation)
            .SetFlagHasDontShow(16, wbActorTemplateUseModelAnimation)
            .SetFlagHasDontShow(17, wbActorTemplateUseModelAnimation)
@@ -4084,7 +4089,9 @@ begin
     wbInteger(NAM5, 'Sound Level', itU32, wbSoundLevelEnum)
       .SetDontShow(wbActorTemplateUseModelAnimation)
       .SetRequired,
-    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA]).SetDontShow(wbActorTemplateUseModelAnimation),
+    wbFormIDCk(CSCR, 'Inherits Sounds from', [CREA])
+      .SetAfterSet(wbActorSoundsInheritAfterSet)
+      .SetDontShow(wbActorTemplateUseModelAnimation),
     wbRArrayS('Sound Types',
       wbRStructSK([0], 'Sound Type', [
         wbInteger(CSDT, 'Type', itU32,
@@ -4108,10 +4115,13 @@ begin
         .SetSummaryDelimiter('')
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfSummaryNoSortKey)
-        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)).SetDontShow(wbActorTemplateUseModelAnimation),
+        .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
+    ).SetDontShow(wbCREASoundsDontShow),
     wbFormIDCk(CNAM, 'Impact Dataset', [IPDS]).SetDontShow(wbActorTemplateUseModelAnimation),
     wbFormIDCk(LNAM, 'Melee Weapon List', [FLST]).SetDontShow(wbActorTemplateUseTraits)
-  ]).SetUnordered;
+  ]).SetUnordered
+    .SetAfterLoad(wbActorSoundsAfterLoad)
+    .SetAfterSet(wbActorSoundsAfterSet);
 
   RegisterRecordDef(CSTY, 'Combat Style', [
     wbEDIDReq,
@@ -6718,7 +6728,6 @@ begin
           3,  'Respawn',
           4,  'Auto-calc stats',
           7,  'PC Level Mult',
-          8,  'Use Template',
           9,  'No Low Level Processing',
           11, 'No Blood Spray',
           12, 'No Blood Decal',
