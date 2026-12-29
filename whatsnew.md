@@ -406,6 +406,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * xDump: an error during -sro or -sroe is shown; -xbloat counts beside -xg, -xcbloat beside -xc; -xcg without -dg leaves the whole group out; the export for the UESP wiki names lists of bytes and of subrecords, which had an empty type
 * "Select Game Mode": Enter takes the game that was found and Escape closes the window while the search box has the focus
 * "Game Files": a path with two backslashes in a row is found
+* Script "Worldspace browser": "Save as Image with Overlays" saves the map with what is drawn over it, as it is shown, and "Undo" (Ctrl+Z) takes the last overlay or Clear back
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

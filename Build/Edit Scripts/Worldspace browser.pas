@@ -7,6 +7,7 @@
   Menu actions:
     Worldspace \ Select - draw a map for selected worldspace
     Worldspace \ Save as Image - save map as a single large image
+    Worldspace \ Save as Image with Overlays - save map and overlays in the size they are shown in
     Worldspace \ Save as LOD Tiles - split map image back into separate LOD textures used by a game (Skyrim's format)
     Worldspace \ Load Image - load bitmap image, for example to be split by previous function after adjusting with graphical editors
     Worldspace \ Filter LOD Tiles - remove unused LOD textures in specified folder that don't have a corresponding LOD mesh
@@ -21,6 +22,7 @@
       dotted cross: navmesh or pathgrid records (NAVM or PGRD) in this cell are added or overridden
     Overlay \ Change Color - select color to be used by overlay drawing functions
     Overlay \ Clear - clear all overlayed objects
+    Overlay \ Undo - take back the last overlay, or Clear
   Right click menu:
     Jump to - position on this cell record in xEdit
 }
@@ -33,6 +35,7 @@ const
   ColorOverlayDefault = clYellow; // default overlay drawing color
   ColorCellsDebug = clAqua; // color for cells debug grid
   OverlaySizeReference = 3; // drawing size of reference
+  OverlayUndoMB = 256; // memory for the steps of Undo, one is always kept
   // font sizes for lod level 32, automatically scaled for other lod levels
   FontSizeBlock = 20;
   FontSizeSubBlock = 7;
@@ -47,13 +50,13 @@ var
   GridOpacity: integer;
   fMapDrawn, fMapNormals, fCellsDebug: boolean;
   StartWorld, CurrentWorld: IInterface;
-  slPlugin, slRegion, slWorldspaces: TStringList;
+  slPlugin, slRegion, slWorldspaces, slOverlaySteps: TStringList;
 
   frmMain, frmWorld: TForm;
   mnMain: TMainMenu;
   mnMapPopup: TPopupMenu;
   mi, miWorldspace, miOverlay, miRegion, miRegionalWeather: TMenuItem;
-  miLocation, miCell, miMapMarker, miReferences: TMenuItem;
+  miLocation, miCell, miMapMarker, miReferences, miOverlayUndo: TMenuItem;
   sbInfo: TStatusBar;
   sbxMap: TScrollBox;
   imgMap, imgOver: TImage;
@@ -514,6 +517,35 @@ begin
 end;
   
 //============================================================================
+procedure ClearOverlay;
+begin
+  imgOver.Canvas.Brush.Color := ColorTransparent;
+  imgOver.Canvas.FillRect(Rect(0, 0, imgOver.Picture.Bitmap.Width, imgOver.Picture.Bitmap.Height));
+end;
+
+//============================================================================
+procedure DeleteOverlayStep(aIndex: integer);
+begin
+  TBitmap(slOverlaySteps.Objects[aIndex]).Free;
+  slOverlaySteps.Delete(aIndex);
+  miOverlayUndo.Enabled := slOverlaySteps.Count > 0;
+end;
+
+//============================================================================
+// keep the overlay as it is for Undo
+procedure AddOverlayStep;
+var
+  bmp: TBitmap;
+begin
+  bmp := TBitmap.Create;
+  bmp.Assign(imgOver.Picture.Bitmap);
+  slOverlaySteps.AddObject('', bmp);
+  while (slOverlaySteps.Count > 1) and (slOverlaySteps.Count * (bmp.Width / 1024) * (bmp.Height / 1024) * 4 > OverlayUndoMB) do
+    DeleteOverlayStep(0);
+  miOverlayUndo.Enabled := True;
+end;
+
+//============================================================================
 // draw a map for WRLD record
 procedure DrawMap(wrld: IInterface);
 var
@@ -546,7 +578,9 @@ begin
     imgOver.Height := imgMap.Height;
     imgOver.Picture.Bitmap.SetSize(imgOver.Width, imgOver.Height);
     // clear overlay
-    miOverlayClearClick(nil);
+    while slOverlaySteps.Count > 0 do
+      DeleteOverlayStep(0);
+    ClearOverlay;
   finally
     bmp.Free;
     frmMain.Enabled := True;
@@ -837,25 +871,56 @@ begin
 end;
 
 //============================================================================
-// click event for worldspace save as image menu
-procedure miWorldspaceSaveAsImageClick(Sender: TObject);
+procedure SaveAsImage(bmp: TBitmap; aFileName: string);
 var
   dlgSave: TSaveDialog;
 begin
-  if not fMapDrawn then
-    Exit;
-    
   dlgSave := TSaveDialog.Create(nil);
   try
     dlgSave.Options := dlgSave.Options + [ofOverwritePrompt];
     dlgSave.Filter := 'Windows Bitmap (*.bmp)|*.bmp';
     dlgSave.InitialDir := DataPath;
-    dlgSave.FileName := EditorID(CurrentWorld) + '.bmp';
-    if dlgSave.Execute then begin
-      imgMap.Picture.Bitmap.SaveToFile(dlgSave.FileName);
-    end;
+    dlgSave.FileName := aFileName;
+    if dlgSave.Execute then
+      bmp.SaveToFile(dlgSave.FileName);
   finally
     dlgSave.Free;
+  end;
+end;
+
+//============================================================================
+// the map and the overlays over it, as they are shown
+procedure DrawMapWithOverlays(bmp: TBitmap);
+begin
+  bmp.PixelFormat := pf32bit;
+  bmp.SetSize(imgOver.Picture.Bitmap.Width, imgOver.Picture.Bitmap.Height);
+  bmp.Canvas.StretchDraw(Rect(0, 0, bmp.Width, bmp.Height), imgMap.Picture.Bitmap);
+  bmp.Canvas.Draw(0, 0, imgOver.Picture.Bitmap);
+end;
+
+//============================================================================
+// click event for worldspace save as image menu
+procedure miWorldspaceSaveAsImageClick(Sender: TObject);
+begin
+  if fMapDrawn then
+    SaveAsImage(imgMap.Picture.Bitmap, EditorID(CurrentWorld) + '.bmp');
+end;
+
+//============================================================================
+// click event for worldspace save as image with overlays menu
+procedure miWorldspaceSaveWithOverlaysClick(Sender: TObject);
+var
+  bmp: TBitmap;
+begin
+  if not fMapDrawn then
+    Exit;
+
+  bmp := TBitmap.Create;
+  try
+    DrawMapWithOverlays(bmp);
+    SaveAsImage(bmp, EditorID(CurrentWorld) + ' overlays.bmp');
+  finally
+    bmp.Free;
   end;
 end;
 
@@ -1005,6 +1070,7 @@ begin
     clb := TCheckListBox(frm.FindComponent('CheckListBox1'));
     clb.Items.Assign(slRegion);
     if frm.ShowModal <> mrOk then Exit;
+    AddOverlayStep;
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then
         OverlayRegion(ObjectToElement(slRegion.Objects[i]));
@@ -1047,6 +1113,7 @@ begin
     clb := TCheckListBox(frm.FindComponent('CheckListBox1'));
     clb.Items.Assign(slWeathers);
     if frm.ShowModal <> mrOk then Exit;
+    AddOverlayStep;
     // list of FormIDs of selected weathers
     slWeathers.Clear;
     for i := 0 to Pred(clb.Items.Count) do
@@ -1117,6 +1184,7 @@ begin
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then
         slMarkerType.Add(clb.Items[i]);
+    AddOverlayStep;
     if slMarkerType.Count > 0 then
       for i := 0 to Pred(ReferencedByCount(MapMarkerStat)) do begin
         e := ReferencedByIndex(MapMarkerStat, i);
@@ -1189,6 +1257,7 @@ begin
     if frm.ShowModal <> mrOk then
       Exit;
 
+    AddOverlayStep;
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then begin
         baseobj := ObjectToElement(clb.Items.Objects[i]);
@@ -1236,6 +1305,7 @@ begin
     end;
     clb.Items.Assign(slLocation);
     if frm.ShowModal <> mrOk then Exit;
+    AddOverlayStep;
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then
         OverlayLocation(ObjectToElement(slLocation.Objects[i]));
@@ -1259,6 +1329,7 @@ begin
     clb := TCheckListBox(frm.FindComponent('CheckListBox1'));
     clb.Items.Assign(slPlugin);
     if frm.ShowModal <> mrOk then Exit;
+    AddOverlayStep;
     for i := 0 to Pred(clb.Items.Count) do
       if clb.Checked[i] then
         OverlayCell(ObjectToElement(slPlugin.Objects[i]));
@@ -1336,8 +1407,22 @@ end;
 // click event for overlay clear menu
 procedure miOverlayClearClick(Sender: TObject);
 begin
-  imgOver.Canvas.Brush.Color := ColorTransparent;
-  imgOver.Canvas.FillRect(Rect(0, 0, imgOver.Picture.Bitmap.Width, imgOver.Picture.Bitmap.Height));
+  AddOverlayStep;
+  ClearOverlay;
+end;
+
+//============================================================================
+// click event for overlay undo menu
+procedure miOverlayUndoClick(Sender: TObject);
+var
+  last: integer;
+begin
+  last := Pred(slOverlaySteps.Count);
+  if last < 0 then
+    Exit;
+
+  imgOver.Picture.Bitmap.Assign(TBitmap(slOverlaySteps.Objects[last]));
+  DeleteOverlayStep(last);
 end;
 
 //============================================================================
@@ -1451,6 +1536,8 @@ var
   sl: TStringList;
   wrlds, wrld: IInterface;
 begin
+  slOverlaySteps := TStringList.Create;
+
   frmMain := TForm.Create(nil);
   frmMain.Caption := wbAppName + 'Edit Worldspace Browser';
   frmMain.Width := 1024;
@@ -1485,6 +1572,11 @@ begin
   mi := TMenuItem.Create(mnMain);
   mi.Caption := 'Save as Image';
   mi.OnClick := miWorldspaceSaveAsImageClick;
+  miWorldspace.Add(mi);
+
+  mi := TMenuItem.Create(mnMain);
+  mi.Caption := 'Save as Image with Overlays';
+  mi.OnClick := miWorldspaceSaveWithOverlaysClick;
   miWorldspace.Add(mi);
 
   mi := TMenuItem.Create(mnMain);
@@ -1546,6 +1638,13 @@ begin
   mi.ShortCut := TextToShortCut('F8');
   mi.OnClick := miOverlayClearClick;
   miOverlay.Add(mi);
+
+  miOverlayUndo := TMenuItem.Create(mnMain);
+  miOverlayUndo.Caption := 'Undo';
+  miOverlayUndo.ShortCut := TextToShortCut('Ctrl+Z');
+  miOverlayUndo.Enabled := False;
+  miOverlayUndo.OnClick := miOverlayUndoClick;
+  miOverlay.Add(miOverlayUndo);
   
   sbInfo := TStatusBar.Create(frmMain);
   sbInfo.Parent := frmMain;
@@ -1570,7 +1669,7 @@ begin
   imgOver.OnMouseDown := imgOverMouseDown;
   imgOver.OnMouseUp := imgOverMouseUp;
   imgOver.OnMouseMove := imgOverMouseMove;
-  miOverlayClearClick(nil);
+  ClearOverlay;
   
   mnMapPopup := TPopupMenu.Create(frmMain);
   mnMapPopup.OnPopup := MapPopup;
@@ -1678,6 +1777,10 @@ begin
       StartWorld := RecordByFormID(FileByIndex(0), $0000003C, False);
     frmMain.ShowModal;
   finally
+    if Assigned(slOverlaySteps) then
+      while slOverlaySteps.Count > 0 do
+        DeleteOverlayStep(0);
+    slOverlaySteps.Free;
     frmWorld.Free;
     frmMain.Free;
     slWorldspaces.Free;
