@@ -165,6 +165,8 @@ type
                           const aSigs : TwbSignatures = [])
                                       : IwbValueDef;
 
+    function wbREFLLater(const aField: string; const aMember: IwbValueDef): IwbValueDef;
+
     function wbREFLList(const aName            : string;
                         const aElement         : IwbValueDef;
                               aSorted          : Boolean = False;
@@ -717,6 +719,100 @@ begin
       Exit;
 
   Result := -1;
+end;
+
+const
+  // not in the classes of the first Creation Kit, so not in its data either
+  wbREFLLaterFields : array[0..1] of string = ('DynamicState', 'Weighted');
+
+function wbREFLClassProblem(const aClassName: IwbElement; const aClasses: TArray<TwbREFLClassInfo>): string;
+begin
+  Result := '';
+  var lInfo := wbREFLFindClass(aClasses, aClassName.EditValue);
+  if lInfo < 0 then
+    Exit('<Warning: Unknown Class>');
+
+  var lFields := (aClassName.Container as IwbContainerElementRef).ElementByName['Fields'] as IwbContainerElementRef;
+  var lIndex := 0;
+  for var lFieldInfo in aClasses[lInfo].ciFields do
+  begin
+    if lIndex < lFields.ElementCount then
+    begin
+      var lField := lFields.Elements[lIndex] as IwbContainerElementRef;
+      if (lField.ElementEditValues['Field Name'] = lFieldInfo.fiName) and
+         (lField.ElementEditValues['Field Type'] = lFieldInfo.fiType)
+      then
+      begin
+        Inc(lIndex);
+        Continue;
+      end;
+    end;
+
+    if IndexStr(lFieldInfo.fiName, wbREFLLaterFields) >= 0 then
+      Continue;
+
+    if lFields.ElementCount <> Length(aClasses[lInfo].ciFields) then
+      Exit('<Warning: Class has a different number of fields than its definition>');
+
+    Exit('<Warning: Field #' + lIndex.ToString + ' of the class is different from its definition>');
+  end;
+
+  if lIndex < lFields.ElementCount then
+    Result := '<Warning: Class has a different number of fields than its definition>';
+end;
+
+function wbREFLClassHasField(const aElement: IwbElement; const aField: string): Boolean;
+begin
+  Result := True;
+
+  var lClassName := '';
+  var lObject := aElement;
+  while Assigned(lObject) and (lClassName = '') do
+  begin
+    if lObject.ElementType <> etUnion then
+      lClassName := wbREFLObjectClass(lObject);
+
+    lObject := lObject.Container;
+  end;
+
+  var lReflection, lClasses: IwbContainerElementRef;
+  if (lClassName = '') or
+     not Supports(aElement.ContainingSubRecord, IwbContainerElementRef, lReflection) or
+     not Supports(lReflection.ElementByName['Classes'], IwbContainerElementRef, lClasses)
+  then
+    Exit;
+
+  for var lIndex := 0 to Pred(lClasses.ElementCount) do
+  begin
+    var lClass := lClasses.Elements[lIndex] as IwbContainerElementRef;
+    if lClass.ElementEditValues['Class Name'] <> lClassName then
+      Continue;
+
+    var lFields := lClass.ElementByName['Fields'] as IwbContainerElementRef;
+    for var lFieldIndex := 0 to Pred(lFields.ElementCount) do
+      if (lFields.Elements[lFieldIndex] as IwbContainerElementRef).ElementEditValues['Field Name'] = aField then
+        Exit;
+
+    Exit(lFields.ElementCount < 1);
+  end;
+end;
+
+function wbREFLFitsClasses(const aElement: IwbElement): Boolean;
+begin
+  Result := True;
+
+  var lReflection, lClasses: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lReflection) or
+     not Supports(lReflection.ElementByName['Classes'], IwbContainerElementRef, lClasses)
+  then
+    Exit;
+
+  for var lIndex := 0 to Pred(lClasses.ElementCount) do
+  begin
+    var lProblem := (lClasses.Elements[lIndex] as IwbContainerElementRef).ElementByName['Class Name'].Check;
+    if (lProblem <> '') and not lProblem.Contains('Unknown Class') then
+      Exit(False);
+  end;
 end;
 
 function wbREFLStringOffset(const aReflection: IwbContainerElementRef; const aString: string): Integer;
@@ -2622,7 +2718,7 @@ var
 
   procedure CheckProperty(const aTrack: IwbContainerElementRef);
   begin
-    var lIsWeighted := aTrack.ElementNativeValues['Object\[0]\Weighted'] <> 0;
+    var lIsWeighted := aTrack.ElementEditValues['Object\[0]\Weighted'] = 'True';
     if lIsWeighted and (lEvent.ElementEditValues['Value\Data Type'] <> 'Float') then
       wbREFLReport(aValue, 'Warning: SetPropertyEvent on weighted tracks currently only supports float binding types. Weighting will be ignored for this event');
 
@@ -5370,12 +5466,12 @@ begin
       GroupTrack('Light Effect Direct Reference Track', [
         wbInteger('Prefer REFR Enabled', itU8, wbBoolEnum),
         wbInteger('Prefer REFR', itU8, wbBoolEnum),
-        wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic')
+        wbREFLLater('DynamicState', wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic'))
       ]),
       GroupTrack('Light Effect Reference Track', [
         wbInteger('Prefer REFR Enabled', itU8, wbBoolEnum),
         wbInteger('Prefer REFR', itU8, wbBoolEnum),
-        wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic'),
+        wbREFLLater('DynamicState', wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic')),
         wbREFLString('Light Attachment Ref')
           .SetToStr(wbREFLNotEmptyToStr('Error: No valid light attachment reference found')),
         wbREFLFormID('Form Reference', [ACTI, LIGH])
@@ -5383,7 +5479,7 @@ begin
       GroupTrack('Light Effect Track', [
         wbInteger('Prefer REFR Enabled', itU8, wbBoolEnum).SetDefaultNativeValue(1),
         wbInteger('Prefer REFR', itU8, wbBoolEnum),
-        wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic'),
+        wbREFLLater('DynamicState', wbREFLString('Dynamic State', wbREFLDynamicStateEnum).SetDefaultEditValue('NotDynamic')),
         wbStruct('Light Attachment Configuration', [
           wbREFLAttachmentConfiguration('Config', True, True, False, 'NiNode'),
           wbREFLFormID('Light Form', [LIGH])
@@ -5418,7 +5514,7 @@ begin
         wbInteger('Max Index', itU32).SetDefaultNativeValue(16)
       ]),
       Track('Material Property Track', [
-        wbInteger('Weighted', itU8, wbBoolEnum),
+        wbREFLLater('Weighted', wbInteger('Weighted', itU8, wbBoolEnum)),
         wbREFLString('Material Property')
           .SetDefaultEditValue('OverallOpacity')
           .SetToStr(wbREFLNotEmptyToStr('Warning: Track is not bound to any property'))
@@ -5464,7 +5560,7 @@ begin
         wbREFLString('Transform Handling', wbREFLTransformHandlingEnum).SetDefaultEditValue('Ignored')
       ]),
       Track('Particle Material Property Track', [
-        wbInteger('Weighted', itU8, wbBoolEnum),
+        wbREFLLater('Weighted', wbInteger('Weighted', itU8, wbBoolEnum)),
         wbStruct('Particle Material Property', [
           wbStruct('Emitter ID', [
             wbInteger('Value', itU32).SetDefaultNativeValue($FFFFFFFF)
@@ -5475,7 +5571,7 @@ begin
         ]).SetSummaryKey([2])
       ]),
       Track('Particle Parameter Track', [
-        wbInteger('Weighted', itU8, wbBoolEnum),
+        wbREFLLater('Weighted', wbInteger('Weighted', itU8, wbBoolEnum)),
         wbREFLString('Parameter Name').SetToStr(wbREFLNotEmptyToStr('Warning: Empty parameter name'))
       ]),
       Track('Position Track', [
@@ -6293,24 +6389,7 @@ begin
       if (aType <> ctCheck) or (Result <> '') then
         Exit;
 
-      var lInfo := wbREFLFindClass(lInfos, aElement.EditValue);
-      if lInfo < 0 then
-        Exit('<Warning: Unknown Class>');
-
-      var lFields := (aElement.Container as IwbContainerElementRef).ElementByName['Fields'] as IwbContainerElementRef;
-      if lFields.ElementCount <> Length(lInfos[lInfo].ciFields) then
-        Exit('<Warning: Class has a different number of fields than its definition>');
-
-      for var lIndex := 0 to Pred(lFields.ElementCount) do
-      begin
-        var lField := lFields.Elements[lIndex] as IwbContainerElementRef;
-        var lFieldInfo := lInfos[lInfo].ciFields[lIndex];
-
-        if (lField.ElementEditValues['Field Name'] <> lFieldInfo.fiName) or
-           (lField.ElementEditValues['Field Type'] <> lFieldInfo.fiType)
-        then
-          Exit('<Warning: Field #' + lIndex.ToString + ' of the class is different from its definition>');
-      end;
+      Result := wbREFLClassProblem(aElement, lInfos);
     end;
 
   var lClassNameToInt: TwbStrToIntCallback :=
@@ -8411,6 +8490,21 @@ begin
   ];
 end;
 
+function TwbGameDefReflection.wbREFLLater(const aField: string; const aMember: IwbValueDef): IwbValueDef;
+begin
+  Assert(IndexStr(aField, wbREFLLaterFields) >= 0);
+
+  Result :=
+    wbUnion(aMember.Name,
+      function(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Integer
+      begin
+        Result := Ord(Assigned(aElement) and not wbREFLClassHasField(aElement, aField));
+      end, [
+      aMember,
+      wbEmpty(aMember.Name)
+    ]);
+end;
+
 function TwbGameDefReflection.wbReflection(const aSig  : TwbSignature;
                                            const aData : TwbMakeMembersCallback)
                                                        : IwbRecordMemberDef;
@@ -8439,7 +8533,7 @@ begin
     ] + aData();
   end;
 
-  var lReflection := wbStructOnDemand('', lMembers).SetStoredFormIDs(wbREFLStoredFormIDs);
+  var lReflection := wbStructOnDemand('', lMembers).SetStoredFormIDs(wbREFLStoredFormIDs).SetLayoutFits(wbREFLFitsClasses);
 
   lReflection.SetAfterSet(
     procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)

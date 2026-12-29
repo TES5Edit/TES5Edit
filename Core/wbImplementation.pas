@@ -27748,7 +27748,8 @@ begin
   if (wbAssignDepth > 0) or (dcfStorageInvalid in dcFlags) then
     Exit(True);
 
-  Result := Covered(Self) = GetDataSize;
+  var lStructDef: IwbStructDef;
+  Result := (Covered(Self) = GetDataSize) and (not Supports(srDef.Value, IwbStructDef, lStructDef) or lStructDef.LayoutFits(Self));
   Include(srStates, srsLayoutChecked);
   if Result then
     Include(srStates, srsLayoutCovers);

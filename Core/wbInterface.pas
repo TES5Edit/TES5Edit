@@ -2923,6 +2923,7 @@ type
   TwbSetToDefaultCallback           = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Boolean;
   TwbShouldIncludeCallback          = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;//aBasePtr is for next array element. aArray is the array element that is currently parsing the next element
   TwbSizeCallback                   = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; var CompressedSize: Integer): Cardinal;
+  TwbLayoutFitsCallback             = reference to function(const aElement: IwbElement): Boolean;
   TwbStoredFormIDsCallback          = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
   TwbStrToIntCallback               = reference to function(const aString: string; const aElement: IwbElement): Int64;
   TwbStructSizeCallback             = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
@@ -3722,8 +3723,10 @@ type
 
     function SetSizeCallback(const aCallback: TwbStructSizeCallback): {Self}IwbStructDef;
     function SetStoredFormIDs(const aCallback: TwbStoredFormIDsCallback): {Self}IwbStructDef;
+    function SetLayoutFits(const aCallback: TwbLayoutFitsCallback): {Self}IwbStructDef;
 
     function CanReadStoredFormIDs(aBasePtr, aEndPtr: Pointer): Boolean;
+    function LayoutFits(const aElement: IwbElement): Boolean;
     function DataForTarget(const aSource: IwbDataContainer; const aTarget: IwbElement): TBytes;
   end;
 
@@ -11538,6 +11541,7 @@ type
     stSummaryDelimiter    : string;
     stSizeCallback        : TwbStructSizeCallback;
     stStoredFormIDs       : TwbStoredFormIDsCallback;
+    stLayoutFits          : TwbLayoutFitsCallback;
     stFormID              : IwbFormID;
 
     procedure SetMembers(const aMembers: array of IwbValueDef);
@@ -11604,8 +11608,10 @@ type
 
     function SetSizeCallback(const aCallback: TwbStructSizeCallback): {Self}IwbStructDef;
     function SetStoredFormIDs(const aCallback: TwbStoredFormIDsCallback): {Self}IwbStructDef;
+    function SetLayoutFits(const aCallback: TwbLayoutFitsCallback): {Self}IwbStructDef;
 
     function CanReadStoredFormIDs(aBasePtr, aEndPtr: Pointer): Boolean;
+    function LayoutFits(const aElement: IwbElement): Boolean;
     function DataForTarget(const aSource: IwbDataContainer; const aTarget: IwbElement): TBytes;
   end;
 
@@ -19659,6 +19665,7 @@ begin
     Self.stSummaryDelimiter := stSummaryDelimiter;
     Self.stMakeMembers := stMakeMembers;
     Self.stSizeCallback := stSizeCallback;
+    Self.stLayoutFits := stLayoutFits;
     if Assigned(stStoredFormIDs) then
       Self.SetStoredFormIDs(stStoredFormIDs);
   end;
@@ -20038,6 +20045,20 @@ begin
   Result := Self;
   stStoredFormIDs := aCallback;
   stFormID := (wbFormID as IwbDefInternal).SetParent(Self, True) as IwbFormID;
+end;
+
+function TwbStructDef.SetLayoutFits(const aCallback: TwbLayoutFitsCallback): IwbStructDef;
+begin
+  if defIsLocked then
+    Exit(TwbStructDef(Duplicate).SetLayoutFits(aCallback));
+
+  Result := Self;
+  stLayoutFits := aCallback;
+end;
+
+function TwbStructDef.LayoutFits(const aElement: IwbElement): Boolean;
+begin
+  Result := not Assigned(stLayoutFits) or stLayoutFits(aElement);
 end;
 
 function TwbStructDef.StoredFormIDs(aBasePtr, aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
