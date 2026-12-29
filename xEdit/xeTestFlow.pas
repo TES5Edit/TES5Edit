@@ -264,7 +264,7 @@ end;
 
 procedure TxeTestFlow.DialogTimer(Sender: TObject);
 begin
-  if flStop and frmMain.pnlCancel.Visible then begin
+  if flStop and frmMain.pnlCancel.Visible and (Length(wbCurrentProgress) > Length('[Pass 1] Processed Records: 1000')) then begin
     flStop := False;
     wbForceTerminate := True;
   end;
