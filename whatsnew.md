@@ -375,6 +375,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * "Apply Script": a changed script is no longer lost without a question. Escape, Cancel and the close box ask first (one Escape in the editor threw everything away). Cancel, there or in the dialog for the name of a new script, keeps the window and what was typed.
 * "Apply Script": Save and "Yes" also save while the filter matches no script. A new script saved in a subfolder or in another folder is saved there the next time as well, not over the script of the same name in "Edit Scripts". The list always names the script that is in the editor.
 * "Apply Script": a script in UTF-8 stays one when it is saved, and one with letters the system's code page lacks is saved in UTF-8; such letters became question marks. A script that can not be read is reported, not shown empty. Tab over whole lines no longer joins the next line to them.
+* A script whose file name ends in the name of the game in capitals (Clean.SSEpas) starts xEdit for that game.
+* -C:<folder> without a backslash at its end stores the caches in that folder, not beside it.
+* The folder of the saves is found where the game has made no folder under "My Games" yet. Fallout New Vegas from Epic reads its own Plugins.txt with -M: as well.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

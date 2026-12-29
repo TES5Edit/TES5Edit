@@ -251,18 +251,6 @@ begin
     Result := IncludeTrailingBackslash(Result);
 end;
 
-function PathRelativeToFull(const BasePath: string; const AddPath: string) : string;
-var CDir : string;
-begin
-  CDir := GetCurrentDir;
-  try
-    SetCurrentDir(BasePath);
-    Result := ExpandFileName(AddPath);
-  finally
-    SetCurrentDir(CDir);
-  end
-end;
-
 {===SafeLoadLibrary============================================================}
 {$IFDEF CPUX86}
 function TestAndClearFPUExceptions(AExceptionMask: Word): Boolean;
@@ -384,8 +372,11 @@ begin
     end;
 
     lMyGamesTheGamePath := aSettings.DefaultMyGamesPath(xeGameMode, xeMyProfileName, isEpicNV);
-  end else if lMyGamesTheGamePath <> '' then
-    lMyGamesTheGamePath := IncludeTrailingPathDelimiter(ExpandFileName(lMyGamesTheGamePath));
+  end else begin
+    aSettings.DefaultMyGamesPath(xeGameMode, '', isEpicNV);
+    if lMyGamesTheGamePath <> '' then
+      lMyGamesTheGamePath := IncludeTrailingPathDelimiter(ExpandFileName(lMyGamesTheGamePath));
+  end;
 
   if not wbFindCmdLineParam('I', lTheGameIniFileName) then
     lTheGameIniFileName := aSettings.DefaultGameIniFileName(xeGameMode, lMyGamesTheGamePath);
@@ -419,7 +410,11 @@ begin
     if lLocation.FixedSaveFolder <> '' then
       s := lLocation.FixedSaveFolder;
 
-    lSavePath := PathRelativeToFull(lMyGamesTheGamePath, s);
+    if s.StartsWith('\') and (ExtractFileDrive(s) = '') then
+      s := ExtractFileDrive(lMyGamesTheGamePath) + s
+    else if ExtractFileDrive(s) = '' then
+      s := lMyGamesTheGamePath + s;
+    lSavePath := ExpandFileName(s);
   end;
   lSavePath := IncludeTrailingPathDelimiter(lSavePath);
   aSettings.MyGamesTheGamePath := lMyGamesTheGamePath;
@@ -474,7 +469,9 @@ begin
     if lDataPath <> '' then
       lCachePath := lDataPath + lIdentity.AppName + 'Edit Cache\';
   if lCachePath = '' then
-    aSettings.DontCache := True;
+    aSettings.DontCache := True
+  else
+    lCachePath := IncludeTrailingPathDelimiter(ExpandFileName(lCachePath));
   if not aSettings.DontCache then
     if not DirectoryExists(lCachePath) then
       if not ForceDirectories(lCachePath) then
@@ -592,7 +589,7 @@ begin
     s := ExtractFileExt(s);
     i := Pos(UpperCase('pas'), UpperCase(s));
     if (i > 0) and (i = Length(s) - 2) then begin
-      wbForcedModes := Copy(s, 2, Length(s) - 4) + ',script';
+      wbForcedModes := LowerCase(Copy(s, 2, Length(s) - 4)) + ',script';
       Result := True;
     end;
   end;
