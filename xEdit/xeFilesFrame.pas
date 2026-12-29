@@ -26,6 +26,8 @@ uses
   Winapi.Windows,
 
   VirtualTrees,
+  VirtualTrees.AncestorVCL,
+  VirtualTrees.BaseAncestorVCL,
   VirtualTrees.BaseTree,
   VirtualTrees.Types,
   VirtualEditTree,
@@ -92,6 +94,7 @@ implementation
 
 uses
   System.StrUtils,
+  System.UITypes,
 
   wbResourceElements,
 

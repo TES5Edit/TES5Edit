@@ -1164,7 +1164,7 @@ end;
 
 function wbStringToInt(const aString: string; const aElement: IwbElement): Int64;
 begin
-  Result := StrToIntDef(aString, 0);
+  Result := StrToIntDef(Trim(aString), 0);
 end;
 
 function wbOBTEAddonIndexToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
@@ -7891,10 +7891,8 @@ begin
       wbInteger('Radial Blur Down Start', itU32).SetDefaultEditValue('2'),
       wbInteger('Fade Color', itU32).SetDefaultEditValue('2'),
       wbInteger('Motion Blur Strength', itU32).SetDefaultEditValue('2'),
-      wbFromVersion(116, wbInteger('Vignette Radius', itU32))
-        .SetDefaultEditValue('2'),
-      wbFromVersion(116, wbInteger('Vignette Strength', itU32))
-        .SetDefaultEditValue('2')
+      wbFromVersion(116, wbInteger('Vignette Radius', itU32).SetDefaultNativeValue(2)),
+      wbFromVersion(116, wbInteger('Vignette Strength', itU32).SetDefaultNativeValue(2))
     ]).SetSummaryKeyOnValue([1, 0])
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,

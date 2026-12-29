@@ -222,7 +222,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * "Conflict Status" also names the plugin a record is from among those whose change is overridden, unless it is the game's master. "Detect conflict between elements" names what an override has removed. "List records referencing specific plugin" no longer calls the plugin's own records overrides, and does nothing when its question is cancelled. "List LOD objects and meshes" lists a record that is selected in several plugins once. "Skyrim - List actors with more than one vendor faction" goes by the faction as the last plugin has it, and "Skyrim - Show references from location" by the FormID you see.
 * "DDS - Find textures without mipmaps" finds textures that count themselves as the only mipmap, as most tools write it, and no longer lists a file it could not read.
 * "Skyrim - Check edge links in navmeshes" goes on after a bad link, and names it: it stopped with an error at the first one.
-* A number typed or pasted into an edge of a navmesh's triangle with a blank behind it is that number. It became 0, the first triangle.
+* A number typed or pasted into an edge or a vertex of a navmesh's triangle, or into the triangle of a door's navmesh link, with a blank behind it is that number. It became 0, the first triangle or vertex.
 * "Worldspace copy landscape" also copies vertex colours, normals, heights or layers a landscape does not have yet, and removes them where the source has none, as "Worldspace copy landscape area to another worldspace" does: such landscapes were left as they were and counted as copied.
 * "Fallout4 - Workshop Menu Editor" puts a new keyword or list into the menu it is added to: it was made, shown there, and left out of the plugin's list. A list that can not take the entry, such as one that is still the game's own, is left as it is; an entry dragged into one was taken out of the plugin's list and lost.
 * "Skyrim - Read Books Aloud" sorts the masters of its patch and says that it is done when all plugins are patched, and asks nothing more when its own plugin is not loaded.
@@ -342,7 +342,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying a record keeps the "Reset Hours" of a response and the subtype number of a Skyrim dialogue topic as the source has them. They were rounded to what the View tab shows, or looked up anew.
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands: where an override of a renumbered record could not get the new FormID, for example because its plugin does not have the new master, the references to that record kept the old FormID in every plugin, the record's own among them. They get the new one now, and the message that errors have occurred still comes.
 * A version of a record that differs from its master only in a value the master's older form version has no place for, such as "Is Snow" of Skyrim SE's materials, is no longer "Identical to Master", so cleaning keeps it.
-* Where the last plugin has a partial form of a record, the version in front of it is recognized as the winner of a conflict in what the partial form does not hold.
+* Where the last plugin has a partial form of a record, the version in front of it is recognized as the winner of a conflict in what the partial form does not hold, also in the record flags.
 * Starfield: a biome with a Noise Scale or Texture Scale of 0, which the Creation Kit saves as infinity, no longer raises an overflow error in the View tab (reported on Discord)
 * The Referenced By tab follows the record it is shown for. A record that was removed while the tab was in front, by a script for example, stayed listed, and double-clicking it could end xEdit with an access violation. The selection and the place in the list are kept when it is filled again.
 * A version of a Default Object Manager that sets an entry back to the master's value is no longer called plain "Identical to Master", and so removed by cleaning, when a later plugin's list does not have the entry.
@@ -393,6 +393,12 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * When the plugins chosen at the start can not all be loaded, because one can not be read or loading was canceled, no plugin can be edited or saved any more. xEdit said so before ("Editing is disabled"), but both were possible, without the plugins that had not been read and without the records that refer to what was changed. Untick the plugin that can not be read and load again.
 * -MasterUpdate, -MasterRestore and -OnamUpdate: when a plugin can not be saved, as in a game folder xEdit has no rights to, the window closes when it is told to and no longer says "All Done". It tried the save again at every close and stayed open.
 * View mode, and Edit mode where nothing can be edited: the View's menus offer what only reads as well: "Compare referenced records in this row", "Stick to", and in a column's header "Jump to" and hiding a version. Fallout 76, which is always in View mode, had none of them.
+* A condition on a quest alias shows the alias's name in messages with an Owner Quest, and in Fallout 76's factions, furniture, talking activators and traps, as well.
+* With `-AllowMakePartial`, a worldspace that is copied along as a partial form has the bounds of its source. It had default values, and its table of offsets was too small.
+* With `-AllowMakePartial`, "Copy as new record into..." makes a full copy of a worldspace, quest or location. It made a partial form with nothing but the Editor ID.
+* Copying an actor keeps a Level Mult with three decimals. It was rounded to the two that the View tab shows.
+* "Compare", in the window that a double click on a value opens, starts bcomp.exe by default. With bcompare.exe, changes were lost when Beyond Compare was already open. If you have chosen bcompare.exe as the tool, choose bcomp.exe in its folder instead.
+* TES5 \ RACE \ Head Data - The Male and Female Head Data Markers now always belong to the head data behind them, with fixups on or off. Markers without head data are left out, Apply Fixups adds missing ones (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
@@ -404,6 +410,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
 * SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit. A biome an older xEdit saved in its own order is shown the same way
 * SF1 \ BIOM \ Noise Contrast, Alt Texture Coverage - Shown and edited as the values from 0 to 1 that the Creation Kit shows, also for scripts
+* FO4 \ IMAD \ DNAM - Vignette Radius and Vignette Strength have their default of 2 in new records
 
 # What's New in xEdit 4.1.5t?
 

@@ -530,6 +530,7 @@ type
     dfKeptOnAssign,
     dfKeptWhenDeleted,
     dfLandTextureIndices,
+    dfMarkerOfNextMember,
     dfMergeIfMultiple,
     dfMustBeUnion,
     dfNeedsPrepareSave,
@@ -26850,6 +26851,29 @@ begin
     then begin
       lTarget.CopyFrom(lSource.DataBasePtr, lSource.DataSize);
       Exit(nil);
+    end;
+
+    var lIntegerDef: IwbIntegerDef;
+    if not aOnlySK and
+       Supports(StoredDefOf(aSource), IwbIntegerDef, lIntegerDef) and
+       lIntegerDef.Equals(StoredDefOf(aTarget))
+    then
+    begin
+      var lFormater := lIntegerDef.Formater[aSource];
+      if Assigned(lFormater) and
+         (
+           (lFormater as TObject is TwbDivDef) or
+           (lFormater as TObject is TwbDivFDef)
+         )
+      then
+      begin
+        var lNative := aSource.NativeValue;
+        if VarIsOrdinal(lNative) then
+        begin
+          aTarget.NativeValue := lNative;
+          Exit(nil);
+        end;
+      end;
     end;
   end;
   Result := inherited Assign(aTarget, aIndex, aSource, aOnlySK);

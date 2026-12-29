@@ -1396,7 +1396,7 @@ end;
 
 function wbStringToInt(const aString: string; const aElement: IwbElement): Int64;
 begin
-  Result := StrToIntDef(aString, 0);
+  Result := StrToIntDef(Trim(aString), 0);
 end;
 
 function wbQuestAliasExternalAliasLinksTo(const aElement: IwbElement): IwbElement;

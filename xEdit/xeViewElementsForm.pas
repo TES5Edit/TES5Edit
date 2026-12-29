@@ -383,7 +383,7 @@ end;
 procedure TfrmViewElements.FormShow(Sender: TObject);
 begin
   if Assigned(Settings) then
-    CompareCmdLine := Settings.ReadString('External', 'CompareCommandLine', 'bcompare.exe %1 %2');
+    CompareCmdLine := Settings.ReadString('External', 'CompareCommandLine', 'bcomp.exe %1 %2');
   {$IFDEF LiteVersion}
   LiteCompareButton.Visible := True;
   btnCompare.Visible := False;

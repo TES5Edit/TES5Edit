@@ -1000,7 +1000,7 @@ end;
 
 function wbStringToInt(const aString: string; const aElement: IwbElement): Int64;
 begin
-  Result := StrToIntDef(aString, 0);
+  Result := StrToIntDef(Trim(aString), 0);
 end;
 
 procedure wbINFOPNAMAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -10335,7 +10335,7 @@ begin
     wbFormIDCk(SPMV, 'Base Movement Default - Sprint', [MOVT, NULL]),
     // Start Head Data
     wbRStruct('Head Data', [
-      wbEmpty(NAM0, 'Male Head Data Marker'),
+      wbEmpty(NAM0, 'Male Head Data Marker').IncludeFlag(dfMarkerOfNextMember),
       wbRStruct('Male Head Data', [
         wbEmpty(MNAM, 'Male Data Marker').SetRequired,
           wbHeadParts,
@@ -10349,7 +10349,7 @@ begin
       ]).SetSummaryKey([1])
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName),
-      wbEmpty(NAM0, 'Female Head Data Marker'),
+      wbEmpty(NAM0, 'Female Head Data Marker').IncludeFlag(dfMarkerOfNextMember),
       wbRStruct('Female Head Data', [
         wbEmpty(FNAM, 'Female Data Marker').SetRequired,
           wbHeadParts,
@@ -10363,7 +10363,8 @@ begin
       ]).SetSummaryKey([1])
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
-    ]).SetAfterLoad(wbRACEHeadDataAfterLoad)
+    ]).SetUnordered
+      .SetAfterLoad(wbRACEHeadDataAfterLoad)
       .SetAfterSet(wbRACEHeadDataAfterSet)
       .IncludeFlag(dfStructFirstNotRequired),
     // End Head Data

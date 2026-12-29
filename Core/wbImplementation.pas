@@ -2586,6 +2586,8 @@ type
     function GetSignature: TwbSignature;
   end;
 
+  TwbMarkerCheck = (mcPlaced, mcMarksNothing, mcUnknown);
+
   TwbSubRecordStruct = class(TwbContainer, IwbSubRecordStruct, IwbHasSignature)
   protected {private}
     srcDef          : IwbRecordDef;
@@ -2598,6 +2600,14 @@ type
                              aPos          : Integer;
                        const aDef          : IwbSubRecordStructDef;
                        const aNameOverride : string = '');
+
+
+    function CheckMarker(
+      const aContainer    : IwbContainer;
+            aPos          : Integer;
+      const aFoundMembers : IwbElements;
+        var aDefPos       : Integer
+    ): TwbMarkerCheck;
 
     function GameDefObj: TwbGameDef; override; final;
     function ContextObj: TwbGameContext; override; final;
@@ -3718,6 +3728,10 @@ var
           lReferrers[lAt].Rec := lRecord;
           lReferrerAt.Add(lRecord.ElementID, lAt);
         end;
+
+        if (lReferrers[lAt].Count > 0) and (lReferrers[lAt].Changes[Pred(lReferrers[lAt].Count)] = lChange) then
+          Continue;
+
         if lReferrers[lAt].Count >= Length(lReferrers[lAt].Changes) then
           SetLength(lReferrers[lAt].Changes, Max(4, 2 * lReferrers[lAt].Count));
         lReferrers[lAt].Changes[lReferrers[lAt].Count] := lChange;
@@ -18399,6 +18413,7 @@ begin
     for var i := 0 to Pred(lSource.ElementCount) do begin
       var lElement := lSource.Elements[i];
       if not PartialFormKeeps(lElement.SortOrder, lElement) or
+         not (aSource.IsPartialForm or lElement.Def.Required) or
          ((dfNoCopyAsOverride in lElement.Def.DefFlags) and GetMasterOrSelf.Equals(aSource.MasterOrSelf)) then
         Continue;
       Assign(lElement.SortOrder, lElement, False);
@@ -18927,8 +18942,14 @@ var
   procedure ProcessRef(const aFormID: TwbFormID; aAdd: Boolean);
   begin
     Result := True;
-    if lSomeMoved and Assigned((GetFile as TObject as TwbFile).MovedRecord(aFormID, GetMastersUpdated)) then
+
+    var lMovedTo: IwbMainRecord := nil;
+    if lSomeMoved then
+      lMovedTo := (GetFile as TObject as TwbFile).MovedRecord(aFormID, GetMastersUpdated);
+
+    if aAdd and Assigned(lMovedTo) then
       Exit;
+
     var MainRecord: IwbMainRecord := nil;
     var lLayout := ContextObj.FileSlotLayout;
 
@@ -19033,7 +19054,10 @@ var
       MainRecord := Files[FileID].RecordByFormID[aFormID, True, True];
     end;
 
-    if Assigned(MainRecord) then
+    if Assigned(MainRecord) and
+       not (Assigned(lMovedTo) and
+       MainRecord.MasterOrSelf.Equals(lMovedTo.MasterOrSelf))
+    then
       if aAdd then
         MainRecord.AddReferencedBy(SelfIntf)
       else
@@ -30092,7 +30116,11 @@ var
         if not aSource.IsDeleted and not lOntoTombstone then
           lResult.IsDeleted := False;
         if not aSource.IsPartialForm then begin
-          if lIsNew and ContextObj.Settings.AllowMakePartial and lResult.CanBePartial then
+          if lIsNew and
+             not (cfAsNew in aFlags) and
+             ContextObj.Settings.AllowMakePartial and
+             lResult.CanBePartial
+          then
             lResult.IsPartialForm := True
           else
             lResult.IsPartialForm := False;
@@ -30106,8 +30134,8 @@ var
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
           else
             Result.Assign(wbAssignThis, aElement, False)
-        else if aSource.IsPartialForm and lResult.IsPartialForm then
-          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, False);
+        else if lResult.IsPartialForm then
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm);
 
         if not lResult.IsDeleted and ((aSource.EditorID <> '') or (aRules.EditorID <> '')) and not lByIdentity then begin
           if ContextObj.BeginInternalEdit(True) then try
@@ -30152,7 +30180,8 @@ var
 
     var lOwn: IwbMainRecord;
     if ([cfAsNew, cfDeepCopy] * aFlags = [cfAsNew, cfDeepCopy]) and Supports(Result, IwbMainRecord, lOwn) then
-      lOwn.CompareExchangeFormID(aSource.LoadOrderFormID, lOwn.LoadOrderFormID);
+      if lOwn.CompareExchangeFormID(aSource.LoadOrderFormID, lOwn.LoadOrderFormID) then
+        (lOwn as TObject as TwbMainRecord).CollapseStorage(nil, True);
 
     if not (cfAsNew in aFlags) then begin
       var lRoot := aSource.MasterOrSelf;
@@ -35578,6 +35607,70 @@ begin
   Result := cntElementRefs < 1;
 end;
 
+function TwbSubRecordStruct.CheckMarker(
+  const aContainer: IwbContainer;
+        aPos: Integer;
+  const aFoundMembers: IwbElements;
+    var aDefPos: Integer
+): TwbMarkerCheck;
+begin
+  var lCurrent := aContainer[aPos] as IwbSubRecordInternal;
+  var lRecordDef := aContainer.Def as IwbRecordDef;
+  var lRecord := aContainer as IwbContainerElementRef;
+
+  var lNext: IwbSubRecordInternal := nil;
+  repeat
+    Inc(aPos);
+
+    if (aPos >= aContainer.ElementCount) or
+       not Supports(aContainer[aPos], IwbSubRecordInternal, lNext)
+    then
+      lNext := nil;
+  until not Assigned(lNext) or not lNext.Skipped;
+
+  if dfMarkerOfNextMember in srcDef.Members[aDefPos].DefFlags then
+  begin
+    if not Assigned(lNext) or (lNext.Signature = lCurrent.Signature) then
+      Exit(mcMarksNothing);
+
+    for var lDefPos := 0 to srcDef.MemberCount - 2 do
+      if not Assigned(aFoundMembers[lDefPos]) and
+         not Assigned(aFoundMembers[Succ(lDefPos)]) and
+         srcDef.Members[lDefPos].CanHandle(Self, lCurrent.Signature, lCurrent) and
+         srcDef.Members[Succ(lDefPos)].CanHandle(Self, lNext.Signature, lNext)
+      then
+      begin
+        aDefPos := lDefPos;
+        Exit(mcPlaced);
+      end;
+
+    if lRecordDef.ContainsMemberFor(lRecord, lNext.Signature, lNext) and
+       not srcDef.ContainsMemberFor(Self, lNext.Signature, lNext)
+    then
+      Exit(mcMarksNothing);
+
+    Exit(mcUnknown);
+  end;
+
+  Result := mcPlaced;
+  if Length(cntElements) > 0 then
+    Exit;
+
+  var lMemberDef: IwbRecordDef;
+  if not Assigned(lNext) or
+     not Supports(srcDef.Members[aDefPos], IwbRecordDef, lMemberDef) or
+     not lMemberDef.ContainsMemberFor(Self, lNext.Signature, lNext)
+  then
+    Exit(mcUnknown);
+
+  for var lDefPos := 0 to Pred(lRecordDef.MemberCount) do
+    if lRecordDef.Members[lDefPos].CanHandle(lRecord, lCurrent.Signature, lCurrent) and
+       Supports(lRecordDef.Members[lDefPos], IwbRecordDef, lMemberDef) and
+       lMemberDef.ContainsMemberFor(Self, lNext.Signature, lNext)
+    then
+      Exit(mcUnknown);
+end;
+
 constructor TwbSubRecordStruct.Create(const aOwner        : IwbContainer;
                                       const aContainer    : IwbContainer;
                                             aPos          : Integer;
@@ -35592,6 +35685,8 @@ var
   LastElement   : IwbElementInternal;
   FoundMembers  : IwbElements;
 begin
+  var lMarkerRemoved := False;
+
   srcNameOverride := aNameOverride;
 
   srcDef := aDef as IwbRecordDef;
@@ -35610,6 +35705,9 @@ begin
     end else begin
       SetLength(FoundMembers, srcDef.MemberCount);
       CurrentDefPos := 0;
+
+      var lHasMarkers := srcDef.AllowUnordered and (dfMarkerOfNextMember in srcDef.Members[0].DefFlags);
+
       while (aPos < aContainer.ElementCount) and (CurrentDefPos < srcDef.MemberCount) do begin
 
         if aContainer[aPos].ElementType <> etSubRecord then
@@ -35661,6 +35759,29 @@ begin
           Continue;
         end;
 
+        if lHasMarkers then
+        begin
+          case CheckMarker(aContainer, aPos, FoundMembers, CurrentDefPos) of
+            mcMarksNothing: begin
+              if wbHasProgressCallback then
+                wbProgressCallback('[' + GetContainingMainRecord.Name + '] Ignoring ' + String(CurrentRec.Signature) + ' without data after it');
+
+              aContainer.RemoveElement(aPos);
+              lMarkerRemoved := True;
+
+              Continue;
+            end;
+            mcUnknown: begin
+              if dfMarkerOfNextMember in CurrentDef.DefFlags then
+                CurrentRec.Skipped := True;
+
+              Break;
+            end;
+          end;
+
+          CurrentDef := srcDef.Members[CurrentDefPos];
+        end;
+
         var lNameOverride := '';
         while CurrentDef.DefType in [dtSubRecordUnion, dtSubRecordRecursive] do begin
           if CurrentDef.DefType = dtSubRecordUnion then
@@ -35709,6 +35830,22 @@ begin
     end;
 
     FoundMembers := nil;
+
+    if lMarkerRemoved then
+    begin
+      var lSuspended := wbSuspendForcedInternalEditsFor(Self);
+      try
+        if ContextObj.BeginInternalEdit then
+        try
+          SetModified(True);
+          InvalidateStorage;
+        finally
+          wbEndInternalEdit;
+        end;
+      finally
+        wbResumeForcedInternalEdits(lSuspended);
+      end;
+    end;
 
     srcDef.AfterLoad(Self);
     srcPendingFor := nil;
