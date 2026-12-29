@@ -4200,9 +4200,9 @@ begin
       lQuest := lMainRecord
     else if lSig = SCEN then
       lQuest := lMainRecord.ElementBySignature['PNAM']
-    else if (lSig = PACK) or (lSig = TERM) or (lSig = CNDF) then
+    else if (lSig = PACK) or (lSig = TERM) or (lSig = CNDF) or (lSig = MESG) then
       lQuest := lMainRecord.ElementBySignature['QNAM']
-    else if lSig = ACTI then
+    else if (lSig = ACTI) or (lSig = FACT) or (lSig = FURN) or (lSig = TACT) or (lSig = TRAP) then
       lQuest := lMainRecord.ElementBySignature['QSTI']
     else if lSig = GMRW then
       lQuest := lMainRecord.ElementBySignature['ANAM']
