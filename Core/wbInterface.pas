@@ -5177,16 +5177,16 @@ type
     function GetLocalizationFileNameByElement(aElement: IwbElement): string;
     function GetLocalizationFileNameByType(const aPluginFile: string; ls: TwbLStringType): string;
     procedure GetStringsFromFile(const aFileName: string; const aList: TStrings);
-    procedure ReadStringsFile(const aFileName: string; const aList: TStrings);
+    function OpenStringsFile(const aFileName: string): TwbLocalizationFile;
   end;
 
   TwbLocalizationVocabulary = class
+  private
+    lvTexts : TDictionary<string, string>;
   public
-    FromStrings : TStringList;
-    ToStrings   : TStringList;
+    Unpaired : string; // a file without its counterpart in the other language
     constructor Create(const aHandler: TwbLocalizationHandler; const aFrom, aTo: array of string);
     destructor Destroy; override;
-    function CountsMatch: Boolean;
     function TryTranslate(var aText: string): Boolean;
   end;
 
@@ -32916,6 +32916,9 @@ begin
     if lhContext.ContainerHandler <> nil then begin
       sl := TStringList.Create;
       try
+        // a loose file and the one of an archive have one name
+        sl.Duplicates := dupIgnore;
+        sl.Sorted := True;
         lhContext.ContainerHandler.ContainerResourceList('', sl, 'strings');
         for i := 0 to Pred(sl.Count) do begin
           s := sl[i];
@@ -33151,62 +33154,94 @@ begin
   end;
 end;
 
-procedure TwbLocalizationHandler.ReadStringsFile(const aFileName: string; const aList: TStrings);
+function TwbLocalizationHandler.OpenStringsFile(const aFileName: string): TwbLocalizationFile;
 var
-  lFile : TwbLocalizationFile;
+  lResources : TDynResources;
 begin
-  lFile := TwbLocalizationFile.Create(lhContext, StringsPath + aFileName);
-  try
-    aList.AddStrings(lFile.Items);
-  finally
-    lFile.Free;
-  end;
+  lResources := nil;
+  if Assigned(lhContext.ContainerHandler) then
+    lResources := lhContext.ContainerHandler.OpenResource('Strings\' + aFileName);
+  if Length(lResources) > 0 then
+    Result := TwbLocalizationFile.Create(lhContext, StringsPath + aFileName, lResources[High(lResources)].GetData)
+  else
+    Result := TwbLocalizationFile.Create(lhContext, StringsPath + aFileName);
 end;
 
 { TwbLocalizationVocabulary }
 
 constructor TwbLocalizationVocabulary.Create(const aHandler: TwbLocalizationHandler; const aFrom, aTo: array of string);
+
+  function KeyOf(const aName: string): string;
+  begin
+    Result := Copy(aName, 1, Pred(LastDelimiter('_', aName))) + ExtractFileExt(aName);
+  end;
+
+  procedure AddTexts(const aFromName, aToName: string);
+  begin
+    var lCommon := 0;
+    var lTo: TwbLocalizationFile := nil;
+    var lFrom := aHandler.OpenStringsFile(aFromName);
+    try
+      lTo := aHandler.OpenStringsFile(aToName);
+      for var i := 0 to Pred(lFrom.Count) do begin
+        var lText: string;
+        if lTo.Find(lFrom.IndexToID(i), lText) then begin
+          Inc(lCommon);
+          if (lText <> '') and (lFrom.Items[i] <> '') then
+            lvTexts.TryAdd(AnsiLowerCase(lFrom.Items[i]), lText);
+        end;
+      end;
+      if (lCommon = 0) and (lFrom.Count > 0) then
+        Unpaired := aFromName;
+    finally
+      lTo.Free;
+      lFrom.Free;
+    end;
+  end;
+
 var
-  lItems : TStringList;
+  lFree     : TStringList;
+  lPartners : TArray<string>;
 begin
   inherited Create;
-  FromStrings := TwbFastStringList.Create;
-  ToStrings := TwbFastStringList.Create;
-  lItems := TStringList.Create;
+  lvTexts := TDictionary<string, string>.Create;
+  SetLength(lPartners, Length(aFrom));
+  lFree := TStringList.Create;
   try
-    for var lName in aFrom do begin
-      lItems.Clear;
-      aHandler.ReadStringsFile(lName, lItems);
-      for var lItem in lItems do
-        FromStrings.Add(AnsiLowerCase(lItem));
+    lFree.AddStrings(aTo);
+    for var i := Low(aFrom) to High(aFrom) do begin
+      for var j := 0 to Pred(lFree.Count) do
+        if SameText(KeyOf(lFree[j]), KeyOf(aFrom[i])) then begin
+          lPartners[i] := lFree[j];
+          lFree.Delete(j);
+          Break;
+        end;
+      if lPartners[i] = '' then
+        Unpaired := aFrom[i];
     end;
+    if (Unpaired = '') and (lFree.Count > 0) then
+      Unpaired := lFree[0];
   finally
-    lItems.Free;
+    lFree.Free;
   end;
-  for var lName in aTo do
-    aHandler.ReadStringsFile(lName, ToStrings);
+  if Unpaired = '' then
+    for var i := Low(aFrom) to High(aFrom) do
+      AddTexts(aFrom[i], lPartners[i]);
 end;
 
 destructor TwbLocalizationVocabulary.Destroy;
 begin
-  FromStrings.Free;
-  ToStrings.Free;
+  lvTexts.Free;
   inherited;
-end;
-
-function TwbLocalizationVocabulary.CountsMatch: Boolean;
-begin
-  Result := FromStrings.Count = ToStrings.Count;
 end;
 
 function TwbLocalizationVocabulary.TryTranslate(var aText: string): Boolean;
 var
-  j : Integer;
+  lText : string;
 begin
-  j := FromStrings.IndexOf(AnsiLowerCase(aText));
-  Result := j <> -1;
+  Result := lvTexts.TryGetValue(AnsiLowerCase(aText), lText);
   if Result then
-    aText := ToStrings[j]
+    aText := lText
   else
     Result := aText = '';
 end;

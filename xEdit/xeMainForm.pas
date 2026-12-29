@@ -10384,8 +10384,8 @@ begin
 
         lVocabulary := TwbLocalizationVocabulary.Create(xeContext.LocalizationHandler, lFromNames, lToNames);
 
-        if not lVocabulary.CountsMatch then begin
-          PostAddMessage('[Error] Number of strings in vocabulary does not match. Check parameters and run again.');
+        if lVocabulary.Unpaired <> '' then begin
+          PostAddMessage('[Error] ' + lVocabulary.Unpaired + ' has no counterpart in the other language, nothing was changed. Tick the files of the same modules and kinds on both sides and run again.');
           Exit;
         end;
       end;
