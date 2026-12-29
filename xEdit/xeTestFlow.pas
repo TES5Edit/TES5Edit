@@ -108,6 +108,7 @@ type
     procedure FlowReport(aFlow: TxeTestFlow);
     procedure FlowRows(aFlow: TxeTestFlow);
     procedure FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
+    procedure FlowNavStates(aFlow: TxeTestFlow);
     function FlowFiles: TxeFilesFrame;
     procedure FlowMods(const aFolder: string);
     function FlowFilesNode(const aPath: TArray<string>): PVirtualNode;
@@ -777,6 +778,17 @@ begin
     FlowRows(aFlow)
   else if lVerb = 'navrows' then
     FlowNavRows(aFlow, nil, 0, StrToInt(aStep[1]))
+  else if lVerb = 'navstates' then
+    FlowNavStates(aFlow)
+  else if lVerb = 'idsearch' then begin
+    FrontNav.edFormIDSearch.Text := aStep[1];
+    var lReturn: Word := VK_RETURN;
+    FrontNav.edFormIDSearchKeyDown(FrontNav.edFormIDSearch, lReturn, []);
+    aFlow.Add(['id search', IntToHex(ColorToRGB(FrontNav.edFormIDSearch.Color), 6)]);
+  end else if lVerb = 'namereturn' then begin
+    var lReturn: Word := VK_RETURN;
+    FrontNav.edFileNameFilterKeyDown(FrontNav.edFileNameFilter, lReturn, []);
+  end
   else if lVerb = 'widen' then begin
     for var i := 0 to Pred(FrontView.vstView.Header.Columns.Count) do
       FrontView.vstView.Header.Columns[i].Width := StrToInt(aStep[1]);
@@ -838,6 +850,19 @@ begin
       FlowNavRows(aFlow, lNode, aLevel + 1, aLevels);
     lNode := FrontNav.vstNav.GetNextSibling(lNode);
     Inc(lCount);
+  end;
+end;
+
+procedure TxeTestFlowHelper.FlowNavStates(aFlow: TxeTestFlow);
+begin
+  with FrontNav.ConflictView do
+    aFlow.Add(['modes', 'mod groups ' + BoolToStr(ModGroupsEnabled, True), 'master and leafs ' + BoolToStr(OnlyMasterAndLeafs, True), 'quick ' + BoolToStr(QuickShowConflicts, True)]);
+  var lNode := FrontNav.vstNav.GetFirstVisible;
+  while Assigned(lNode) do begin
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
+    aFlow.Add(['state', StringOfChar(' ', 2 * Integer(FrontNav.vstNav.GetNodeLevel(lNode))) + FlowNavText(lNode), 'all ' + IntToStr(Ord(lData.ConflictAll)), 'this ' + IntToStr(Ord(lData.ConflictThis)),
+      IfThen(FrontNav.vstNav.Selected[lNode], 'selected') + IfThen(FrontNav.vstNav.FocusedNode = lNode, ' focused')]);
+    lNode := FrontNav.vstNav.GetNextVisible(lNode);
   end;
 end;
 
