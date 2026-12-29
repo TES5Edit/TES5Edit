@@ -2165,7 +2165,8 @@ object frmMain: TfrmMain
     Filter = 
       'Plugin Files (*.esm;*.esl;*.esp;*.esu)|*.esm;*.esl;*.esp;*.esu|S' +
       'ave Files (*.ess;*.fos)|*.ess;*.fos|CoSave Files (*.obse;*.fose;' +
-      '*.nvse;*.skse)|*.obse;*.fose;*.nvse;*.skse|All Files (*.*)|*.*'
+      '*.nvse;*.skse)|*.obse;*.fose;*.nvse;*.skse|Backups (*.backup.*;*' +
+      '.save.*;*.old.*)|*.backup.*;*.save.*;*.old.*|All Files (*.*)|*.*'
     Options = [ofReadOnly, ofPathMustExist, ofFileMustExist, ofNoTestFileCreate, ofEnableSizing]
     Left = 352
     Top = 384

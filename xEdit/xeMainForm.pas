@@ -924,6 +924,7 @@ type
     procedure FlushPostedMessages;
     procedure UpdateActiveFromPluggyLink;
     procedure HidePlugin(const aFile: IwbFile; aHide: Boolean);
+    function ModuleNameOf(const aFileName: string): string;
     procedure OfferHiddenPlugins;
     procedure OfferHiding(const aRecord: IwbMainRecord);
   public
@@ -3595,6 +3596,28 @@ begin
   end;
 end;
 
+function TfrmMain.ModuleNameOf(const aFileName: string): string;
+const
+  cMarks : array[0..2] of string = ('.backup.', '.save.', '.old.');
+begin
+  Result := ExtractFileName(aFileName);
+  var lExeName := xeContext.GameDefObj.GameExeName;
+  if wbIsModule(Result, lExeName) or wbIsSave(Result) then
+    Exit;
+  for var lMark in cMarks do begin
+    var lAt := Result.ToLower.IndexOf(lMark);
+    while lAt > 0 do begin
+      var lModule := Copy(Result, 1, lAt);
+      if wbIsModule(lModule, lExeName) then begin
+        if lModule.EndsWith(csDotGhost, True) then
+          SetLength(lModule, Length(lModule) - Length(csDotGhost));
+        Exit(ChangeFileExt(lModule, '') + ' ' + Copy(Result, lAt + 2) + ExtractFileExt(lModule));
+      end;
+      lAt := Result.ToLower.IndexOf(lMark, Succ(lAt));
+    end;
+  end;
+end;
+
 procedure TfrmMain.DoCompareTo(const aFile: IwbFile; const aSelected: string);
 var
   CompareFile  : string;
@@ -3612,25 +3635,26 @@ var
 begin
   States := [];
   CompareFile := aSelected;
+  var lModule := ModuleNameOf(aSelected);
   if xeContext.GameDefObj.HasRecordStreamSaves then begin
-    var lNames: TArray<string> := [aFile.FileName, aSelected];
+    var lNames: TArray<string> := [aFile.FileName, lModule];
     for var lName in lNames do
       if not wbIsModule(lName, xeContext.GameDefObj.GameExeName) then begin
         wbProgress('Compare To takes modules only in ' + xeContext.GameDefObj.GameName + ': ' + lName);
         Exit;
       end;
   end;
-  if wbIsModule(CompareFile, xeContext.GameDefObj.GameExeName) then
+  if wbIsModule(lModule, xeContext.GameDefObj.GameExeName) then
     fPath := xeContext.Settings.DataPath
   else
     fPath := xeContext.Settings.SavePath;
 
   // copy selected file to Data directory without overwriting an existing file
-  if not SameText(ExtractFilePath(CompareFile), fPath) or IsLoaded(CompareFile) then begin
-    s := fPath + ExtractFileName(CompareFile);
+  if not SameText(CompareFile, fPath + lModule) or IsLoaded(CompareFile) then begin
+    s := fPath + lModule;
     if FileExists(s) or IsLoaded(s) then // Finds a unique name
       for i := 0 to 255 do begin
-        s := fPath + ChangeFileExt(ExtractFileName(CompareFile), '') + IntToHex(i, 3) + ExtractFileExt(CompareFile);
+        s := fPath + ChangeFileExt(lModule, '') + IntToHex(i, 3) + ExtractFileExt(lModule);
         if not (FileExists(s) or IsLoaded(s)) then
           break;
       end;
@@ -3697,12 +3721,13 @@ begin
     Settings.WriteString('CreateDeltaPatch', 'InitialDir', ExtractFilePath(CompareFile));
     Settings.UpdateFile;
 
-    if not wbIsModule(CompareFile, xeContext.GameDefObj.GameExeName) then begin
+    s := ModuleNameOf(CompareFile);
+    if not wbIsModule(s, xeContext.GameDefObj.GameExeName) then begin
       ShowMessage('Delta patch can only be created for modules');
       Exit;
     end;
 
-    s := ChangeFileExt(ExtractFileName(CompareFile), '');
+    s := ChangeFileExt(s, '');
 
     repeat
       if not InputQuery('Delta Patch Filename', 'Please specify the name of the delta patch (without extension)', s) then

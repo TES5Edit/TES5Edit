@@ -411,6 +411,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * View tab: a calculation can be typed into a number field, "1000+100", "25*1.1" or "(12-4)/2", and is stored as its result, as the nearest whole number where the field takes no other. A script that hands such a text to a number field gets the error it always got (requested on GitHub).
 * "Stick to" also holds while selected records are compared with each other (requested on GitHub).
 * View tab: a column's header offers "Hide plugin ..." and, for each hidden one, "Unhide plugin": what "Hidden" does in the navigation tree (requested on GitHub).
+* "Compare to..." and "Create delta patch using..." take one of xEdit's backups, "Mod.esp.backup.2026_12_30_...", and a file that waits to be renamed, "Mod.esp.save.2026_12_30_..." (requested on GitHub).
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
