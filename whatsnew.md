@@ -59,6 +59,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The Editor ID search can be cancelled: when it takes longer than half a second, the Cancel panel shows and xEdit keeps responding. Esc now does what the Cancel button does, in the search and in every other operation that shows it (contributed by robertgk2017)
 * Apply Filter by element value is faster in most games, most of all in Oblivion, where it takes a third of the time. What it reads of a record is kept until it is done with that record, where parts of it were read again for each of its values.
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands take well under a minute for a large plugin: all 48,701 records of Fallout 4's Automatron, where the first 600 of them alone took two minutes. A record that refers to renumbered ones was read and written again for each FormID that changed; it is read and written once for all of them now.
+* Starfield: xEdit starts faster and takes about 480 MB less memory at the start: the layouts of Reflection data are made when a record that has such data is looked at, no longer at every start.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

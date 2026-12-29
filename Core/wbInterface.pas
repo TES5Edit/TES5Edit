@@ -2919,6 +2919,7 @@ type
   TwbIsRemovableCallback            = reference to function(const aElement: IwbElement): Boolean;
   TwbIsSortedCallback               = reference to function(const aContainer: IwbContainer): Boolean;
   TwbLinksToCallback                = reference to function(const aElement: IwbElement): IwbElement;
+  TwbMakeMembersCallback            = reference to function: TArray<IwbValueDef>;
   TwbSetToDefaultCallback           = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Boolean;
   TwbShouldIncludeCallback          = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;//aBasePtr is for next array element. aArray is the array element that is currently parsing the next element
   TwbSizeCallback                   = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; var CompressedSize: Integer): Cardinal;
@@ -5989,6 +5990,13 @@ function wbStruct(const aName       : string;
                         aPriority   : TwbConflictPriority = cpNormal;
                         aRequired   : Boolean = False)
                                     : IwbStructDef; overload;
+
+// the members are made when they are first asked for; the size of such a struct varies, and what it can contain is said by the struct itself
+function wbStructOnDemand(const aName        : string;
+                          const aMakeMembers : TwbMakeMembersCallback;
+                                aPriority    : TwbConflictPriority = cpNormal;
+                                aRequired    : Boolean = False)
+                                             : IwbStructDef;
 
 function wbStructC(const aName                : string;
                          aSizing              : TwbSizeCallback;
@@ -11518,6 +11526,7 @@ type
   TwbStructDef = class(TwbValueDef, IwbStructDef)
   private
     stMembers             : array of IwbValueDef;
+    stMakeMembers         : TwbMakeMembersCallback;
     stSortKey             : array of Integer;
     stExSortKey           : array of Integer;
     stSummaryKey          : array of Integer;
@@ -11530,6 +11539,10 @@ type
     stSizeCallback        : TwbStructSizeCallback;
     stStoredFormIDs       : TwbStoredFormIDsCallback;
     stFormID              : IwbFormID;
+
+    procedure SetMembers(const aMembers: array of IwbValueDef);
+    procedure MakeMembers;
+    procedure NeedMembers; inline;
 
     function StoredFormIDs(aBasePtr, aEndPtr: Pointer; out aOffsets: TArray<Integer>): Boolean;
     procedure StoreFormIDs(const aElement: IwbElement; const aOffsets: TArray<Integer>; const aFormIDs: TArray<Int64>);
@@ -13592,6 +13605,28 @@ begin
 Result := TwbStructDef.Create(aPriority, aRequired, aName, aMembers, [], [], aElementMap)
 end;
 
+function wbStructOnDemand(const aName        : string;
+                          const aMakeMembers : TwbMakeMembersCallback;
+                                aPriority    : TwbConflictPriority = cpNormal;
+                                aRequired    : Boolean = False)
+                                             : IwbStructDef;
+begin
+  var lStruct := TwbStructDef.Create(aPriority, aRequired, aName, [], [], [], []);
+  Result := lStruct;
+  var lTemplates: TArray<IwbValueDef> := nil;
+  lStruct.stMakeMembers := function: TArray<IwbValueDef>
+  begin
+    if not Assigned(lTemplates) then begin
+      var lMembers := aMakeMembers();
+      for var i := Low(lMembers) to High(lMembers) do
+        if Assigned(lMembers[i]) then
+          lMembers[i] := lMembers[i].IncludeFlag(dfTemplate);
+      lTemplates := lMembers;
+    end;
+    Result := lTemplates;
+  end;
+end;
+
 function wbStructC(const aName                : string;
                          aSizing              : TwbSizeCallback;
                          aGetChapterType      : TwbGetChapterTypeCallback;
@@ -14246,7 +14281,7 @@ end;
 
 procedure TwbDef.AfterClone(const aSource: TwbDef);
 begin
-  defSource := aSource;
+  defSource := aSource.GetRoot;
   defFlags := aSource.defFlags - _DefFlagsDontClone;
   defGetCP := aSource.defGetCP;
 end;
@@ -19622,6 +19657,7 @@ begin
     Self.stSummarySuffix := Copy(stSummarySuffix);
     Self.stSummaryMaxDepth := Copy(stSummaryMaxDepth);
     Self.stSummaryDelimiter := stSummaryDelimiter;
+    Self.stMakeMembers := stMakeMembers;
     Self.stSizeCallback := stSizeCallback;
     if Assigned(stStoredFormIDs) then
       Self.SetStoredFormIDs(stStoredFormIDs);
@@ -19663,14 +19699,7 @@ constructor TwbStructDef.Create(aPriority   : TwbConflictPriority;
 begin
   stSummaryDelimiter := ' ';
   stOptionalFromElement := -1;
-  SetLength(stMembers, Length(aMembers));
-  var NewLength := 0;
-  for var i := Low(aMembers) to High(aMembers) do
-    if Assigned(aMembers[i]) then begin
-      stMembers[NewLength] := (aMembers[i] as IwbDefInternal).SetParent(Self, False) as IwbValueDef;
-      Inc(NewLength);
-    end;
-  SetLength(stMembers, NewLength);
+  SetMembers(aMembers);
   SetLength(stSortKey, Length(aSortKey));
   for var i := Low(stSortKey) to High(stSortKey) do
     stSortKey[i] := aSortKey[i];
@@ -19686,6 +19715,53 @@ begin
     // and that there are no optional elements...
   end;
   inherited Create(aPriority, aRequired, aName, False);
+end;
+
+procedure TwbStructDef.SetMembers(const aMembers: array of IwbValueDef);
+begin
+  SetLength(stMembers, Length(aMembers));
+  var NewLength := 0;
+  for var i := Low(aMembers) to High(aMembers) do
+    if Assigned(aMembers[i]) then begin
+      stMembers[NewLength] := (aMembers[i] as IwbDefInternal).SetParent(Self, False) as IwbValueDef;
+      Inc(NewLength);
+    end;
+  SetLength(stMembers, NewLength);
+end;
+
+procedure TwbStructDef.NeedMembers;
+begin
+  if Assigned(stMakeMembers) then
+    MakeMembers;
+end;
+
+procedure TwbStructDef.MakeMembers;
+begin
+  var lLock: TObject := defGameDefObj;
+  if not Assigned(lLock) then
+    lLock := Self;
+  TMonitor.Enter(lLock);
+  try
+    // with members and still something to make them: they are being set up, and one of them asks
+    if not Assigned(stMakeMembers) or (Length(stMembers) > 0) then
+      Exit;
+
+    var lFlags := defFlags;
+    try
+      SetMembers(stMakeMembers());
+      for var lLooped := False to True do
+        for var i := Low(stMembers) to High(stMembers) do
+          (stMembers[i] as IwbDefInternal).InitFromParent(Self);
+      Assert(defFlags * _DefFlagsInheritDown = lFlags * _DefFlagsInheritDown, GetPath + ' does not say what its members can contain');
+    except
+      stMembers := nil;
+      defFlags := lFlags;
+      raise;
+    end;
+    stMakeMembers := nil;
+  finally
+    TMonitor.Exit(lLock);
+  end;
 end;
 
 function TwbStructDef.GetDefType: TwbDefType;
@@ -19705,6 +19781,7 @@ end;
 
 function TwbStructDef.GetMember(aIndex: Integer): IwbValueDef;
 begin
+  NeedMembers;
   Result := stMembers[aIndex];
 end;
 
@@ -19712,6 +19789,7 @@ function TwbStructDef.GetMemberByName(const aName: string): IwbValueDef;
 var
   i: Integer;
 begin
+  NeedMembers;
   for i := Low(stMembers) to High(stMembers) do
     if SameText(stMembers[i].Name, aName) then
       Exit(stMembers[i]);
@@ -19720,6 +19798,7 @@ end;
 
 function TwbStructDef.GetMemberCount: Integer;
 begin
+  NeedMembers;
   Result := Length(stMembers);
 end;
 
@@ -19746,7 +19825,7 @@ end;
 function TwbStructDef.GetFlatSizeInternal: Integer;
 begin
   Result := 0;
-  if (GetDefType <> dtStruct) or Assigned(stSizeCallback) or Assigned(stStoredFormIDs) then
+  if (GetDefType <> dtStruct) or Assigned(stSizeCallback) or Assigned(stStoredFormIDs) or Assigned(stMakeMembers) then
     Exit;
 
   var lSize: Int64 := 0;
@@ -19794,6 +19873,7 @@ begin
   end else if (not Assigned(aBasePtr) or (NativeUInt(aBasePtr) = NativeUInt(aEndPtr))) and (GetIsVariableSizeInternal) then begin
     Result := 0; // assuming we would have called GetDefaultSize otherwise... GetDefaultSize(aBasePtr, aEndPtr, aElement);
   end else begin
+    NeedMembers;
     BasePtr := aBasePtr;
     if GetIsVariableSize and Supports(aElement, IwbContainerElementRef, Container) and Equals(Container.ValueDef) and
         (Container.ElementCount > 0) then begin
@@ -19863,6 +19943,7 @@ begin
   if Assigned(stSizeCallback) then
     Exit(stSizeCallback(aBasePtr, aEndPtr, aElement));
 
+  NeedMembers;
   Result := 0;
   for i := Low(stMembers) to High(stMembers) do begin
     Size := stMembers[i].DefaultSize[aBasePtr, aEndPtr, aElement];
@@ -19880,6 +19961,9 @@ function TwbStructDef.GetIsVariableSizeInternal: Boolean;
 var
   i : Integer;
 begin
+  if Assigned(stMakeMembers) then
+    Exit(True);
+
   Result := False;
   for i := Low(stMembers) to High(stMembers) do
     if stMembers[i].IsVariableSize then begin
@@ -19900,6 +19984,7 @@ begin
   Parents := aParents;
   SetLength(Parents, Succ(Length(Parents)));
   Parents[High(Parents)].Def := Self;
+  NeedMembers;
   for i := Low(stMembers) to High(stMembers) do
     if Assigned(stMembers[i]) then begin
       Parents[High(Parents)].Index := i;
@@ -19927,6 +20012,7 @@ begin
   Result := Self;
   defPriority := aPriority;
 
+  NeedMembers;
   for var lIndex := Low(stMembers) to High(stMembers) do
   if (stMembers[lIndex] as TwbDef).defPriority <> cpIgnore then
     begin
@@ -20140,6 +20226,7 @@ begin
     Exit(TwbStructDef(Duplicate).SetSummaryMemberMaxDepth(aIndex, aMaxDepth));
 
   Result := Self;
+  NeedMembers;
   Assert(InRange(aIndex, Low(stMembers), High(stMembers)), '[TwbStructDef.SetSummaryMemberMaxDepth] not InRange(aIndex, Low(stMembers), High(stMembers))');
   wbSetMaxDepth(aIndex, aMaxDepth, stSummaryMaxDepth);
 end;
@@ -20150,6 +20237,7 @@ begin
     Exit(TwbStructDef(Duplicate).SetSummaryMemberPrefixSuffix(aIndex, aPrefix, aSuffix));
 
   Result := Self;
+  NeedMembers;
   Assert(InRange(aIndex, Low(stMembers), High(stMembers)), '[TwbStructDef.SetSummaryMemberPrefixSuffix] not InRange(aIndex, Low(stMembers), High(stMembers))');
   wbSetPrefixSuffix(aIndex, aPrefix, aSuffix, stSummaryPrefix, stSummarySuffix);
 end;
@@ -20162,6 +20250,7 @@ var
   EndPtr      : Pointer;
 begin
   Result := '';
+  NeedMembers;
   if (Length(stSortKey) > 0) or (aExtended and (Length(stExSortKey) > 0)) then begin
     for i := Low(stSortKey) to High(stSortKey) do begin
       SortMember := stSortKey[i];
@@ -20314,6 +20403,7 @@ begin
   if Assigned(ndToStr) then
     ndToStr(Result, aBasePtr, aEndPtr, aElement, ctToSummary);
   if (Result = '') and Supports(aElement, IwbContainerElementRef, CER) then begin
+    NeedMembers;
     MemberUsed := nil;
     DelayedName := '';
     MembersNoName := dfSummaryMembersNoName in defFlags;
@@ -25872,8 +25962,17 @@ end;
 
 constructor TwbFormIDChecked.Clone(const aSource: TwbDef);
 begin
-  with aSource as TwbFormIDChecked do
-    Self.Create(fidcValidRefsArr, fidcValidFlstRefsArr, fidcPersistent, fidcNoReach).AfterClone(aSource);
+  with aSource as TwbFormIDChecked do begin
+    inherited Create;
+    Self.fidcValidRefsArr := fidcValidRefsArr;
+    Self.fidcValidRefs := fidcValidRefs;
+    Self.fidcValidFlstRefsArr := fidcValidFlstRefsArr;
+    Self.fidcValidFlstRefs := fidcValidFlstRefs;
+    Self.fidcPersistent := fidcPersistent;
+    Self.fidcNoReach := fidcNoReach;
+  end;
+
+  Self.AfterClone(aSource);
 end;
 
 constructor TwbFormIDChecked.Create(const aValidRefs     : TwbSignatures;
@@ -25905,8 +26004,10 @@ end;
 
 destructor TwbFormIDChecked.Destroy;
 begin
-  FreeAndNil(fidcValidRefs);
-  FreeAndNil(fidcValidFlstRefs);
+  if not Assigned(defSource) then begin
+    FreeAndNil(fidcValidRefs);
+    FreeAndNil(fidcValidFlstRefs);
+  end;
   inherited;
 end;
 

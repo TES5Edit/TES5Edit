@@ -271,7 +271,7 @@ type
 
     {>>> RecordMember Defs <<<} //1
     function wbReflection(const aSig  : TwbSignature;
-                          const aData : TArray<IwbValueDef>)
+                          const aData : TwbMakeMembersCallback)
                                       : IwbRecordMemberDef;
   end;
 
@@ -8412,31 +8412,34 @@ begin
 end;
 
 function TwbGameDefReflection.wbReflection(const aSig  : TwbSignature;
-                                           const aData : TArray<IwbValueDef>)
+                                           const aData : TwbMakeMembersCallback)
                                                        : IwbRecordMemberDef;
 begin
-  var lMembers: TArray<IwbValueDef> := [
-    wbChunk(BETH, 'Reflection Header', [
-      wbInteger('Version', itU32).SetDefaultNativeValue(4),
-      wbInteger('Chunk Count', itU32)
-    ]).IncludeFlag(dfFastAssign)
-      .IncludeFlag(dfInternalEditOnly),
-    wbChunk(STRT, 'String Table', [
-      wbArray('Strings',
-        wbString('String')
-      ).IncludeFlag(dfNoStringListTerminator)
-    ]).SetSummaryKey([0])
-      .IncludeFlag(dfCollapsed)
-      .IncludeFlag(dfInternalEditOnly),
-    wbChunk(&TYPE, 'Type', [
-      wbInteger('Class Count', itU32)
-    ]).SetSummaryKey([0])
-      .SetSummaryMemberPrefixSuffix(0, 'Class Count: ', '')
-      .IncludeFlag(dfCollapsed)
-      .IncludeFlag(dfInternalEditOnly)
-  ] + aData;
+  var lMembers: TwbMakeMembersCallback := function: TArray<IwbValueDef>
+  begin
+    Result := [
+      wbChunk(BETH, 'Reflection Header', [
+        wbInteger('Version', itU32).SetDefaultNativeValue(4),
+        wbInteger('Chunk Count', itU32)
+      ]).IncludeFlag(dfFastAssign)
+        .IncludeFlag(dfInternalEditOnly),
+      wbChunk(STRT, 'String Table', [
+        wbArray('Strings',
+          wbString('String')
+        ).IncludeFlag(dfNoStringListTerminator)
+      ]).SetSummaryKey([0])
+        .IncludeFlag(dfCollapsed)
+        .IncludeFlag(dfInternalEditOnly),
+      wbChunk(&TYPE, 'Type', [
+        wbInteger('Class Count', itU32)
+      ]).SetSummaryKey([0])
+        .SetSummaryMemberPrefixSuffix(0, 'Class Count: ', '')
+        .IncludeFlag(dfCollapsed)
+        .IncludeFlag(dfInternalEditOnly)
+    ] + aData();
+  end;
 
-  var lReflection := wbStruct('', lMembers).SetStoredFormIDs(wbREFLStoredFormIDs);
+  var lReflection := wbStructOnDemand('', lMembers).SetStoredFormIDs(wbREFLStoredFormIDs);
 
   lReflection.SetAfterSet(
     procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant)
