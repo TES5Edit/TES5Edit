@@ -2670,6 +2670,7 @@ begin
                   with NodeData^ do begin
                     OrgConflictAll  := ConflictAll;
                     OrgConflictThis := ConflictThis;
+                    ViewEpoch       := ConflictView.Epoch;
                   end;
                   if not (FlattenCellChilds and AssignPersWrldChild and (MainRecord.Signature = 'CELL')) then
                     if (Node.ChildCount = 0) and not FilterRun.AcceptsVerdict(NodeData.ConflictAll, NodeData.ConflictThis) then begin
