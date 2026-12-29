@@ -4297,6 +4297,7 @@ begin
   ViewOptions := TxeViewOptions.Create;
   Cells := TxeCells.Create;
   FrontNav := NewNav;
+  FrontNav.vstNav.PopupMenu := nil;
   FrontNav.FrontView := NewView(FrontNav, tbsView);
   MenuView := FollowingView;
   inherited;
@@ -6775,10 +6776,10 @@ procedure TfrmMain.ApplyScriptToSelection(const aSelection: TDynElements; aCount
 begin
   for var i := Low(aSelection) to High(aSelection) do
   begin
-    if Assigned(aSelection[i]) then
-        if ScriptCanProcessElement(aSelection[i]) then
-            if ScriptProcessSingleElement(aSelection[i], aCount, abShowMessages) <> 0 then
-              Exit;
+    if Assigned(aSelection[i]) and Assigned(aSelection[i]._File) then
+      if ScriptCanProcessElement(aSelection[i]) then
+        if ScriptProcessSingleElement(aSelection[i], aCount, abShowMessages) <> 0 then
+          Exit;
 
     wbTick;
   end;

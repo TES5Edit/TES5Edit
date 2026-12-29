@@ -991,34 +991,195 @@ begin
   end;
 end;
 
-procedure wbBIOMScaleToStr(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
-var
-  tValue: Float32;
+procedure wbBIOMSortKeyToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 begin
-  case aType of
-    ctToStr:
+  if (aType <> ctToSortKey) or (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) < SizeOf(Single)) then
+    Exit;
+
+  var lStoredValue: Double := PSingle(aBasePtr)^;
+  if IsNan(lStoredValue) or IsInfinite(lStoredValue) then
+    Exit;
+
+  aValue := FloatToStrF(lStoredValue, ffFixed, 40, 6);
+end;
+
+function wbBIOMNoiseStoredValue(const aElement: IwbElement): Double;
+begin
+  Result := NaN;
+
+  var lData: IwbDataContainer;
+  if not Supports(aElement, IwbDataContainer, lData) then
+    Exit;
+
+  if Assigned(lData.DataBasePtr) and (lData.DataSize = SizeOf(Single)) then
+    Result := PSingle(lData.DataBasePtr)^;
+end;
+
+function wbBIOMNoiseToStr(aIsCoverage: Boolean): TwbToStrCallback;
+begin
+  Result := procedure(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+  begin
+    if not (aType in [ctFromEditValue, ctFromNativeValue, ctToEditValue, ctToNativeValue, ctToSortKey, ctToStr, ctToSummary]) then
+      Exit;
+
+    var lContainer: IwbContainerElementRef;
+    if not Assigned(aElement) or
+       not Supports(aElement.Container, IwbContainerElementRef, lContainer)
+    then
+      Exit;
+
+    var lContrastElement := lContainer.ElementByName['Noise Contrast'];
+    var lCoverageElement := lContainer.ElementByName['Alt Texture Coverage'];
+
+    var lStoredContrast := wbBIOMNoiseStoredValue(lContrastElement);
+    var lStoredCoverage := wbBIOMNoiseStoredValue(lCoverageElement);
+
+    if IsNan(lStoredContrast) or
+       IsInfinite(lStoredContrast) or
+       IsNan(lStoredCoverage) or
+       IsInfinite(lStoredCoverage)
+    then
+      Exit;
+
+    var lContrast: Double := 1.0 + (lStoredContrast - lStoredCoverage) / 2.0;
+    var lCoverage: Double := 0.0;
+
+    if lContrast > 0.0 then
+      lCoverage := 0.5 - (lStoredContrast + lStoredCoverage - 1.0) / (2.0 * lContrast);
+
+    lContrast := EnsureRange(lContrast, 0.0, 1.0);
+    lCoverage := EnsureRange(lCoverage, 0.0, 1.0);
+
+    var lValue: Double :=
+    if aIsCoverage then
+      lCoverage
+    else
+      lContrast;
+
+    case aType of
+      ctFromEditValue, ctFromNativeValue:
       begin
-      if aElement.NativeValue <> 0.0 then
-        aValue := FloatToStrF(0.01 / aElement.NativeValue, ffFixed, 99, 1);
+        if aValue.Trim = '' then
+          lValue := 0.0
+        else if not TryStrToFloat(aValue, lValue) or IsNan(lValue) then
+          Exit;
+
+        lValue := EnsureRange(lValue, 0.0, 1.0);
+
+        if aIsCoverage then
+          lCoverage := lValue
+        else
+          lContrast := lValue;
+
+        var lNewContrast: Single := lContrast * (1.5 - lCoverage) - 0.5;
+        var lNewCoverage: Single := 1.5 - lContrast * (0.5 + lCoverage);
+
+        (lContrastElement as IwbDataContainer).CopyFrom(@lNewContrast, SizeOf(Single));
+        (lCoverageElement as IwbDataContainer).CopyFrom(@lNewCoverage, SizeOf(Single));
+
+        aValue := wbIgnoreStringValue;
       end;
-    ctFromEditValue:
-      begin
-        try
-          tValue := StrToFloat(aValue);
-          if tValue < 0.0 then
-            tValue := 0.0
-          else if tValue > 10.0 then
-            tValue := 10.0;
-          aElement.NativeValue := tValue;
-          if tValue <> 0.0 then
-          begin
-            aElement.NativeValue := 0.01 / tValue;
-            aValue := FloatToStr(aElement.NativeValue);
-          end;
-        except
-        end;
-      end ;
+    else
+      aValue := FloatToStr(RoundTo(lValue, -4));
+    end;
   end;
+end;
+
+function wbBIOMTerrainMask(const aElement: IwbElement): Integer;
+begin
+  var lPart: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lPart) then
+    Exit(-1);
+
+  var lSignature := (lPart as IwbHasSignature).Signature;
+  if (lSignature <> LNAM) and (lSignature <> ANAM) then
+    Exit(Ord(lSignature[0]) - Ord('T'));
+
+  var lMask := lPart.ElementNativeValues['Mask'];
+  if not VarIsOrdinal(lMask) or (lMask > 6) then
+    Exit(-1);
+
+  Result := lMask;
+end;
+
+function wbBIOMNoiseTextureDecider(const aContainer: IwbContainerElementRef): Integer;
+begin
+  Result := -1;
+  if not Assigned(aContainer) then
+    Exit;
+
+  if aContainer.ElementCount > 0 then
+    Result := wbBIOMTerrainMask(aContainer.Elements[0]);
+end;
+
+procedure wbBIOMTerrainDataAfterLoad(const aElement: IwbElement);
+begin
+  var lTerrainData: IwbContainerElementRef;
+  if not Supports(aElement, IwbContainerElementRef, lTerrainData) then
+    Exit;
+
+  var lEntries: TArray<IwbContainerElementRef>;
+
+  SetLength(lEntries, 7);
+
+  var lEntry: IwbContainerElementRef;
+  var lSorted := True;
+
+  for var lIndex1 := 0 to Pred(lTerrainData.ElementCount) do
+    if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
+      for var lIndex2 := 0 to Pred(lEntry.ElementCount) do
+      begin
+        var lMask := wbBIOMTerrainMask(lEntry.Elements[lIndex2]);
+        if not InRange(lMask, Low(lEntries), High(lEntries)) then
+          Continue;
+
+        if (lIndex2 = 0) and not Assigned(lEntries[lMask]) then
+          lEntries[lMask] := lEntry
+        else if not lEntry.Equals(lEntries[lMask]) then
+          lSorted := False;
+      end;
+
+  if lSorted then
+    Exit;
+
+  if aElement.ContextObj.BeginInternalEdit(True) then
+  try
+    for var lIndex1 := Pred(lTerrainData.ElementCount) downto 0 do
+      if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
+      begin
+        for var lIndex2 := Pred(lEntry.ElementCount) downto 0 do
+        begin
+          var lPart := lEntry.Elements[lIndex2];
+          var lMask := wbBIOMTerrainMask(lPart);
+
+          if not InRange(lMask, Low(lEntries), High(lEntries)) then
+            Continue;
+
+          var lTarget := lEntries[lMask];
+          if not Assigned(lTarget) or
+             lTarget.Equals(lEntry) or
+             Assigned(lTarget.ElementBySortOrder[lPart.SortOrder])
+          then
+            Continue;
+
+          lTarget.Assign(lPart.SortOrder, lPart, False);
+          lEntry.RemoveElement(lIndex2, True);
+        end;
+
+        if lEntry.ElementCount = 0 then
+          lTerrainData.RemoveElement(lIndex1, True);
+      end;
+  finally
+    wbEndInternalEdit;
+  end;
+end;
+
+function wbNormalizeBIOMScale(const aElement: IwbElement; aFloat: Extended): Extended;
+begin
+  if aFloat <= 0.0 then
+    Exit(0.0);
+
+  Result := 0.01 / Min(aFloat, 10.0);
 end;
 
 function wbQuestStageToStr(aStageIndex : Int64;
@@ -8853,7 +9014,9 @@ begin
         ])
       ).SetRequired
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFloat(ALFG, 'Orbit Altitude Mult'),
+      wbInteger(ALFG, 'Extra Flags', itU32, wbFlags([]))
+        .SetRequired
+        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALLR, 'Legendary Rank', itU8,
         wbEnum([], [
         1, '1',
@@ -9046,7 +9209,12 @@ begin
         ]))
       ).SetRequired
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFloat(ALFG, 'Orbit Altitude Mult'),
+      wbInteger(ALFG, 'Extra Flags', itU32,
+        wbFlags(wbSparseFlags([
+        1, 'Force to Player location in Cruise Mode'
+        ], False, 2))
+      ).SetRequired
+       .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt)
         .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
       wbRUnion('Fill  Type', [
@@ -9077,7 +9245,6 @@ begin
             .IncludeFlag(dfSummaryMembersAsList)
             .IncludeFlag(dfCollapsed, clpAliases in DefineOptions.Collapse)
       ]).IncludeFlag(dfUnionStaticResolve),
-
       wbRStruct('Match Conditions', [
         wbConditions
       ]).SetSummaryKey([0])
@@ -9124,7 +9291,7 @@ begin
     wbRStructSK([0], 'Ref Collection Alias', [
       wbInteger(ALCS, 'Alias ID', itU32),
       wbInteger(ALMI, 'Max Initial Fill Count', itU8).SetRequired,
-      wbUnknown(ALAM, 4),
+      wbFloat(ALAM, 'Orbit Altitude Mult').SetDefaultNativeValue(1.0),
       wbRUnion('Reference Alias or Alias End Marker', [
         wbRStruct('Alias End Marker', [
           wbEmpty(ALED, 'Alias End Marker').SetRequired
@@ -9257,27 +9424,40 @@ begin
     'Path'
   ]);
 
-  var wbBIOMMaskNamesEnum := wbEnum([
-    'Base',
-    'Solid',
-    'FlatOuter',
-    'FlatInner',
-    'Talus',
-    'Flow',
-    'Path'
-  ]);
+  var wbBIOMMaskNamesEnum :=
+    wbEnum([
+    {0} 'Base',
+    {1} 'Flow',
+    {2} 'FlatOuter',
+    {3} 'FlatInner',
+    {4} 'Talus',
+    {5} 'Solid',
+    {6} 'Path'
+    ]);
 
   var wbBIOMBTPSStruct := function(aName: string = 'Unknown'): IwbValueDef
   begin
     Result := wbStruct(aName, [
-      wbFloat('Noise Offset U'),
-      wbFloat('Noise Offset V'),
-      wbFloat('Noise Scale U').SetToStr(wbBIOMScaleToStr),
-      wbFloat('Noise Scale V ').SetToStr(wbBIOMScaleToStr),
-      wbFloat('Noise Contrast'),
-      wbFloat('Alt Texture Coverage'),
-      wbFloat('Alternate Data Contribution Min'),
-      wbFloat('Alternate Data Contribution Max')
+      wbFloat('Noise Offset U', cpNormal, False, 1, 3)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Offset V', cpNormal, False, 1, 3)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Scale U', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Scale V ', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Noise Contrast').SetToStr(wbBIOMNoiseToStr(False)),
+      wbFloat('Alt Texture Coverage').SetToStr(wbBIOMNoiseToStr(True)),
+      wbFloat('Alternate Data Contribution Min', cpNormal, False, 1, 2)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Alternate Data Contribution Max', cpNormal, False, 1, 2)
+        .SetNormalizer(wbNormalizeToRange(0, 1))
+        .SetToStr(wbBIOMSortKeyToStr)
     ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7])
       .SetSummaryMemberPrefixSuffix(3, 'Noise Scale V ', '')
       .IncludeFlag(dfSummaryMembersAsList)
@@ -11264,35 +11444,41 @@ begin
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)),
-//    wbRStructs('Terrain Data', 'Terrain Data', [
-    wbRArrayS('Terrain Data', wbRUnion('Terrain Data', [
-      wbStructSK(LNAM, [0, 1, 2], 'Main Data', [
-        wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
-        wbFormIDCk('Land Texture', [LTEX]),
-        wbFormIDCk('Ground Cover', [NULL, GCVR]).IncludeFlag(dfSummaryExcludeNULL)
-      ]).SetSummaryKeyOnValue([0, 1, 2])
-        .SetSummaryPrefixSuffixOnValue(0, '', ':')
-        .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
-        .SetSummaryDelimiterOnValue(' ')
-        .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbStructSK(ANAM, [0, 1, 2], 'Alternate Data', [
-        wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
-        wbFormIDCk('Land Texture', [LTEX]),
-        wbFormIDCk('Ground Cover', [GCVR, NULL]).IncludeFlag(dfSummaryExcludeNULL)
-      ]).SetSummaryKeyOnValue([0, 1, 2])
-        .SetSummaryPrefixSuffixOnValue(0, '', ':')
-        .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
-        .SetSummaryDelimiterOnValue(' ')
-        .IncludeFlagOnValue(dfSummaryMembersNoName)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbString(TX00, 'Base - Noise Data Texture'),
-      wbString(UX00, 'Flow - Noise Data Texture'),
-      wbString(VX00, 'FlatOuter - Noise Data Texture'),
-      wbString(WX00, 'FlatIn - Noise Data Texture'),
-      wbString(XX00, 'Talus - Noise Data Texture'),
-      wbString(YX00, 'Solid - Noise Data Texture')
-    ])).SetSummaryName('Entries'),
+    wbRArrayS('Terrain Data',
+      wbRStructSK([0], 'Terrain Data', [
+        wbStructSK(LNAM, [0], 'Main Data', [
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbFormIDCk('Land Texture', [LTEX]),
+          wbFormIDCk('Ground Cover', [NULL, GCVR]).IncludeFlag(dfSummaryExcludeNULL)
+        ]).SetSummaryKeyOnValue([0, 1, 2])
+          .SetSummaryPrefixSuffixOnValue(0, '', ':')
+          .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
+        wbStructSK(ANAM, [0], 'Alternate Data', [
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbFormIDCk('Land Texture', [LTEX]),
+          wbFormIDCk('Ground Cover', [GCVR, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+        ]).SetSummaryKeyOnValue([1, 2])
+          .SetSummaryPrefixSuffixOnValue(2, '(ground cover ', ')')
+          .SetSummaryDelimiterOnValue(' ')
+          .IncludeFlagOnValue(dfSummaryMembersNoName),
+        wbRUnion('Noise Data Texture', wbBIOMNoiseTextureDecider, [
+          wbString(TX00, 'Base - Noise Data Texture'),
+          wbString(UX00, 'Flow - Noise Data Texture'),
+          wbString(VX00, 'FlatOuter - Noise Data Texture'),
+          wbString(WX00, 'FlatIn - Noise Data Texture'),
+          wbString(XX00, 'Talus - Noise Data Texture'),
+          wbString(YX00, 'Solid - Noise Data Texture')
+        ])
+      ]).SetSummaryKey([0, 1])
+        .SetSummaryMemberPrefixSuffix(1, '(alternate ', ')')
+        .SetSummaryDelimiter(' ')
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfAllowAnyMember)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ).SetAfterLoad(wbBIOMTerrainDataAfterLoad)
+     .SetSummaryName('Entries'),
     wbString(TX16, 'Ground Layer Normal'),
     wbStruct(BTPS, 'Unknown Terrain Settings', [
       wbBIOMBTPSStruct('Base'),
@@ -11301,13 +11487,17 @@ begin
       wbBIOMBTPSStruct('FlatIn'),
       wbBIOMBTPSStruct('Talus'),
       wbBIOMBTPSStruct('Solid'),
-      wbBIOMBTPSStruct('Path?')
+      wbUnused(32)
      ]).SetRequired,
     wbStruct(BDFS, 'Distant View', [
       wbFloat('Texture Offset U'),
       wbFloat('Texture Offset V'),
-      wbFloat('Texture Scale U').SetToStr(wbBIOMScaleToStr),
-      wbFloat('Texture Scale V').SetToStr(wbBIOMScaleToStr),
+      wbFloat('Texture Scale U', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
+      wbFloat('Texture Scale V', cpNormal, False, 1, 1)
+        .SetNormalizer(wbNormalizeBIOMScale)
+        .SetToStr(wbBIOMSortKeyToStr),
       wbFloat,
       wbFloat,
       wbFloat,

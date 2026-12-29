@@ -326,12 +326,18 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands: where an override of a renumbered record could not get the new FormID, for example because its plugin does not have the new master, the references to that record kept the old FormID in every plugin, the record's own among them. They get the new one now, and the message that errors have occurred still comes.
 * A version of a record that differs from its master only in a value the master's older form version has no place for, such as "Is Snow" of Skyrim SE's materials, is no longer "Identical to Master", so cleaning keeps it.
 * Where the last plugin has a partial form of a record, the version in front of it is recognized as the winner of a conflict in what the partial form does not hold.
+* Starfield: a biome with a Noise Scale or Texture Scale of 0, which the Creation Kit saves as infinity, no longer raises an overflow error in the View tab (reported on Discord)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
 * FNV \ Conditions \ GetPCMiscStat - Stats 16, 18, 19 and 23 have their New Vegas names: Health From Stimpaks, Health From Food, Water Consumed and Times Slept (reported on Discord)
 * FNV \ CHAL \ DATA, SNAM, XNAM - The fields that depend on Type are decoded: Body Part, Weapon Actor Value, Creature Type, Type of Hit, Weapon Category, Misc Stat, and the target, item or list of the challenge. Changing the Type clears them (contributed by robertgk2017)
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
+* SF1 \ QUST \ Aliases - Orbit Altitude Mult is on ALAM of the ref collection aliases. ALFG is Extra Flags, with Force to Player location in Cruise Mode on location aliases. A change of that flag was shown as identical to master before (reported on Discord)
+* SF1 \ BIOM \ Noise Scale, Texture Scale - Shown and edited as the scale with one decimal, as in the Creation Kit. The edit box opened with the stored value before
+* SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
+* SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit
+* SF1 \ BIOM \ Noise Contrast, Alt Texture Coverage - Shown and edited as the values from 0 to 1 that the Creation Kit shows, also for scripts
 
 # What's New in xEdit 4.1.5t?
 

@@ -33650,14 +33650,21 @@ begin
       raise EFormIDNotHeld.Create(lRefusal);
   end;
 
-  if lFrom.IsLocalized or aFile.IsLocalized then
+  if lFrom.IsLocalized or
+     aFile.IsLocalized or
+     (lFrom.Encoding[True] <> aFile.Encoding[True])
+  then
     Gather(lSelfRef);
+
   for var lText in lTexts do
-    if aFile.IsLocalized then begin
-      lText.Element.EditValue := sStringID + '00000000';
-      Result := Result + [lText];
-    end else
+  begin
+    if aFile.IsLocalized then
+      lText.Element.EditValue := sStringID + '00000000'
+    else
       lText.Element.Delocalize;
+
+    Result := Result + [lText];
+  end;
 
   if not lNumbers then
     Exit;
