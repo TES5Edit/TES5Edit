@@ -604,6 +604,7 @@ begin
       Dec(lLastIndex);
       LastElement := aNodeDatas[lLastIndex].Element;
     end;
+    var lWinner := lLastIndex;
     FirstElement := lFirstNode.Element;
 
     KeyCount := 0;
@@ -774,7 +775,7 @@ begin
 
     if Priority > cpBenign then
       if OverallConflictThis > ctOverride then
-        with aNodeDatas[Pred(aNodeCount)] do
+        with aNodeDatas[lWinner] do
           if ConflictThis < ctOverride then
             if ConflictThis = ctIdenticalToMaster then
               ConflictThis := ctIdenticalToMasterWinsConflict
@@ -786,7 +787,7 @@ begin
         case aNodeDatas[i].ConflictThis of
           ctIdenticalToMaster: case Result of
               caNoConflict: ;
-              caOverride, caConflict: if i = Pred(aNodeCount) then
+              caOverride, caConflict: if i = lWinner then
                 aNodeDatas[i].ConflictThis := ctIdenticalToMasterWinsConflict
             end;
           ctConflictWins: case Result of
