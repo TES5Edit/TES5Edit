@@ -171,6 +171,7 @@ function UESPType(aType: String): String;
     l: Integer;
     t: String;
   begin
+    Result := aType;
     i := Pos(cArray, UpperCase(aType));
     l := Length(cArray);
     if (i>0) and ((i+l-1) = Length(aType)) then begin
@@ -182,8 +183,7 @@ function UESPType(aType: String): String;
         t := UESParrayCount(aType);
         Result := Result + t;
       end;
-    end else
-      Result := aType;
+    end;
   end;
 
 begin
@@ -675,10 +675,10 @@ var
   GroupRecord  : IwbGroupRecord;
 begin
   KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
-  if Assigned(DumpGroups) and (aElement.ElementType = etGroupRecord) then
+  if aElement.ElementType = etGroupRecord then
     if Supports(aElement, IwbGroupRecord, GroupRecord) then
       if GroupRecord.GroupType = 0 then begin
-        if not DumpGroups.Find(String(TwbSignature(GroupRecord.GroupLabel)), i) then
+        if Assigned(DumpGroups) and not DumpGroups.Find(String(TwbSignature(GroupRecord.GroupLabel)), i) then
           Exit;
       end
       else
@@ -1206,8 +1206,8 @@ begin
         HostContext.SubRecordToSkip.CommaText := s;
 
       if wbFindCmdLineParam('xg', s) then
-        HostContext.GroupToSkip.CommaText := s
-      else if FindCmdLineSwitch('xbloat') then begin
+        HostContext.GroupToSkip.CommaText := s;
+      if FindCmdLineSwitch('xbloat') then begin
         HostContext.GroupToSkip.Add('LAND');
         HostContext.GroupToSkip.Add('REGN');
         HostContext.GroupToSkip.Add('PGRD');
@@ -1219,12 +1219,12 @@ begin
         HostContext.GroupToSkip.Add('WRLD');
       end;
 
-      if Assigned(HostSaveContext) then
+      if Assigned(HostSaveContext) then begin
         if wbFindCmdLineParam('xc', s) then
-          HostSaveContext.ChaptersToSkip.CommaText := s
-        else if FindCmdLineSwitch('xcbloat') then begin
+          HostSaveContext.ChaptersToSkip.CommaText := s;
+        if FindCmdLineSwitch('xcbloat') then
           HostSaveContext.ChaptersToSkip.Add('1001');
-        end;
+      end;
 
       if Assigned(HostSaveContext) and wbFindCmdLineParam('xf', s) then begin
         DumpForms := TStringList.Create;
@@ -1548,10 +1548,12 @@ begin
             lRun.Free;
           end;
         end else begin
-          if DontWriteReport then
-            ProgressLocked := True;
-          WriteContainer(_File);
-          ProgressLocked := False;
+          ProgressLocked := DontWriteReport;
+          try
+            WriteContainer(_File);
+          finally
+            ProgressLocked := False;
+          end;
         end;
 
         if wbReportMode then begin
