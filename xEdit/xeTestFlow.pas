@@ -603,7 +603,7 @@ begin
   end else if lVerb = 'headerjump' then begin
     FlowHeaderMenu(FlowViewColumn(aStep[1]));
     ClickItem(mniViewHeaderJumpTo);
-  end else if (lVerb = 'refbyopen') or (lVerb = 'refbyremove') or (lVerb = 'refbycompare') or (lVerb = 'refbynewtab') then begin
+  end else if (lVerb = 'refbyopen') or (lVerb = 'refbyremove') or (lVerb = 'refbycompare') or (lVerb = 'refbynewtab') or (lVerb = 'refbyselect') then begin
     vstReferencedBy.ClearSelection;
     for var i := 1 to High(aStep) do
       for var lNode in vstReferencedBy.Nodes(False) do
@@ -614,7 +614,7 @@ begin
     aFlow.Add(['refbyselected', IntToStr(vstReferencedBy.SelectedCount)]);
     if lVerb = 'refbyopen' then
       vstReferencedByDblClick(vstReferencedBy)
-    else begin
+    else if lVerb <> 'refbyselect' then begin
       pmuRefByPopup(nil);
       if lVerb = 'refbyremove' then
         ClickItem(mniRefByRemove)
