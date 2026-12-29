@@ -472,6 +472,9 @@ begin
     with vstModules.Header.Columns[5] do
       Options := Options - [coVisible];
 
+  if Width + vstModules.Header.Columns[8].Width <= Screen.WorkAreaWidth then
+    Width := Width + vstModules.Header.Columns[8].Width;
+
   vstModules.Header.SortColumn := 1;
   vstModules.IncrementalSearch := isVisibleOnly;
   vstModules.NodeDataSize := SizeOf(TModuleNodeData);
@@ -891,6 +894,7 @@ begin
         5: Result := CompareText(Module1.miFileID.ToString, Module2.miFileID.ToString);
         6: Result := CmpBool(mfHasUpdateFlag in Module1.miFlags, mfHasUpdateFlag in Module2.miFlags);
         7: Result := CmpBool(mfHasMediumFlag in Module1.miFlags, mfHasMediumFlag in Module2.miFlags);
+        8: Result := CmpDouble(Module1.miHeaderVersion, Module2.miHeaderVersion);
       end;
     end else
       Result := -1;
@@ -928,6 +932,7 @@ begin
           5 : if miLoadOrder < 10000 then Celltext := miFileID.ToString;
           6 : if mfHasUpdateFlag in miFlags then Celltext := 'Update';
           7 : if mfHasMediumFlag in miFlags then Celltext := 'Med';
+          8 : if miHeaderVersion > 0 then Celltext := FormatFloat('0.00', miHeaderVersion);
         end
     else
       if Column = 0 then

@@ -129,6 +129,15 @@ object frmModuleSelect: TfrmModuleSelect
         Options = [coAllowClick, coDraggable, coEnabled, coParentBidiMode, coParentColor, coResizable, coShowDropMark, coVisible, coAllowFocus, coUseCaptionAlignment, coEditable, coStyleColor]
         Position = 4
         Text = 'Med'
+      end
+      item
+        Alignment = taRightJustify
+        CaptionAlignment = taCenter
+        MinWidth = 60
+        Options = [coAllowClick, coDraggable, coEnabled, coParentBidiMode, coParentColor, coResizable, coShowDropMark, coVisible, coAllowFocus, coUseCaptionAlignment, coEditable, coStyleColor]
+        Position = 8
+        Text = 'Version'
+        Width = 60
       end>
   end
   object pnlError: TPanel

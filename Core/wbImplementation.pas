@@ -83,8 +83,8 @@ type
     function LoadRecordStreamSave(const aFileName: string; aLoadOrder: Integer): IwbFile; override; final;
     function NewFile(const aFileName: string; aLoadOrder: Integer; aIsLight, aIsMedium: Boolean): IwbFile; overload; override; final;
     function NewFile(const aFileName: string; aLoadOrder: Integer; aTemplate: PwbModuleInfo): IwbFile; overload;
-    function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; override; final;
-    function MastersForFile(const aFileName: string; out aMasters: TDynStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil): Boolean; overload; override; final;
+    function MastersForFile(const aFileName: string; aMasters: TStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil; aVersion: PDouble = nil): Boolean; overload; override; final;
+    function MastersForFile(const aFileName: string; out aMasters: TDynStrings; aIsESM: PBoolean = nil; aIsLight: PBoolean = nil; aIsLocalized: PBoolean = nil; aIsUpdate: PBoolean = nil; aIsMedium: PBoolean = nil; aIsBluePrint: PBoolean = nil; aVersion: PDouble = nil): Boolean; overload; override; final;
     procedure BuildRefsInParallel(const aFiles: TwbFiles; const aBuildFile: TwbRefBuildProc); override; final;
     procedure ForceClosedFiles; override; final;
     function WriteSave(const aFile: IwbFile; const aSuffix: string; const aReport: TwbSaveMessageProc): TwbSaveWrite; overload; override; final;
@@ -39223,7 +39223,8 @@ function TwbLoadingGameContext.MastersForFile(const aFileName    : string;
                                                     aIsLocalized : PBoolean;
                                                     aIsUpdate    : PBoolean;
                                                     aIsMedium    : PBoolean;
-                                                    aIsBlueprint : PBoolean)
+                                                    aIsBlueprint : PBoolean;
+                                                    aVersion     : PDouble)
                                                                  : Boolean;
 var
   FileName : string;
@@ -39243,6 +39244,8 @@ begin
     aIsMedium^ := False;
   if Assigned(aIsBlueprint) then
     aIsBlueprint^ := False;
+  if Assigned(aVersion) then
+    aVersion^ := 0;
   wbProgressLock;
   try
     FileName := ExpandFileName(aFileName);
@@ -39269,6 +39272,8 @@ begin
         aIsMedium^ := _File.IsMedium;
       if Assigned(aIsBlueprint) then
         aIsBlueprint^ := _File.IsBlueprint;
+      if Assigned(aVersion) and (_File as TObject is TwbFile) then
+        aVersion^ := (_File as TObject as TwbFile).GetVersion;
       Result := True;
     except
       // File neither found nor replaced, ignore if in xDump
@@ -39286,13 +39291,14 @@ function TwbLoadingGameContext.MastersForFile(const aFileName    : string;
                                                     aIsLocalized : PBoolean;
                                                     aIsUpdate    : PBoolean;
                                                     aIsMedium    : PBoolean;
-                                                    aIsBlueprint : PBoolean)
+                                                    aIsBlueprint : PBoolean;
+                                                    aVersion     : PDouble)
                                                                  : Boolean;
 begin
   aMasters := nil;
   var sl := TStringList.Create;
   try
-    Result := MastersForFile(aFileName, sl, aIsESM, aIsLight, aIsLocalized, aIsUpdate, aIsMedium, aIsBlueprint);
+    Result := MastersForFile(aFileName, sl, aIsESM, aIsLight, aIsLocalized, aIsUpdate, aIsMedium, aIsBlueprint, aVersion);
     if Result then
       aMasters := sl.ToStringArray;
   finally
