@@ -2124,6 +2124,17 @@ begin
   end;
 end;
 
+function ChangedExtraArrowDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lArrow := lContainer.ElementByName['Arrow'];
+    if Assigned(lArrow) and (lArrow.NativeValue <> 0) then
+      Result := 1;
+  end;
+end;
+
 function ChangedExtraUnionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   Result := 0;
@@ -2168,6 +2179,13 @@ begin
     149: Result := 31;
     153: Result := 32;
     159: Result := 33;
+    56:  Result := 34;
+    176: Result := 35;
+    49:  Result := 36;
+    61:  Result := 2;
+    135: Result := 37;
+    92:  Result := 38;
+    152: Result := 39;
   end;
 end;
 
@@ -5825,6 +5843,54 @@ begin
      wbStruct('Unique ID', [
        wbInteger('ID', itU16),
        wbInteger('Base FormID', itU32)
+     ]),
+     wbRefID('Dropped By'),
+     wbStruct('Cached Scale', [
+       wbFloat('Scale'),
+       wbFloat('Unknown')
+     ]),
+     wbStruct('Magic Caster', [
+       wbInteger('State', itU32),
+       wbRefID('Unknown'),
+       wbFloat('Unknown'),
+       wbFloat('Unknown'),
+       wbRefID('Unknown'),
+       wbFloat('Unknown'),
+       wbRefID('Unknown'),
+       wbRefID('Unknown')
+     ]),
+     wbStruct('Follower Swim Breadcrumbs', [
+       wbPosition,
+       wbRefID('Navmesh'),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU8)
+     ]),
+     wbStruct('Dismembered Limbs', [
+       wbInteger('Unknown', itU16),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU8),
+       wbRefID('Actor'),
+       wbArray('Limbs', wbStruct('Limb', [
+         wbInteger('Unknown', itU32),
+         wbArray('Items', wbRefID('Item'), -254)
+       ]), -254)
+     ]),
+     wbStruct('Attached Arrows', [
+       wbArray('Arrows', wbStruct('Arrow', [
+         wbRefID('Arrow'),
+         wbUnion('Placement', ChangedExtraArrowDecider, [
+           wbNull,
+           wbStruct('Placement', [
+             wbInteger('Unknown', itU16),
+             wbInteger('Unknown', itU32),
+             wbPosition,
+             wbArray('Rotation', wbFloat('Rotation'), 4),
+             wbFloat('Scale')
+           ])
+         ])
+       ]), -254),
+       wbInteger('Unknown', itU32)
      ])
     ])
   ]), -254);
