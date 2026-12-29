@@ -1957,6 +1957,7 @@ type
     function HasOtherLayoutThan(const aElement: IwbElement): Boolean;
     function MembersFor(aBasePtr, aEndPtr: Pointer): TArray<IwbValueDef>;
     function TakesShapeOf(const aElement: IwbElement; out aBlock: TBytes): Boolean;
+    function AssignByName(const aElement: IwbElement): Boolean;
     function FormIDsAreInData: Boolean;
     function LayoutCoversData: Boolean;
     procedure ReplaceData(const aData: TBytes);
@@ -27799,6 +27800,51 @@ begin
   Result := IsReflection(srDef) and srDef.Equals(aElement.Def);
 end;
 
+// the data of the same subrecord in another layout, whose struct has other members
+function TwbSubRecord.AssignByName(const aElement: IwbElement): Boolean;
+
+  // two structs of which at least half the members have a namesake: each takes the value of its own, and one without stays as it is
+  function TakeMembers(const aTarget, aSource: IwbElement): Boolean;
+  var
+    lTarget : IwbContainerElementRef;
+    lSource : IwbContainerElementRef;
+    lTheirs : TArray<IwbElement>;
+    lTaken  : TArray<Boolean>;
+  begin
+    Result :=
+      Assigned(aTarget.ValueDef) and Assigned(aSource.ValueDef) and (aTarget.ValueDef.DefType = dtStruct) and (aSource.ValueDef.DefType = dtStruct) and
+      not aTarget.ValueDef.Equals(aSource.ValueDef) and Supports(aTarget, IwbContainerElementRef, lTarget) and Supports(aSource, IwbContainerElementRef, lSource);
+    if not Result then
+      Exit;
+
+    SetLength(lTheirs, lTarget.ElementCount);
+    SetLength(lTaken, lSource.ElementCount);
+    var lPairs := 0;
+    for var lIndex := 0 to High(lTheirs) do
+      for var lOther := 0 to High(lTaken) do
+        if not lTaken[lOther] and (lSource.Elements[lOther].Name = lTarget.Elements[lIndex].Name) then begin
+          lTaken[lOther] := True;
+          lTheirs[lIndex] := lSource.Elements[lOther];
+          Inc(lPairs);
+          Break;
+        end;
+    if (lPairs < 1) or (2 * lPairs < Min(Length(lTheirs), Length(lTaken))) then
+      Exit(False);
+
+    for var lIndex := 0 to High(lTheirs) do begin
+      var lMember := lTarget.Elements[lIndex];
+      if Assigned(lTheirs[lIndex]) and not TakeMembers(lMember, lTheirs[lIndex]) and lMember.CanAssign(wbAssignThis, lTheirs[lIndex], False) then
+        lMember.Assign(wbAssignThis, lTheirs[lIndex], False);
+    end;
+  end;
+
+begin
+  Result :=
+    Assigned(aElement) and Assigned(srDef) and Assigned(srValueDef) and srDef.Equals(aElement.Def) and Assigned(aElement.ValueDef) and
+    not (dfDontAssign in srValueDef.DefFlags) and not srValueDef.CanAssign(Self, wbAssignThis, aElement.ValueDef) and
+    (not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self)) and TakeMembers(Self, aElement);
+end;
+
 function TwbSubRecord.LayoutCoversData: Boolean;
 
   function Covered(const aElement: IwbElement): Int64;
@@ -27970,6 +28016,9 @@ begin
       Exit(Self);
     end;
   end;
+
+  if (aIndex = wbAssignThis) and not aOnlySK and AssignByName(aElement) then
+    Exit(Self);
 
   if Assigned(srValueDef) then begin
 

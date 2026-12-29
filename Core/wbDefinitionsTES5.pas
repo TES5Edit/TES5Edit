@@ -1183,6 +1183,17 @@ begin
     Result := False;
 end;
 
+function wbEXPLDATADecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 1;
+  if not Assigned(aElement) then
+    Exit;
+
+  var lRecord := aElement.ContainingMainRecord;
+  if Assigned(lRecord) and (lRecord.Version in [1..29]) and (not Assigned(aBasePtr) or (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) < 48)) then
+    Result := 0;
+end;
+
 function wbPerkDATADecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
   rPRKE: IwbRecord;
@@ -5935,34 +5946,62 @@ begin
     wbGenericModel,
     wbEnchantment,
     wbFormIDCk(MNAM, 'Image Space Modifier', [IMAD]),
-    wbStruct(DATA, 'Data', [  // Contradicted by FireStormExplosion02 [EXPL:000877F9]
-      wbFormIDCk('Light', [LIGH, NULL]),
-      wbFormIDCk('Sound 1', [SNDR,NULL]),
-      wbFormIDCk('Sound 2', [SNDR,NULL]),
-      wbFormIDCk('Impact Data Set', [IPDS, NULL]),
-      wbFormID('Placed Object'),
-      wbFormIDCk('Spawn Projectile', [PROJ, NULL]),
-      wbFloat('Force'),
-      wbFloat('Damage'),
-      wbFloat('Radius'),
-      wbFloat('IS Radius'),
-      wbFloat('Vertical Offset Mult'),
-      wbInteger('Flags', itU32, wbFlags([
-        'Unknown 0',
-        'Always Uses World Orientation',
-        'Knock Down - Always',
-        'Knock Down - By Formula',
-        'Ignore LOS Check',
-        'Push Explosion Source Ref Only',
-        'Ignore Image Space Swap',
-        'Chain',
-        'No Controller Vibration'
-      ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbInteger('Sound Level', itU32, wbSoundLevelEnum, cpNormal, True)
-    ]).SetOptionalFrom(10)
-      .SetSummaryKeyOnValue([7, 8, 6, 11])
-      .SetSummaryPrefixSuffixOnValue(11, '{', '}')
-      .IncludeFlagOnValue(dfSummaryMembersAsList)
+    wbUnion(DATA, 'Data', wbEXPLDATADecider, [
+      wbStruct('Data', [
+        wbFloat('Force'),
+        wbFloat('Damage'),
+        wbFloat('Radius'),
+        wbFormIDCk('Light', [LIGH, NULL]),
+        wbFormIDCk('Sound 1', [SOUN, SNDR, NULL]),
+        wbInteger('Flags', itU32, wbFlags([
+          'Unknown 0',
+          'Always Uses World Orientation',
+          'Knock Down - Always',
+          'Knock Down - By Formula',
+          'Ignore LOS Check',
+          'Push Explosion Source Ref Only',
+          'Ignore Image Space Swap',
+          'Chain',
+          'No Controller Vibration'
+        ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+        wbFloat('IS Radius'),
+        wbFormIDCk('Impact Data Set', [IPDS, NULL]),
+        wbFormIDCk('Sound 2', [SOUN, SNDR, NULL]),
+        wbInteger('Sound Level', itU32, wbSoundLevelEnum),
+        wbUnknown(4)
+      ]).SetOptionalFrom(10)
+        .SetSummaryKey([1, 2, 0, 5])
+        .SetSummaryMemberPrefixSuffix(5, '{', '}')
+        .IncludeFlag(dfSummaryMembersAsList),
+      wbStruct('Data', [
+        wbFormIDCk('Light', [LIGH, NULL]),
+        wbFormIDCk('Sound 1', [SNDR,NULL]),
+        wbFormIDCk('Sound 2', [SNDR,NULL]),
+        wbFormIDCk('Impact Data Set', [IPDS, NULL]),
+        wbFormID('Placed Object'),
+        wbFormIDCk('Spawn Projectile', [PROJ, NULL]),
+        wbFloat('Force'),
+        wbFloat('Damage'),
+        wbFloat('Radius'),
+        wbFloat('IS Radius'),
+        wbFromSize(52, wbFloat('Vertical Offset Mult'), False),
+        wbInteger('Flags', itU32, wbFlags([
+          'Unknown 0',
+          'Always Uses World Orientation',
+          'Knock Down - Always',
+          'Knock Down - By Formula',
+          'Ignore LOS Check',
+          'Push Explosion Source Ref Only',
+          'Ignore Image Space Swap',
+          'Chain',
+          'No Controller Vibration'
+        ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+        wbInteger('Sound Level', itU32, wbSoundLevelEnum, cpNormal, True)
+      ]).SetOptionalFrom(10)
+        .SetSummaryKey([7, 8, 6, 11])
+        .SetSummaryMemberPrefixSuffix(11, '{', '}')
+        .IncludeFlag(dfSummaryMembersAsList)
+    ]).IncludeFlagOnValue(dfUnionStaticResolve)
       .SetRequired
   ]).SetSummaryKey([4])
     .IncludeFlag(dfSummaryMembersNoName);

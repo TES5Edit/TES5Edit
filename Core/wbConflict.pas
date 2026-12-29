@@ -1047,6 +1047,14 @@ var
   lArrayDef                   : IwbArrayDef;
   lEntries                    : TArray<TwbAlignEntries>;
 
+  procedure NoteFields(const aDef: IwbValueDef);
+  begin
+    if not Assigned(StructDef) then
+      StructDef := aDef
+    else if not StructDef.Equals(aDef) then
+      FieldsDiffer := True;
+  end;
+
   procedure AddEntries(aColumn: Integer);
   begin
     var lList := aNodeDatas[aColumn].Container;
@@ -1090,13 +1098,12 @@ begin
           Inc(AlignableCount)
         else if Supports(SortableContainer.ValueDef, IwbArrayDef, lArrayDef) and lArrayDef.SortedByCallback then
           Inc(NonSortedCount)
+        else if (Container.ElementType = etSubRecord) and Assigned(Container.ValueDef) and (Container.ValueDef.DefType = dtStruct) then
+          NoteFields(Container.ValueDef)
       end else begin
         Inc(NonSortedCount);
         if Container.ElementType = etStruct then
-          if not Assigned(StructDef) then
-            StructDef := Container.ValueDef
-          else if not StructDef.Equals(Container.ValueDef) then
-            FieldsDiffer := True;
+          NoteFields(Container.ValueDef);
       end;
   end;
 
