@@ -1333,6 +1333,7 @@ type
     function GetDisplaySignature: string; virtual;
     procedure ScanData; virtual; abstract;
     procedure InformPrevMainRecord(const aPrevMainRecord : IwbMainRecord); virtual;
+    procedure TakeBackFromPrevMainRecord(const aPrevMainRecord : IwbMainRecord); virtual;
     class procedure CheckWithinStorage(const aFile: IwbFile; aBasePtr: Pointer; aSize: UInt64); static;
   public
     class function CreateForPtr(var aPtr            : Pointer;
@@ -2454,6 +2455,7 @@ type
     procedure InitDataPtr; override; final;
     procedure ScanData; override; final;
     procedure InformPrevMainRecord(const aPrevMainRecord : IwbMainRecord); override; final;
+    procedure TakeBackFromPrevMainRecord(const aPrevMainRecord : IwbMainRecord); override; final;
 
     function GetName: string; override; final;
     function GetShortName: string; override; final;
@@ -17930,6 +17932,7 @@ begin
     InformPrevMainRecord(aPrevMainRecord);
     ScanData;
   except
+    TakeBackFromPrevMainRecord(aPrevMainRecord);
     if Assigned(aContainer) then
       aContainer.RemoveElement(Self);
     raise;
@@ -18026,6 +18029,11 @@ begin
 end;
 
 procedure TwbRecord.InformPrevMainRecord(const aPrevMainRecord: IwbMainRecord);
+begin
+  {can be overriden}
+end;
+
+procedure TwbRecord.TakeBackFromPrevMainRecord(const aPrevMainRecord: IwbMainRecord);
 begin
   {can be overriden}
 end;
@@ -31055,6 +31063,12 @@ end;
 function TwbGroupRecord.grStruct: PwbGroupRecordStruct;
 begin
   Result := PwbGroupRecordStruct(dcBasePtr);
+end;
+
+procedure TwbGroupRecord.TakeBackFromPrevMainRecord(const aPrevMainRecord: IwbMainRecord);
+begin
+  if gsInformedMainRecord in grStates then
+    (aPrevMainRecord as IwbMainRecordInternal).RemoveChildGroup(Self);
 end;
 
 procedure TwbGroupRecord.InformPrevMainRecord(const aPrevMainRecord: IwbMainRecord);
