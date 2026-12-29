@@ -41085,6 +41085,7 @@ var
   Group3       : IwbGroupRecord;
   CorrectGroup : Integer;
   i            : Integer;
+  OwnerDef     : IwbFormIDChecked;
 begin
   Inc(cieLockCount);
   try
@@ -41100,6 +41101,12 @@ begin
         if Assigned(dcDataBasePtr) then
           PCardinal(dcDataBasePtr)^ := OldFormID.ToCardinal;
         Exit;
+      end;
+      OwnerDef := (vbValueDef as IwbIntegerDef).Formater[Self] as IwbFormIDChecked;
+      if NewOwner.Signature <> OwnerDef.Signatures[0] then begin
+        if Assigned(dcDataBasePtr) then
+          PCardinal(dcDataBasePtr)^ := OldFormID.ToCardinal;
+        raise Exception.CreateFmt('%s can not be the %s of %s', [NewOwner.Name, GetName, MainRecord.Name]);
       end;
       if not _File.Equals(NewOwner._File) then
         NewOwner := _File.AddCopy(NewOwner, [cfDeepCopy], wbNoCopyRules) as IwbMainRecord;
