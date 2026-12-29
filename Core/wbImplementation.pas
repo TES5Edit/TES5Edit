@@ -18398,6 +18398,16 @@ begin
   end;
 end;
 
+// a field that was just made for a dropped record and did not take it
+function wbRecordNotTaken(const aSource, aCreated: IwbElement): Boolean;
+begin
+  Result := False;
+  if Supports(aSource, IwbMainRecord) then begin
+    var lValue := aCreated.NativeValue;
+    Result := VarIsOrdinal(lValue) and (lValue = 0);
+  end;
+end;
+
 function TwbMainRecord.AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
 var
   MainRecord    : IwbMainRecord;
@@ -18655,6 +18665,10 @@ begin
                   Element.Assign(wbAssignThis, aElement, aOnlySK)
                 else if IsAddChild then
                   Element.Assign(wbAssignAdd, aElement, aOnlySK);
+                if wbRecordNotTaken(aElement, Element) then begin
+                  Element.Container.RemoveElement(Element);
+                  Exit(nil);
+                end;
               except
                 Element.Container.RemoveElement(Element);
                 raise;
@@ -35428,6 +35442,10 @@ begin
             lResultElement.SortOrder := aIndex;
             if Assigned(aElement) and (aElement.ElementType <> etTemplate) then
               lResultElement.Assign(wbAssignThis, aElement, aOnlySK);
+            if wbRecordNotTaken(aElement, lResultElement) then begin
+              lResultElement.Container.RemoveElement(lResultElement);
+              Exit(nil);
+            end;
           except
             lResultElement.Container.RemoveElement(lResultElement);
             raise;

@@ -23216,6 +23216,12 @@ begin
       end;
 
     NativeValue := FormID.ToCardinal;
+
+    if Assigned(lMainRecord) then begin
+      var lError := Check(NativeValue, aTarget);
+      if lError <> '' then
+        raise Exception.Create(lError);
+    end;
   end else
     NativeValue := 0;
 
