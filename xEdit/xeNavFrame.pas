@@ -188,6 +188,7 @@ type
     procedure ReInitTree(aNoGameMaster: Boolean; aFiles: TwbFiles);
     procedure FilterDone;
     procedure RequireNoFilterRunning;
+    procedure GoToChanged(aForward: Boolean);
     procedure ApplyFilterPreset(aSelectedFiles, aFlat: Boolean; const aName: string = 'Filter');
     function LastBelow(aNode: PVirtualNode): PVirtualNode;
     function PreviousBelow(aStart, aNode: PVirtualNode): PVirtualNode;
@@ -1218,6 +1219,7 @@ begin
       VK_DELETE: Host.RunNavCommand(Self, ncRemove);
       VK_INSERT: Host.RunNavCommand(Self, ncAdd);
       VK_F2: Host.RunNavCommand(Self, ncChangeIdentity);
+      VK_F4: if Shift * [ssCtrl, ssAlt] = [] then GoToChanged(not (ssShift in Shift));
       Ord('M'): if Shift = [ssCtrl] then Host.RunNavCommand(Self, ncCreateModGroup);
     end;
 
@@ -1450,6 +1452,83 @@ end;
 procedure TxeNavFrame.edEditorIDSearchChange(Sender: TObject);
 begin
   edEditorIDSearch.Color := clWindow;
+end;
+
+procedure TxeNavFrame.GoToChanged(aForward: Boolean);
+
+  function HoldsChange(aNode: PVirtualNode): Boolean;
+  begin
+    var lData: PNavNodeData := vstNav.GetNodeData(aNode);
+    Result := not vstNav.IsFiltered[aNode] and vstNav.IsVisible[aNode] and
+      (Assigned(lData.Element) and (esUnsaved in lData.Element.ElementStates) or
+       Assigned(lData.Container) and (esUnsaved in lData.Container.ElementStates));
+  end;
+
+  function IsChanged(aNode: PVirtualNode): Boolean;
+  begin
+    var lData: PNavNodeData := vstNav.GetNodeData(aNode);
+    Result := HoldsChange(aNode) and Assigned(lData.Element) and (lData.Element.ElementType = etMainRecord) and (esUnsaved in lData.Element.ElementStates);
+  end;
+
+  // in the order of the tree, without going into what holds no change
+  function Next(aNode: PVirtualNode): PVirtualNode;
+  begin
+    if not Assigned(aNode) then
+      Exit(vstNav.GetFirstChild(nil));
+    if HoldsChange(aNode) then begin
+      Result := vstNav.GetFirstChild(aNode);
+      if Assigned(Result) then
+        Exit;
+    end;
+    Result := vstNav.GetNextSibling(aNode);
+    while not Assigned(Result) do begin
+      aNode := vstNav.NodeParent[aNode];
+      if not Assigned(aNode) then
+        Exit;
+      Result := vstNav.GetNextSibling(aNode);
+    end;
+  end;
+
+  function LastWithin(aNode: PVirtualNode): PVirtualNode;
+  begin
+    Result := aNode;
+    while Assigned(Result) and HoldsChange(Result) do begin
+      var lChild := vstNav.GetLastChild(Result);
+      if not Assigned(lChild) then
+        Exit;
+      Result := lChild;
+    end;
+  end;
+
+  function Previous(aNode: PVirtualNode): PVirtualNode;
+  begin
+    if not Assigned(aNode) then
+      Exit(LastWithin(vstNav.GetLastChild(nil)));
+    Result := vstNav.GetPreviousSibling(aNode);
+    if Assigned(Result) then
+      Result := LastWithin(Result)
+    else
+      Result := vstNav.NodeParent[aNode];
+  end;
+
+begin
+  var lStart := FocusedInSight;
+  var lNode := lStart;
+  var lTurns := 0;
+  repeat
+    if aForward then
+      lNode := Next(lNode)
+    else
+      lNode := Previous(lNode);
+    if not Assigned(lNode) then
+      Inc(lTurns);
+  until (lTurns > 1) or Assigned(lNode) and ((lNode = lStart) or IsChanged(lNode));
+  if not Assigned(lNode) or not IsChanged(lNode) then
+    Exit;
+  vstNav.ClearSelection;
+  vstNav.FullyVisible[lNode] := True;
+  vstNav.FocusedNode := lNode;
+  vstNav.Selected[lNode] := True;
 end;
 
 procedure TxeNavFrame.edEditorIDSearchEnter(Sender: TObject);

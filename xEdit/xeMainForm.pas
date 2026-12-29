@@ -304,6 +304,8 @@ type
     pmuNavAdd: TPopupMenu;
     mniNavUndeleteAndDisableReferences: TMenuItem;
     mniNavUndeleteAndDisableReferencesObsolete: TMenuItem;
+    mniNavNextChanged: TMenuItem;
+    mniNavPreviousChanged: TMenuItem;
     mniNavMarkModified: TMenuItem;
     mniNavApplyFixups: TMenuItem;
     mniNavCreateMergedPatch: TMenuItem;
@@ -530,6 +532,7 @@ type
     procedure mniViewHeaderRemoveClick(Sender: TObject);
     procedure mniViewHeaderHiddenClick(Sender: TObject);
     procedure mniViewHeaderUnhideAllClick(Sender: TObject);
+    procedure mniNavNextChangedClick(Sender: TObject);
     procedure mniViewHeaderHidePluginClick(Sender: TObject);
     procedure mniViewHeaderUnhidePluginClick(Sender: TObject);
 
@@ -10175,6 +10178,11 @@ begin
   RebuildViews(nil);
 end;
 
+procedure TfrmMain.mniNavNextChangedClick(Sender: TObject);
+begin
+  FrontNav.GoToChanged(Sender = mniNavNextChanged);
+end;
+
 procedure TfrmMain.HidePlugin(const aFile: IwbFile; aHide: Boolean);
 begin
   if aHide then
@@ -11525,6 +11533,11 @@ begin
     xeContext.Settings.EditAllowed and
     (Length(FrontNav.EditableSelection(nil)) > 0);
   mniNavApplyFixups.Visible := mniNavMarkModified.Visible and not wbSpeedOverMemory;
+
+  mniNavNextChanged.Visible := False;
+  for var lFile in Files do
+    mniNavNextChanged.Visible := mniNavNextChanged.Visible or (esUnsaved in lFile.ElementStates);
+  mniNavPreviousChanged.Visible := mniNavNextChanged.Visible;
 
   mniNavCompareTo.Visible := Supports(Element, IwbFile);
   mniNavCreateDeltaPatch.Visible := not xeContext.Settings.TranslationMode and Supports(Element, IwbFile);

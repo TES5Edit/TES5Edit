@@ -551,8 +551,22 @@ begin
     FlowMods(aStep[1])
   else if lVerb = 'shortcut' then begin
     FrontView.vstView.Perform(CN_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
-  end else if lVerb = 'viewkey' then begin
+  end else if lVerb = 'saidfrom' then begin
+    var lLast := Pred(mmoMessages.Lines.Count);
+    while (lLast > 0) and not mmoMessages.Lines[lLast].Contains(aStep[1]) do
+      Dec(lLast);
+    for var i := lLast to Pred(mmoMessages.Lines.Count) do
+      aFlow.Add(['  said', Copy(mmoMessages.Lines[i], Succ(Pos('] ', mmoMessages.Lines[i])))]);
+  end else if lVerb = 'navkey' then begin
+    FrontTree.Tree.SetFocus;
     if High(aStep) > 1 then
+      aFlow.KeysDown([VK_SHIFT]);
+    FrontTree.Tree.Perform(WM_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
+    aFlow.KeysDown(nil);
+  end else if lVerb = 'viewkey' then begin
+    if MatchText('shift', aStep) then
+      aFlow.KeysDown([VK_SHIFT])
+    else if High(aStep) > 1 then
       aFlow.KeysDown([VK_CONTROL]);
     FrontView.vstView.Perform(WM_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
     aFlow.KeysDown(nil);
@@ -657,12 +671,27 @@ begin
   end else if lVerb = 'remove' then begin
     pmuNavPopup(nil);
     ClickItem(mniNavRemove);
+  end else if (lVerb = 'nextchanged') or (lVerb = 'previouschanged') then begin
+    pmuNavPopup(nil);
+    ClickItem(FindComponent('mniNav' + lVerb.Replace('changed', 'Changed')) as TMenuItem);
   end else if lVerb = 'headerremove' then begin
     FlowHeaderMenu(FlowViewColumn(aStep[1]));
     ClickItem(mniViewHeaderRemove);
   end else if lVerb = 'headerhide' then begin
     FlowHeaderMenu(FlowViewColumn(aStep[1]));
     ClickItem(mniViewHeaderHidden);
+  end else if lVerb = 'headerhideplugin' then begin
+    FlowHeaderMenu(FlowViewColumn(aStep[1]));
+    ClickItem(mniViewHeaderHidePlugin);
+  end else if lVerb = 'headerunhideplugin' then begin
+    FlowHeaderMenu(1);
+    for var i := 0 to Pred(mniViewHeaderUnhidePlugin.Count) do begin
+      aFlow.Add(['hidden', mniViewHeaderUnhidePlugin[i].Caption]);
+      if mniViewHeaderUnhidePlugin[i].Caption = aStep[1] then begin
+        mniViewHeaderUnhidePlugin[i].Click;
+        Break;
+      end;
+    end;
   end else if lVerb = 'headerunhide' then begin
     FlowHeaderMenu(IfThen(Length(aStep) > 1, aStep[High(aStep)], '1').ToInteger);
     ClickItem(mniViewHeaderUnhideAll);
@@ -709,7 +738,21 @@ begin
     FrontView.vstViewDblClick(FrontView.vstView);
   end else if (lVerb = 'collapse') or (lVerb = 'expand') then
     FrontView.vstView.Expanded[FlowViewNode(aStep[1])] := lVerb = 'expand'
-  else if lVerb = 'viewfilter' then
+  else if lVerb = 'viewsearch' then begin
+    if High(aStep) > 1 then
+      FrontView.edViewFilterValue.Text := aStep[1].Replace('<none>', '')
+    else
+      FrontView.edViewFilterName.Text := aStep[1].Replace('<none>', '');
+  end else if lVerb = 'viewkeepall' then
+    FrontView.cbViewFilterKeepAll.Checked := aStep[1] = '1'
+  else if lVerb = 'viewboxkey' then begin
+    FrontView.edViewFilterName.SetFocus;
+    if High(aStep) > 1 then
+      aFlow.KeysDown([VK_SHIFT]);
+    FrontView.edViewFilterName.Perform(WM_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
+    aFlow.KeysDown(nil);
+    aFlow.Add(['view box', IntToHex(ColorToRGB(FrontView.edViewFilterName.Color), 6)]);
+  end else if lVerb = 'viewfilter' then
     FrontView.edViewFilterName.Text := IfThen(Length(aStep) > 1, aStep[High(aStep)])
   else if (lVerb = 'edit') or (lVerb = 'editopen') then begin
     aFlow.Add(['editing', BoolToStr(FrontView.vstView.EditNode(FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn), True)]);

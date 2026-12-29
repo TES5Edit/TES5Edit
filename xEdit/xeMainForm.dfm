@@ -1731,6 +1731,16 @@ object frmMain: TfrmMain
       GroupIndex = 4
       OnClick = mniNavRemoveClick
     end
+    object mniNavNextChanged: TMenuItem
+      Caption = 'Next changed record'#9'F4'
+      GroupIndex = 4
+      OnClick = mniNavNextChangedClick
+    end
+    object mniNavPreviousChanged: TMenuItem
+      Caption = 'Previous changed record'#9'Shift+F4'
+      GroupIndex = 4
+      OnClick = mniNavNextChangedClick
+    end
     object mniNavMarkModified: TMenuItem
       Caption = 'Mark Modified'
       GroupIndex = 4
