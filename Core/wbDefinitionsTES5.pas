@@ -6440,7 +6440,7 @@ begin
 
               var lContainer := aElement.Container;
               // only worry about the root array node where the INAM index is 0 and the PNAM is NULL
-              Result := lContainer.Container.Elements[0].Equals(lContainer) and (lContainer.ElementByPath['PNAM'].NativeValue = 0) and (lContainer.ElementByPath['INAM'].NativeValue = 0);
+              Result := lContainer.Container.Elements[0].Equals(lContainer) and (lContainer.ElementNativeValues['PNAM'] = 0) and (lContainer.ElementNativeValues['INAM'] = 0);
             end),
         wbInteger(XNAM, 'Perk-Grid X', itU32, nil, cpNormal, True),
         wbInteger(YNAM, 'Perk-Grid Y', itU32, nil, cpNormal, True),

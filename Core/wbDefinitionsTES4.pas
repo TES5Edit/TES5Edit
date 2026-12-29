@@ -622,7 +622,10 @@ end;
 
 function wbCalcPGRRSize(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
 var
-  Index: Integer;
+  Index  : Integer;
+  Size   : Cardinal;
+  Points : IwbContainerElementRef;
+  Point  : IwbContainerElementRef;
 
   function ExtractCountFromLabel(const aElement: IwbElement; aCount: Integer): Integer;
   var
@@ -641,7 +644,17 @@ var
 
 begin
   Index := ExtractCountFromLabel(aElement, aElement.Container.ElementCount);
-  Result := ((aElement.Container.Container as IwbMainRecord).RecordBySignature['PGRP'].Elements[Pred(Index)] as IwbContainer).Elements[3].NativeValue;
+  Result := 0;
+  if Supports((aElement.Container.Container as IwbMainRecord).RecordBySignature['PGRP'], IwbContainerElementRef, Points) and (Index <= Points.ElementCount) and
+     Supports(Points.Elements[Pred(Index)], IwbContainerElementRef, Point) and (Point.ElementCount > 3) then
+    Result := Point.Elements[3].NativeValue
+  else if Assigned(aBasePtr) and (NativeUInt(aEndPtr) > NativeUInt(aBasePtr)) then begin
+    // an entry without its point holds the rest, or the list around it would never end
+    Size := 2;
+    if (aElement.Container.Container as IwbMainRecord).Signature = 'ROAD' then
+      Size := 12;
+    Result := (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) + Pred(Size)) div Size;
+  end;
 end;
 
 procedure wbCELLAfterLoad(const aElement: IwbElement);
