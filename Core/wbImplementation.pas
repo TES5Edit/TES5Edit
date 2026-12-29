@@ -3714,6 +3714,10 @@ var
           lReferrers[lAt].Rec := lRecord;
           lReferrerAt.Add(lRecord.ElementID, lAt);
         end;
+
+        if (lReferrers[lAt].Count > 0) and (lReferrers[lAt].Changes[Pred(lReferrers[lAt].Count)] = lChange) then
+          Continue;
+
         if lReferrers[lAt].Count >= Length(lReferrers[lAt].Changes) then
           SetLength(lReferrers[lAt].Changes, Max(4, 2 * lReferrers[lAt].Count));
         lReferrers[lAt].Changes[lReferrers[lAt].Count] := lChange;
