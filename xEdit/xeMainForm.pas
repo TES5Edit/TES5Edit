@@ -737,6 +737,7 @@ type
 
     procedure UpdatePnlCancelPosition;
     procedure UpdatePnlCancelVisible;
+    function WalkBelow(const aSelection: TNodeArray; const aDesc: string; const aStatus: TFunc<string>; const aVisit: TProc<PVirtualNode>): Cardinal;
   public
     function ConflictLevelForChildNodeDatas(const aNodeDatas: TDynViewNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TFieldConflictProc = nil): TConflictAll;
     function ConflictLevelForNodeDatas(const aNodeDatas: PViewNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean): TConflictAll;
@@ -9266,18 +9267,48 @@ begin
 
 end;
 
+function TfrmMain.WalkBelow(const aSelection: TNodeArray; const aDesc: string; const aStatus: TFunc<string>; const aVisit: TProc<PVirtualNode>): Cardinal;
+begin
+  Result := 0;
+  var lTick := GetTickCount64;
+  wbStartTime := Now;
+  pnlClient.Enabled := False;
+  UpdatePnlCancelVisible;
+  try
+    for var lStart in aSelection do begin
+      var lIsFile := FrontNav.vstNav.GetNodeLevel(lStart) = 0;
+      var lNode := FrontNav.LastBelow(lStart);
+      while Assigned(lNode) do begin
+        var lNext := FrontNav.PreviousBelow(lStart, lNode);
+        aVisit(lNode);
+        Inc(Result);
+        lNode := lNext;
+        if lIsFile and (lNode = lStart) then
+          lNode := nil;
+        if lTick + 500 < GetTickCount64 then begin
+          Caption := aDesc + ' Processed Records: ' + IntToStr(Result) + ' ' + aStatus() + ' Elapsed Time: ' + wbFormatElapsedTime(Now - wbStartTime);
+          DoProcessMessages;
+          if wbForceTerminate then begin
+            PostAddMessage('Aborted: Processed Records: ' + IntToStr(Result) + ', ' + aStatus());
+            Abort;
+          end;
+          lTick := GetTickCount64;
+        end;
+      end;
+    end;
+  finally
+    pnlClient.Enabled := True;
+    UpdatePnlCancelVisible;
+  end;
+end;
+
 procedure TfrmMain.mniNavSetVWDAutoClick(Sender: TObject);
 const
   sJustWait                   = 'Setting VWD for all REFR with VWD Mesh. Please wait...';
 var
   Selection                   : TNodeArray;
-  StartNode, Node, NextNode   : PVirtualNode;
-  NodeData                    : PNavNodeData;
-  MainRecord                  : IwbMainRecord;
   Count                       : Cardinal;
   ChangeCount                 : Cardinal;
-  StartTick                   : UInt64;
-  i                           : Integer;
 begin
   if not xeContext.Settings.EditAllowed then
     Exit;
@@ -9296,49 +9327,26 @@ begin
 
   FrontNav.vstNav.BeginUpdate;
   try
-    StartTick := GetTickCount64;
-    wbStartTime := Now;
-
-    pnlClient.Enabled := False;
-    UpdatePnlCancelVisible;
-
     ChangeCount := 0;
-    Count := 0;
-    for i := Low(Selection) to High(Selection) do try
-      StartNode := Selection[i];
-      Node := FrontNav.LastBelow(StartNode);
-
-      while Assigned(Node) do begin
-        NextNode := FrontNav.PreviousBelow(StartNode, Node);
-        NodeData := FrontNav.vstNav.GetNodeData(Node);
-
-        if Supports(NodeData.Element, IwbMainRecord, MainRecord) and
-          MainRecord.ApplyNeededVisibleWhenDistant(
+    Count := WalkBelow(Selection, sJustWait, function: string
+      begin
+        Result := 'Change Records: ' + IntToStr(ChangeCount);
+      end,
+      procedure(aNode: PVirtualNode)
+      var
+        lRecord : IwbMainRecord;
+      begin
+        var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(aNode);
+        if Supports(lData.Element, IwbMainRecord, lRecord) and
+          lRecord.ApplyNeededVisibleWhenDistant(
             procedure(aMessage: string)
             begin
               AddMessage(aMessage);
             end) then begin
           Inc(ChangeCount);
-          FrontNav.vstNav.DeleteNode(Node);
+          FrontNav.vstNav.DeleteNode(aNode);
         end;
-
-        Node := NextNode;
-        Inc(Count);
-        if StartTick + 500 < GetTickCount64 then begin
-          Caption := sJustWait + ' Processed Records: ' + IntToStr(Count) +
-            ' Change Records: ' + IntToStr(ChangeCount) +
-            ' Elapsed Time: ' + wbFormatElapsedTime( Now - wbStartTime);
-          DoProcessMessages;
-          StartTick := GetTickCount64;
-        end;
-        if Node = StartNode then
-          Node := nil;
-      end;
-
-    finally
-      pnlClient.Enabled := True;
-      UpdatePnlCancelVisible;
-    end;
+      end);
 
     AddMessage('[Setting VWD for all REFR with VWD Mesh] ' + ' Processed Records: ' + IntToStr(Count) +
       ' Change Records: ' + IntToStr(ChangeCount) +
@@ -9790,18 +9798,11 @@ const
   sJustWait                   = 'Undeleting and Disabling References. Please wait...';
 var
   Selection                   : TNodeArray;
-  StartNode, Node, NextNode   : PVirtualNode;
-  NodeData                    : PNavNodeData;
   Count                       : Cardinal;
   UndeletedCount              : Cardinal;
   NotDeletedCount             : Cardinal;
   DeletedNAVM                 : Cardinal;
-  StartTick                   : UInt64;
-  i {, n}                     : Integer;
-  MainRecord                  : IwbMainRecord;
-  Plugin                      : String;
-  PluginCRC32                 : Cardinal;
-  DirtyInfo                   : PwbDirtyInfo;
+  DirtyInfos                  : TwbDirtyInfos;
 begin
   if not xeContext.Settings.EditAllowed then
     Exit;
@@ -9831,65 +9832,43 @@ begin
 
   FrontNav.vstNav.BeginUpdate;
   try
-    StartTick := GetTickCount64;
-    wbStartTime := Now;
-
-    pnlClient.Enabled := False;
-    UpdatePnlCancelVisible;
-
-    Plugin := '';
-    PluginCRC32 := 0;
     UndeletedCount := 0;
     NotDeletedCount := 0;
     DeletedNAVM := 0;
-    Count := 0;
-    for i := Low(Selection) to High(Selection) do try
-      StartNode := Selection[i];
-      Node := FrontNav.LastBelow(StartNode);
-      while Assigned(Node) do begin
-        NextNode := FrontNav.PreviousBelow(StartNode, Node);
-        NodeData := FrontNav.vstNav.GetNodeData(Node);
-
-        if Supports(NodeData.Element, IwbMainRecord, MainRecord) then begin
-          if Assigned(MainRecord._File) then
-            with MainRecord._File do begin
-              Plugin := FileName;
-              PluginCRC32 := CRC32;
-            end;
-          case MainRecord.UndeleteDecision of
-            uoSkipNavMesh: begin
-              Inc(DeletedNAVM);
-              PostAddMessage('Skipping: ' + MainRecord.Name);
-            end;
-            uoSkipOther: begin
-              Inc(NotDeletedCount);
-              PostAddMessage('Skipping: ' + MainRecord.Name);
-            end;
-            uoUndelete: begin
-              PostAddMessage('Undeleting: ' + MainRecord.Name);
-              MainRecord.UndeleteAndDisable;
-              Inc(UndeletedCount);
-            end;
+    Count := WalkBelow(Selection, sJustWait, function: string
+      begin
+        Result := 'Undeleted Records: ' + IntToStr(UndeletedCount);
+      end,
+      procedure(aNode: PVirtualNode)
+      var
+        lRecord : IwbMainRecord;
+      begin
+        var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(aNode);
+        if not Supports(lData.Element, IwbMainRecord, lRecord) then
+          Exit;
+        var lInfo: PwbDirtyInfo := nil;
+        if Assigned(lRecord._File) then
+          lInfo := wbDirtyInfoFor(DirtyInfos, lRecord._File.FileName, lRecord._File.CRC32);
+        case lRecord.UndeleteDecision of
+          uoSkipNavMesh: begin
+            Inc(DeletedNAVM);
+            if Assigned(lInfo) then
+              Inc(lInfo.NAV);
+            PostAddMessage('Skipping: ' + lRecord.Name);
+          end;
+          uoSkipOther: begin
+            Inc(NotDeletedCount);
+            PostAddMessage('Skipping: ' + lRecord.Name);
+          end;
+          uoUndelete: begin
+            PostAddMessage('Undeleting: ' + lRecord.Name);
+            lRecord.UndeleteAndDisable;
+            Inc(UndeletedCount);
+            if Assigned(lInfo) then
+              Inc(lInfo.UDR);
           end;
         end;
-
-        Node := NextNode;
-        Inc(Count);
-        if StartTick + 500 < GetTickCount64 then begin
-          Caption := sJustWait + ' Processed Records: ' + IntToStr(Count) +
-            ' Undeleted Records: ' + IntToStr(UndeletedCount) +
-            ' Elapsed Time: ' + wbFormatElapsedTime( Now - wbStartTime);
-          DoProcessMessages;
-          StartTick := GetTickCount64;
-        end;
-        if Node = StartNode then
-          Node := nil;
-      end;
-
-    finally
-      pnlClient.Enabled := True;
-      UpdatePnlCancelVisible;
-    end;
+      end);
 
     PostAddMessage('[Undeleting and Disabling References done] ' + ' Processed Records: ' + IntToStr(Count) +
       ', Undeleted Records: ' + IntToStr(UndeletedCount) +
@@ -9903,12 +9882,11 @@ begin
       else
         PostAddMessage('<Warning: Plugin contains ' + IntToStr(NotDeletedCount) + ' deleted references which can not be undeleted>');
 
-    // store dirty information
-    if Plugin <> '' then begin
-      DirtyInfo := wbDirtyInfoFor(LOOTPluginInfos, Plugin, PluginCRC32);
-      DirtyInfo.UDR := UndeletedCount;
-      DirtyInfo.NAV := DeletedNAVM;
-    end;
+    for var lInfo in DirtyInfos do
+      with wbDirtyInfoFor(LOOTPluginInfos, lInfo.Plugin, lInfo.CRC32)^ do begin
+        UDR := lInfo.UDR;
+        NAV := lInfo.NAV;
+      end;
   finally
     FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
@@ -10012,20 +9990,10 @@ const
   sJustWait                   = 'Removing "Identical to Master" records. Please wait...';
 var
   Selection                   : TNodeArray;
-  StartNode, Node, NextNode   : PVirtualNode;
-  NodeData                    : PNavNodeData;
   Count                       : Cardinal;
   RemovedCount                : Cardinal;
-  StartTick                   : UInt64;
-  i                           : Integer;
-  IsRecord                    : Boolean;
-  Plugin                      : String;
-  PluginCRC32                 : Cardinal;
-  DirtyInfo                   : PwbDirtyInfo;
-
+  DirtyInfos                  : TwbDirtyInfos;
 begin
-  PluginCRC32 := 0;
-
   if not xeContext.Settings.EditAllowed then
     Exit;
   if xeContext.Settings.TranslationMode then
@@ -10054,80 +10022,54 @@ begin
   DropOtherRows(FollowingView);
   FrontNav.vstNav.BeginUpdate;
   try
-    StartTick := GetTickCount64;
-    wbStartTime := Now;
-
-    pnlClient.Enabled := False;
-    UpdatePnlCancelVisible;
-
     RemovedCount := 0;
-    Count := 0;
-    for i := Low(Selection) to High(Selection) do try
-      StartNode := Selection[i];
-      Node := FrontNav.LastBelow(StartNode);
-      while Assigned(Node) do begin
-        NextNode := FrontNav.PreviousBelow(StartNode, Node);
-        NodeData := FrontNav.vstNav.GetNodeData(Node);
+    Count := WalkBelow(Selection, sJustWait, function: string
+      begin
+        Result := 'Removed Records: ' + IntToStr(RemovedCount);
+      end,
+      procedure(aNode: PVirtualNode)
+      begin
+        var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(aNode);
+        if not Assigned(lData.Element) then
+          Exit;
+        var lAction := wbCleanDecide(lData.Element, lData.ConflictThis, lData.OrgConflictThis, aNode.ChildCount,
+          xeContext.Settings.AllowMakePartial);
+        if lAction = qcKeep then
+          Exit;
 
-        if Assigned(NodeData.Element) then begin
-          var lAction := wbCleanDecide(NodeData.Element, NodeData.ConflictThis, NodeData.OrgConflictThis, Node.ChildCount,
-            xeContext.Settings.AllowMakePartial);
-          if lAction <> qcKeep then begin
-            IsRecord := Supports(NodeData.Element, IwbMainRecord);
+        var lInfo: PwbDirtyInfo := nil;
+        if Assigned(lData.Element._File) then
+          lInfo := wbDirtyInfoFor(DirtyInfos, lData.Element._File.FileName, lData.Element._File.CRC32);
 
-            if Assigned(NodeData.Element._File) then
-              with NodeData.Element._File do begin
-                Plugin := FileName;
-                PluginCRC32 := CRC32;
-              end;
-
-            if lAction = qcCantRemove then
-              PostAddMessage('Can''t remove: ' + NodeData.Element.Name)
-            else begin
-              if lAction = qcMakePartial then begin
-                PostAddMessage('Making Partial Form: ' + NodeData.Element.Name);
-                wbCleanApply(lAction, NodeData.Element, NodeData.Container);
-              end else begin
-                PostAddMessage('Removing: ' + NodeData.Element.Name);
-                wbCleanApply(lAction, NodeData.Element, NodeData.Container);
-                NodeData.Container := nil;
-                NodeData.Element := nil;
-                FrontNav.vstNav.DeleteNode(Node);
-              end;
-              if IsRecord then
-                Inc(RemovedCount);
-            end;
-          end;
+        if lAction = qcCantRemove then begin
+          PostAddMessage('Can''t remove: ' + lData.Element.Name);
+          Exit;
         end;
 
-        Node := NextNode;
-        Inc(Count);
-        if StartTick + 500 < GetTickCount64 then begin
-          Caption := sJustWait + ' Processed Records: ' + IntToStr(Count) +
-            ' Removed Records: ' + IntToStr(RemovedCount) +
-            ' Elapsed Time: ' + wbFormatElapsedTime( Now - wbStartTime);
-          DoProcessMessages;
-          StartTick := GetTickCount64;
+        var lIsRecord := Supports(lData.Element, IwbMainRecord);
+        if lAction = qcMakePartial then begin
+          PostAddMessage('Making Partial Form: ' + lData.Element.Name);
+          wbCleanApply(lAction, lData.Element, lData.Container);
+        end else begin
+          PostAddMessage('Removing: ' + lData.Element.Name);
+          wbCleanApply(lAction, lData.Element, lData.Container);
+          lData.Container := nil;
+          lData.Element := nil;
+          FrontNav.vstNav.DeleteNode(aNode);
         end;
-        if Node = StartNode then
-          Node := nil;
-      end;
-
-    finally
-      pnlClient.Enabled := True;
-      UpdatePnlCancelVisible;
-    end;
+        if lIsRecord then begin
+          Inc(RemovedCount);
+          if Assigned(lInfo) then
+            Inc(lInfo.ITM);
+        end;
+      end);
 
     PostAddMessage('[Removing "Identical to Master" records done] ' + ' Processed Records: ' + IntToStr(Count) +
       ', Removed Records: ' + IntToStr(RemovedCount) +
       ', Elapsed Time: ' + wbFormatElapsedTime( Now - wbStartTime)); // Does not show up if handling "a lot" of records !
 
-    // store dirty information
-    if Plugin <> '' then begin
-      DirtyInfo := wbDirtyInfoFor(LOOTPluginInfos, Plugin, PluginCRC32);
-      DirtyInfo.ITM := RemovedCount;
-    end;
-
+    for var lInfo in DirtyInfos do
+      wbDirtyInfoFor(LOOTPluginInfos, lInfo.Plugin, lInfo.CRC32).ITM := lInfo.ITM;
   finally
     FrontNav.vstNav.EndUpdate;
     Caption := Application.Title;
