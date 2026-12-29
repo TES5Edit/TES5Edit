@@ -82,6 +82,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A file name with a wildcard, as Fallout 4 has them in material swaps and idle animations, no longer stops the LOD of objects or a script with "Invalid characters in path".
 * View tab: the closed row of a perk's effect names the entry point and its function, or the quest and the stage, where it only said that there is one. Ctrl and a click on the closed effect data of an ability lead to the spell.
 * "Sort by this row" in the View tab is offered only when a row has the focus: in a comparison without one, as when the filter hides every row, it ended in an error.
+* "Compare referenced records in this row" in the View tab shows the records in the order of the columns they stand in. The order was another one from start to start.
 * "Compare Selected" on exactly the versions of a record that the View tab is showing opens the comparison: it did nothing.
 * Localized plugins (Skyrim, Fallout 4, Fallout 76 and Starfield): copying a record into one before any of its own texts had been shown or read no longer empties its strings files of the current language: they were replaced by new ones holding only the copied texts.
 * Localized plugins: changing the language (main menu, Localization, Language) keeps the texts edited and not saved yet, and a save writes them for each language; they were thrown away.

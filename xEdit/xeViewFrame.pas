@@ -294,7 +294,6 @@ uses
   Vcl.Themes,
 
   wbHelpers,
-  wbSort,
 
   xeFileSelectForm,
   xeInit,
@@ -813,18 +812,6 @@ begin
       Sig[i] := AnsiChar( Ord('a') + Ord(Sig[i]) );
 
   Result := Sig;
-end;
-
-function CompareElementID(Item1, Item2: Pointer): Integer;
-begin
-  if Item1 = Item2 then begin
-    Result := 0;
-    Exit;
-  end;
-
-  Result := CmpPtr(
-    IwbElement(Item1).ElementID,
-    IwbElement(Item2).ElementID);
 end;
 
 function CompareViewRow(List: TStringList; Index1, Index2: Integer): Integer;
@@ -3164,36 +3151,27 @@ end;
 
 function TxeViewFrame.GetUniqueLinksTo(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer): TDynMainRecords;
 var
-  i, j, k : Integer;
-  Element : IwbElement;
-  LastID  : Pointer;
-begin
-  SetLength(Result, aNodeCount);
-  j := 0;
-  for i := 0 to Pred(aNodeCount) do begin
-    Element := aNodeDatas[i].Element;
-    if Assigned(Element) and Supports(Element.LinksTo, IwbMainRecord, Result[j]) then begin
-      Result[j] := Result[j].MasterOrSelf;
-      if Result[j].OverrideCount > 0 then
-        Result[j] := Result[j].Overrides[Pred(Result[j].OverrideCount)];
-      Inc(j);
-    end;
+  lRecord: IwbMainRecord;
+
+  function IsKnown(const aRecords: TDynMainRecords): Boolean;
+  begin
+    for var lOther in aRecords do
+      if lOther.Equals(lRecord) then
+        Exit(True);
+    Result := False;
   end;
-  case j of
-    0: Result := nil;
-    1: SetLength(Result, 1);
-  else
-    wbMergeSortPtr(@Result[0], j, CompareElementID);
-    k := 1;
-    LastID := Result[0].ElementID;
-    for i := 1 to Pred(j) do
-      if Result[i].ElementID <> LastID then begin
-        LastID := Result[i].ElementID;
-        if i <> k then
-          Result[k] := Result[i];
-        Inc(k);
-      end;
-    SetLength(Result, k);
+
+begin
+  Result := nil;
+  for var i := 0 to Pred(aNodeCount) do begin
+    var lElement := aNodeDatas[i].Element;
+    if not Assigned(lElement) or not Supports(lElement.LinksTo, IwbMainRecord, lRecord) then
+      Continue;
+    lRecord := lRecord.MasterOrSelf;
+    if lRecord.OverrideCount > 0 then
+      lRecord := lRecord.Overrides[Pred(lRecord.OverrideCount)];
+    if not IsKnown(Result) then
+      Result := Result + [lRecord];
   end;
 end;
 
