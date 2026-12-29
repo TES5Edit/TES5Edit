@@ -3303,6 +3303,19 @@ end;
 
 {>>> Links To Callbacks <<<} //13
 
+function wbTryGetQuestAlias(const aElement: IwbElement; out aAlias: IwbContainerElementRef): Boolean;
+var
+  lEntry        : IwbContainerElementRef;
+  lHasSignature : IwbHasSignature;
+begin
+  if not Supports(aElement, IwbContainerElementRef, lEntry) then
+    Exit(False);
+  if Supports(lEntry, IwbHasSignature, lHasSignature) and (lHasSignature.Signature = ALCS) then
+    Exit(Supports(lEntry.ElementBySignature[ALST], IwbContainerElementRef, aAlias));
+  aAlias := lEntry;
+  Result := True;
+end;
+
 function wbAliasLinksTo(const aInt: Int64; const aQuestRef: IwbElement): IwbElement;
 begin
   Result := nil;
@@ -3335,18 +3348,8 @@ begin
   if Supports(lMainRecord.ElementByName['Aliases'], IwbContainerElementRef, lAliases) then
     for var i := 0 to Pred(lAliases.ElementCount) do begin
       var lAlias : IwbContainerElementRef;
-      if Supports(lAliases.Elements[i], IwbContainerElementRef, lAlias) then begin
-        var lHasSignature: IwbHasSignature;
-        if Supports(lAlias, IwbHasSignature, lHasSignature) and (lHasSignature.Signature = ALCS) then begin
-          var lALST := lAlias.ElementBySignature[ALST];
-          if Assigned(lALST) then
-            if not Supports(lALST, IwbContainerElementRef, lAlias) then
-              Continue;
-        end;
-        var j := lAlias.Elements[0].NativeValue;
-        if j = aInt then
-          Exit(lAlias);
-      end;
+      if wbTryGetQuestAlias(lAliases.Elements[i], lAlias) and (lAlias.Elements[0].NativeValue = aInt) then
+        Exit(lAlias);
     end;
 end;
 
@@ -4097,15 +4100,7 @@ begin
   try
     if Supports(MainRecord.ElementByName['Aliases'], IwbContainerElementRef, Aliases) then begin
       for var i := 0 to Pred(Aliases.ElementCount) do
-        if Supports(Aliases.Elements[i], IwbContainerElementRef, Alias) then begin
-          var lHasSignature: IwbHasSignature;
-          if Supports(Alias, IwbHasSignature, lHasSignature) and (lHasSignature.Signature = ALCS) then begin
-            var lALST := Alias.ElementBySignature[ALST];
-            if Assigned(lALST) then
-              if not Supports(lALST, IwbContainerElementRef, Alias) then
-                Continue;
-          end;
-
+        if wbTryGetQuestAlias(Aliases.Elements[i], Alias) then begin
           var j := Alias.Elements[0].NativeValue;
           if Assigned(EditInfos) or (j = aInt) then begin
             var s := Alias.ElementEditValues['ALID'];
