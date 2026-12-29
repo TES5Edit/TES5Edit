@@ -211,6 +211,7 @@ type
     procedure DisableConflictViewModes;
     procedure ApplyFilter(aSelectedFiles: Boolean; const aName: string = 'Filter');
     procedure RemoveFilter;
+    procedure ShowWholeTree;
     procedure FilterConflicts(aSelectedFiles: Boolean);
     procedure FilterCleaning(aSelectedFiles: Boolean);
   end;
@@ -2911,6 +2912,8 @@ begin
 
           FilterDone;
         finally
+          if not FilterApplied then
+            ShowWholeTree;
           vstNav.EndUpdate;
         end;
       end, True);
@@ -2926,6 +2929,11 @@ end;
 procedure TxeNavFrame.RemoveFilter;
 begin
   RequireNoFilterRunning;
+  ShowWholeTree;
+end;
+
+procedure TxeNavFrame.ShowWholeTree;
+begin
   vstNav.BeginUpdate;
   try
     ReInitTree(False, nil);
