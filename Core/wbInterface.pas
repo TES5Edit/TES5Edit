@@ -27356,6 +27356,9 @@ begin
     SetLength(b, Succ(Length(b))); //new byte automatically 0
 
   Len := Length(b);
+  if (GetPrefixLen in [1, 2]) and (Len >= Cardinal(1) shl (8 * GetPrefixLen)) then
+    raise Exception.CreateFmt('"%s" holds a text of %d bytes at the most, this one has %d', [ndName, Pred(1 shl (8 * GetPrefixLen)), Len]);
+
   NewSize := Len + Cardinal(GetPrefixOffset);
   aElement.RequestStorageChange(aBasePtr, aEndPtr, NewSize + Cardinal(Ord(ndTerminator)));
   SetPrefixValue(aBasePtr, aEndPtr, aElement, Len);
