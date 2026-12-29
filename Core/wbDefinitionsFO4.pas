@@ -11298,8 +11298,12 @@ begin
     wbFormIDCk(CRIF, 'Crime Faction', [FACT]),
     wbFormIDCk(FTST, 'Head Texture', [TXST]),
     wbFloatRGBA(QNAM, 'Texture lighting'),
-    wbArray(MSDK, 'Morph Keys', wbInteger('Key', itU32, wbMorphValueToStr, wbHexStrToInt)).IncludeFlag(dfNoMove),
-    wbArray(MSDV, 'Morph Values', wbFloat('Value')).IncludeFlag(dfNoMove),
+    wbSubRecord(MSDK, 'Morph Keys',
+      wbArray('', wbInteger('Key', itU32, wbMorphValueToStr, wbHexStrToInt)).SetAlign(wbAlignMorphs)
+    ).IncludeFlag(dfNoMove),
+    wbSubRecord(MSDV, 'Morph Values',
+      wbArray('', wbFloat('Value')).SetAlign(wbAlignMorphs)
+    ).IncludeFlag(dfNoMove),
     wbRArrayS('Face Tinting Layers',
       wbRStructSK([0], 'Layer', [
         wbStructSK(TETI, [1], 'Index', [

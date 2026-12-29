@@ -360,6 +360,10 @@ function wbPlacedAddInfo(const aMainRecord: IwbMainRecord): string;
 function wbROADAddInfo  (const aMainRecord: IwbMainRecord): string;
 function wbSCENAddInfo  (const aMainRecord: IwbMainRecord): string;
 
+{>>> Align Callbacks <<<} //2
+function wbAlignMorphs (const aList, aFirst: IwbContainerElementRef): TwbAlignEntries;
+function wbAlignOutline(const aList, aFirst: IwbContainerElementRef): TwbAlignEntries;
+
 {>>> After Load Callbacks <<<} //20
 procedure wbACBSLevelMultAfterLoad     (const aElement: IwbElement);
 procedure wbActorSoundsAfterLoad       (const aElement: IwbElement);
@@ -1006,6 +1010,100 @@ begin
   end;
 end;
 
+{>>> Align Callbacks <<<} //2
+
+function SignedArea(const aPoints: IwbContainerElementRef): Double;
+begin
+  Result := 0;
+
+  var lCount := aPoints.ElementCount;
+  if lCount < 3 then
+    Exit;
+
+  var lPoint := aPoints.Elements[Pred(lCount)] as IwbContainerElementRef;
+  var lLastX: Double := lPoint.Elements[0].NativeValue;
+  var lLastY: Double := lPoint.Elements[1].NativeValue;
+
+  for var lPointIdx := 0 to Pred(lCount) do
+  begin
+    lPoint := aPoints.Elements[lPointIdx] as IwbContainerElementRef;
+
+    var lX: Double := lPoint.Elements[0].NativeValue;
+    var lY: Double := lPoint.Elements[1].NativeValue;
+
+    Result := Result + lLastX * lY - lX * lLastY;
+
+    lLastX := lX;
+    lLastY := lY;
+  end;
+end;
+
+function wbAlignOutline(const aList, aFirst: IwbContainerElementRef): TwbAlignEntries;
+begin
+  var lBackwards := SignedArea(aList) * SignedArea(aFirst) < 0;
+  SetLength(Result, aList.ElementCount);
+  for var i := Low(Result) to High(Result) do begin
+    if lBackwards then
+      Result[i].Entry := aList.Elements[High(Result) - i]
+    else
+      Result[i].Entry := aList.Elements[i];
+    Result[i].Key := Result[i].Entry.DisplaySortKey[False];
+  end;
+end;
+
+function wbAlignMorphs(const aList, aFirst: IwbContainerElementRef): TwbAlignEntries;
+
+  function KeysOf(const aMorphs: IwbContainerElementRef): IwbContainerElementRef;
+  begin
+    var lRecord := aMorphs.ContainingMainRecord;
+    Result := lRecord.ElementBySignature['MSDK'] as IwbContainerElementRef;
+    var lValues := lRecord.ElementBySignature['MSDV'] as IwbContainerElementRef;
+    if Assigned(Result) and (not Assigned(lValues) or (lValues.ElementCount <> Result.ElementCount)) then
+      Result := nil;
+  end;
+
+  procedure MoveUp(aFrom, aTo: Integer);
+  begin
+    var lEntry := Result[aFrom];
+    for var i := aFrom downto Succ(aTo) do
+      Result[i] := Result[Pred(i)];
+    Result[aTo] := lEntry;
+  end;
+
+begin
+  var lKeys := KeysOf(aList);
+  var lFirstKeys := KeysOf(aFirst);
+  var lPaired := Assigned(lKeys) and Assigned(lFirstKeys);
+
+  SetLength(Result, aList.ElementCount);
+  for var i := Low(Result) to High(Result) do begin
+    Result[i].Entry := aList.Elements[i];
+    if lPaired then
+      Result[i].Key := lKeys.Elements[i].DisplaySortKey[False]
+    else
+      Result[i].Key := Result[i].Entry.DisplaySortKey[False];
+  end;
+  if not lPaired then
+    Exit;
+
+  var lPlace := 0;
+  for var i := 0 to Pred(lFirstKeys.ElementCount) do begin
+    var lKey := lFirstKeys.Elements[i].DisplaySortKey[False];
+    for var j := lPlace to High(Result) do
+      if Result[j].Key = lKey then begin
+        MoveUp(j, lPlace);
+        Inc(lPlace);
+        Break;
+      end;
+  end;
+  for var i := Succ(lPlace) to High(Result) do begin
+    var j := i;
+    while (j > lPlace) and (Result[Pred(j)].Key > Result[i].Key) do
+      Dec(j);
+    MoveUp(i, j);
+  end;
+end;
+
 {>>> After Load Callbacks <<<} //20
 
 procedure wbACBSLevelMultAfterLoad(const aElement: IwbElement);
@@ -1420,32 +1518,6 @@ procedure wbRPLDAfterLoad(const aElement: IwbElement);
       Exit;
 
     Result := Supports(lArea.ElementBySignature['RPLD'], IwbContainerElementRef, aPoints);
-  end;
-
-  function SignedArea(const aPoints: IwbContainerElementRef): Double;
-  begin
-    Result := 0;
-
-    var lCount := aPoints.ElementCount;
-    if lCount < 3 then
-      Exit;
-
-    var lPoint := aPoints.Elements[Pred(lCount)] as IwbContainerElementRef;
-    var lLastX: Double := lPoint.Elements[0].NativeValue;
-    var lLastY: Double := lPoint.Elements[1].NativeValue;
-
-    for var lPointIdx := 0 to Pred(lCount) do
-    begin
-      lPoint := aPoints.Elements[lPointIdx] as IwbContainerElementRef;
-
-      var lX: Double := lPoint.Elements[0].NativeValue;
-      var lY: Double := lPoint.Elements[1].NativeValue;
-
-      Result := Result + lLastX * lY - lX * lLastY;
-
-      lLastX := lX;
-      lLastY := lY;
-    end;
   end;
 
 begin
@@ -10700,16 +10772,20 @@ begin
     wbRArray('Region Areas',
       wbRStruct('Region Area', [
         wbInteger(RPLI, 'Edge Fall-off', itU32),
-        wbArray(RPLD, 'Points',
-          wbStruct('Point', [
-            wbFloat('X'),
-            wbFloat('Y')
-          ]).SetSummaryKey([0, 1])
-            .SetSummaryMemberPrefixSuffix(0, '(', ',')
-            .SetSummaryMemberPrefixSuffix(1, '', ')')
-            .SetSummaryDelimiter(' ')
-            .IncludeFlag(dfSummaryMembersNoName)
-            .IncludeFlag(dfCollapsed, clpPlacement in DefineOptions.Collapse)).IncludeFlag(dfSummaryNoName).SetAfterLoad(wbRPLDAfterLoad),
+        wbSubRecord(RPLD, 'Points',
+          wbArray('',
+            wbStruct('Point', [
+              wbFloat('X'),
+              wbFloat('Y')
+            ]).SetSummaryKey([0, 1])
+              .SetSummaryMemberPrefixSuffix(0, '(', ',')
+              .SetSummaryMemberPrefixSuffix(1, '', ')')
+              .SetSummaryDelimiter(' ')
+              .IncludeFlag(dfSummaryMembersNoName)
+              .IncludeFlag(dfCollapsed, clpPlacement in DefineOptions.Collapse)
+          ).SetAlign(wbAlignOutline)
+        ).IncludeFlag(dfSummaryNoName)
+         .SetAfterLoad(wbRPLDAfterLoad),
         IfThen(IsFallout4 or IsFallout76,
           wbUnknown(ANAM),
           nil)

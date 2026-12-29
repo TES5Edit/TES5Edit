@@ -3619,6 +3619,13 @@ type
       read GetKind;
   end;
 
+  TwbAlignEntry = record
+    Key   : string;
+    Entry : IwbElement;
+  end;
+  TwbAlignEntries = TArray<TwbAlignEntry>;
+  TwbAlignCallback = function(const aList, aFirst: IwbContainerElementRef): TwbAlignEntries;
+
   IwbArrayDef = interface(IwbValueDef)
     ['{BD195F99-4AC3-4BD0-9193-267332E97D79}']
     function GetElement: IwbValueDef;
@@ -3648,6 +3655,9 @@ type
 
     function GetLinkedArrayPath: string;
     function SetLinkedArrayPath(const aPath: string): IwbArrayDef;
+
+    function GetAlign: TwbAlignCallback;
+    function SetAlign(const aCallback: TwbAlignCallback): IwbArrayDef;
 
     function SetShouldInclude(const aCallback: TwbShouldIncludeCallback): IwbArrayDef;
     function ShouldInclude(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;
@@ -3697,6 +3707,8 @@ type
       read GetCountPaths;
     property LinkedArrayPath: string
       read GetLinkedArrayPath;
+    property Align: TwbAlignCallback
+      read GetAlign;
   end;
 
   IwbStructDef = interface(IwbValueDef)
@@ -11448,6 +11460,7 @@ type
     arDefaultEditValues : TwbStringArray;
     arCountPaths        : TArray<string>;
     arLinkedArrayPath   : string;
+    arAlign             : TwbAlignCallback;
     arShouldInclude     : TwbShouldIncludeCallback;
     arWronglyAssumedFixedSizePerElement: Integer;
     arMaxCount          : UInt64;
@@ -11534,6 +11547,9 @@ type
 
     function GetLinkedArrayPath: string;
     function SetLinkedArrayPath(const aPath: string): IwbArrayDef;
+
+    function GetAlign: TwbAlignCallback;
+    function SetAlign(const aCallback: TwbAlignCallback): IwbArrayDef;
 
     function SetShouldInclude(const aCallback: TwbShouldIncludeCallback): IwbArrayDef;
     function ShouldInclude(aBasePtr: Pointer; aEndPtr: Pointer; const aArray: IwbElement): Boolean;
@@ -18810,6 +18826,7 @@ begin
     Self.arDefaultEditValues := arDefaultEditValues;
     Self.arCountPaths := Copy(arCountPaths);
     Self.arLinkedArrayPath := arLinkedArrayPath;
+    Self.arAlign := arAlign;
     Self.arShouldInclude := arShouldInclude;
     Self.arWronglyAssumedFixedSizePerElement := arWronglyAssumedFixedSizePerElement;
     Self.arMaxCount := arMaxCount;
@@ -18875,6 +18892,11 @@ end;
 function TwbArrayDef.GetCountCallBack: TwbCountCallback;
 begin
   Result := arCountCallBack;
+end;
+
+function TwbArrayDef.GetAlign: TwbAlignCallback;
+begin
+  Result := arAlign;
 end;
 
 function TwbArrayDef.GetCountPaths: TArray<string>;
@@ -19334,6 +19356,15 @@ begin
   for var lIdx := 0 to Pred(arCount) do
     arLabels[lIdx] := aEnum.Names[lIdx];
   CheckMaxCount;
+end;
+
+function TwbArrayDef.SetAlign(const aCallback: TwbAlignCallback): IwbArrayDef;
+begin
+  if defIsLocked then
+    Exit(TwbArrayDef(Duplicate).SetAlign(aCallback));
+
+  Result := Self;
+  arAlign := aCallback;
 end;
 
 function TwbArrayDef.SetCountPath(const aValue: string; aUseForCountCallback: Boolean): IwbArrayDef;

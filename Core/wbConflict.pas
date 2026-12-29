@@ -1045,13 +1045,27 @@ var
   StructDef                   : IwbValueDef;
   FieldsDiffer                : Boolean;
   lArrayDef                   : IwbArrayDef;
+  lEntries                    : TArray<TwbAlignEntries>;
 
-  function AlignKey(const aElement: IwbElement): string;
+  procedure AddEntries(aColumn: Integer);
   begin
-    if FieldsDiffer then
-      Result := aElement.Name
-    else
-      Result := aElement.DisplaySortKey[False];
+    var lList := aNodeDatas[aColumn].Container;
+    if not FieldsDiffer and Supports(lList, IwbSortableContainer, SortableContainer) and
+       Supports(SortableContainer.ValueDef, IwbArrayDef, lArrayDef) and Assigned(lArrayDef.Align) then
+      lEntries[aColumn] := lArrayDef.Align(lList, FirstContainer)
+    else begin
+      SetLength(lEntries[aColumn], lList.ElementCount);
+      for var lIndex := 0 to Pred(lList.ElementCount) do begin
+        var lEntry := lList.Elements[lIndex];
+        lEntries[aColumn, lIndex].Entry := lEntry;
+        if FieldsDiffer then
+          lEntries[aColumn, lIndex].Key := lEntry.Name
+        else
+          lEntries[aColumn, lIndex].Key := lEntry.DisplaySortKey[False];
+      end;
+    end;
+    for var lEntry in lEntries[aColumn] do
+      AllKeys.Add(lEntry.Key);
   end;
 
 begin
@@ -1170,6 +1184,7 @@ begin
       AllKeys := TwbFastStringListCS.Create
     else
       AllKeys := nil;
+    SetLength(lEntries, aNodeCount);
     try
       for i := 0 to Pred(aNodeCount) do begin
         NodeData := @aNodeDatas[i];
@@ -1194,20 +1209,16 @@ begin
               end;
             etSubRecordArray, etSubRecord, etArray: begin
 
-              with aNodeDatas[i].Container do begin
-                if ElementCount > aView.AlignArrayLimit then
-                  FreeAndNil(AllKeys);
-                if Assigned(AllKeys) then
-                  for j := 0 to Pred(ElementCount) do
-                    AllKeys.Add(AlignKey(Elements[j]));
-              end;
+              if Container.ElementCount > aView.AlignArrayLimit then
+                FreeAndNil(AllKeys);
+              if Assigned(AllKeys) then
+                AddEntries(i);
               if aChildCount < Cardinal(Container.ElementCount) then
                 aChildCount := Container.ElementCount;
             end;
             etStruct, etValue, etUnion, etStructChapter: begin
               if FieldsDiffer and Assigned(AllKeys) then
-                for j := 0 to Pred(Container.ElementCount) do
-                  AllKeys.Add(AlignKey(Container.Elements[j]));
+                AddEntries(i);
               if aChildCount < Cardinal(Container.ElementCount) then
                 aChildCount := Container.ElementCount;
             end;
@@ -1232,16 +1243,16 @@ begin
                     SetLength(LeftKeys, ElementCount);
                     SetLength(KeyedElements[i], ElementCount);
                     for j := 0 to Pred(ElementCount) do begin
-                      if not AllKeys.Find(AlignKey(Elements[j]), LeftKeys[j]) then
+                      if not AllKeys.Find(lEntries[i, j].Key, LeftKeys[j]) then
                         Assert(False);
-                      KeyedElements[i, j] := Elements[j];
+                      KeyedElements[i, j] := lEntries[i, j].Entry;
                     end;
                   end;
                 end else begin
                   with Container do begin
                     SetLength(RightKeys, ElementCount);
                     for j := 0 to Pred(ElementCount) do
-                      if not AllKeys.Find(AlignKey(Elements[j]), RightKeys[j]) then
+                      if not AllKeys.Find(lEntries[i, j].Key, RightKeys[j]) then
                         Assert(False);
                   end;
 
@@ -1269,7 +1280,7 @@ begin
                       for k := Pred(Count) downto 0 do
                         with Compares[k] do begin
                           if Kind in [ckNone, ckAdd] then begin
-                            KeyedElements[i, k] := Elements[oldIndex2];
+                            KeyedElements[i, k] := lEntries[i, oldIndex2].Entry;
                             LeftKeys[k] := int2;
                           end else
                             LeftKeys[k] := int1;
@@ -1327,6 +1338,7 @@ end;
 function wbConflictAlignedGap(const aParentData: TwbConflictNodeData; aRow: Integer; out aMemoryIndex: Integer): Boolean;
 var
   i, lCount, lBefore : Integer;
+  lBackwards         : Boolean;
 begin
   aMemoryIndex := -1;
   Result := False;
@@ -1338,9 +1350,18 @@ begin
 
   lCount := 0;
   lBefore := 0;
+  lBackwards := False;
   for i := Low(aParentData.RowElements) to High(aParentData.RowElements) do
     if Assigned(aParentData.RowElements[i]) then begin
-      if (lCount >= aParentData.Container.ElementCount) or not aParentData.RowElements[i].Equals(aParentData.Container.Elements[lCount]) then
+      if lCount >= aParentData.Container.ElementCount then
+        Exit;
+      var lLast := Pred(aParentData.Container.ElementCount);
+      if (lCount = 0) and (lLast > 0) then
+        lBackwards := aParentData.RowElements[i].Equals(aParentData.Container.Elements[lLast]);
+      var lPlace := lCount;
+      if lBackwards then
+        lPlace := lLast - lCount;
+      if not aParentData.RowElements[i].Equals(aParentData.Container.Elements[lPlace]) then
         Exit;
       if i < aRow then
         Inc(lBefore);
@@ -1350,6 +1371,8 @@ begin
     Exit;
 
   aMemoryIndex := lBefore;
+  if lBackwards then
+    aMemoryIndex := lCount - lBefore;
   Result := True;
 end;
 
