@@ -5217,7 +5217,7 @@ begin
 
   var wbConditionParameters := [
     //Misc
-    {0} wbByteArray('Unknown', 4).IncludeFlag(dfZeroSortKey),
+    {0} wbByteArray('Unknown', 4),
     {1} wbByteArray('None', 4, cpIgnore).IncludeFlag(dfZeroSortKey),
     {2} wbFloat('Float'),
     {3} wbInteger('Integer', itS32),

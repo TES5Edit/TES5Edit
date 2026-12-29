@@ -5119,7 +5119,7 @@ begin
 
   var wbConditionParameters := [
     //Misc
-    {0}  wbByteArray('Unknown', 4).IncludeFlag(dfZeroSortKey),
+    {0}  wbByteArray('Unknown', 4),
     {1}  wbByteArray('None', 4, cpIgnore).IncludeFlag(dfZeroSortKey),
     {2}  wbByteArray('Biome Mask', 4),
     {3}  wbByteArray('Limb Category', 4),
