@@ -57,6 +57,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Navigation tree, Starfield: the Name column says what a record is where it has no name of its own, as in the games before it: the model of a static, the value of a global, the radius and color of a light, the name and kind of a planet, the condition of a condition form, the only entry of a form list or how many it has. It stays empty for an actor, an item and other kinds that normally have a name.
 * The Editor ID search can be cancelled: when it takes longer than half a second, the Cancel panel shows and xEdit keeps responding. Esc now does what the Cancel button does, in the search and in every other operation that shows it (contributed by robertgk2017)
 * Apply Filter by element value is faster in most games, most of all in Oblivion, where it takes a third of the time. What it reads of a record is kept until it is done with that record, where parts of it were read again for each of its values.
+* Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands take well under a minute for a large plugin: all 48,701 records of Fallout 4's Automatron, where the first 600 of them alone took two minutes. A record that refers to renumbered ones was read and written again for each FormID that changed; it is read and written once for all of them now.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -321,6 +322,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying with overwriting a dialogue topic or cell that the target plugin has below another quest or in another block keeps what only the target has below it. The target's version was taken out with all its responses or references, without a message. Without overwriting, where the target had nothing below its version, the copy failed with an assertion and brought no responses or references.
 * Copying with overwriting a deleted cell, worldspace, dialogue topic or quest, with "yes" to removing the target's version, no longer brings that record back together with the records below it.
 * Copying a record keeps the "Reset Hours" of a response and the subtype number of a Skyrim dialogue topic as the source has them. They were rounded to what the View tab shows, or looked up anew.
+* Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands: where an override of a renumbered record could not get the new FormID, for example because its plugin does not have the new master, the references to that record kept the old FormID in every plugin, the record's own among them. They get the new one now, and the message that errors have occurred still comes.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

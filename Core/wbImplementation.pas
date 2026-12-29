@@ -56,6 +56,7 @@ type
     lgcNextDenseID  : Cardinal;
     lgcLiveIDs      : Integer;
     lgcNameReferrers : TObject;
+    lgcMovedRecords : TwbMovedRecords;
     class var lgcIDLock: TObject;
     class constructor CreateIDLock;
     class destructor DestroyIDLock;
@@ -416,7 +417,8 @@ type
     procedure BuildRef; virtual;
     procedure AddReferencedFromID(const aFormID: TwbFormID); virtual;
     procedure AddReferencedName(const aValue: string); virtual;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; virtual;
+    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; virtual;
     function GetIsEditable: Boolean; virtual;
     function GetIsRemovable: Boolean; virtual;
     function GetIsClearable: Boolean; virtual;
@@ -729,7 +731,7 @@ type
     procedure NotifyChanged(aContainer: Pointer); override; final;
     procedure NotifyChangedInternal(aContainer: Pointer); override;
 
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override;
 
     procedure Init; virtual;
     procedure Reset; virtual;
@@ -1138,6 +1140,8 @@ type
     function GetTakesLightObjectIDs: Boolean;
     procedure PlanFormIDChange(var aPlan: TwbFormIDChangePlan);
     function ApplyFormIDChange(const aPlan: TwbFormIDChangePlan): Boolean;
+    function ChangeFormIDsTogether(const aPlan: TwbFormIDChangePlan; aFrom, aTo: Integer): Boolean;
+    function MovedRecord(const aFormID: TwbFormID; aNewMasters: Boolean): IwbMainRecord;
     procedure FinishFormIDChange(const aPlan: TwbFormIDChangePlan);
     procedure PlanNameChange(const aRecord: IwbMainRecord; const aNewIdentity: string; aReports: Boolean; out aPlan: TwbNameChangePlan);
     function ApplyNameChange(var aPlan: TwbNameChangePlan): Boolean;
@@ -1557,7 +1561,7 @@ type
     procedure MergeStorageInternal(var aBasePtr: Pointer; aEndPtr: Pointer); override; final;
     procedure InformStorage(var aBasePtr: Pointer; aEndPtr: Pointer); override; final;
     function CanContainFormIDs: Boolean; override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     function CanElementReset: Boolean; override; final;
     procedure Remove; override; final;
     procedure PrepareSave; override; final;
@@ -1981,7 +1985,7 @@ type
     function GetNativeValue: Variant; override; final;
     procedure SetNativeValue(const aValue: Variant); override; final;
     procedure BuildRef; override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
     procedure MergeStorageInternal(var aBasePtr: Pointer; aEndPtr: Pointer); override; final;
@@ -2229,7 +2233,7 @@ type
   protected
     unResolvedDef: IwbValueDef;
   protected
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     procedure Init; override; final;
     procedure Reset; override; final;
     function GetResolvedValueDef: IwbValueDef; override; final;
@@ -2273,7 +2277,7 @@ type
 
     function CanContainFormIDs: Boolean; override; final;
     procedure BuildRef; override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     function IsElementEditable(const aElement: IwbElement): Boolean; override; final;
     function GetIsEditable: Boolean; override; final;
     function GetIsRemovable: Boolean; override; final;
@@ -2287,7 +2291,7 @@ type
     vResolvedDef : IwbValueDef;
   protected
     function GetValue: string; override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override;
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
     function AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement; override; final;
@@ -2314,7 +2318,7 @@ type
     procedure InvalidateParentStorage; override; final;
     function CanContainFormIDs: Boolean; override; final;
     procedure BuildRef; override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     function IsElementEditable(const aElement: IwbElement): Boolean; override; final;
     procedure ElementChanged(const aElement: IwbElement; aContainer: Pointer); override; final;
     procedure SetModified(aValue: Boolean); override; final;
@@ -2600,7 +2604,7 @@ type
     procedure AddRequiredElements;
     function VirtualMemberFor(const aElement: IwbElement): IwbElement;
     procedure ElementAssigned(const aElement, aSource: IwbElement); override; final;
-    function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
     function VirtualMemberIndex: Integer;
     function Add(const aName: string; aSilent: Boolean): IwbElement; override; final;
 
@@ -3629,69 +3633,246 @@ begin
 end;
 
 function TwbFile.ApplyFormIDChange(const aPlan: TwbFormIDChangePlan): Boolean;
-var
-  lLayout       : TwbSlotLayout;
-  lRecord       : IwbMainRecord;
-  lMaster       : IwbMainRecord;
-  lUpdate       : TwbReferenceUpdate;
-  lOverrides    : TArray<IwbMainRecord>;
-  lOld          : TwbFormID;
-  lNew          : TwbFormID;
-  k, l          : Integer;
+const
+  cMostTogether = 4096;
 begin
-  lLayout := flContextObj.SlotLayout;
   Result := False;
   if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or (Assigned(aPlan.Target) and not (gcFormIDInRecordHeader in aPlan.Target.GameDefObj.Capabilities)) then
     raise Exception.Create('Apply FormID change: Morrowind records have no FormIDs');
   for var lItem in aPlan.Records do
     if Assigned(lItem) and not (gcFormIDInRecordHeader in lItem.GameDefObj.Capabilities) then
       raise Exception.Create('Apply FormID change: Morrowind records have no FormIDs');
-  for k := Low(aPlan.Records) to High(aPlan.Records) do begin
-    lRecord := aPlan.Records[k];
-    lOld := lRecord.LoadOrderFormID;
-    lNew := aPlan.NewFormIDs[k];
 
-    wbProgress('Changing FormID ['+lOld.ToDisplayString(lLayout)+'] in file "'+lRecord._File.FileName+'" to ['+lNew.ToDisplayString(lLayout)+']');
-
-    lMaster := lRecord.MasterOrSelf;
-    lUpdate := lMaster.PlanReferenceUpdate;
-
+  var lFrom := 0;
+  while lFrom < Length(aPlan.Records) do begin
+    wbProgressCallback;
+    var lTo := lFrom;
+    var lOlds := TwbFormIDDictionary.Create;
+    var lNews := TwbFormIDDictionary.Create;
     try
-      SetLength(lOverrides, lRecord.OverrideCount);
-      for l := 0 to Pred(lRecord.OverrideCount) do
-        lOverrides[l] := lRecord.Overrides[l];
-
-      wbCancelLock;
-      try
-        lRecord.LoadOrderFormID := lNew;
-        if Length(lOverrides) > 0 then begin
-          wbProgress('Record has '+Length(lOverrides).ToString+' override(s)');
-          for l := Low(lOverrides) to High(lOverrides) do
-            lOverrides[l].LoadOrderFormID := lNew;
-        end;
-
-        lOverrides := nil;
-
-        wbTick;
-
-        if Length(lUpdate.Items) > 0 then begin
-          wbProgress('Record is referenced by '+Length(lUpdate.Items).ToString+' other record(s)');
-          lUpdate.Apply(lOld, lNew);
-          if lUpdate.AnyFailed then
-            Result := True;
-        end;
-      finally
-        wbCancelUnlock;
+      while (lTo < Length(aPlan.Records)) and (lTo - lFrom < cMostTogether) and not lOlds.ContainsKey(aPlan.NewFormIDs[lTo]) and
+            not lNews.ContainsKey(aPlan.Records[lTo].LoadOrderFormID) and lOlds.TryAdd(aPlan.Records[lTo].LoadOrderFormID, wbNothing) do begin
+        lNews.TryAdd(aPlan.NewFormIDs[lTo], wbNothing);
+        Inc(lTo);
       end;
+    finally
+      lNews.Free;
+      lOlds.Free;
+    end;
+    Result := ChangeFormIDsTogether(aPlan, lFrom, Pred(lTo)) or Result;
+    lFrom := lTo;
+  end;
+end;
+
+function TwbFile.ChangeFormIDsTogether(const aPlan: TwbFormIDChangePlan; aFrom, aTo: Integer): Boolean;
+type
+  TChange = record
+    OldFormID : TwbFormID;
+    Moved     : Boolean;
+    Total     : Integer;
+    Tried     : Integer;
+    Updated   : Integer;
+  end;
+  TReferrer = record
+    Rec     : IwbMainRecord;
+    Changes : TArray<Integer>;
+    Count   : Integer;
+  end;
+var
+  lLayout        : TwbSlotLayout;
+  lChanges       : TArray<TChange>;
+  lReferrers     : TArray<TReferrer>;
+  lReferrerCount : Integer;
+  lReferrerAt    : TDictionary<Pointer, Integer>;
+  lMoved         : TwbMovedRecords;
+  lFailed        : Boolean;
+
+  procedure CollectReferrers;
+  begin
+    var lAscending: TArray<UInt64>;
+    SetLength(lAscending, Length(lChanges));
+    for var i := Low(lChanges) to High(lChanges) do begin
+      lChanges[i].OldFormID := aPlan.Records[aFrom + i].LoadOrderFormID;
+      lAscending[i] := UInt64(lChanges[i].OldFormID.ToCardinal) shl 32 or Cardinal(i);
+    end;
+    TArray.Sort<UInt64>(lAscending);
+
+    for var lKey in lAscending do begin
+      var lChange := Integer(lKey and High(Cardinal));
+      var lMaster := aPlan.Records[aFrom + lChange].MasterOrSelf;
+      lChanges[lChange].Total := lMaster.ReferencedByCount;
+      for var i := 0 to Pred(lChanges[lChange].Total) do begin
+        var lRecord := lMaster.ReferencedBy[i];
+        var lAt: Integer;
+        if not lReferrerAt.TryGetValue(lRecord.ElementID, lAt) then begin
+          lAt := lReferrerCount;
+          Inc(lReferrerCount);
+          if lReferrerCount > Length(lReferrers) then
+            SetLength(lReferrers, Max(64, 2 * Length(lReferrers)));
+          lReferrers[lAt].Rec := lRecord;
+          lReferrerAt.Add(lRecord.ElementID, lAt);
+        end;
+        if lReferrers[lAt].Count >= Length(lReferrers[lAt].Changes) then
+          SetLength(lReferrers[lAt].Changes, Max(4, 2 * lReferrers[lAt].Count));
+        lReferrers[lAt].Changes[lReferrers[lAt].Count] := lChange;
+        Inc(lReferrers[lAt].Count);
+      end;
+      wbTick;
+    end;
+  end;
+
+  procedure MoveRecord(aChange: Integer);
+  begin
+    var lRecord := aPlan.Records[aFrom + aChange];
+    var lNew := aPlan.NewFormIDs[aFrom + aChange];
+    wbProgress('Changing FormID [' + lChanges[aChange].OldFormID.ToDisplayString(lLayout) + '] in file "' + lRecord._File.FileName + '" to [' + lNew.ToDisplayString(lLayout) + ']');
+    try
+      var lOverrides: TArray<IwbMainRecord>;
+      SetLength(lOverrides, lRecord.OverrideCount);
+      for var i := Low(lOverrides) to High(lOverrides) do
+        lOverrides[i] := lRecord.Overrides[i];
+
+      lRecord.LoadOrderFormID := lNew;
+      lChanges[aChange].Moved := True;
+      lMoved.AddOrSetValue(lChanges[aChange].OldFormID, lRecord);
+      if Length(lOverrides) > 0 then begin
+        wbProgress('Record has ' + Length(lOverrides).ToString + ' override(s)');
+        for var lOverride in lOverrides do
+          try
+            lOverride.LoadOrderFormID := lNew;
+          except
+            on E: Exception do begin
+              wbProgress('Error: ' + E.Message);
+              lFailed := True;
+            end;
+          end;
+      end;
+      if lChanges[aChange].Total > 0 then
+        wbProgress('Record is referenced by ' + lChanges[aChange].Total.ToString + ' other record(s)');
     except
       on E: Exception do begin
         wbProgress('Error: ' + E.Message);
-        Result := True;
+        lFailed := True;
       end;
     end;
-
-    wbCurrentProgress := 'Processed Records: ' + Integer(k + 1).ToString;
+    wbCurrentProgress := 'Processed Records: ' + Succ(aFrom + aChange).ToString;
+    wbTick;
   end;
+
+  procedure UpdateOneByOne(const aReferrer: IwbMainRecord; const aExchange: TwbFormIDExchange; const aWhich: TArray<Integer>; const aError: string);
+  begin
+    lFailed := True;
+    var lLabel := string(aReferrer.Signature) + ' [' + aReferrer.LoadOrderFormID.ToDisplayString(lLayout) + ']';
+    try
+      lLabel := aReferrer.Name;
+    except
+    end;
+    lLabel := lLabel + ' - ' + aReferrer._File.Name;
+    var lSaid := False;
+    for var i := Low(aExchange.Olds) to High(aExchange.Olds) do
+      try
+        if aReferrer.CompareExchangeFormID(aExchange.Olds[i], aExchange.News[i]) or aExchange.Hits[i] then
+          Inc(lChanges[aWhich[i]].Updated);
+      except
+        on E: Exception do begin
+          lSaid := lSaid or (E.Message = aError);
+          wbProgress('Error updating FormID for ' + lLabel + ': ' + E.Message);
+        end;
+      end;
+    if not lSaid then
+      wbProgress('Error updating FormID for ' + lLabel + ': ' + aError);
+  end;
+
+  procedure UpdateReferrer(const aReferrer: TReferrer);
+  begin
+    if not aReferrer.Rec.IsEditable then
+      Exit;
+    var lOlds, lNews: TwbFormIDs;
+    var lWhich: TArray<Integer>;
+    SetLength(lOlds, aReferrer.Count);
+    SetLength(lNews, aReferrer.Count);
+    SetLength(lWhich, aReferrer.Count);
+    var lCount := 0;
+    for var i := 0 to Pred(aReferrer.Count) do begin
+      var lChange := aReferrer.Changes[i];
+      if lChanges[lChange].Moved and (lChanges[lChange].OldFormID <> aPlan.NewFormIDs[aFrom + lChange]) then begin
+        lOlds[lCount] := lChanges[lChange].OldFormID;
+        lNews[lCount] := aPlan.NewFormIDs[aFrom + lChange];
+        lWhich[lCount] := lChange;
+        Inc(lCount);
+        Inc(lChanges[lChange].Tried);
+      end;
+    end;
+    if lCount < 1 then
+      Exit;
+    SetLength(lOlds, lCount);
+    SetLength(lNews, lCount);
+
+    var lExchange := TwbFormIDExchange.Create(lOlds, lNews);
+    try
+      try
+        aReferrer.Rec.ExchangeFormIDs(lExchange);
+        for var i := 0 to Pred(lCount) do
+          if lExchange.Hits[i] then
+            Inc(lChanges[lWhich[i]].Updated);
+      except
+        on E: Exception do
+          UpdateOneByOne(aReferrer.Rec, lExchange, lWhich, E.Message);
+      end;
+    finally
+      lExchange.Free;
+    end;
+    wbTick;
+  end;
+
+begin
+  lLayout := flContextObj.SlotLayout;
+  lFailed := False;
+  lReferrerCount := 0;
+  SetLength(lChanges, Succ(aTo - aFrom));
+  lReferrerAt := TDictionary<Pointer, Integer>.Create;
+  lMoved := TwbMovedRecords.Create;
+  try
+    CollectReferrers;
+    var lContext := TwbLoadingGameContext(flContextObj);
+    wbCancelLock;
+    try
+      lContext.lgcMovedRecords := lMoved;
+      try
+        for var i := Low(lChanges) to High(lChanges) do
+          MoveRecord(i);
+        for var i := 0 to Pred(lReferrerCount) do begin
+          UpdateReferrer(lReferrers[i]);
+          wbCurrentProgress := 'Processed Records: ' + Succ(aTo).ToString + ', References updated in ' + Succ(i).ToString + ' of ' + lReferrerCount.ToString + ' Records';
+        end;
+      finally
+        lContext.lgcMovedRecords := nil;
+      end;
+      wbCurrentProgress := 'Processed Records: ' + Succ(aTo).ToString;
+      for var i := Low(lChanges) to High(lChanges) do
+        if lChanges[i].Tried > 0 then
+          wbProgress(lChanges[i].Updated.ToString + ' records out of ' + lChanges[i].Total.ToString + ' total records which reference FormID [' +
+            lChanges[i].OldFormID.ToDisplayString(lLayout) + '] have been updated to [' + aPlan.NewFormIDs[aFrom + i].ToDisplayString(lLayout) + ']');
+    finally
+      wbCancelUnlock;
+    end;
+  finally
+    lMoved.Free;
+    lReferrerAt.Free;
+  end;
+  Result := lFailed;
+end;
+
+function TwbFile.MovedRecord(const aFormID: TwbFormID; aNewMasters: Boolean): IwbMainRecord;
+begin
+  Result := nil;
+  var lMoved := TwbLoadingGameContext(flContextObj).lgcMovedRecords;
+  if Assigned(lMoved) and not aFormID.IsNull then
+    try
+      lMoved.TryGetValue(FileFormIDtoLoadOrderFormID(aFormID, aNewMasters), Result);
+    except
+      on EFileNoSlotExecption do ;
+    end;
 end;
 
 procedure TwbFile.FinishFormIDChange(const aPlan: TwbFormIDChangePlan);
@@ -11228,6 +11409,10 @@ begin
         end;
       end;
   end;
+
+  var lMoved := TwbLoadingGameContext(flContextObj).lgcMovedRecords;
+  if Assigned(lMoved) and lMoved.TryGetValue(aFormID, Result) and not aAllowInjected and not Equals(Result._File) then
+    Result := nil;
 end;
 
 function TwbFile.GetOwnRecordByLoadOrderFormID(const aFormID: TwbFormID): IwbMainRecord;
@@ -12272,6 +12457,9 @@ begin
     Result := GetMasterRecordByFormID(aFormID, aAllowInjected, aNewMasters)
   else
     Result := nil;
+
+  if not Assigned(Result) then
+    Result := MovedRecord(aFormID, aNewMasters);
 
   if Assigned(Result) then
     Result := Result.HighestOverrideVisibleForFile[Self];
@@ -15735,7 +15923,7 @@ begin
     Result := True;
 end;
 
-function TwbContainer.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbContainer.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   i        : Integer;
   SelfRef  : IwbContainerElementRef;
@@ -15749,7 +15937,7 @@ begin
     Elements := Copy(cntElements);
     for i := Low(Elements) to High(Elements) do
       if Elements[i].CanContainFormIDs then
-        Result := Elements[i].CompareExchangeFormID(aOldFormID, aNewFormID) or Result;
+        Result := Elements[i].ExchangeFormIDs(aExchange) or Result;
   finally
     EndUpdate;
   end;
@@ -18692,10 +18880,13 @@ var
   SelfIntf      : IwbMainRecord;
   lComplex      : Boolean;
   lNames        : Boolean;
+  lSomeMoved    : Boolean;
 
   procedure ProcessRef(const aFormID: TwbFormID; aAdd: Boolean);
   begin
     Result := True;
+    if lSomeMoved and Assigned((GetFile as TObject as TwbFile).MovedRecord(aFormID, GetMastersUpdated)) then
+      Exit;
     var MainRecord: IwbMainRecord := nil;
     var lLayout := ContextObj.FileSlotLayout;
 
@@ -18813,6 +19004,7 @@ begin
   Result := False;
   lComplex := gcComplexFileFileID in GameDefObj.Capabilities;
   lNames := GameDefObj.IsMorrowind;
+  lSomeMoved := Assigned(TwbLoadingGameContext(mrContextObj).lgcMovedRecords);
 
   if Assigned(mrDef) then begin
     if dfExcludeFromBuildRef in mrDef.DefFlags then
@@ -19287,7 +19479,7 @@ begin
   end;
 end;
 
-function TwbMainRecord.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbMainRecord.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   SelfRef : IwbContainerElementRef;
   KAR: IwbKeepAliveRoot;
@@ -19300,7 +19492,7 @@ begin
 
   try
     try
-      Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+      Result := inherited ExchangeFormIDs(aExchange);
     finally
       mrBaseRecordID := TwbFormID.Null;
       Exclude(mrStates, mrsBaseRecordChecked);
@@ -27988,7 +28180,7 @@ begin
     Include(srStates, srsSortInvalid);
 end;
 
-function TwbSubRecord.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbSubRecord.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   SelfRef     : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
@@ -28005,12 +28197,12 @@ begin
   BeginUpdate;
   try
     if not FormIDsAreInData then
-      Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+      Result := inherited ExchangeFormIDs(aExchange);
 
     OldValue := GetNativeValue;
     ResolvedDef := Resolve(srValueDef, GetDataBasePtr, dcDataEndPtr, Self);
     if Assigned(ResolvedDef) then
-      if ResolvedDef.CompareExchangeFormID(GetDataBasePtr, dcDataEndPtr, Self, aOldFormID, aNewFormID) then begin
+      if ResolvedDef.ExchangeFormIDs(GetDataBasePtr, dcDataEndPtr, Self, aExchange) then begin
         SetModified(True);
         if IsReflection(srDef) then begin
           GetDataBasePtr;
@@ -32179,6 +32371,18 @@ end;
 
 function TwbElement.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
 begin
+  if aOldFormID = aNewFormID then
+    Exit(False);
+  var lExchange := TwbFormIDExchange.Create([aOldFormID], [aNewFormID]);
+  try
+    Result := ExchangeFormIDs(lExchange);
+  finally
+    lExchange.Free;
+  end;
+end;
+
+function TwbElement.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
+begin
   Result := False;
 end;
 
@@ -34855,7 +35059,7 @@ begin
   Result := -1;
 end;
 
-function TwbSubRecordStruct.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbSubRecordStruct.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   SelfRef : IwbContainerElementRef;
   lMember : IwbContainerElementRef;
@@ -36983,7 +37187,7 @@ begin
   Assert(lNewDef.Equals(GetResolvedValueDef), 'Union decider did not follow the member change');
 end;
 
-function TwbUnion.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbUnion.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   SelfRef     : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
@@ -36996,12 +37200,12 @@ begin
 
   BeginUpdate;
   try
-    Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+    Result := inherited ExchangeFormIDs(aExchange);
 
     OldValue := GetNativeValue;
     ResolvedDef := Resolve(vbValueDef, GetDataBasePtr, dcDataEndPtr, Self);
     if Assigned(ResolvedDef) then
-      if ResolvedDef.CompareExchangeFormID(GetDataBasePtr, dcDataEndPtr, Self, aOldFormID, aNewFormID) then begin
+      if ResolvedDef.ExchangeFormIDs(GetDataBasePtr, dcDataEndPtr, Self, aExchange) then begin
         SetModified(True);
         Result := True;
         NewValue := GetNativeValue;
@@ -37189,7 +37393,7 @@ begin
   Result := inherited AddIfMissingInternal(aElement, aFlags, aRules)
 end;
 
-function TwbValue.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbValue.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
   SelfRef     : IwbContainerElementRef;
   ResolvedDef : IwbValueDef;
@@ -37202,12 +37406,12 @@ begin
 
   BeginUpdate;
   try
-    Result := inherited CompareExchangeFormID(aOldFormID, aNewFormID);
+    Result := inherited ExchangeFormIDs(aExchange);
 
     OldValue := GetNativeValue;
     ResolvedDef := Resolve(vbValueDef, GetDataBasePtr, dcDataEndPtr, Self);
     if Assigned(ResolvedDef) then
-      if ResolvedDef.CompareExchangeFormID(GetDataBasePtr, dcDataEndPtr, Self, aOldFormID, aNewFormID) then begin
+      if ResolvedDef.ExchangeFormIDs(GetDataBasePtr, dcDataEndPtr, Self, aExchange) then begin
         SetModified(True);
         Result := True;
         NewValue := GetNativeValue;
@@ -40419,7 +40623,7 @@ begin
   Result := False;
 end;
 
-function TwbRecordHeaderStruct.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbRecordHeaderStruct.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 begin
   Result := False;
 end;
@@ -40636,7 +40840,7 @@ begin
   Result := False;
 end;
 
-function TwbContainedInElement.CompareExchangeFormID(aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbContainedInElement.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 begin
   Result := False;
 end;

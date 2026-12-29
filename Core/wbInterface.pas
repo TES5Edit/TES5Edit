@@ -1162,6 +1162,16 @@ type
 
   TwbFormIDs = TArray<TwbFormID>;
   TwbFormIDDictionary = TDictionary<TwbFormID, TwbNothing>;
+  TwbMovedRecords = TDictionary<TwbFormID, IwbMainRecord>;
+
+  TwbFormIDExchange = class
+  public
+    Olds : TwbFormIDs;
+    News : TwbFormIDs;
+    Hits : TArray<Boolean>;
+    constructor Create(const aAscendingOlds, aNews: TwbFormIDs);
+    function Exchange(var aFormID: TwbFormID): Boolean;
+  end;
 
   TwbSlotCounts = record
     Full   : Byte;
@@ -1266,6 +1276,7 @@ type
     procedure SetMemoryOrder(aSortOrder: Integer);
     procedure BuildRef;
     function CompareExchangeFormID(aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean;
+    function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
     function GetEditValue: string;
     procedure SetEditValue(const aValue: string);
     function GetNativeValue: Variant;
@@ -3219,7 +3230,7 @@ type
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters);
     function ReportValueMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet): Boolean;
     procedure ReportUnresolvedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet);
-    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean;
+    function ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean;
 
     function GetElementMap: TDynCardinalArray;
 
@@ -3765,7 +3776,7 @@ type
     function MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64;
     procedure FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement);
     procedure ReportUnresolvedMasters(aInt: Int64; const aElement: IwbElement; aMasters: TwbFilesSet);
-    function CompareExchangeFormID(var aInt: Int64; aOldFormID: TwbFormID; aNewFormID: TwbFormID; const aElement: IwbElement): Boolean;
+    function ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean;
 
     function GetRequiresKey: Boolean;
 
@@ -10713,7 +10724,7 @@ type
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); virtual;
     function ReportValueMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet): Boolean; virtual;
     procedure ReportUnresolvedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet); virtual;
-    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; virtual;
+    function ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean; virtual;
 
     procedure NormalizeData(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); virtual;
   end;
@@ -11043,7 +11054,8 @@ type
     function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
     function ReportValueMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet): Boolean; override; final;
-    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeName(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOldFormID, aNewFormID: TwbFormID): Boolean;
+    function ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean; override; final;
     function ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string; override; final;
 
     {---IwbNameReferenceDef---}
@@ -11312,7 +11324,7 @@ type
     function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
     procedure ReportUnresolvedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet); override; final;
-    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID: TwbFormID; aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean; override; final;
 
     {---IwbIntegerDef---}
     function ToInt(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Int64;
@@ -11544,7 +11556,7 @@ type
     procedure BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement); override; final;
     function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
     function Check(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): string; override;
-    function CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean; override; final;
+    function ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean; override; final;
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
     function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     function ReportValueMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: TwbFilesSet): Boolean; override; final;
@@ -11681,7 +11693,7 @@ type
     function MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64; virtual;
     procedure FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement); virtual;
     procedure ReportUnresolvedMasters(aInt: Int64; const aElement: IwbElement; aMasters: TwbFilesSet); virtual;
-    function CompareExchangeFormID(var aInt: Int64; aOldFormID: TwbFormID; aNewFormID: TwbFormID; const aElement: IwbElement): Boolean; virtual;
+    function ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean; virtual;
 
     function GetRequiresKey: Boolean; virtual;
   end;
@@ -11724,7 +11736,7 @@ type
     function MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64; override; final;
     procedure FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement); override; final;
     procedure ReportUnresolvedMasters(aInt: Int64; const aElement: IwbElement; aMasters: TwbFilesSet); override; final;
-    function CompareExchangeFormID(var aInt: Int64; aOldFormID: TwbFormID; aNewFormID: TwbFormID; const aElement: IwbElement): Boolean; override; final;
+    function ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean; override; final;
 
     {---IwbIntegerDefFormaterUnion---}
     function Decide(const aElement: IwbElement): IwbIntegerDefFormater;
@@ -11787,7 +11799,7 @@ type
     function MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64; override; final;
     procedure FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement); override; final;
     procedure ReportUnresolvedMasters(aInt: Int64; const aElement: IwbElement; aMasters: TwbFilesSet); override; final;
-    function CompareExchangeFormID(var aInt: Int64; aOldFormID: TwbFormID; aNewFormID: TwbFormID; const aElement: IwbElement): Boolean; override; final;
+    function ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean; override; final;
 
     {---IwbFormID---}
     function GetMainRecord(aInt: Int64; const aElement: IwbElement): IwbMainRecord;
@@ -17945,17 +17957,17 @@ begin
     Self.Create(defPriority, defRequired, ndName, inType, inFormater, ndTerminator).AfterClone(aSource);
 end;
 
-function TwbIntegerDef.CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbIntegerDef.ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean;
 var
   i: Int64;
 begin
   if Assigned(inFormater) then begin
     i := ToInt(aBasePtr, aEndPtr, aElement);
-    Result := inFormater.CompareExchangeFormID(i, aOldFormID, aNewFormID, aElement);
+    Result := inFormater.ExchangeFormIDs(i, aExchange, aElement);
     if Result then
       FromInt(i, aBasePtr, aEndPtr, aElement);
   end else
-    Result := inherited CompareExchangeFormID(aBasePtr, aEndPtr, aElement, aOldFormID, aNewFormID);
+    Result := inherited ExchangeFormIDs(aBasePtr, aEndPtr, aElement, aExchange);
 end;
 
 constructor TwbIntegerDef.Create(aPriority   : TwbConflictPriority;
@@ -20037,9 +20049,9 @@ begin
   end;
 end;
 
-function TwbStructDef.CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbStructDef.ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean;
 begin
-  Result := inherited CompareExchangeFormID(aBasePtr, aEndPtr, aElement, aOldFormID, aNewFormID);
+  Result := inherited ExchangeFormIDs(aBasePtr, aEndPtr, aElement, aExchange);
   var lOffsets: TArray<Integer>;
   if not StoredFormIDs(aBasePtr, aEndPtr, lOffsets) then
     Exit;
@@ -20049,7 +20061,7 @@ begin
   SetLength(lFormIDs, Length(lOffsets));
   for var lOffsetIdx := Low(lOffsets) to High(lOffsets) do begin
     lFormIDs[lOffsetIdx] := PCardinal(PByte(aBasePtr) + lOffsets[lOffsetIdx])^;
-    lChanged := stFormID.CompareExchangeFormID(lFormIDs[lOffsetIdx], aOldFormID, aNewFormID, aElement) or lChanged;
+    lChanged := stFormID.ExchangeFormIDs(lFormIDs[lOffsetIdx], aExchange, aElement) or lChanged;
   end;
   if lChanged then begin
     StoreFormIDs(aElement, lOffsets, lFormIDs);
@@ -23155,29 +23167,26 @@ begin
     Self.Create.AfterClone(aSource);
 end;
 
-function TwbFormIDDefFormater.CompareExchangeFormID(var aInt: Int64; aOldFormID: TwbFormID; aNewFormID: TwbFormID; const aElement: IwbElement): Boolean;
-var
-  _File     : IwbFile;
+function TwbFormIDDefFormater.ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean;
 begin
   Result := False;
 
   if {(aInt < $800) or} (aInt = $FFFFFFFF) and IsValid('ACVA') then // Allows source to be reserverd as this does NOT change the record itself
     Exit;
 
-  if aOldFormID = aNewFormID then
-    Exit;
-
   if dfUseLoadOrder in defFlags then begin
-    if aInt = aOldFormID.ToCardinal then
-      aInt := aNewFormID.ToCardinal;
+    var lFormID := TwbFormID.FromCardinal(aInt);
+    if aExchange.Exchange(lFormID) then
+      aInt := lFormID.ToCardinal;
   end else
     if Assigned(aElement) then begin
-      _File := aElement._File;
-      if Assigned(_File) then begin
+      var lFile := aElement._File;
+      if Assigned(lFile) then begin
         //aInt is a file specific FormID
-        //aOldFormID and aNewFormID are load order specific
-        if _File.FileFormIDtoLoadOrderFormID(TwbFormID.FromCardinal(aInt), aElement.MastersUpdated) = aOldFormID then begin
-          aInt := _File.LoadOrderFormIDtoFileFormID(aNewFormID, aElement.MastersUpdated).ToCardinal;
+        //the FormIDs of the exchange are load order specific
+        var lFormID := lFile.FileFormIDtoLoadOrderFormID(TwbFormID.FromCardinal(aInt), aElement.MastersUpdated);
+        if aExchange.Exchange(lFormID) then begin
+          aInt := lFile.LoadOrderFormIDtoFileFormID(lFormID, aElement.MastersUpdated).ToCardinal;
           Result := True;
         end;
       end;
@@ -25304,7 +25313,7 @@ begin
   Result := Check(aBasePtr, aEndPtr, aElement);
 end;
 
-function TwbValueDef.CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbValueDef.ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean;
 begin
   {can be overriden}
   Result := False;
@@ -26035,8 +26044,7 @@ begin
     Self.Create.AfterClone(aSource);
 end;
 
-function TwbIntegerDefFormater.CompareExchangeFormID(var aInt: Int64;
-  aOldFormID, aNewFormID: TwbFormID; const aElement: IwbElement): Boolean;
+function TwbIntegerDefFormater.ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean;
 begin
   Result := False; // ? Should be overriden
 end;
@@ -27913,7 +27921,7 @@ begin
   Result := True;
 end;
 
-function TwbNameReferenceDef.CompareExchangeFormID(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aOldFormID, aNewFormID: TwbFormID): Boolean;
+function TwbNameReferenceDef.ExchangeName(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOldFormID, aNewFormID: TwbFormID): Boolean;
 var
   lViews    : TwbNameKeyViews;
   lOld      : Integer;
@@ -27956,6 +27964,16 @@ begin
       Exit;
   FromStringNative(aBasePtr, aEndPtr, aElement, lIdentity, ttFromNativeValue);
   Result := True;
+end;
+
+function TwbNameReferenceDef.ExchangeFormIDs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aExchange: TwbFormIDExchange): Boolean;
+begin
+  Result := False;
+  for var i := Low(aExchange.Olds) to High(aExchange.Olds) do
+    if ExchangeName(aBasePtr, aEndPtr, aElement, aExchange.Olds[i], aExchange.News[i]) then begin
+      aExchange.Hits[i] := True;
+      Exit(True);
+    end;
 end;
 
 function TwbNameReferenceDef.GetAllowedSignatures: TwbSignatures;
@@ -28725,17 +28743,13 @@ begin
     Self.Create(idfuDecider, idfuMembers).AfterClone(aSource);
 end;
 
-function TwbIntegerDefFormaterUnion.CompareExchangeFormID(var aInt       : Int64;
-                                                              aOldFormID : TwbFormID;
-                                                              aNewFormID : TwbFormID;
-                                                        const aElement   : IwbElement)
-                                                                         : Boolean;
+function TwbIntegerDefFormaterUnion.ExchangeFormIDs(var aInt: Int64; const aExchange: TwbFormIDExchange; const aElement: IwbElement): Boolean;
 var
   IntegerDef: IwbIntegerDefFormater;
 begin
   IntegerDef := Decide(aElement);
   if Assigned(IntegerDef) then
-    Result := IntegerDef.CompareExchangeFormID(aInt, aOldFormID, aNewFormID, aElement)
+    Result := IntegerDef.ExchangeFormIDs(aInt, aExchange, aElement)
   else
     Result := False;
 end;
@@ -29792,6 +29806,41 @@ begin
 
   if (Result = coDelete) and not Assigned(aTarget) then
     Result := coSkip;
+end;
+
+{ TwbFormIDExchange }
+
+constructor TwbFormIDExchange.Create(const aAscendingOlds, aNews: TwbFormIDs);
+begin
+  Assert(Length(aAscendingOlds) = Length(aNews));
+  for var i := Succ(Low(aAscendingOlds)) to High(aAscendingOlds) do
+    Assert(TwbFormID.Compare(aAscendingOlds[Pred(i)], aAscendingOlds[i]) < 0);
+  Olds := aAscendingOlds;
+  News := aNews;
+  SetLength(Hits, Length(Olds));
+end;
+
+function TwbFormIDExchange.Exchange(var aFormID: TwbFormID): Boolean;
+begin
+  var lLow := Low(Olds);
+  var lHigh := High(Olds);
+  while lLow <= lHigh do begin
+    var lMiddle := (lLow + lHigh) shr 1;
+    var lCompare := TwbFormID.Compare(Olds[lMiddle], aFormID);
+    if lCompare = 0 then begin
+      Result := News[lMiddle] <> aFormID;
+      if Result then begin
+        aFormID := News[lMiddle];
+        Hits[lMiddle] := True;
+      end;
+      Exit;
+    end;
+    if lCompare < 0 then
+      lLow := Succ(lMiddle)
+    else
+      lHigh := Pred(lMiddle);
+  end;
+  Result := False;
 end;
 
 { TwbReferenceUpdate }
