@@ -208,6 +208,8 @@ type
     mniViewHeaderRemove: TMenuItem;
     mniViewHeaderCopyAsWrapper: TMenuItem;
     mniViewHeaderUnhideAll: TMenuItem;
+    mniViewHeaderHidePlugin: TMenuItem;
+    mniViewHeaderUnhidePlugin: TMenuItem;
     mniNavCopyAsWrapper: TMenuItem;
     mniViewCopyToSelectedRecords: TMenuItem;
     mniViewCopyMultipleToSelectedRecords: TMenuItem;
@@ -528,6 +530,8 @@ type
     procedure mniViewHeaderRemoveClick(Sender: TObject);
     procedure mniViewHeaderHiddenClick(Sender: TObject);
     procedure mniViewHeaderUnhideAllClick(Sender: TObject);
+    procedure mniViewHeaderHidePluginClick(Sender: TObject);
+    procedure mniViewHeaderUnhidePluginClick(Sender: TObject);
 
     {--- pmuRefByPopup ---}
     procedure pmuRefByPopup(Sender: TObject);
@@ -919,6 +923,8 @@ type
     procedure SaveLogs(aAllowReplace: Boolean);
     procedure FlushPostedMessages;
     procedure UpdateActiveFromPluggyLink;
+    procedure HidePlugin(const aFile: IwbFile; aHide: Boolean);
+    procedure OfferHiddenPlugins;
     procedure OfferHiding(const aRecord: IwbMainRecord);
   public
     Settings: TMemIniFile;
@@ -10143,6 +10149,34 @@ begin
   RebuildViews(nil);
 end;
 
+procedure TfrmMain.HidePlugin(const aFile: IwbFile; aHide: Boolean);
+begin
+  if aHide then
+    FrontNav.ConflictView.Hidden.Hide(aFile)
+  else
+    FrontNav.ConflictView.Hidden.Show(aFile);
+  var lNode := FrontNav.FindNodeForElement(aFile);
+  if Assigned(lNode) then begin
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
+    lData.ConflictAll := caUnknown;
+    lData.ConflictThis := ctUnknown;
+    FrontNav.vstNav.InvalidateNode(lNode);
+  end;
+  RebuildViews(nil);
+end;
+
+procedure TfrmMain.mniViewHeaderHidePluginClick(Sender: TObject);
+begin
+  var lRecord := MenuView.PopupRecord;
+  if Assigned(lRecord) then
+    HidePlugin(lRecord._File, True);
+end;
+
+procedure TfrmMain.mniViewHeaderUnhidePluginClick(Sender: TObject);
+begin
+  HidePlugin(Files[(Sender as TMenuItem).Tag], False);
+end;
+
 procedure TfrmMain.mniNavHeaderFilesClick(Sender: TObject);
 var
   i: Integer;
@@ -11740,6 +11774,20 @@ begin
     GetSortedSelection(True)) > 1;
 end;
 
+procedure TfrmMain.OfferHiddenPlugins;
+begin
+  mniViewHeaderUnhidePlugin.Clear;
+  for var i := Low(Files) to High(Files) do
+    if (MenuView.ViewShows <> vsVersions) and FrontNav.ConflictView.Hidden.Contains(Files[i]) then begin
+      var lItem := TMenuItem.Create(mniViewHeaderUnhidePlugin);
+      lItem.Caption := Files[i].FileName.Replace('&', '&&');
+      lItem.Tag := i;
+      lItem.OnClick := mniViewHeaderUnhidePluginClick;
+      mniViewHeaderUnhidePlugin.Add(lItem);
+    end;
+  mniViewHeaderUnhidePlugin.Visible := mniViewHeaderUnhidePlugin.Count > 0;
+end;
+
 procedure TfrmMain.OfferHiding(const aRecord: IwbMainRecord);
 begin
   var lHidden := FrontNav.ConflictView.Hidden;
@@ -11752,6 +11800,9 @@ begin
   for var i := 0 to Pred(lMaster.OverrideCount) do
     lAny := lAny or lHidden.Contains(lMaster.Overrides[i]);
   mniViewHeaderUnhideAll.Visible := lAny;
+
+  mniViewHeaderHidePlugin.Visible := not lHidden.Contains(aRecord._File);
+  mniViewHeaderHidePlugin.Caption := 'Hide plugin ' + aRecord._File.FileName.Replace('&', '&&');
 end;
 
 procedure TfrmMain.pmuViewHeaderPopup(Sender: TObject);
@@ -11774,6 +11825,8 @@ begin
   mniViewHeaderHidden.Visible := False;
   mniViewHeaderJumpTo.Visible := False;
   mniViewHeaderUnhideAll.Visible := False;
+  mniViewHeaderHidePlugin.Visible := False;
+  OfferHiddenPlugins;
   MainRecord := MenuView.PopupRecord;
   if not Assigned(MainRecord) then
     Exit;

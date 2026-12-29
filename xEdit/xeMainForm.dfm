@@ -2241,6 +2241,13 @@ object frmMain: TfrmMain
       Caption = 'Unhide all...'
       OnClick = mniViewHeaderUnhideAllClick
     end
+    object mniViewHeaderHidePlugin: TMenuItem
+      Caption = 'Hide plugin'
+      OnClick = mniViewHeaderHidePluginClick
+    end
+    object mniViewHeaderUnhidePlugin: TMenuItem
+      Caption = 'Unhide plugin'
+    end
     object N34: TMenuItem
       Caption = '-'
     end
