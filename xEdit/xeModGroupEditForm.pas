@@ -178,6 +178,7 @@ begin
   vstModGroupItems.Clear;
 
   lModGroup := ModGroup^;
+  lModGroup.mgItems := Copy(ModGroup.mgItems);
 
   sl := nil;
   with lModGroup do begin
@@ -426,10 +427,11 @@ begin
       end else if Assigned(NodeData) then
         if (ssShift in Shift) or (MessageDlg('Do you want to delete "'+NodeData.mgindModGroupItem.mgiFileName+'" from this ModGroup?', mtConfirmation, mbYesNo, 0, mbNo) = mrYes) then
           vstModGroupItems.DeleteNode(HitInfo.HitNode);
+      CheckState;
     end;
     VK_INSERT: begin
       Key := 0;
-      if Assigned(ParentNodeData) or (Shift = [ssShift]) then begin
+      if Assigned(ParentNodeData) or (Assigned(NodeData) and (Shift = [ssShift])) then begin
         if Assigned(ParentNodeData) then begin
           ModGroupNodeData := ParentNodeData;
           ModGroupNode := HitInfo.HitNode.Parent;
@@ -520,6 +522,7 @@ begin
         vstModGroupItems.FocusedNode := vstModGroupItems.InsertNode(HitInfo.HitNode, Mode, @ModGroupItem);
         vstModGroupItems.ClearSelection;
         vstModGroupItems.Selected[vstModGroupItems.FocusedNode] := True;
+        CheckState;
       end
     end;
     VK_UP: if Shift = [ssCtrl] then begin
