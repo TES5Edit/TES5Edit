@@ -71,6 +71,9 @@ type
 var
   FormPack: TFormPack;
 
+// a dot in the name of a mod does not begin an extension
+function WithExtension(const aFileName: string; const aKnown: TArray<string>; const aExtension: string): string;
+
 implementation
 
 {$R *.dfm}
@@ -85,6 +88,19 @@ uses
   Winapi.Windows,
 
   wbCompression;
+
+//============================================================================
+function WithExtension(const aFileName: string; const aKnown: TArray<string>; const aExtension: string): string;
+begin
+  Result := aFileName;
+  for var ext in aKnown do
+    if Result.EndsWith(ext, True) then begin
+      SetLength(Result, Length(Result) - Length(ext));
+      Break;
+    end;
+  if Result <> '' then
+    Result := Result + aExtension;
+end;
 
 //============================================================================
 procedure TFormPack.FormKeyDown(Sender: TObject; var Key: Word;
@@ -107,7 +123,7 @@ begin
     FileName := ExtractFileName(edFileName.Text);
     if Execute then begin
       var f := FileName;
-      if TPath.GetExtension(f) = '' then
+      if not SameText(TPath.GetExtension(f), '.bsa') and not SameText(TPath.GetExtension(f), '.ba2') then
         f := f + TwbBSArchive.DefaultExtension(ArchiveType);
       edFileName.Text := f;
     end;
@@ -124,7 +140,7 @@ begin
   chkAutodetectFlags.Visible := ArchiveType in [baTES4, baFO3, baSSE];
   pnlArchiveFlags.Visible := chkAutodetectFlags.Visible;
   pnlFileFlags.Visible := chkAutodetectFlags.Visible;
-  edFileName.Text := TPath.ChangeExtension(edFileName.Text, TwbBSArchive.DefaultExtension(ArchiveType));
+  edFileName.Text := WithExtension(edFileName.Text, ['.bsa', '.ba2'], TwbBSArchive.DefaultExtension(ArchiveType));
   lblTip.Visible := not chkAutodetectFlags.Visible;
   cmbTarget.Visible := TwbBSArchive.IsDDSArchive(ArchiveType);
   lblTarget.Visible := cmbTarget.Visible;

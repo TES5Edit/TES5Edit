@@ -45,6 +45,7 @@ object FormMain: TFormMain
       LabelPosition = lpLeft
       TabOrder = 0
       Text = ''
+      OnChange = edFilterChange
       OnKeyPress = edFilterKeyPress
     end
     object rbAll: TRadioButton

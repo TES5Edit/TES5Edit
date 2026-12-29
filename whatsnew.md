@@ -401,6 +401,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * TES5 \ RACE \ Head Data - The Male and Female Head Data Markers now always belong to the head data behind them, with fixups on or off. Markers without head data are left out, Apply Fixups adds missing ones (contributed by robertgk2017)
 * A partial form copied with "Copy as new record into..." is a record of its own, without the flag: there is no master the rest of it could come from.
 * With `-AllowMakePartial`, a deleted worldspace, quest or location is copied as deleted. The copy was a partial form that deleted nothing.
+* BSArchPro: the menu opens when all files were selected with Ctrl+A or "Remove Unselected" was used (an access violation), and its commands are for the selected file, not for one that was selected before; "Unpack Selected" is there when one of the selected files comes from an archive, and unpacks a renamed file under its new name; Delete, Cut and Paste in the filter count; files that are in the list already are not added again by "Add All"; a version in the name of a mod ("MyMod v1.2") is no extension
+* BSArch: a folder with a plus in its name can be packed; an archive of the current folder is unpacked there whatever its folders are called; a file that is no archive ends with exit code 1
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

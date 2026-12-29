@@ -117,8 +117,10 @@ begin
       end;
     end;
   except
-    on E: Exception do
+    on E: Exception do begin
       WriteLn('Error: ' + E.Message);
+      System.ExitCode := 1;
+    end;
   end;
   finally
     bsa.Free;
@@ -195,7 +197,11 @@ begin
       IfThen(bsa.ShareData, 'Yes', 'No')
     ]));
 
-    for var f in ParamStr(2).Split(['+'], '"') do begin
+    var sources := ParamStr(2).Split(['+'], '"');
+    // the plus is part of a name
+    if DirectoryExists(ParamStr(2)) or FileExists(ParamStr(2)) then
+      sources := [ParamStr(2)];
+    for var f in sources do begin
       Write('Adding source: ' + f);
       var i := bsa.AddSource(f);
       WriteLn('  ' + i.ToString + ' file(s)');
@@ -286,7 +292,7 @@ begin
 
   s := ParamStr(3);
   if (s = '') or CharInSet(s[1], SwitchChars) then
-    folder := ExtractFilePath(bsaname)
+    folder := ExtractFilePath(ExpandFileName(bsaname))
   else begin
     folder := IncludeTrailingPathDelimiter(s);
     if not DirectoryExists(folder) then

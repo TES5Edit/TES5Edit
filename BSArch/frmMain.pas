@@ -88,6 +88,7 @@ type
     procedure vtAssetsHeaderClick(Sender: TVTHeader; const HitInfo: TVTHeaderHitInfo);
     procedure vtAssetsInitNode(Sender: TBaseVirtualTree; ParentNode,
       Node: PVirtualNode; var InitialStates: TVirtualNodeInitStates);
+    procedure edFilterChange(Sender: TObject);
     procedure edFilterKeyPress(Sender: TObject; var Key: Char);
     procedure rbAllClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
@@ -157,6 +158,7 @@ type
     procedure RefreshAssets(const aAssets: TAssets = nil; aFocusSelected: Boolean = True);
     procedure RefreshFilterLabel;
     function GetAssets(aSelected: Boolean = False): TAssets;
+    function GetSelectedAsset: TAsset;
     function SaveList(const aFileName: string; bIgnoreErrors: Boolean = False): Boolean;
     function LoadList(const aFileName: string; bIgnoreErrors: Boolean = False): Boolean;
     function PreloadArchives(const aForAssets: TAssets): Boolean;
@@ -529,9 +531,15 @@ begin
 
     var oldasset := TAsset(SortedAssets.Objects[j]);
 
+    // the very same file: nothing to ask, nothing to do
+    if newasset.Equals(oldasset) then begin
+      newasset.Free;
+      NewAssets[i] := nil;
+      Continue;
+    end;
+
     // decide what to do with collisions, asked once
-    // don't ask if assets are the same
-    if (op = opNone) and not newasset.Equals(oldasset) then begin
+    if op = opNone then begin
       dlgSameAsset.Caption := Caption;
       dlgSameAsset.CustomMainIcon := Application.Icon;
       dlgSameAsset.Text := Format(
@@ -559,10 +567,11 @@ begin
     Collisions[i] := TAsset(SortedAssets.Objects[j]);
   end;
 
-  // at this point op = opNone if there were no collisions, or collisions but
-  // assets are same (we are gonna skip them)
+  // at this point op = opNone if there were no collisions
   for i := 0 to Pred(NewAssets.Count) do begin
     var a: TAsset := NewAssets[i];
+    if not Assigned(a) then
+      Continue;
     if Assigned(Collisions[i]) then
       case op of
         opReplace: begin
@@ -652,14 +661,19 @@ begin
 end;
 
 //============================================================================
-procedure TFormMain.edFilterKeyPress(Sender: TObject; var Key: Char);
+procedure TFormMain.edFilterChange(Sender: TObject);
 begin
   timerFilter.Enabled := False;
+  timerFilter.Enabled := True;
+end;
+
+//============================================================================
+procedure TFormMain.edFilterKeyPress(Sender: TObject; var Key: Char);
+begin
   if Ord(Key) = VK_RETURN then begin
     Key := #0;
     RefreshAssets;
-  end else
-    timerFilter.Enabled := True;
+  end;
 end;
 
 //============================================================================
@@ -830,7 +844,8 @@ begin
   if not bAutoMode then
     SaveList(DefaultListFileName, True);
 
-  if TempFolder <> '' then
+  // another window deletes it too
+  if (TempFolder <> '') and TDirectory.Exists(TempFolder) then
     TDirectory.Delete(TempFolder, True);
 
   if Assigned(Settings) then begin
@@ -990,6 +1005,7 @@ var
   c: TCheckState;
   Asset, FocusedAsset: TAsset;
 begin
+  timerFilter.Enabled := False;
   FilteredCount := 0;
 
   FocusedAsset := nil;
@@ -1074,6 +1090,19 @@ begin
     for var n in vtAssets.Nodes do
       Result[n.Index] := PAssetNode(vtAssets.GetNodeData(n)).Asset;
   end;
+end;
+
+//============================================================================
+function TFormMain.GetSelectedAsset: TAsset;
+begin
+  // the focus can be on a row that is not selected, or on none
+  var node := vtAssets.FocusedNode;
+  if not Assigned(node) or not vtAssets.Selected[node] then
+    node := vtAssets.GetFirstSelected;
+
+  Result := nil;
+  if Assigned(node) then
+    Result := PAssetNode(vtAssets.GetNodeData(node)).Asset;
 end;
 
 //============================================================================
@@ -1192,7 +1221,6 @@ end;
 procedure TFormMain.timerFilterTimer(Sender: TObject);
 begin
   RefreshAssets;
-  timerFilter.Enabled := False;
 end;
 
 //============================================================================
@@ -1235,11 +1263,8 @@ var
   bHasSelection: Boolean;
   Asset: TAsset;
 begin
-  Asset := nil;
-
   bHasSelection := vtAssets.SelectedCount <> 0;
-  if bHasSelection then
-    Asset := PAssetNode(vtAssets.GetNodeData(vtAssets.FocusedNode)).Asset;
+  Asset := GetSelectedAsset;
 
   mniAssetOpen.Visible := vtAssets.SelectedCount = 1;
   mniAssetEdit.Visible := vtAssets.SelectedCount = 1;
@@ -1249,7 +1274,12 @@ begin
   mniAssetRemoveUnselected.Visible := bHasSelection;
   mniAssetCompress.Visible := Assets.Count <> 0;
   mniAssetFindIdentical.Visible := Assets.Count <> 0;
-  mniAssetUnpack.Visible := Assigned(Asset) and (Asset.ArchiveName <> '');
+  mniAssetUnpack.Visible := False;
+  for var selected in GetAssets(True) do
+    if selected.ArchiveName <> '' then begin
+      mniAssetUnpack.Visible := True;
+      Break;
+    end;
   mniAssetUnpackSaveAs.Visible := mniAssetUnpack.Visible and (vtAssets.SelectedCount = 1);
   mniAssetPack.Visible := bHasSelection;
   mniSaveList.Visible := Assets.Count <> 0;
@@ -1269,7 +1299,8 @@ begin
       Exit;
 
     LoadList(FileName);
-    Settings.WriteString('General', 'ListFileName', FileName);
+    ListFileName := FileName;
+    Settings.WriteString('General', 'ListFileName', ListFileName);
     btnFilterReset.Click;
   finally
     Free;
@@ -1285,11 +1316,14 @@ begin
     f.FileMask := '*' + cBSArchExtension;
     DefaultFolder := ExtractFilePath(ListFileName);
     FileName := ExtractFileName(ListFileName);
+    DefaultExtension := Copy(cBSArchExtension, 2, MaxInt);
     if not Execute then
       Exit;
 
-    SaveList(TPath.ChangeExtension(FileName, cBSArchExtension));
-    Settings.WriteString('General', 'ListFileName', FileName);
+    var list := WithExtension(FileName, [cBSArchExtension], cBSArchExtension);
+    SaveList(list);
+    ListFileName := list;
+    Settings.WriteString('General', 'ListFileName', list);
   finally
     Free;
   end;
@@ -1307,7 +1341,7 @@ begin
   if vtAssets.SelectedCount <> 1 then
     Exit;
 
-  var asset := PAssetNode(vtAssets.GetNodeData(vtAssets.FocusedNode)).Asset;
+  var asset := GetSelectedAsset;
   var f: string;
   if asset.ArchiveName <> '' then begin
     TempFolder := TPath.Combine(TPath.GetTempPath, 'BSArchPro');
@@ -1355,7 +1389,7 @@ begin
   if vtAssets.SelectedCount <> 1 then
     Exit;
 
-  var asset := PAssetNode(vtAssets.GetNodeData(vtAssets.FocusedNode)).Asset;
+  var asset := GetSelectedAsset;
   var s := asset.AssetName;
   if not InputQuery('Edit Asset Name', 'Make sure asset name has a folder part and contains valid characters', s) then
     Exit;
@@ -1364,7 +1398,7 @@ begin
   if s <> '' then
     asset.AssetName := s;
 
-  vtAssets.InvalidateNode(vtAssets.FocusedNode);
+  vtAssets.Invalidate;
 end;
 
 //============================================================================
@@ -1623,7 +1657,7 @@ begin
       var data := assets[i].GetData;
       var f: string;
       try
-        f := LastUnpackFolder + assets[i].FileName;
+        f := LastUnpackFolder + assets[i].AssetName;
         TFile.WriteAllBytes(f, data);
       except
         on E: Exception do
@@ -1665,7 +1699,7 @@ begin
   if vtAssets.SelectedCount = 0 then
     Exit;
 
-  var asset := PAssetNode(vtAssets.GetNodeData(vtAssets.FocusedNode)).Asset;
+  var asset := GetSelectedAsset;
   SaveFileName := ExtractFileName(asset.FileName);
 
   with TFileSaveDialog.Create(Application.MainForm) do try
@@ -1698,7 +1732,7 @@ var
   txt: TStringList;
   bsa: TwbBSArchive;
 begin
-  var asset := PAssetNode(vtAssets.GetNodeData(vtAssets.FocusedNode)).Asset;
+  var asset := GetSelectedAsset;
   try
     bsa := ArchiveManager.OpenArchive(asset.ArchiveName);
   except
