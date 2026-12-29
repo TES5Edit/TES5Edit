@@ -333,6 +333,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Where the last plugin has a partial form of a record, the version in front of it is recognized as the winner of a conflict in what the partial form does not hold.
 * Starfield: a biome with a Noise Scale or Texture Scale of 0, which the Creation Kit saves as infinity, no longer raises an overflow error in the View tab (reported on Discord)
 * The Referenced By tab follows the record it is shown for. A record that was removed while the tab was in front, by a script for example, stayed listed, and double-clicking it could end xEdit with an access violation. The selection and the place in the list are kept when it is filled again.
+* A version of a Default Object Manager that sets an entry back to the master's value is no longer called plain "Identical to Master", and so removed by cleaning, when a later plugin's list does not have the entry.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

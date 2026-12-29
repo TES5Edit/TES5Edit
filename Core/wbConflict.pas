@@ -604,7 +604,6 @@ begin
       Dec(lLastIndex);
       LastElement := aNodeDatas[lLastIndex].Element;
     end;
-    var lWinner := lLastIndex;
     FirstElement := lFirstNode.Element;
 
     KeyCount := 0;
@@ -639,6 +638,8 @@ begin
         Break;
       end;
     end;
+
+    var lWinner := lLastIndex;
 
     if aSiblingCompare then
       if Priority > cpBenign then
@@ -739,16 +740,11 @@ begin
       1: Result := caNoConflict;
       2: begin
           Element := aNodeDatas[0].Element;
-          var lCompareIndex := Pred(aNodeCount);
-          CompareElement := aNodeDatas[lCompareIndex].Element;
-          while not Assigned(CompareElement) and (vnfIsPartialForm in aNodeDatas[lCompareIndex].ViewNodeFlags) and (lCompareIndex > 0) do begin
-            Dec(lCompareIndex);
-            CompareElement := aNodeDatas[lCompareIndex].Element;
-          end;
+          CompareElement := aNodeDatas[lWinner].Element;
           if (Assigned(Element) <> Assigned(CompareElement)) or
-            (Assigned(Element) and not SameStr(SortKey(0), SortKey(lCompareIndex))) then
+            (Assigned(Element) and not SameStr(SortKey(0), SortKey(lWinner))) then
             Result := caOverride
-          else if HasEmptyKey and Assigned(CompareElement) and (SortKey(lCompareIndex) <> '') then
+          else if HasEmptyKey and Assigned(CompareElement) and (SortKey(lWinner) <> '') then
             Result := caOverride
           else
             Result := caConflict;
