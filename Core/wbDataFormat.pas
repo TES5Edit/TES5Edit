@@ -238,6 +238,7 @@ type
     function Serialize(const aDataStart, aDataEnd: Pointer): Integer; virtual;
     procedure UnSerializeFromJSON(const aJSON: TJSONBaseObject); virtual;
     procedure SerializeToJSON(const aJSON: TJSONBaseObject); virtual;
+    procedure UnSerializeWhole(const aDataStart, aDataEnd: Pointer);
     procedure LoadFromData(const aData: TBytes);
     procedure LoadFromFile(const aFileName: string); virtual;
     procedure LoadFromJSONFile(const aFileName: string);
@@ -1207,7 +1208,20 @@ end;
 
 procedure TdfElement.LoadFromData(const aData: TBytes);
 begin
-  UnSerialize(aData, PByte(aData) + Length(aData), 0);
+  UnSerializeWhole(aData, PByte(aData) + Length(aData));
+end;
+
+procedure TdfElement.UnSerializeWhole(const aDataStart, aDataEnd: Pointer);
+begin
+  // bytes counted by a member beside them take all the data they are given
+  if Self is TdfBytes then
+    BeginUpdate;
+  try
+    UnSerialize(aDataStart, aDataEnd, 0);
+  finally
+    if Self is TdfBytes then
+      EndUpdate;
+  end;
 end;
 
 procedure TdfElement.LoadFromFile(const aFileName: string);
@@ -1267,7 +1281,7 @@ begin
 
     DataEnd := DataStart + GetFileSize(flFileHandle, nil);
 
-    Unserialize(DataStart, DataEnd, 0);
+    UnSerializeWhole(DataStart, DataEnd);
 
   finally
     if Assigned(DataStart) then
@@ -1581,7 +1595,10 @@ end;
 
 procedure TdfElement.SetEnabled(aEnabled: Boolean);
 begin
-  Exclude(FState, dsEnabled);
+  if aEnabled then
+    Include(FState, dsEnabled)
+  else
+    Exclude(FState, dsEnabled);
 end;
 
 function TdfElement.GetInitialized: Boolean;
@@ -2582,6 +2599,7 @@ begin
   Result := FDef.Defs[0].CreateElement(Self);
   Result.SetToDefault;
   Put(High(Integer), Result);
+  Include(FState, dsInitialized);
 
   // update external counter element
   //if not Updating then
@@ -3248,7 +3266,7 @@ begin
   aValue := '';
 
   for i := 0 to Pred(DefaultDataSize * 8) do begin
-    if Key and (1 shl i) = 0 then
+    if Key and (Int64(1) shl i) = 0 then
       Continue;
 
     j := IndexOfKey(i);
@@ -3271,7 +3289,7 @@ begin
   for s in SplitString(aValue, sFlagsDelimiter) do begin
     i := IndexOfValue(Trim(s));
     if i <> -1 then
-      Key := Key or (1 shl FValuesMap[i].Key);
+      Key := Key or (Int64(1) shl FValuesMap[i].Key);
     //else
     //  aElement.DoException('Unknown flag ' + s);
   end;
@@ -3295,7 +3313,7 @@ begin
     Result := inherited
   else begin
     Key := NativeValue;
-    Result := Key and (1 shl TdfFlagsDef(Def).Keys[i]) <> 0;
+    Result := Key and (Int64(1) shl TdfFlagsDef(Def).Keys[i]) <> 0;
   end;
 end;
 
@@ -3314,9 +3332,9 @@ begin
   else begin
     Key := NativeValue;
     if Boolean(aValue) then
-      NativeValue := Key or (1 shl TdfFlagsDef(Def).Keys[i])
+      NativeValue := Key or (Int64(1) shl TdfFlagsDef(Def).Keys[i])
     else
-      NativeValue := Key and not (1 shl TdfFlagsDef(Def).Keys[i]);
+      NativeValue := Key and not (Int64(1) shl TdfFlagsDef(Def).Keys[i]);
   end;
 end;
 

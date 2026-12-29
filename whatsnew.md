@@ -108,6 +108,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab: after an Editor ID has been changed while several records are compared, the header of that record's column shows the new one.
 * The View tab: when its columns are wider than the window, it stays where it was scrolled to when it is made anew, such as after an edit or a changed option: it could jump back to the left.
 * Mark Modified on a record whose FormID names no file of the plugin's master list no longer stops the save with an assertion error.
+* Scripts: LoadFromFile and LoadFromData on the "LIP Data" of a voice file take the whole of the new data, which was cut to the length of the old. An entry added to a list of trees that was just created is saved. Enabled := True switches a member on; it switched it off.
 * Fallout 4, Fallout 76, Starfield: a changed parameter of a condition whose function xEdit does not know is a change. It was "Identical to Master", so cleaning and a delta patch left it out.
 * Showing, filtering or patching a Skyrim perk tree with a node that has no index, or an Oblivion path grid that has connections but no points, no longer ends in an access violation.
 * A name or a text the player reads that differs from the master's in capital letters alone is a change in every such field, as it was in most: the titles of a faction's ranks, the buttons of a message, short names, words of power and others were "Identical to Master", and cleaning removed the record.
