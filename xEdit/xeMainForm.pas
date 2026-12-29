@@ -795,6 +795,7 @@ type
 
     function CallScriptForElement(const aName: string; const aElement: IwbElement): Variant;
     function ScriptProcessSingleElement(const aElement: IwbElement; var aCount: Cardinal; const abShowMessages: boolean): Variant;
+    function ScriptCallAlone(const aFunction: string; aShowMessages: Boolean): Variant;
     function ScriptCanProcessElement(const aElement: IwbElement): Boolean;
     procedure ApplyScriptToSelection(const aSelection: TNodeArray; aCount: Cardinal; const abShowMessages: boolean); overload;
     procedure ApplyScriptToSelection(const aSelection: TDynElements; aCount: Cardinal; const abShowMessages: boolean); overload;
@@ -3622,7 +3623,7 @@ begin
     s := fPath + ExtractFileName(CompareFile);
     if FileExists(s) or IsLoaded(s) then // Finds a unique name
       for i := 0 to 255 do begin
-        s := fPath + ChangeFileExt(ChangeFileExt(ExtractFileName(CompareFile),'') + IntToHex(i, 3), ExtractFileExt(CompareFile));
+        s := fPath + ChangeFileExt(ExtractFileName(CompareFile), '') + IntToHex(i, 3) + ExtractFileExt(CompareFile);
         if not (FileExists(s) or IsLoaded(s)) then
           break;
       end;
@@ -3630,8 +3631,11 @@ begin
       wbProgress('Could not copy '+aSelected+' into '+fPath);
       Exit;
     end;
+    if not CopyFile(PChar(aSelected), PChar(s), True) then begin
+      wbProgress('Could not copy ' + aSelected + ' into ' + fPath + ': ' + SysErrorMessage(GetLastError));
+      Exit;
+    end;
     CompareFile := s;
-    CopyFile(PChar(aSelected), PChar(CompareFile), false);
     // We need to propagate a flag to mark the copy temporary, so it can be deleted on close
     Include(States, fsIsTemporary);
   end;
@@ -3694,13 +3698,18 @@ begin
       if not InputQuery('Delta Patch Filename', 'Please specify the name of the delta patch (without extension)', s) then
         Exit;
       CompareFile := xeContext.Settings.DataPath + s + '.esu';
-      if FileExists(CompareFile) then
+      if (Trim(s) = '') or not IsValidWindowsFileName(s + '.esu') then
+        ShowMessage('"' + s + '" can not be used as a file name.')
+      else if FileExists(CompareFile) then
         ShowMessage('A module called "' + s + '.esu" already exists.')
       else
         Break;
     until False;
 
-    CopyFile(PChar(FileName), PChar(CompareFile), false);
+    if not CopyFile(PChar(FileName), PChar(CompareFile), True) then begin
+      ShowMessage('Could not copy "' + FileName + '" to "' + CompareFile + '": ' + SysErrorMessage(GetLastError));
+      Exit;
+    end;
   end;
 
   LoadForDeltaPatch(CompareFile, _File);
@@ -6930,6 +6939,20 @@ begin
   end;
 end;
 
+function TfrmMain.ScriptCallAlone(const aFunction: string; aShowMessages: Boolean): Variant;
+begin
+  if not aShowMessages then
+    wbProgressUnlock;
+  Inc(wbHideStartTime);
+  try
+    Result := Script.CallFunction(aFunction, []);
+  finally
+    Dec(wbHideStartTime);
+    if not aShowMessages then
+      wbProgressLock;
+  end;
+end;
+
 procedure TfrmMain.ApplyScriptToSelection(const aSelection: TDynElements; aCount: Cardinal; const abShowMessages: boolean);
 begin
   for var i := Low(aSelection) to High(aSelection) do
@@ -7017,13 +7040,7 @@ begin
         try
           try
             if Script.FunctionExists('Initialize') and not Script.FunctionIsEmpty('Initialize') then begin
-              var Result: Variant;
-              Inc(wbHideStartTime);
-              try
-                Result := Script.CallFunction('Initialize', []);
-              finally
-                Dec(wbHideStartTime);
-              end;
+              var Result := ScriptCallAlone('Initialize', bShowMessages);
               if Result <> 0 then begin
                 wbProgress(ScriptSelfTerminated + IntToStr(Result));
                 Exit;
@@ -7038,13 +7055,7 @@ begin
                 ApplyScriptToSelection(SelectedElements, Count, bShowMessages);
 
             if Script.FunctionExists('Finalize') and not Script.FunctionIsEmpty('Finalize') then begin
-              var Result: Variant;
-              Inc(wbHideStartTime);
-              try
-                Result := Script.CallFunction('Finalize', []);
-              finally
-                Dec(wbHideStartTime);
-              end;
+              var Result := ScriptCallAlone('Finalize', bShowMessages);
               if Result <> 0 then begin
                 wbProgress(ScriptSelfTerminated + IntToStr(Result));
                 Exit;
@@ -7113,7 +7124,7 @@ begin
     else
     begin
       // Get the operator for Name <-> Signature (0 = AND, 1 = OR)
-      UseOrBetweenNameAndSig := (cobReferencedByFilter.ItemIndex = 1);
+      UseOrBetweenNameAndSig := (cobReferencedByFilter.ItemIndex = 1) and UseName and UseSig;
 
       for Item in ReferencedByAllItems do
       begin

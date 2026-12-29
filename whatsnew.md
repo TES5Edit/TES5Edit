@@ -354,6 +354,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Commands of the context menus that acted on something else than they were offered for: "Copy Idle" copies the checked groups, not the highlighted ones, and corrects the paths in every selected plugin; "Copy as wrapper" and "Copy as spawn rate override" are offered when only leveled lists are selected; "Renumber FormIDs from...", "Compact FormIDs" and "Inject Forms into master..." when one plugin is; "Change FormID" leaves a selected File Header alone; "Localize plugin" looks at the focused plugin; "Create ModGroup" is not offered for a comparison.
 * "Remove" in the header of a column of the View tab and in "Referenced By" says so when the records inside a cell, worldspace, topic or quest are removed with it, as the navigation tree does.
 * "Remove Identical to Master", "Undelete and Disable References" and "Set VWD for all REFR": with several plugins selected the window stays locked until the last one is done, and the LOOT information holds the counts of each plugin (it held the sum, for the last one); Cancel stops them; a selected cell, topic or group is processed itself, not only what it contains.
+* Referenced By: with "OR" between name and signature the filter works when one of the two is empty.
+* "Compare To" makes its copy of a file such as "My Mod 1.2.esp" under a name that is free; "Create Delta Patch" refuses a name that can not be a file name; both say so when the file can not be copied.
+* Scripts with "Mode: Silent": messages from Initialize and Finalize are shown again, as those from Process are.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
