@@ -3676,6 +3676,9 @@ begin
     Exit;
   end;
 
+  if not EditWarn then
+    Exit;
+
   with odModule do begin
     Title := 'Please select a newer version of "'+_File.FileName+'" to create a delta patch...';
     FileName := '';
@@ -14467,11 +14470,16 @@ begin
 
     Node := FrontNav.FindNodeForElement(MainRecord);
     if not Assigned(Node) then begin
-      MainRecord := MainRecord.MasterOrSelf;
-      for i := 0 to Pred(MainRecord.OverrideCount) do begin
-        Node := FrontNav.FindNodeForElement(MainRecord.Overrides[i]);
-        if Assigned(Node) then
+      var lMaster := MainRecord.MasterOrSelf;
+      for i := Pred(lMaster.OverrideCount) downto -1 do begin
+        var lVersion := lMaster;
+        if i >= 0 then
+          lVersion := lMaster.Overrides[i];
+        Node := FrontNav.FindNodeForElement(lVersion);
+        if Assigned(Node) then begin
+          MainRecord := lVersion;
           Break;
+        end;
       end;
     end;
     if Assigned(Node) then begin

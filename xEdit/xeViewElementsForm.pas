@@ -319,6 +319,12 @@ end;
 
 procedure TfrmViewElements.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
+  if ModalResult = mrOk then
+    for var lEdit in Edits do
+      if lEdit.eMemo.Modified and not frmMain.EditWarn then begin
+        Action := caNone;
+        Exit;
+      end;
   Action := caFree;
   if Assigned(Settings) then begin
     if WindowState <> wsMinimized then

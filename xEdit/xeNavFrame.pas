@@ -2561,6 +2561,7 @@ begin
     vstNav.Visible := False;
     if FilterRun.AcceptsNothing then begin
       vstNav.Clear;
+      vstNav.TreeOptions.AutoOptions := vstNav.TreeOptions.AutoOptions - [toAutoFreeOnCollapse];
       FilterDone;
     end else begin
       if aSelectedFiles then begin

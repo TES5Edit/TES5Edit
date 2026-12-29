@@ -119,12 +119,12 @@ begin
       if Assigned(lNode) then
         lNode := Tree.GetPreviousVisible(lNode)
       else
-        lNode := Tree.GetLast;
+        lNode := Tree.GetLastVisible;
     VK_DOWN:
       if Assigned(lNode) then
         lNode := Tree.GetNextVisible(lNode)
       else
-        lNode := Tree.GetFirst;
+        lNode := Tree.GetFirstVisible;
     VK_LEFT:
       if Assigned(lNode) then
         lNode := Tree.NodeParent[lNode];
