@@ -348,6 +348,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A condition on a quest alias shows the alias's name in messages with an Owner Quest, and in Fallout 76's factions, furniture, talking activators and traps, as well.
 * With `-AllowMakePartial`, a worldspace that is copied along as a partial form has the bounds of its source. It had default values, and its table of offsets was too small.
 * With `-AllowMakePartial`, "Copy as new record into..." makes a full copy of a worldspace, quest or location. It made a partial form with nothing but the Editor ID.
+* Copying an actor keeps a Level Mult with three decimals. It was rounded to the two that the View tab shows.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
