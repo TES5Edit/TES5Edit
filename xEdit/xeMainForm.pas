@@ -743,6 +743,7 @@ type
 
 
     procedure DoCompareTo(const aFile: IwbFile; const aSelected: string);
+    procedure LoadForDeltaPatch(const aFileName: string; const aMaster: IwbFile);
   protected
 
 
@@ -3697,17 +3698,22 @@ begin
     CopyFile(PChar(FileName), PChar(CompareFile), false);
   end;
 
+  LoadForDeltaPatch(CompareFile, _File);
+end;
+
+procedure TfrmMain.LoadForDeltaPatch(const aFileName: string; const aMaster: IwbFile);
+begin
   for var lNav in Navs do
     lNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
   xeContext.LoaderDone := False;
   xeContext.LoaderError := False;
   LetGoOfRecords;
-  mniNavFilterRemoveClick(Sender);
+  mniNavFilterRemoveClick(Self);
   wbStartTime := Now;
   LetGoOfRecords;
   pgMain.ActivePage := tbsMessages;
-  TLoaderThread.Create(CompareFile, _File, [fsIsDeltaPatch]);
+  TLoaderThread.Create(aFileName, aMaster, [fsIsDeltaPatch]);
 end;
 
 procedure TfrmMain.mniNavCopyIdleClick(Sender: TObject);

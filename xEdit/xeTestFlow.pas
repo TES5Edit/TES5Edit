@@ -301,7 +301,7 @@ end;
 
 function TxeTestFlowHelper.FlowQuiet: Boolean;
 begin
-  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not tmrReferencedByFilterApply.Enabled;
+  Result := not InNestedLoop and Enabled and pnlClient.Enabled and not tmrReferencedByFilterApply.Enabled and (LoadersRunning = 0);
   for var lView in AllViews do
     if lView.tmrPendingSetActive.Enabled or lView.tmrUpdateColumnWidths.Enabled or lView.tmrViewFilterApply.Enabled then
       Result := False;
@@ -717,6 +717,14 @@ begin
     for var i := 0 to Pred(tcNavs.Tabs.Count) do
       lTabs := lTabs + '[' + tcNavs.Tabs[i] + ']';
     aFlow.Add(['treetabs', lTabs]);
+  end
+  else if lVerb = 'deltapatch' then begin
+    var lTarget := xeContext.Settings.DataPath + aStep[3] + '.esu';
+    if not CopyFile(PChar(xeContext.Settings.DataPath + aStep[2]), PChar(lTarget), False) then
+      RaiseLastOSError;
+    for var lFile in Files do
+      if SameText(lFile.FileName, aStep[1]) then
+        LoadForDeltaPatch(lTarget, lFile);
   end
   else if lVerb = 'renumber' then begin
     aFlow.flInput := aStep[1];
