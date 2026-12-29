@@ -2363,7 +2363,7 @@ type
     fEndPtr     : Pointer;
     fIntegerDef : IwbIntegerDef;
     fFlagsDef   : IwbFlagsDef;
-    fLastDefID  : Cardinal;
+    fLastDefID  : NativeUInt;
     fIndex      : Integer;
   protected
     constructor Create(const aContainer  : IwbContainer;
