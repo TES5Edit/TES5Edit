@@ -596,7 +596,7 @@ begin
     AddGet(TJsonArray, 'Assign', TJsonArray_Assign, 1, [varEmpty], varEmpty);
     AddGet(TJsonArray, 'Clear', TJsonArray_Clear, 0, [varEmpty], varEmpty);
     AddGet(TJsonArray, 'Count', TJsonArray_Read_Count, 0, [varEmpty], varEmpty);
-    AddSet(TJsonArray, 'Count', TJsonArray_Write_Count, 1, [varEmpty]);
+    AddSet(TJsonArray, 'Count', TJsonArray_Write_Count, 0, [varEmpty]);
     AddGet(TJsonArray, 'Create', TJsonArray_Create, 0, [varEmpty], varEmpty);
     AddGet(TJsonArray, 'Delete', TJsonArray_Delete, 1, [varEmpty], varEmpty);
     AddGet(TJsonArray, 'Extract', TJsonArray_Extract, 1, [varEmpty], varEmpty);

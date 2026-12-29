@@ -379,14 +379,15 @@ begin
     RequireEditable(Container);
     vtyp := VarType(Args.Values[1]);
     case vtyp of
-      varInteger, varInt64, varWord, varLongWord, varShortInt: begin
+      varInteger, varInt64, varUInt64, varWord, varLongWord, varByte, varShortInt, varSmallint: begin
         Value := RemoveContainedIndex(Container, integer(Args.Values[1]), True);
       end;
       varString, varUString: begin
-        var lNamed := Container.ElementByPath[string(Args.Values[1])];
+        var lPath := KeywordsPath(Container, Args.Values[1]);
+        var lNamed := Container.ElementByPath[lPath];
         RequireNotFileHeader(lNamed);
         RequireRemovable(lNamed);
-        Value := Container.RemoveElement(string(Args.Values[1]));
+        Value := Container.RemoveElement(lPath);
       end;
     else
       if Supports(IInterface(Args.Values[1]), IwbElement, Element) then begin

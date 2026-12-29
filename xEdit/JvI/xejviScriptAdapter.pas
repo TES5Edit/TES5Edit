@@ -128,13 +128,19 @@ end;
 procedure wbRemoveDuplicateStrings(var Value: Variant; Args: TJvInterpreterArgs);
 var
   sl: TStringList;
-  i, j: integer;
+  lDuplicates: TDuplicates;
+  i: integer;
 begin
   sl := TStringList(ObjectArgument(Args.Values[0], TStringList, 0));
-  for i := Pred(sl.Count) downto 0 do begin
-    sl.Find(sl[i], j);
-    if (j <> -1) and (j <> i) then
-      sl.Delete(i);
+  lDuplicates := sl.Duplicates;
+  // a sorted list answers the first of equal entries only where it accepts them
+  sl.Duplicates := dupAccept;
+  try
+    for i := Pred(sl.Count) downto 0 do
+      if sl.IndexOf(sl[i]) < i then
+        sl.Delete(i);
+  finally
+    sl.Duplicates := lDuplicates;
   end;
 end;
 

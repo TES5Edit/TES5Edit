@@ -294,7 +294,7 @@ var
   aFormID: TwbFormID;
 begin
   if VarIsStr(Args.Values[0]) then begin
-    Value := Null;
+    Value := IwbMainRecord(nil);
     aFormID := TwbFormID.FromStr(string(Args.Values[0]));
     for i := Low(frmMain.Files) to High(frmMain.Files) do
       if frmMain.Files[i].HasLoadOrderFileID and (frmMain.Files[i].LoadOrderFileID = aFormID.FileID[xeContext.SlotLayout]) then begin

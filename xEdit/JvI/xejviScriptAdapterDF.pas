@@ -68,7 +68,7 @@ end;
 
 procedure TdfDef_DefaultValue(var Value: Variant; Args: TJvInterpreterArgs);
 begin
-  Value := TdfDef(Args.Obj).DefaultDataSize;
+  Value := TdfDef(Args.Obj).DefaultValue;
 end;
 
 procedure TdfDef_Size(var Value: Variant; Args: TJvInterpreterArgs);

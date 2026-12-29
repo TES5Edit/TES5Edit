@@ -744,6 +744,8 @@ var
   ProcessInfo: TProcessInformation;
   CommandLine: string;
   Timeout, ExitCode: Cardinal;
+  FileName: string;
+  FileNamePtr: PWideChar;
 begin
   FillChar(StartUpInfo, SizeOf(TStartUpInfo), 0);
   with StartUpInfo do begin
@@ -754,9 +756,13 @@ begin
   Timeout := Cardinal(Int64(Args.Values[3]));
   CommandLine := String(Args.Values[1]);
   UniqueString(CommandLine);
+  FileName := String(Args.Values[0]);
+  FileNamePtr := nil;
+  if FileName <> '' then
+    FileNamePtr := PWideChar(FileName);
 
   if CreateProcess(
-    PWideChar(String(Args.Values[0])),
+    FileNamePtr,
     PWideChar(CommandLine),
     nil, nil, False, NORMAL_PRIORITY_CLASS,
     nil,
