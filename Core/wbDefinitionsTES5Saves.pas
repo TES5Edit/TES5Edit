@@ -17,6 +17,7 @@ uses
   System.SysUtils,
 
   wbDefinitionsCommon,
+  wbHelpers,
   wbImplementation,
   wbInterface,
   wbSaveInterface;
@@ -176,6 +177,7 @@ begin
   ]));
 
   sdExtraTypeEnum := wbEnum([
+    'None',
     'Havok',
     'Cell3D',
     'CellWaterType',
@@ -2087,43 +2089,86 @@ begin
   end;
 end;
 
-function ChangedExtraUnionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-const
-  ExtraTypeToDecider : array [0..164] of Byte = (
-    0,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,1,2,3,4,5,6,7,
-    8,9,$0A,$4A,$0B,$0C,$0D,$0E,$0F,$4A,$10,$11,$4A,$12,
-    $13,$14,$15,$16,$17,$4A,$18,$19,$4A,$1A,$4A,$4A,$4A,
-    $1B,$4A,$4A,$4A,$4A,$1C,$1D,$4A,$4A,$4A,$4A,$4A,$1E,
-    $1F,$4A,$4A,$20,$21,$4A,$4A,$22,$23,$4A,$24,$4A,$4A,
-    $4A,$25,$26,$27,$4A,$4A,$28,$29,$4A,$2A,$2B,$2C,$4A,
-    $4A,$4A,$4A,$4A,$4A,$4A,$2D,$4A,$4A,$2E,$4A,$2F,$4A,
-    $30,$4A,$4A,$31,$32,$33,$4A,$4A,$4A,$4A,$4A,$4A,$34,
-    $4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$35,
-    $4A,$36,$37,$4A,$4A,$4A,$38,$4A,$39,$4A,$4A,$4A,$3A,
-    $4A,$4A,$3B,$3C,$4A,$3D,$3E,$4A,$3F,$40,$41,$4A,$42,
-    $43,$44,$4A,$4A,$45,$4A,$4A,$4A,$4A,$46,$4A,$4A,$4A,
-    $4A,$47,$48,$49
-  );
-var
-  aType     : Integer;
-  Element   : IwbElement;
-  Container : IwbDataContainer;
+function ChangedExtraLeveledCreatureDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   Result := 0;
-  if not Assigned(aElement) then Exit;
-  Element := wbFindSaveElement('Extra', aElement);
-  Assert(Element.BaseName='Extra');
-
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Extra Type'];
-    if Assigned(Element) then begin
-      aType := Element.NativeValue;
-      if (aType>=$0C) and (aType<=$0C+164) then
-        Result := 1+ExtraTypeToDecider[aType-$0C];
-      if Result=$4A+1 then Result := 0;
-    end;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lFlags := lContainer.ElementByName['Flags'];
+    if Assigned(lFlags) and (lFlags.NativeValue <> 0) then
+      Result := 1;
   end;
-  if Result > 1+$10 then Result := 0;
+end;
+
+function ChangedExtraTextDisplayDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lType := lContainer.ElementByName['Type'];
+    var lMessage := lContainer.ElementByName['Message'];
+    var lQuest := lContainer.ElementByName['Quest'];
+    if Assigned(lType) and Assigned(lMessage) and Assigned(lQuest) and (lType.NativeValue = -2) and (lMessage.NativeValue = 0) and (lQuest.NativeValue = 0) then
+      Result := 1;
+  end;
+end;
+
+function ChangedExtraEffectsDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lCount := lContainer.ElementByName['Effect Count'];
+    if Assigned(lCount) and (lCount.NativeValue <> 0) then
+      Result := 1;
+  end;
+end;
+
+function ChangedExtraUnionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lExtra: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lExtra) then
+    Exit;
+  var lType := lExtra.ElementByName['Extra Type'];
+  if not Assigned(lType) then
+    Exit;
+
+  case Integer(lType.NativeValue) of
+    12:  Result := 1;
+    22:  Result := 2;
+    23:  Result := 3;
+    24:  Result := 4;
+    25:  Result := 5;
+    26:  Result := 6;
+    27:  Result := 7;
+    28:  Result := 8;
+    29:  Result := 9;
+    30:  Result := 10;
+    31:  Result := 11;
+    33:  Result := 12;
+    34:  Result := 13;
+    35:  Result := 14;
+    36:  Result := 15;
+    37:  Result := 16;
+    42:  Result := 17;
+    44:  Result := 18;
+    45:  Result := 19;
+    46:  Result := 20;
+    91:  Result := 21;
+    93:  Result := 22;
+    112: Result := 23;
+    120: Result := 24;
+    136: Result := 25;
+    140: Result := 26;
+    142: Result := 27;
+    160: Result := 28;
+    50:  Result := 29;
+    146: Result := 30;
+    149: Result := 31;
+    153: Result := 32;
+    159: Result := 33;
+  end;
 end;
 
 function ChangedFormExtraDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -5676,10 +5721,11 @@ begin
     wbInitialDataType06
   ]);
 
+  var lUnread := wbByteArray('<ERROR BAD CODE ******************>');
   wbChangedExtraData := wbArray('Extras', wbStruct('Extra', [
     wbInteger('Extra Type', itU8, sdExtraTypeEnum),
     wbUnion('Extra Union', ChangedExtraUnionDecider, [
-     wbByteArray('<ERROR BAD CODE ******************>'),
+     lUnread,
      wbStruct('Extra Unknown 12', [ // 00 Unknown12
        wbRefID('Unknown'),
        wbArray('Unk00C', wbStruct('Data', [
@@ -5720,7 +5766,66 @@ begin
      wbInteger('Rank', itS32),                                  // 00D
      wbInteger('Count', itS16),                                 // 00E
      wbFloat('Heath'),                                          // 00F
-     wbNull
+     wbStruct('Lock', [
+       wbInteger('Level', itU8),
+       wbInteger('Flags', itU8),
+       wbRefID('Key'),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU32)
+     ]),
+     wbInteger('Flags', itU8),
+     wbStruct('Leveled Creature', [
+       wbRefID('Base'),
+       wbRefID('Template'),
+       wbInteger('Flags', itU32),
+       wbUnion('Changed Base', ChangedExtraLeveledCreatureDecider, [wbNull, lUnread])
+     ]),
+     wbStruct('Leveled Item', [
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU8)
+     ]),
+     wbStruct('Faction Changes', [
+       wbArray('Factions', wbStruct('Faction', [
+         wbRefID('Faction'),
+         wbInteger('Rank', itS8)
+       ]), -254),
+       wbRefID('Crime Faction'),
+       wbInteger('Unknown', itS8)
+     ]),
+     wbInteger('Actor Cause', itU32),
+     wbRefID('Encounter Zone'),
+     wbArray('Guarded References', wbStruct('Guarded Reference', [
+       wbRefID('Reference'),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU8)
+     ]), -254),
+     wbArray('Aliases', wbStruct('Alias', [
+       wbRefID('Quest'),
+       wbInteger('Alias', itU32)
+     ]), -254),
+     wbArray('Promoted By', wbRefID('Form'), -254),
+     wbRefID('Outfit'),
+     wbInteger('Flags', itU32),
+     wbStruct('Magic Target', [
+       wbRefID('Target'),
+       wbInteger('Effect Count', itU6to30),
+       wbUnion('Effects', ChangedExtraEffectsDecider, [wbNull, lUnread])
+     ]),
+     wbRefID('Scene'),
+     wbStruct('From Alias', [
+       wbRefID('Quest'),
+       wbInteger('Alias', itU32)
+     ]),
+     wbStruct('Text Display Data', [
+       wbRefID('Message'),
+       wbRefID('Quest'),
+       wbInteger('Type', itS32),
+       wbUnion('Text', ChangedExtraTextDisplayDecider, [wbNull, wbLenString('Text', 2)])
+     ]),
+     wbStruct('Unique ID', [
+       wbInteger('ID', itU16),
+       wbInteger('Base FormID', itU32)
+     ])
     ])
   ]), -254);
 
