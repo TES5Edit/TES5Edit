@@ -50,7 +50,7 @@ object frmFileSelect: TfrmFileSelect
   object cbBackup: TCheckBox
     Left = 8
     Top = 582
-    Width = 113
+    Width = 235
     Height = 17
     Anchors = [akLeft, akBottom]
     Caption = 'Backup plugins'
@@ -58,6 +58,7 @@ object frmFileSelect: TfrmFileSelect
     State = cbChecked
     TabOrder = 2
     Visible = False
+    OnClick = cbBackupClick
   end
   object btnOK: TButton
     Left = 249

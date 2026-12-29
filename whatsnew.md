@@ -415,6 +415,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * View tab: with "all rows" checked beside "Keep", the two boxes above the View search and hide nothing: Enter goes to the next row that is found. F3 and Shift+F3, in the boxes and in the View, go to the next and the previous one with and without it (requested on GitHub).
 * Messages: when the background loader has finished, the errors and warnings it met stand together at the end, not only among everything else it said (requested on GitHub).
 * Module Selection has a column "Version": the version in the file header of each plugin, 0.95 or 1.00 for example (requested on GitHub).
+* Save changed files: where "Backup plugins" is off, the box says so in words: "NOT made". The choice is kept from one time to the next, which was easy to miss (requested on GitHub).
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

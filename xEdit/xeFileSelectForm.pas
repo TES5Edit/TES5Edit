@@ -48,6 +48,7 @@ type
     procedure CheckListBox1DblClick(Sender: TObject);
     procedure edSearchChange(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure cbBackupClick(Sender: TObject);
   private
     { Private declarations }
   public
@@ -78,6 +79,14 @@ begin
     if not (odSelected in State) and ContainsText(Items[Index], s) then
       Canvas.Brush.Color := clGradientInactiveCaption;
   inherited;
+end;
+
+procedure TfrmFileSelect.cbBackupClick(Sender: TObject);
+begin
+  if cbBackup.Checked then
+    cbBackup.Caption := 'Backup plugins'
+  else
+    cbBackup.Caption := 'Backup plugins (NOT made)';
 end;
 
 procedure TfrmFileSelect.CheckListBox1DblClick(Sender: TObject);
