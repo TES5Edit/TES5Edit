@@ -15804,13 +15804,17 @@ begin
 
     if Result then
       for i := Low(cntElements) to High(cntElements) do begin
+        var lOurs := cntElements[i];
+        if Length(cntElementsMap) = Length(cntElements) then
+          lOurs := cntElements[cntElementsMap[i]];
+        var lTheirs := Container.Elements[i];
         Result :=
-          (cntElements[i].ConflictPriority = cpIgnore) or
-          (Container.Elements[i].ConflictPriority = cpIgnore) or
-          IsLinked(cntElements[i], Container.Elements[i]) or
-          (esOptionalAndMissing in cntElements[i].ElementStates) or
-          (esOptionalAndMissing in Container.Elements[i].ElementStates) or
-          cntElements[i].CanAssign(wbAssignThis, Container.Elements[i], aCheckDontShow);
+          (lOurs.ConflictPriority = cpIgnore) or
+          (lTheirs.ConflictPriority = cpIgnore) or
+          IsLinked(lOurs, lTheirs) or
+          (esOptionalAndMissing in lOurs.ElementStates) or
+          (esOptionalAndMissing in lTheirs.ElementStates) or
+          lOurs.CanAssign(wbAssignThis, lTheirs, aCheckDontShow);
         if not Result then
           Exit;
       end;
