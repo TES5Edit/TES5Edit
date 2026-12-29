@@ -592,6 +592,7 @@ procedure wbACHRToStr                        (var aValue: string; aBasePtr, aEnd
 procedure wbBGRAToStr                        (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbCELLRegionToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 function wbNothingWithout                    (const aMembers: array of string): TwbToStrCallback;
+function wbPerkConditionTabToStr             (const aTabs: TArray<string>): TwbToStrCallback;
 procedure wbSignedToStr                      (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbScriptPropertyFlagsToStr         (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbScriptStructsToStr               (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -6259,6 +6260,37 @@ begin
   Day := MemberSummary(Container, 'Day Of Week', 'Any');
   if Day <> '' then
     aValue := aValue + ', ' + Day;
+end;
+
+// aTabs: for each entry point the names of its tabs, separated by commas
+function wbPerkConditionTabToStr(const aTabs: TArray<string>): TwbToStrCallback;
+begin
+  var lTabs := aTabs;
+
+  Result :=
+    procedure(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType)
+    begin
+      if not (aType in [ctToStr, ctToSummary]) then
+        Exit;
+
+      var lContainer: IwbContainerElementRef;
+      if not Supports(aElement, IwbContainerElementRef, lContainer) then
+        Exit;
+
+      var lEntryPoint := lContainer.ElementNativeValues['..\..\..\DATA\Entry Point\Entry Point'];
+      if not VarIsOrdinal(lEntryPoint) or (lEntryPoint < 0) or (lEntryPoint > High(lTabs)) then
+        Exit;
+
+      var lNames := string(lTabs[Integer(lEntryPoint)]).Split([',']);
+      var lTab := aElement.NativeValue;
+      if not VarIsOrdinal(lTab) or (lTab < 0) or (lTab > High(lNames)) then
+        Exit;
+
+      if aType = ctToSummary then
+        aValue := lNames[Integer(lTab)]
+      else
+        aValue := aValue + ' (' + lNames[Integer(lTab)] + ')';
+    end;
 end;
 
 procedure wbPERKRankToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
