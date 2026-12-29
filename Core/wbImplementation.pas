@@ -38478,7 +38478,7 @@ begin
     Exit;
 
   if modIni then
-    Result := Result + FindBSAs(DataPath+ChangeFileExt(ModName, '.ini'), DataPath, bsaNames, bsaMissing);
+    Result := Result + FindBSAs(DataPath + ModName + '.ini', DataPath, bsaNames, bsaMissing);
 
   j := 0;
   if Assigned(bsaNames) then
@@ -38502,7 +38502,7 @@ begin
         if Assigned(bsaMissing) then
           bsaMissing.Add(F.Name);
     until FindNext(F) <> 0;
-    Result := bsaNames.Count  + bsaMissing.Count - j;
+    Result := Result + bsaNames.Count + bsaMissing.Count - j;
   finally
     System.SysUtils.FindClose(F);
   end;

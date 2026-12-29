@@ -346,6 +346,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FormID search: where a filter left only a later version of the record in the navigation tree, that version is selected.
 * "Apply Filter for Cleaning (selected files only)" leaves ModGroups and "Only Show Master and Leafs" as they are when its file selection is cancelled.
 * A plugin with a damaged record inside a cell, worldspace or topic is reported with what is wrong with it. The message was "Assertion failure", and closing xEdit while a plugin was loading could end in an error box for the same reason.
+* A plugin with a dot in its name, such as "My.Mod.esp", reads the archives its own ini names (Skyrim). It read "My.ini", which can be the ini of another plugin.
 * Scripts: wbCopyElementToRecord copies an entry of a sorted list inside a subrecord, such as a Papyrus script, to a record that has one such entry or none. It stopped with "Assertion failure" there.
 * A record with a subrecord that has no place left, because it stands there twice or further down than it belongs, shows what stands behind it. Everything from there on was left out: the View tab did not show it, and a copy of the record was made without it. The messages name the one subrecord now, not all that follow it.
 * "Copy as new record into...": where a record points at itself, the new record points at itself too. The conditions and script properties of a copied quest that name the quest, or a faction's relation to itself, still led to the record the copy was made of.
