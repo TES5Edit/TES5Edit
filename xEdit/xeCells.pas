@@ -33,6 +33,7 @@ type
     function Value(const aElement: IwbElement; const aValue: string): string;
     function EditInfo(const aElement: IwbElement): TArray<string>;
     function CommitText(const aElement: IwbElement; const aText: string): string;
+    function Calculated(const aElement: IwbElement; const aText: string): string;
     function FindColors(const s: string; out aColors: TArray<TColor>): Boolean;
     procedure CreateEditor(const aElement: IwbElement; out EditLink: IVTEditLink);
   end;
@@ -55,6 +56,7 @@ uses
 
   VTEditors,
 
+  wbCalculate,
   wbHelpers;
 
 type
@@ -115,6 +117,28 @@ begin
     Result := TwbFlagEnumValues.Strip(aElement, aText)
   else
     Result := aText;
+  Result := Calculated(aElement, Result);
+end;
+
+function TxeCells.Calculated(const aElement: IwbElement; const aText: string): string;
+var
+  lIntegerDef : IwbIntegerDef;
+  lNumber     : Extended;
+begin
+  var lDef := aElement.ResolvedValueDef;
+  if Supports(lDef, IwbFloatDef) then
+    Exit(wbCalculated(aText));
+  if not Supports(lDef, IwbIntegerDef, lIntegerDef) then
+    Exit(aText);
+
+  // of the fields that show their number in another way only those that divide it take a calculation; they are the ones that show decimals
+  var lFormatted := Assigned(lIntegerDef.Formater[aElement]);
+  if lFormatted then begin
+    var lShown := aElement.EditValue;
+    if not lShown.Contains(FormatSettings.DecimalSeparator) or not TryStrToFloat(lShown, lNumber) then
+      Exit(aText);
+  end;
+  Result := wbCalculated(aText, not lFormatted);
 end;
 
 function TxeCells.FindColors(const s: string; out aColors: TArray<TColor>): Boolean;
