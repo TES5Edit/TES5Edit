@@ -28323,7 +28323,7 @@ begin
           FileID := _File.MasterCount[aElement.MastersUpdated]
         else begin
           for j := 0 to Pred(_File.MasterCount[aElement.MastersUpdated]) do
-            if SameText(t, _File.Masters[j, aElement.MastersUpdated].Name) then begin
+            if SameText(s, _File.Masters[j, aElement.MastersUpdated].Name) then begin
               FileID := j;
               break;
             end;
@@ -28544,7 +28544,7 @@ begin
   if Len = 4 then begin
     IsAlpha := True;
     for i := 0 to 3 do
-      if not(PAnsiChar(aBasePtr)^ in ['a'..'z', 'A'..'Z', '0'..'9', '_']) then begin
+      if not(PAnsiChar(aBasePtr)[i] in ['a'..'z', 'A'..'Z', '0'..'9', '_']) then begin
         IsAlpha := False;
         break;
       end;
@@ -29306,6 +29306,7 @@ end;
 
 class function TwbFormID.FromVar(const aValue: Variant): TwbFormID;
 begin
+  Result := TwbFormID.Null;
   if VarIsOrdinal(aValue) then begin
     var lInt64 := Int64(aValue);
     if (lInt64 < -1) and (lInt64 >= Low(Integer)) then begin
@@ -32016,7 +32017,7 @@ begin
     Result := Result + '[DLC:'+miOfficialIndex.ToString+']';
   if miCCIndex < High(Integer) then
     Result := Result + '[CC:'+miCCIndex.ToString+']';
-  if Result = '' then begin
+  if (Result = '') or (Result = '[BP]') then begin
     if (mfIsESM in miFlags) and (gcMastersLoadFirst in miContext.GameDefObj.Capabilities) then
       Result := Result + '[ESM]';
 
@@ -32025,7 +32026,7 @@ begin
     if miLoadOrderTxtIndex < High(Integer) then
       Result := Result + '[LoadOrder.txt:'+miLoadOrderTxtIndex.ToString+']';
 
-    if (Result = '') or (Result = '[ESM]') then
+    if (miPluginsTxtIndex = High(Integer)) and (miLoadOrderTxtIndex = High(Integer)) then
       Result := Result + '[Time:'+FormatDateTime('yyyy-mm-dd hh:mm:ss', miDateTime)+']';
   end;
 end;
@@ -32605,7 +32606,7 @@ begin
       sl.Add('[' + IntToHex(Integer(fStrings.Objects[i]), 8) + ']');
       sl.Add(fStrings[i]);
     end;
-    sl.SaveToFile(aFileName);
+    sl.SaveToFile(aFileName, TEncoding.UTF8);
   finally
     FreeAndNil(sl);
   end;
