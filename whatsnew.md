@@ -372,6 +372,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Referenced By: with "OR" between name and signature the filter works when one of the two is empty.
 * "Compare To" makes its copy of a file such as "My Mod 1.2.esp" under a name that is free; "Create Delta Patch" refuses a name that can not be a file name; both say so when the file can not be copied.
 * Scripts with "Mode: Silent": messages from Initialize and Finalize are shown again, as those from Process are.
+* "Apply Script": a changed script is no longer lost without a question. Escape, Cancel and the close box ask first (one Escape in the editor threw everything away). Cancel, there or in the dialog for the name of a new script, keeps the window and what was typed.
+* "Apply Script": Save and "Yes" also save while the filter matches no script. A new script saved in a subfolder or in another folder is saved there the next time as well, not over the script of the same name in "Edit Scripts". The list always names the script that is in the editor.
+* "Apply Script": a script in UTF-8 stays one when it is saved, and one with letters the system's code page lacks is saved in UTF-8; such letters became question marks. A script that can not be read is reported, not shown empty. Tab over whole lines no longer joins the next line to them.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

@@ -14,6 +14,7 @@ interface
 
 uses
   System.Classes,
+  System.SysUtils,
 
   Vcl.Controls,
   Vcl.Dialogs,
@@ -88,6 +89,12 @@ type
     ScriptSelectionChangedOnDropDown : Boolean;
     SelectionOnEnter: string;
     SaveOverride: string;
+    ScriptEncoding: TEncoding;
+    function LoadedScript: string;
+    function ScriptFileName(const aName: string): string;
+    function SaveScript: Boolean;
+    function HasChanges: Boolean;
+    function MayDrop(const aQuestion: string): Boolean;
     function Indent(const aText, aPrefix: string): string;
     function Dedent(const aText, aPrefix: string): string;
     procedure DoScriptSelectionChange;
@@ -111,7 +118,7 @@ implementation
 
 uses
   System.IOUtils,
-  System.SysUtils,
+  System.StrUtils,
   System.UITypes,
 
   Vcl.Graphics,
@@ -119,44 +126,93 @@ uses
   Winapi.Windows;
 
 procedure TfrmScript.btnSaveClick(Sender: TObject);
-var
-  s, s2: string;
-  i: integer;
 begin
-  if cmbScripts.ItemIndex = -1 then
-    Exit;
+  SaveScript;
+end;
 
-  s := SaveOverride;
-  if s = '' then
-    s := cmbScripts.Items[cmbScripts.ItemIndex];
+function TfrmScript.LoadedScript: string;
+begin
+  Result := SaveOverride;
+  if Result = '' then
+    Result := sNewScript;
+end;
 
-  if s = sNewScript then begin
+function TfrmScript.ScriptFileName(const aName: string): string;
+begin
+  if aName = sNewScript then
+    Result := Path + sNewScriptName + sScriptExt
+  else
+    Result := TPath.Combine(Path, aName + sScriptExt);
+end;
+
+function TfrmScript.SaveScript: Boolean;
+begin
+  var lName := LoadedScript;
+
+  var lFileName := ScriptFileName(lName);
+  if lName = sNewScript then begin
     dlgSave.InitialDir := Path;
-    if dlgSave.Execute then begin
-      s := dlgSave.FileName;
-      s2 := ChangeFileExt(ExtractFileName(s), '');
-      i := cmbScripts.Items.IndexOf(s2);
-      if i = -1 then begin
-        cmbScripts.Items.Add(s2);
-        cmbScripts.ItemIndex := Pred(cmbScripts.Items.Count);
-      end else
-        cmbScripts.ItemIndex := i;
-      SaveOverride := s2;
-    end else
-      Exit;
-  end else
-    s := Path + s + sScriptExt;
+    if not dlgSave.Execute then
+      Exit(False);
+    lFileName := dlgSave.FileName;
+    if not SameText(ExtractFileExt(lFileName), sScriptExt) then begin
+      MessageDlg('The name of a script has to end in ' + sScriptExt + '.', mtError, [mbOK], 0);
+      Exit(False);
+    end;
+    lName := ChangeFileExt(lFileName, '');
+    if StartsText(Path, lName) then
+      Delete(lName, 1, Length(Path));
+  end;
 
   with TStringList.Create do try
     Text := Editor.Lines.Text.Replace(#9, #32#32);
-    CopyFile(PChar(s), PChar(s + '.backup.' + FormatDateTime('yyyy_mm_dd_hh_nn_ss', Now)), True);
-    SaveToFile(s);
-    lblPosition.Caption := Format('Saved: %s', [ExtractFileName(s)]);
-    ScriptSelectionChanged := False;
-    Editor.Modified := False;
+    var lEncoding := ScriptEncoding;
+    if not Assigned(lEncoding) then
+      lEncoding := TEncoding.Default;
+    if lEncoding.GetString(lEncoding.GetBytes(Text)) <> Text then
+      lEncoding := TEncoding.UTF8;
+    try
+      CopyFile(PChar(lFileName), PChar(lFileName + '.backup.' + FormatDateTime('yyyy_mm_dd_hh_nn_ss', Now)), True);
+      SaveToFile(lFileName, lEncoding);
+    except
+      on E: Exception do begin
+        MessageDlg('The script could not be saved: ' + E.Message, mtError, [mbOK], 0);
+        Exit(False);
+      end;
+    end;
   finally
     Free;
   end;
+
+  lblPosition.Caption := Format('Saved: %s', [ExtractFileName(lFileName)]);
+  Editor.Modified := False;
+  if lName <> LoadedScript then begin
+    var lSelected := cmbScripts.Text = LoadedScript;
+    SaveOverride := lName;
+    var lIndex := cmbScripts.Items.IndexOf(lName);
+    if lIndex < 0 then
+      lIndex := cmbScripts.Items.Add(lName);
+    if lSelected then
+      cmbScripts.ItemIndex := lIndex;
+  end;
+  Result := True;
+end;
+
+function TfrmScript.HasChanges: Boolean;
+begin
+  Result := Editor.Modified and ((LoadedScript <> sNewScript) or (string(Editor.Text).Trim <> ''));
+end;
+
+function TfrmScript.MayDrop(const aQuestion: string): Boolean;
+begin
+  Result := not HasChanges;
+  if not Result then
+    case MessageDlg(aQuestion, mtConfirmation, mbYesNoCancel, 0) of
+      mrYes:
+        Result := SaveScript;
+      mrNo:
+        Result := True;
+    end;
 end;
 
 procedure TfrmScript.cmbScriptsAfterWheel(Sender: TObject);
@@ -238,21 +294,26 @@ begin
     Exit;
 
   s := cmbScripts.Items[cmbScripts.ItemIndex];
+  if s = SaveOverride then
+    Exit;
 
-  if Editor.Modified and (string(Editor.Text).Trim <> '') then
-    if MessageDlg('The previous script ("' + SaveOverride + '") has been modified. Do you want to save it before loading the new script?', mtConfirmation,mbYesNo, 0) = mrYes then
-      btnSaveClick(Self);
+  if not MayDrop('The previous script ("' + SaveOverride + '") has been modified. Do you want to save it before loading the new script?') then begin
+    cmbScripts.ItemIndex := cmbScripts.Items.IndexOf(SaveOverride);
+    Exit;
+  end;
 
   SaveOverride := s;
-  if s = sNewScript then
-    s := sNewScriptName;
 
   Editor.Lines.Clear;
 
   with TStringList.Create do try
-    try
-      LoadFromFile(Path + s + sScriptExt);
-    except end;
+    if (s <> sNewScript) or FileExists(ScriptFileName(s)) then try
+      LoadFromFile(ScriptFileName(s));
+    except
+      on E: Exception do
+        MessageDlg('The script "' + s + '" could not be read: ' + E.Message, mtError, [mbOK], 0);
+    end;
+    ScriptEncoding := Encoding;
     Editor.Lines.Text := Text.Replace(#9, #32#32);
     Editor.Modified := False;
     if not edFilter.Focused then
@@ -304,7 +365,7 @@ begin
       if lines[i].Trim.Length > 0 then
         lines[i] := aPrefix + lines[i];
 
-    Result := lines.Text.TrimRight;
+    Result := lines.Text.TrimRight + aText.Substring(aText.TrimRight.Length);
   finally
     lines.Free;
   end;
@@ -323,7 +384,7 @@ begin
         else
           lines[i] := lines[i].TrimLeft;
 
-    Result := lines.Text.TrimRight;
+    Result := lines.Text.TrimRight + aText.Substring(aText.TrimRight.Length);
   finally
     lines.Free;
   end;
@@ -339,7 +400,7 @@ begin
           Editor.SelText := Dedent(Editor.SelText, '  ')
         else
           Editor.SelText := Indent(Editor.SelText, '  ')
-      else
+      else if Shift <> [ssShift] then
       begin
         SendMessage(Editor.Handle, WM_CHAR, Ord(' '), 0);
         SendMessage(Editor.Handle, WM_CHAR, Ord(' '), 0);
@@ -381,6 +442,8 @@ var
   CurrentSelection: string;
 begin
   CurrentSelection := cmbScripts.Text;
+  if CurrentSelection = '' then
+    CurrentSelection := SaveOverride;
 
   sl1 := TStringList.Create;
   sl2 := TStringList.Create;
@@ -420,6 +483,11 @@ begin
 
   i := cmbScripts.Items.IndexOf(CurrentSelection);
   if i = -1 then begin
+    if HasChanges then begin
+      cmbScripts.ItemIndex := -1;
+      ScriptSelectionChanged := False;
+      Exit;
+    end;
     i := 0;
     ScriptSelectionChanged := True;
   end;
@@ -431,20 +499,14 @@ end;
 
 procedure TfrmScript.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
+  if not MayDrop('The script has been modified. Do you want to save it?') then begin
+    Action := caNone;
+    Exit;
+  end;
   if ModalResult = mrOk then begin
-    if Editor.Modified then
-      if MessageDlg('The script has been modified. Do you want to save it?', mtConfirmation,mbYesNo, 0) = mrYes then
-        btnSaveClick(Sender);
     Script := Editor.Lines.Text;
-    if cmbScripts.ItemIndex < 0 then
-      LastUsedScript := sNewScript
-    else
-      LastUsedScript := cmbScripts.Items[cmbScripts.ItemIndex];
-
-    var s := LastUsedScript;
-    if s = sNewScript then
-      s := sNewScriptName;
-    ScriptFile := Path + s + sScriptExt;
+    LastUsedScript := LoadedScript;
+    ScriptFile := ScriptFileName(LastUsedScript);
   end;
 end;
 
@@ -478,8 +540,6 @@ begin
 end;
 
 procedure TfrmScript.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-var
-  i: Integer;
 begin
   if Key = VK_ESCAPE then
     if edFilter.Focused then begin
@@ -487,20 +547,12 @@ begin
       edFilterChange(Sender);
     end else if cmbScripts.Focused then begin
       if not cmbScripts.DroppedDown then begin
-        i := cmbScripts.Items.IndexOf(SelectionOnEnter);
-        if i < 0 then
-          i := 0;
-        if cmbScripts.ItemIndex <> i then begin
-          cmbScripts.ItemIndex := i;
-          ScriptSelectionChanged := False;
-        end;
+        cmbScripts.ItemIndex := cmbScripts.Items.IndexOf(LoadedScript);
+        ScriptSelectionChanged := False;
       end else
         if SelectionOnDropDown <> cmbScripts.Text then begin
-          i := cmbScripts.Items.IndexOf(SelectionOnDropDown);
-          if i >= 0 then begin
-            cmbScripts.ItemIndex := i;
-            ScriptSelectionChanged := ScriptSelectionChangedOnDropDown;
-          end;
+          cmbScripts.ItemIndex := cmbScripts.Items.IndexOf(SelectionOnDropDown);
+          ScriptSelectionChanged := ScriptSelectionChangedOnDropDown;
         end;
     end else
       ModalResult := mrCancel;
