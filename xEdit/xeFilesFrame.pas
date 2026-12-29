@@ -402,7 +402,12 @@ const
 begin
   aFrom := nil;
   Result := aPath.Trim([' ', '"']).Replace('/', '\');
-  if Result.StartsWith('\\') or (Result.Substring(1, 1) = ':') then begin
+  var lIsShare := Result.StartsWith('\\');
+  while Result.Contains('\\') do
+    Result := Result.Replace('\\', '\');
+  if lIsShare then
+    Result := '\' + Result;
+  if lIsShare or (Result.Substring(1, 1) = ':') then begin
     for var lRoot in ffTree.Roots do
       for var lContainer in lRoot.Containers do begin
         var lFolder := IncludeTrailingPathDelimiter(lContainer.Name);

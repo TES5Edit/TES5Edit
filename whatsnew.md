@@ -404,6 +404,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * BSArchPro: the menu opens when all files were selected with Ctrl+A or "Remove Unselected" was used (an access violation), and its commands are for the selected file, not for one that was selected before; "Unpack Selected" is there when one of the selected files comes from an archive, and unpacks a renamed file under its new name; Delete, Cut and Paste in the filter count; files that are in the list already are not added again by "Add All"; a version in the name of a mod ("MyMod v1.2") is no extension
 * BSArch: a folder with a plus in its name can be packed; an archive of the current folder is unpacked there whatever its folders are called; a file that is no archive ends with exit code 1
 * xDump: an error during -sro or -sroe is shown; -xbloat counts beside -xg, -xcbloat beside -xc; -xcg without -dg leaves the whole group out; the export for the UESP wiki names lists of bytes and of subrecords, which had an empty type
+* "Select Game Mode": Enter takes the game that was found and Escape closes the window while the search box has the focus
+* "Game Files": a path with two backslashes in a row is found
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

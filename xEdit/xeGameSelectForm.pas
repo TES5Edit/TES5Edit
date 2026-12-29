@@ -75,7 +75,8 @@ end;
 
 procedure TfrmGameSelect.ListBox1DblClick(Sender: TObject);
 begin
-  btnOK.Click;
+  if ListBox1.ItemIndex >= 0 then
+    btnOK.Click;
 end;
 
 procedure TfrmGameSelect.edSearchChange(Sender: TObject);
@@ -112,11 +113,8 @@ end;
 procedure TfrmGameSelect.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if edSearch.Focused then
-    Exit;
-
   if Key = VK_RETURN then
-    btnOK.Click
+    ListBox1DblClick(Sender)
   else if Key = VK_ESCAPE then begin
     if not NoEscape then
       ModalResult := mrCancel;
