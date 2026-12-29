@@ -13891,6 +13891,11 @@ begin
           HideTip;
         end;
 
+        if xeContext.LoaderError or wbForceTerminate then begin
+          xeContext.Settings.EditAllowed := False;
+          xeContext.Settings.DontSave := True;
+        end;
+
         if xeContext.LoaderError then begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
           if xeTestSwitches.Flow then
