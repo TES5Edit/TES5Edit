@@ -8588,8 +8588,9 @@ begin
       wbFloat('Equipment Score Mult - Staff'),
       wbFloat('Avoid Threat Chance'),
       wbFloat('Dodge Threat Chance'),
-      wbFloat('Evade Threat Chance')
-    ], cpNormal, True).SetSummaryKeyOnValue([0, 1, 2, 9, 10, 11, 3, 4, 5, 6, 7, 8])
+      wbFloat('Evade Threat Chance'),
+      wbFormIDCk('Equipment Switch Score Falloff', [CURV, NULL]).IncludeFlag(dfSummaryExcludeNULL)
+    ], cpNormal, True).SetOptionalFrom(12).SetSummaryKeyOnValue([0, 1, 2, 9, 10, 11, 3, 4, 5, 6, 7, 8, 12])
       .SetSummaryPrefixSuffixOnValue(3, 'Equipment Score Mult: Melee ', '')
       .SetSummaryPrefixSuffixOnValue(4, 'Magic ', '')
       .SetSummaryPrefixSuffixOnValue(5, 'Ranged ', '')
@@ -8674,7 +8675,10 @@ begin
       wbFloat,
       wbFloat
     ]),
-    wbFloat(CSTD)
+    wbStruct(CSTD, '', [
+      wbFloat('Teleport Chance'),
+      wbFloat('Tunnel Chance')
+    ]).SetOptionalFrom(1)
   ]);
 
   RegisterRecordDef(DIAL, 'Dialog Topic',
