@@ -20392,10 +20392,11 @@ begin
         Continue;
       end;
 
-      CurrentDefPos := mrDef.FindMemberIndexFrom(CurrentDefPos, Self, CurrentRec.Signature, CurrentRec);
-      if (CurrentDefPos < mrDef.MemberCount) then
-        CurrentDef := mrDef.Members[CurrentDefPos]
-      else begin
+      var lFoundDefPos := mrDef.FindMemberIndexFrom(CurrentDefPos, Self, CurrentRec.Signature, CurrentRec);
+      if lFoundDefPos < mrDef.MemberCount then begin
+        CurrentDefPos := lFoundDefPos;
+        CurrentDef := mrDef.Members[CurrentDefPos];
+      end else begin
         if wbHasProgressCallback then
           wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature) );
         FoundError := True;
