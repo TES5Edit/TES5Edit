@@ -4194,26 +4194,26 @@ begin
     if not Assigned(lMainRecord) then
       Exit;
 
+    var lQuest: IwbElement := nil;
     var lSig := lMainRecord.Signature;
     if lSig = QUST then
-      Result := wbAliasToStr(aInt, lMainRecord, aElement, aType)
+      lQuest := lMainRecord
     else if lSig = SCEN then
-      Result := wbAliasToStr(aInt, lMainRecord.ElementBySignature['PNAM'], aElement, aType)
-    else if (lSig = PACK) or (aElement.GameDefObj.IsFallout76 and (lSig = TERM)) then
-      Result := wbAliasToStr(aInt, lMainRecord.ElementBySignature['QNAM'], aElement, aType)
+      lQuest := lMainRecord.ElementBySignature['PNAM']
+    else if (lSig = PACK) or (lSig = TERM) or (lSig = CNDF) then
+      lQuest := lMainRecord.ElementBySignature['QNAM']
+    else if lSig = ACTI then
+      lQuest := lMainRecord.ElementBySignature['QSTI']
+    else if lSig = GMRW then
+      lQuest := lMainRecord.ElementBySignature['ANAM']
     else if lSig = INFO then begin
       // get DIAL for INFO
       var lTopicElement := lMainRecord.ElementByName['Topic'];
-      if not Assigned(lTopicElement) then
-        Exit;
       var lTopicRecord: IwbMainRecord;
-      if not Supports(lTopicElement.LinksTo, IwbMainRecord, lTopicRecord) then
-        Exit;
-      var lTopic := lTopicRecord.HighestOverrideVisibleForFile[aElement._File];
-      if not Assigned(lTopic) then
-        Exit;
-      Result := wbAliasToStr(aInt, lTopic.ElementBySignature['QNAM'], aElement, aType);
+      if Assigned(lTopicElement) and Supports(lTopicElement.LinksTo, IwbMainRecord, lTopicRecord) then
+        lQuest := lTopicRecord.HighestOverrideVisibleForFile[aElement._File].ElementBySignature['QNAM'];
     end;
+    Result := wbAliasToStr(aInt, lQuest, aElement, aType);
   end else begin
     case aType of
       ctToSortKey: Result := IntToHex64(aInt, 8);
