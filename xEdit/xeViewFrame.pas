@@ -2607,7 +2607,7 @@ begin
   vstView.BeginUpdate;
   try
     var lLabel := '';
-    if aShows = vsRecord then
+    if aShows in [vsRecord, vsComparison] then
       if ViewOptions.StickTo = '*' then
         lLabel := GetViewNodePositionLabel
       else
@@ -2659,7 +2659,7 @@ begin
       BuildViewTree;
       ExpandView;
     end;
-    if ViewShows = vsRecord then
+    if ViewShows in [vsRecord, vsComparison] then
       SetViewNodePositionLabel(lLabel);
     if (ViewShows in [vsRecord, vsVersions]) and (vstView.FocusedColumn < 1) and (ColumnForViewFocusedElement < 1) and (ActiveIndex > NoColumn) then
       vstView.FocusedColumn := ActiveIndex + 1;
