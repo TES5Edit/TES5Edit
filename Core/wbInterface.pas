@@ -27530,6 +27530,7 @@ begin
 
   Size := GetPrefixValue(aBasePtr, aEndPtr, aElement);
   Inc(PByte(aBasePtr), GetPrefixOffset);
+  Dec(Len, GetPrefixOffset);
 
   if Len > Size then
     Len := Size;

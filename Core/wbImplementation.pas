@@ -26479,15 +26479,21 @@ begin
   if DataRec.ElementCount <> 2 then
     Exit;
 
+  var lStored: TwbVector;
+  var lIsStored := GetPosition(lStored);
+
   with aPosition, (DataRec.Elements[0] as IwbContainerElementRef) do begin
     if ElementCount <> 3 then
       Exit;
 
     BeginUpdate;
     try
-      Elements[0].NativeValue := X;
-      Elements[1].NativeValue := Y;
-      Elements[2].NativeValue := Z;
+      if not lIsStored or (lStored.X <> X) then
+        Elements[0].NativeValue := X;
+      if not lIsStored or (lStored.Y <> Y) then
+        Elements[1].NativeValue := Y;
+      if not lIsStored or (lStored.Z <> Z) then
+        Elements[2].NativeValue := Z;
     finally
       EndUpdate;
     end;
