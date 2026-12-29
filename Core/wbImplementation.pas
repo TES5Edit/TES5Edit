@@ -36602,7 +36602,9 @@ begin
   UpdateSortedAfterCopy;
   if aNeedSorted or wbAlwaysSorted then
     if arrSorted and arrSortInvalid then
-      if (Length(cntElements) > 1) then begin
+      if Length(cntElements) < 2 then
+        arrSortInvalid := False
+      else begin
         Sorting := False;
         for i := 0 to Length(cntElements)-1 do
           if (esSorting in (cntElements[i] as IwbElementInternal).ElementStates) then begin
