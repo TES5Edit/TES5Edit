@@ -29974,7 +29974,11 @@ var
         if not aSource.IsDeleted and not lOntoTombstone then
           lResult.IsDeleted := False;
         if not aSource.IsPartialForm then begin
-          if lIsNew and ContextObj.Settings.AllowMakePartial and lResult.CanBePartial then
+          if lIsNew and
+             not (cfAsNew in aFlags) and
+             ContextObj.Settings.AllowMakePartial and
+             lResult.CanBePartial
+          then
             lResult.IsPartialForm := True
           else
             lResult.IsPartialForm := False;
