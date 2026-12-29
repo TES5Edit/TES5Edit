@@ -30038,7 +30038,8 @@ var
 
     var lOwn: IwbMainRecord;
     if ([cfAsNew, cfDeepCopy] * aFlags = [cfAsNew, cfDeepCopy]) and Supports(Result, IwbMainRecord, lOwn) then
-      lOwn.CompareExchangeFormID(aSource.LoadOrderFormID, lOwn.LoadOrderFormID);
+      if lOwn.CompareExchangeFormID(aSource.LoadOrderFormID, lOwn.LoadOrderFormID) then
+        (lOwn as TObject as TwbMainRecord).CollapseStorage(nil, True);
 
     if not (cfAsNew in aFlags) then begin
       var lRoot := aSource.MasterOrSelf;
