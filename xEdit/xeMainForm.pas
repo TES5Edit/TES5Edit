@@ -750,6 +750,7 @@ type
 
 
     procedure ShowChangeReferencedBy(const OldFormID, NewFormID: TwbFormID; const aUpdate: TwbReferenceUpdate; aSilent: Boolean);
+    function SpreadSheetDragCells(aSheet: TVirtualEditTree; aSource: TObject; out aTarget, aDragged: IwbElement): Boolean;
     procedure SpreadSheetDrop(const aTarget, aSource: IwbElement);
 
 
@@ -12553,11 +12554,29 @@ var
     end;
   end;
 
+  procedure DropGoneRows(aSheet: TVirtualEditTree);
+  begin
+    aSheet.BeginUpdate;
+    try
+      var lNode := aSheet.GetFirst;
+      while Assigned(lNode) do begin
+        var lNext := aSheet.GetNextSibling(lNode);
+        var lCells: PSpreadSheetNodeDatas := aSheet.GetNodeData(lNode);
+        if Assigned(lCells[0].Element) and not Assigned(lCells[0].Element._File) then
+          aSheet.DeleteNode(lNode);
+        lNode := lNext;
+      end;
+    finally
+      aSheet.EndUpdate;
+    end;
+  end;
+
   procedure ShowKeywordSelection(slKeywords: TwbFastStringListCS; var arKeywords: TDynMainRecords);
   var
     i           : Integer;
     NewKeywords : TDynMainRecords;
     sl2         : TwbFastStringListIC;
+    lChosen     : Boolean;
   begin
     sl2 := TwbFastStringListIC.CreateSorted(dupIgnore);
     try
@@ -12577,7 +12596,8 @@ var
         slKeywords.Sorted := False;
         NewKeywords := nil;
 
-        if ShowModal = mrOK then
+        lChosen := ShowModal = mrOK;
+        if lChosen then
           with CheckListBox1 do
             for i := 0 to Pred(Count) do
               if Checked[i] then
@@ -12599,8 +12619,10 @@ var
         Free;
       end;
 
-      Settings.WriteString(Signature + ' Spreadsheet', 'Keywords', sl2.CommaText);
-      Settings.UpdateFile;
+      if lChosen then begin
+        Settings.WriteString(Signature + ' Spreadsheet', 'Keywords', sl2.CommaText);
+        Settings.UpdateFile;
+      end;
     finally
       sl2.Free;
     end;
@@ -12627,8 +12649,10 @@ begin
     lblPath.Visible := False;
 
     vstSpreadSheet := ((Sender as TTabSheet).Controls[0] as TVirtualEditTree);
-    if vstSpreadSheet.NodeDataSize > 0 then
+    if vstSpreadSheet.NodeDataSize > 0 then begin
+      DropGoneRows(vstSpreadSheet);
       Exit;
+    end;
 
     Signature := StrToSignature(Copy((Sender as TComponent).Name, 4, 4));
     //!!!
@@ -12659,8 +12683,7 @@ begin
           Settings.WriteString(Signature + ' Spreadsheet', 'Selection', sl2.CommaText);
           Settings.UpdateFile;
         end else
-          for i := 0 to Pred(CheckListBox1.Count) do
-            CheckListBox1.Checked[i] := False;
+          Exit;
       finally
         FreeAndNil(sl2);
       end;
@@ -13398,37 +13421,33 @@ begin
   Allowed := Assigned(NodeDatas[Column].Element);
 end;
 
+function TfrmMain.SpreadSheetDragCells(aSheet: TVirtualEditTree; aSource: TObject; out aTarget, aDragged: IwbElement): Boolean;
+
+  function Cell(aNode: PVirtualNode; aColumn: TColumnIndex): IwbElement;
+  begin
+    Result := nil;
+    if Assigned(aNode) and InRange(aColumn, aSheet.Tag, Pred(aSheet.Header.Columns.Count)) then
+      Result := PSpreadSheetNodeDatas(aSheet.GetNodeData(aNode))[aColumn].Element;
+  end;
+
+begin
+  aTarget := nil;
+  aDragged := nil;
+  if xeContext.Settings.EditAllowed and (aSource = aSheet) and (Length(aSheet.DragSelection) = 1) then begin
+    aTarget := Cell(aSheet.DropTargetNode, aSheet.DropTargetColumn);
+    aDragged := Cell(aSheet.DragSelection[0], aSheet.DragColumn);
+  end;
+  Result := Assigned(aTarget) and Assigned(aDragged);
+end;
+
 procedure TfrmMain.vstSpreadSheetDragDrop(Sender: TBaseVirtualTree; Source: TObject; DataObject: TVTDragDataObject; Formats: TFormatArray; Shift: TShiftState; Pt: TPoint; var Effect: Integer; Mode: TDropMode);
 var
-  NodeDatas                   : PSpreadSheetNodeDatas;
-  TargetElement               : IwbElement;
-  SourceElement               : IwbElement;
+  lTarget  : IwbElement;
+  lDragged : IwbElement;
 begin
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-  if Source <> Sender then
-    Exit;
-
   UserWasActive := True;
-
-  if Sender.DropTargetColumn < Sender.Tag then
-    Exit;
-  NodeDatas := Sender.GetNodeData(Sender.DropTargetNode);
-  TargetElement := NodeDatas[Sender.DropTargetColumn].Element;
-  if not Assigned(TargetElement) then
-    Exit;
-
-  if TVirtualEditTree(Sender).DragColumn < Sender.Tag then
-    Exit;
-  if Length(TVirtualEditTree(Sender).DragSelection) <> 1 then
-    Exit;
-
-  NodeDatas := Sender.GetNodeData(TVirtualEditTree(Sender).DragSelection[0]);
-  SourceElement := NodeDatas[TVirtualEditTree(Sender).DragColumn].Element;
-  if not Assigned(SourceElement) then
-    Exit;
-
-  SpreadSheetDrop(TargetElement, SourceElement);
+  if SpreadSheetDragCells(TVirtualEditTree(Sender), Source, lTarget, lDragged) then
+    SpreadSheetDrop(lTarget, lDragged);
 end;
 
 procedure TfrmMain.SpreadSheetDrop(const aTarget, aSource: IwbElement);
@@ -13453,40 +13472,11 @@ end;
 
 procedure TfrmMain.vstSpreadSheetDragOver(Sender: TBaseVirtualTree; Source: TObject; Shift: TShiftState; State: TDragState; Pt: TPoint; Mode: TDropMode; var Effect: Integer; var Accept: Boolean);
 var
-  NodeDatas                   : PSpreadSheetNodeDatas;
-  TargetElement               : IwbElement;
-  SourceElement               : IwbElement;
+  lTarget  : IwbElement;
+  lDragged : IwbElement;
 begin
-  Accept := True;
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-  if Source <> Sender then
-    Exit;
-
-  if Sender.DropTargetColumn < Sender.Tag then
-    Exit;
-  NodeDatas := Sender.GetNodeData(Sender.DropTargetNode);
-  TargetElement := NodeDatas[Sender.DropTargetColumn].Element;
-  if not Assigned(TargetElement) then
-    Exit;
-
-  if TVirtualEditTree(Sender).DragColumn < Sender.Tag then
-    Exit;
-  if Length(TVirtualEditTree(Sender).DragSelection) <> 1 then
-    Exit;
-
-  NodeDatas := Sender.GetNodeData(TVirtualEditTree(Sender).DragSelection[0]);
-  SourceElement := NodeDatas[TVirtualEditTree(Sender).DragColumn].Element;
-  if not Assigned(SourceElement) then
-    Exit;
-
-  if TargetElement.Equals(SourceElement) then
-    Exit;
-
-  if not TargetElement.CanAssign(Low(Integer), SourceElement, True) then
-    Exit;
-
-  Accept := True;
+  Accept := SpreadSheetDragCells(TVirtualEditTree(Sender), Source, lTarget, lDragged) and
+    not lTarget.Equals(lDragged) and lTarget.CanAssign(Low(Integer), lDragged, True);
 end;
 
 procedure TfrmMain.vstSpreadSheetEditing(Sender: TBaseVirtualTree; Node: PVirtualNode; Column: TColumnIndex; var Allowed: Boolean);

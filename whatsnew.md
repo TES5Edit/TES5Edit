@@ -350,6 +350,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: Quick Auto Clean, Check for ITM and Apply Fixups no longer take out the worldspaces that a plugin made with an older Creation Kit puts on a planet. If they were the plugin's only change to the planet, it was called "Identical to Master" and cleaning removed the whole record.
 * "Copy as spawn rate override" works again. Since 4.1.5t it ended with an access violation, and scripts that add a copy of a list's own entry with ElementAssign(..., LowInteger, ...) got nothing.
 * A filter that is canceled leaves the whole navigation tree, not half a tree that was called "All" and did not show changes any more.
+* Weapon, Armor and Ammunition Spreadsheet: Cancel in the selection of plugins no longer leaves an empty sheet that does not ask again; Cancel in the selection of keywords keeps the saved keywords; a record that was removed since is no longer an error when the sheet is shown again, nor is a cell dragged below the last row.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
