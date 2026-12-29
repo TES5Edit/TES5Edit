@@ -536,6 +536,7 @@ type
     class function AssetTypeByFolder(const aAssetName: string): TwbAssetType;
     class function AssetTypeByExtension(const aAssetName: string): TwbAssetType;
     class function IsRooted(const aFileName: string): Boolean;
+    class function NameInFolder(const aFileName, aRoot: string): string;
     class function GetAssetName(const aFileName: string; const aRoot: string = '';
       AssetType: TwbAssetType = atNone): string;
     class function GetNonASCII(const aFileName: string): string;
@@ -551,6 +552,7 @@ implementation
 
 uses
   System.Math,
+  System.StrUtils,
   System.IOUtils;
 
 const
@@ -728,6 +730,44 @@ begin
   Result := aFileName.StartsWith('\') or aFileName.StartsWith('/') or (aFileName.IndexOf(':') = 1);
 end;
 
+// the name by the packed folder and what lies directly below it, '' if they do not say
+class function TwbAsset.NameInFolder(const aFileName, aRoot: string): string;
+
+  function FolderOf(const aPath: string): Integer;
+  begin
+    for Result := Low(cBSAssets) to High(cBSAssets) do
+      if Pos('\' + cBSAssets[Result].Root + '\', '\' + LowerCase(aPath) + '\') <> 0 then
+        Exit;
+    Result := -1;
+  end;
+
+begin
+  Result := '';
+  var root := '\' + ExcludeTrailingPathDelimiter(StringReplace(StringReplace(aRoot, '/', '\', [rfReplaceAll]), '\\', '\', [rfReplaceAll]));
+  var below := StringReplace(Copy(aFileName, Length(IncludeTrailingPathDelimiter(aRoot)) + 1, Length(aFileName)), '/', '\', [rfReplaceAll]);
+  // where the game has it below its Data folder, the whole path says it
+  for var f in cDataFolders do begin
+    var at := Pos('\' + f + '\', LowerCase(root) + '\');
+    if (at > 0) and (AssetTypeByFolder(Copy(root + '\' + below, at + Length(f) + 2, Length(aFileName))) <> atNone) then
+      Exit;
+  end;
+  var own := ExtractFileName(root) + '\' + below;
+  if AssetTypeByFolder(own) <> atNone then begin
+    if FolderOf(ExtractFileDir(root)) < 0 then
+      Result := GetAssetName(ExtractFileName(ExtractFileDir(root)) + '\' + own);
+    Exit;
+  end;
+  for var f in cDataFolders do
+    if below.StartsWith(f + '\', True) and (AssetTypeByFolder(Copy(below, Length(f) + 2, Length(below))) <> atNone) then
+      Exit(Copy(below, Length(f) + 2, Length(below)));
+  var holder := FolderOf(root);
+  var ext := LowerCase(ExtractFileExt(below));
+  for var a in cBSAssets do
+    if below.StartsWith(a.Root + '\', True) then
+      if (holder < 0) or (cBSAssets[holder].Root = a.Root) or (MatchText(ext, a.Ext) and not MatchText(ext, cBSAssets[holder].Ext)) then
+        Exit(below);
+end;
+
 class function TwbAsset.GetAssetName(const aFileName: string; const aRoot: string = '';
   AssetType: TwbAssetType = atNone): string;
 var
@@ -742,6 +782,12 @@ begin
   var path := '\' + StringReplace(LowerCase(aFileName), '/', '\', [rfReplaceAll]);
 
   try
+
+  if aRoot <> '' then begin
+    Result := NameInFolder(aFileName, aRoot);
+    if Result <> '' then
+      Exit;
+  end;
 
   // searching for Data folder first
   for var f in cDataFolders do begin

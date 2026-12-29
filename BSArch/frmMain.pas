@@ -494,7 +494,7 @@ begin
     if TFileAttribute.faDirectory in TPath.GetAttributes(f) then begin
       for var ff in TDirectory.GetFiles(f, '*.*', TSearchOption.soAllDirectories) do
         if not TwbAsset.DoNotPack(ff) then
-          NewAssets.Add(CreateAsset(ff));
+          NewAssets.Add(CreateAsset(ff, TwbAsset.NameInFolder(ff, f)));
     end
 
     else if TwbBSArchive.IsArchive(f) then
