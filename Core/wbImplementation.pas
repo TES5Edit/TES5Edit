@@ -18898,8 +18898,14 @@ var
   procedure ProcessRef(const aFormID: TwbFormID; aAdd: Boolean);
   begin
     Result := True;
-    if lSomeMoved and Assigned((GetFile as TObject as TwbFile).MovedRecord(aFormID, GetMastersUpdated)) then
+
+    var lMovedTo: IwbMainRecord := nil;
+    if lSomeMoved then
+      lMovedTo := (GetFile as TObject as TwbFile).MovedRecord(aFormID, GetMastersUpdated);
+
+    if aAdd and Assigned(lMovedTo) then
       Exit;
+
     var MainRecord: IwbMainRecord := nil;
     var lLayout := ContextObj.FileSlotLayout;
 
@@ -19004,7 +19010,10 @@ var
       MainRecord := Files[FileID].RecordByFormID[aFormID, True, True];
     end;
 
-    if Assigned(MainRecord) then
+    if Assigned(MainRecord) and
+       not (Assigned(lMovedTo) and
+       MainRecord.MasterOrSelf.Equals(lMovedTo.MasterOrSelf))
+    then
       if aAdd then
         MainRecord.AddReferencedBy(SelfIntf)
       else
