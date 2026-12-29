@@ -98,6 +98,7 @@ type
     procedure DoSingleModuleLoad(Node: PVirtualNode = nil);
     function GetSelectedOrAll: TNodeArray;
     function CheckStateForModule(aModule: PwbModuleInfo; aIsRootChild: Boolean): TCheckState;
+    function CanBeSelected(aModule: PwbModuleInfo): Boolean;
 
     procedure PresetLoad(const aPreset: string);
     procedure PresetSave(const aPreset: string; aAfterShowModal: Boolean);
@@ -246,6 +247,11 @@ begin
     cbPreset.Text := '';
 end;
 
+function TfrmModuleSelect.CanBeSelected(aModule: PwbModuleInfo): Boolean;
+begin
+  Result := (FilterFlag in aModule.miFlags) and (aModule.miFlags * [mfMastersMissing, HideFlag] = []);
+end;
+
 procedure TfrmModuleSelect.PresetLoad(const aPreset: string);
 var
   sl   : TStringList;
@@ -261,7 +267,7 @@ begin
       AllModules.ExcludeAll(SelectFlag);
       for i := Low(AllModules) to High(AllModules) do
         with AllModules[i]^ do
-          if (mfActiveInPluginsTxt in miFlags) or (miOfficialIndex < High(Integer)) then
+          if CanBeSelected(AllModules[i]) and ((mfActiveInPluginsTxt in miFlags) or (miOfficialIndex < High(Integer))) then
             Include(miFlags, SelectFlag);
       SimulateLoad;
     end;
@@ -275,7 +281,7 @@ begin
       sl.Sorted := True;
       for i := Low(AllModules) to High(AllModules) do
         with AllModules[i]^ do
-          if sl.Find(miName, j) then
+          if CanBeSelected(AllModules[i]) and sl.Find(miName, j) then
             Include(miFlags, SelectFlag);
     finally
       sl.Free;
@@ -341,23 +347,29 @@ begin
 end;
 
 procedure TfrmModuleSelect.DoSingleModuleLoad(Node: PVirtualNode);
+var
+  lChosen: TwbModuleInfos;
+
+  procedure Choose(aNode: PVirtualNode);
+  begin
+    var lEntry := PModuleNodeData(vstModules.GetNodeData(aNode)).mndModule;
+    if not (vsFiltered in aNode.States) and Assigned(lEntry) and CanBeSelected(lEntry) then
+      lChosen := lChosen + [lEntry];
+  end;
+
 begin
-  AllModules.ExcludeAll(SelectFlag);
-
-  if not Assigned(Node) then
-    if (MaxSelect > 1) and (vstModules.SelectedCount > 1) then begin
-      for Node in vstModules.SelectedNodes do
-        with PModuleNodeData(vstModules.GetNodeData(Node))^ do
-          if Assigned(mndModule) then
-            Include(mndModule.miFlags, SelectFlag)
-    end else
-      Node := vstModules.FocusedNode;
-
   if Assigned(Node) then
-    with PModuleNodeData(vstModules.GetNodeData(Node))^ do
-      if Assigned(mndModule) then
-        Include(mndModule.miFlags, SelectFlag);
+    Choose(Node)
+  else if (MaxSelect > 1) and (vstModules.SelectedCount > 1) then begin
+    for Node in vstModules.SelectedNodes do
+      Choose(Node);
+  end else if Assigned(vstModules.FocusedNode) then
+    Choose(vstModules.FocusedNode);
+  if not Assigned(lChosen) then
+    Exit;
 
+  AllModules.ExcludeAll(SelectFlag);
+  lChosen.IncludeAll(SelectFlag);
   SimulateLoad;
   if Length(SelectedModules) > 0 then
     if btnOK.Enabled then
@@ -479,11 +491,12 @@ begin
       vstModules.SetFocus;
       vstModules.ClearSelection;
       vstModules.FocusedNode := nil;
-      for Node in vstModules.VisibleNodes(nil) do begin
-        if not Assigned(vstModules.FocusedNode) then
-          vstModules.FocusedNode := Node;
-        vstModules.Selected[Node] := True;
-      end;
+      for Node in vstModules.VisibleNodes(nil) do
+        if Node.Parent = vstModules.RootNode then begin
+          if not Assigned(vstModules.FocusedNode) then
+            vstModules.FocusedNode := Node;
+          vstModules.Selected[Node] := True;
+        end;
       if Shift = [ssCtrl] then
         DoSingleModuleLoad;
       Exit;
@@ -511,7 +524,7 @@ begin
   end else if Key = VK_ESCAPE then begin
     if btnCancel.Enabled then
       btnCancel.Click;
-  end else if Key = VK_MULTIPLY then
+  end else if (Key = VK_MULTIPLY) and not edFilter.Focused and not cbPreset.Focused then
     mniInvertSelection.Click
   else if Key = VK_DELETE then
     if cbPreset.Focused then begin
@@ -555,42 +568,35 @@ begin
 end;
 
 function TfrmModuleSelect.GetSelectedOrAll: TNodeArray;
-var
-  Node : PVirtualNode;
-  i, j : Integer;
-begin
-  Result := vstModules.GetSortedSelection(True);
-  if Length(Result) < 2 then begin
-    SetLength(Result, vstModules.RootNode.ChildCount);
-    Node := vstModules.RootNode.FirstChild;
-    i := 0;
-    while Assigned(Node) do begin
-      if not (vsDisabled in Node.States) then begin
-        Result[i] := Node;
-        Inc(i);
-      end;
-      Node := Node.NextSibling;
-    end;
-    SetLength(Result, i);
-  end;
-  j := 0;
-  for i := Low(Result) to High(Result) do begin
-    Node := Result[i];
-    if  not (vsDisabled in Node.States) then
-      if (Node.Parent = nil) or (Node.Parent = vstModules.RootNode) then begin
-        if i <> j then
-          Result[j] := Result[i];
-        Inc(j);
-      end;
+
+  procedure Take(aNode: PVirtualNode);
+  begin
+    if ([vsDisabled, vsFiltered] * aNode.States = []) and (aNode.Parent = vstModules.RootNode) then
+      Result := Result + [aNode];
   end;
 
-  SetLength(Result, j);
+begin
+  Result := nil;
+  var lSelected := 0;
+  for var lNode in vstModules.GetSortedSelection(True) do
+    if not (vsFiltered in lNode.States) then begin
+      Inc(lSelected);
+      Take(lNode);
+    end;
+  if lSelected < 2 then begin
+    Result := nil;
+    var lNode := vstModules.RootNode.FirstChild;
+    while Assigned(lNode) do begin
+      Take(lNode);
+      lNode := lNode.NextSibling;
+    end;
+  end;
 end;
 
 function TfrmModuleSelect.IsPresetDifferent(const aPreset: string): Boolean;
 var
   slCurrent, slPreset : TStringList;
-  i  : Integer;
+  i, j : Integer;
 begin
   Result := False;
 
@@ -617,6 +623,9 @@ begin
     slPreset.Sorted := True;
     slPreset.Duplicates := dupIgnore;
     slPreset.CommaText := frmMain.Settings.ReadString(GetPresetsSection, aPreset, '');
+    for i := Low(AllModules) to High(AllModules) do
+      if not CanBeSelected(AllModules[i]) and slPreset.Find(AllModules[i].miName, j) then
+        slPreset.Delete(j);
 
     Result :=
           (slCurrent.Count <> slPreset.Count) or

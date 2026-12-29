@@ -94,6 +94,7 @@ type
     procedure DoSingleModGroupLoad(Node: PVirtualNode = nil);
     function GetSelectedOrAll: TNodeArray;
     function CheckStateForModGroup(aModGroup: PwbModGroup; aIsRootChild: Boolean): TCheckState;
+    function CanBeSelected(aModGroup: PwbModGroup): Boolean;
 
     procedure PresetLoad(const aPreset: string);
     procedure PresetSave(const aPreset: string; aAfterShowModal: Boolean);
@@ -240,6 +241,11 @@ begin
     cbPreset.Text := '';
 end;
 
+function TfrmModGroupSelect.CanBeSelected(aModGroup: PwbModGroup): Boolean;
+begin
+  Result := (FilterFlag = mgfNone) or (FilterFlag in aModGroup.mgFlags);
+end;
+
 procedure TfrmModGroupSelect.PresetLoad(const aPreset: string);
 var
   sl   : TStringList;
@@ -265,7 +271,7 @@ begin
     sl.Sorted := True;
     for i := Low(AllModGroups) to High(AllModGroups) do
       with AllModGroups[i]^ do
-        if sl.Find(mgName, j) then
+        if CanBeSelected(AllModGroups[i]) and sl.Find(mgName, j) then
           Include(mgFlags, SelectFlag);
   finally
     sl.Free;
@@ -330,23 +336,29 @@ begin
 end;
 
 procedure TfrmModGroupSelect.DoSingleModGroupLoad(Node: PVirtualNode);
+var
+  lChosen: TwbModGroupPtrs;
+
+  procedure Choose(aNode: PVirtualNode);
+  begin
+    var lEntry := PModGroupNodeData(vstModGroups.GetNodeData(aNode)).mgndModGroup;
+    if [vsDisabled, vsFiltered] * aNode.States = [] then
+      lChosen := lChosen + [lEntry];
+  end;
+
 begin
-  AllModGroups.ExcludeAll(SelectFlag);
-
-  if not Assigned(Node) then
-    if (MaxSelect > 1) and (vstModGroups.SelectedCount > 1) then begin
-      for Node in vstModGroups.SelectedNodes do
-        with PModGroupNodeData(vstModGroups.GetNodeData(Node))^ do
-          if Assigned(mgndModGroup) then
-            Include(mgndModGroup.mgFlags, SelectFlag)
-    end else
-      Node := vstModGroups.FocusedNode;
-
   if Assigned(Node) then
-    with PModGroupNodeData(vstModGroups.GetNodeData(Node))^ do
-      if Assigned(mgndModGroup) then
-        Include(mgndModGroup.mgFlags, SelectFlag);
+    Choose(Node)
+  else if (MaxSelect > 1) and (vstModGroups.SelectedCount > 1) then begin
+    for Node in vstModGroups.SelectedNodes do
+      Choose(Node);
+  end else if Assigned(vstModGroups.FocusedNode) then
+    Choose(vstModGroups.FocusedNode);
+  if not Assigned(lChosen) then
+    Exit;
 
+  AllModGroups.ExcludeAll(SelectFlag);
+  lChosen.IncludeAll(SelectFlag);
   CollectSelected;
   if btnOK.Enabled then
     btnOK.Click;
@@ -380,10 +392,11 @@ procedure TfrmModGroupSelect.edFilterKeyDown(Sender: TObject; var Key: Word; Shi
 begin
   if Key = VK_DOWN then begin
     vstModGroups.FocusedNode := vstModGroups.GetFirstVisible;
-    if Assigned(vstModGroups.FocusedNode) then
+    if Assigned(vstModGroups.FocusedNode) then begin
       vstModGroups.ClearSelection;
       vstModGroups.Selected[vstModGroups.FocusedNode] := True;
       vstModGroups.SetFocus;
+    end;
   end;
 end;
 
@@ -421,11 +434,12 @@ begin
       vstModGroups.SetFocus;
       vstModGroups.ClearSelection;
       vstModGroups.FocusedNode := nil;
-      for Node in vstModGroups.VisibleNodes(nil) do begin
-        if not Assigned(vstModGroups.FocusedNode) then
-          vstModGroups.FocusedNode := Node;
-        vstModGroups.Selected[Node] := True;
-      end;
+      for Node in vstModGroups.VisibleNodes(nil) do
+        if Node.Parent = vstModGroups.RootNode then begin
+          if not Assigned(vstModGroups.FocusedNode) then
+            vstModGroups.FocusedNode := Node;
+          vstModGroups.Selected[Node] := True;
+        end;
       if Shift = [ssCtrl] then
         DoSingleModGroupLoad;
       Exit;
@@ -454,7 +468,7 @@ begin
   end else if Key = VK_ESCAPE then begin
     if btnCancel.Enabled then
       btnCancel.Click;
-  end else if Key = VK_MULTIPLY then
+  end else if (Key = VK_MULTIPLY) and not edFilter.Focused and not cbPreset.Focused then
     mniInvertSelection.Click
   else if Key = VK_DELETE then
     if cbPreset.Focused then begin
@@ -491,42 +505,35 @@ begin
 end;
 
 function TfrmModGroupSelect.GetSelectedOrAll: TNodeArray;
-var
-  Node : PVirtualNode;
-  i, j : Integer;
-begin
-  Result := vstModGroups.GetSortedSelection(True);
-  if Length(Result) < 2 then begin
-    SetLength(Result, vstModGroups.RootNode.ChildCount);
-    Node := vstModGroups.RootNode.FirstChild;
-    i := 0;
-    while Assigned(Node) do begin
-      if not (vsDisabled in Node.States) then begin
-        Result[i] := Node;
-        Inc(i);
-      end;
-      Node := Node.NextSibling;
-    end;
-    SetLength(Result, i);
-  end;
-  j := 0;
-  for i := Low(Result) to High(Result) do begin
-    Node := Result[i];
-    if  not (vsDisabled in Node.States) then
-      if (Node.Parent = nil) or (Node.Parent = vstModGroups.RootNode) then begin
-        if i <> j then
-          Result[j] := Result[i];
-        Inc(j);
-      end;
+
+  procedure Take(aNode: PVirtualNode);
+  begin
+    if ([vsDisabled, vsFiltered] * aNode.States = []) and (aNode.Parent = vstModGroups.RootNode) then
+      Result := Result + [aNode];
   end;
 
-  SetLength(Result, j);
+begin
+  Result := nil;
+  var lSelected := 0;
+  for var lNode in vstModGroups.GetSortedSelection(True) do
+    if not (vsFiltered in lNode.States) then begin
+      Inc(lSelected);
+      Take(lNode);
+    end;
+  if lSelected < 2 then begin
+    Result := nil;
+    var lNode := vstModGroups.RootNode.FirstChild;
+    while Assigned(lNode) do begin
+      Take(lNode);
+      lNode := lNode.NextSibling;
+    end;
+  end;
 end;
 
 function TfrmModGroupSelect.IsPresetDifferent(const aPreset: string): Boolean;
 var
   slCurrent, slPreset : TStringList;
-  i  : Integer;
+  i, j : Integer;
 begin
   Result := False;
 
@@ -553,6 +560,9 @@ begin
     slPreset.Sorted := True;
     slPreset.Duplicates := dupIgnore;
     slPreset.CommaText := frmMain.Settings.ReadString(GetPresetsSection, aPreset, '');
+    for i := Low(AllModGroups) to High(AllModGroups) do
+      if not CanBeSelected(AllModGroups[i]) and slPreset.Find(AllModGroups[i].mgName, j) then
+        slPreset.Delete(j);
 
     Result :=
           (slCurrent.Count <> slPreset.Count) or
@@ -925,7 +935,7 @@ procedure TfrmModGroupSelect.vstModGroupsNodeDblClick(Sender: TBaseVirtualTree; 
 begin
   if not wbRequireCtrlForDblClick or (GetKeyState(VK_CONTROL) < 0) then
     with HitInfo do
-      if Assigned(HitNode) then
+      if Assigned(HitNode) and ([hiOnItemButton, hiOnItemButtonExact, hiOnItemCheckbox, hiOnItemIndent] * HitPositions = []) then
         DoSingleModGroupLoad(HitNode);
 end;
 
