@@ -37538,11 +37538,16 @@ function TwbValue.AddIfMissingInternal(const aElement : IwbElement;
                                        const aRules   : TwbCopyRules)
                                                       : IwbElement;
 var
+  SelfRef    : IwbContainerElementRef;
   Flag       : IwbFlag;
   IntegerDef : IwbIntegerDef;
   FlagsDef   : IwbFlagsDef;
   s          : string;
 begin
+  SelfRef := IwbContainerElementRef(Self);
+
+  DoInit(False);
+
   if vIsFlags and Supports(aElement, IwbFlag, Flag) then
     if Supports(vbValueDef, IwbIntegerDef, IntegerDef) then
       if Supports(IntegerDef.Formater[Self], IwbFlagsDef, FlagsDef) then
