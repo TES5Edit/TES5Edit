@@ -337,6 +337,11 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A version of a Default Object Manager that sets an entry back to the master's value is no longer called plain "Identical to Master", and so removed by cleaning, when a later plugin's list does not have the entry.
 * Skyrim saves: the extra data of placed objects and actors is read for 17 more of its types, and each type has its own name (each one had the name of the next). In two saves looked at, most changed forms could not be read to their end; nearly all are now.
 * Filters with "Conflict status inherited by parent", such as the conflict and the cleaning filter: a cell, worldspace, topic or quest shows the conflict status of what is below it again. Since 4.1.5r it showed only its own as soon as it was drawn.
+* Navigation tree: a plugin that "Filter by filename" hides stays hidden when a filter is applied or removed and when the plugin is changed in the View. Enter in that box selects the plugin it goes to.
+* View tab: Back returns to the record from which Ctrl+Click on a column header, or "Jump to" in its menu, led to another one.
+* View tab: Ctrl+X, Ctrl+V, Ctrl+Up and Ctrl+Down are refused while plugins are loading, and show the edit warning, like every other way to edit.
+* FormID search: where a filter left only a later version of the record in the navigation tree, that version is selected.
+* "Apply Filter for Cleaning (selected files only)" leaves ModGroups and "Only Show Master and Leafs" as they are when its file selection is cancelled.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

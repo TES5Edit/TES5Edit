@@ -122,6 +122,7 @@ type
     nfEpoch: Cardinal;
     nfSweptAt: UInt64;
     procedure ColorPath;
+    function IsNameShown(const aName: string): Boolean;
   protected
     function GetConflictView: TwbConflictView; override; final;
   public
@@ -134,6 +135,7 @@ type
     FilterPreset: Boolean;
     FilterApplied: Boolean;
     FilterNoGameMaster: Boolean;
+    FilterWithoutViewModes: Boolean;
     FilterCriteria: TwbRecordCriteria;
     ShownOptions: TxeFilterOptions;
     FlattenBlocks: Boolean;
@@ -1058,10 +1060,12 @@ begin
         if Assigned(GroupRecord) then begin
           FoundGroup := False;
           SiblingNode := Node.PrevSibling;
-          while not FoundGroup and Assigned(SiblingNode) do begin
+          while Assigned(SiblingNode) do begin
             SiblingNodeData := Sender.GetNodeData(SiblingNode);
-            if GroupRecord.Equals(SiblingNodeData.Element) then
+            if GroupRecord.Equals(SiblingNodeData.Element) then begin
               FoundGroup := True;
+              Break;
+            end;
             SiblingNode := SiblingNode.PrevSibling;
           end;
           if not FoundGroup then begin
@@ -1152,6 +1156,14 @@ begin
       NodeData.MissingElements := nil;
     end;
   end;
+
+  if (Node.Parent = Sender.RootNode) and (edFileNameFilter.Text <> '') then
+    try
+      if not IsNameShown(vstNav.Text[Node, 0, False]) then
+        Include(InitialStates, ivsHidden);
+    except
+      on ERegularExpressionError do;
+    end;
 
   with NodeData^ do begin
     if Assigned(Element) then
@@ -1390,8 +1402,10 @@ begin
               if ConflictView.Hidden.IsHidden(MainRecord.Overrides[i]) then
                 Continue;
               Node := FindNodeForElement(MainRecord.Overrides[i]);
-              if Assigned(Node) then
+              if Assigned(Node) then begin
+                MainRecord := MainRecord.Overrides[i];
                 Break;
+              end;
             end;
           if Assigned(Node) then begin
             edFormIDSearch.Color := wbLighter(clLime, 0.85);
@@ -1516,46 +1530,41 @@ begin
   end;
 end;
 
+function TxeNavFrame.IsNameShown(const aName: string): Boolean;
+begin
+  if edFileNameFilter.Text = '' then
+    Exit(True);
+  if not cbRegExFilter.Checked then
+    Exit(ContainsText(aName, edFileNameFilter.Text));
+
+  var lRegEx := TPerlRegEx.Create;
+  try
+    lRegEx.Options := [preCaseLess];
+    lRegEx.RegEx := edFileNameFilter.Text;
+    lRegEx.Subject := aName;
+    Result := lRegEx.Match;
+  finally
+    lRegEx.Free;
+  end;
+end;
+
 procedure TxeNavFrame.edFileNameFilterChange(Sender: TObject);
-var
-  SearchText : string;
-  Node       : PVirtualNode;
-  FilterRegex: TPerlRegEx;
 begin
   edFileNameFilter.Color := clWindow;
-  SearchText := edFileNameFilter.Text;
-  if not cbRegExFilter.Checked then
-    SearchText := SearchText.ToLowerInvariant;
-  with vstNav do begin
-    BeginUpdate;
-    FilterRegex := TPerlRegEx.Create;
+  vstNav.BeginUpdate;
+  try
     try
-      try
-        FilterRegex.RegEx := SearchText;
-        FilterRegex.Options := [preCaseLess];
-        Node := GetFirst;
-        while Assigned(Node) do begin
-          if (SearchText <> '') and cbRegExFilter.Checked then
-          begin
-            FilterRegex.Subject := Text[Node, 0, False];
-            IsVisible[Node] := FilterRegex.Match;
-          end
-          else
-            IsVisible[Node] := not ((SearchText <> '') and
-              not Text[Node, 0, False].ToLowerInvariant.Contains(SearchText));
-          Node := GetNextSibling(Node);
-        end;
-      except
-        on E: ERegularExpressionError do
-        begin
-          edFileNameFilter.Color := wbLighter(clRed, 0.85);
-          // Ignore regex errors that can occur while typing
-        end;
+      var lNode := vstNav.GetFirst;
+      while Assigned(lNode) do begin
+        vstNav.IsVisible[lNode] := IsNameShown(vstNav.Text[lNode, 0, False]);
+        lNode := vstNav.GetNextSibling(lNode);
       end;
-    finally
-      EndUpdate;
-      FilterRegex.Free;
+    except
+      on E: ERegularExpressionError do
+        edFileNameFilter.Color := wbLighter(clRed, 0.85);
     end;
+  finally
+    vstNav.EndUpdate;
   end;
 end;
 
@@ -1573,7 +1582,10 @@ begin
           if Node = FocusedNode then
             Exit;
         end;
+      vstNav.ClearSelection;
       vstNav.FocusedNode := vstNav.GetFirstVisible;
+      if Assigned(vstNav.FocusedNode) then
+        vstNav.Selected[vstNav.FocusedNode] := True;
     end;
   end;
 end;
@@ -2589,6 +2601,8 @@ begin
         end;
 
       end;
+      if FilterWithoutViewModes then
+        DisableConflictViewModes;
       Host.PerformLongAction('Applying Filter', '[Pass 1] Processed Records: 0', procedure
       var
         i      : Integer;
@@ -2825,7 +2839,7 @@ begin
                 Continue;
               end;
 
-              if not (vsVisible in Node.States) then begin
+              if not (vsVisible in Node.States) and (Node.Parent <> vstNav.RootNode) then begin
                 vstNav.DeleteNode(Node)
               end else if Node.ChildCount > 0 then begin
                 if
@@ -2939,8 +2953,13 @@ end;
 procedure TxeNavFrame.FilterCleaning(aSelectedFiles: Boolean);
 begin
   RecordFilter.Clear;
-  DisableConflictViewModes;
-  ApplyFilterPreset(aSelectedFiles, False, 'Cleaning');
+
+  FilterWithoutViewModes := True;
+  try
+    ApplyFilterPreset(aSelectedFiles, False, 'Cleaning');
+  finally
+    FilterWithoutViewModes := False;
+  end;
 end;
 
 procedure TxeNavFrame.edFileNameFilterKeyPress(Sender: TObject; var Key: Char);

@@ -8795,7 +8795,7 @@ procedure TfrmMain.mniViewHeaderJumpToClick(Sender: TObject);
 begin
   var lRecord := MenuView.PopupRecord;
   if Assigned(lRecord) then
-    MenuView.JumpTo(lRecord, True);
+    MenuView.Follow(lRecord);
 end;
 
 procedure TfrmMain.mniViewHeaderRemoveClick(Sender: TObject);

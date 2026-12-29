@@ -259,6 +259,7 @@ type
     function GetTargetElement(Target: TBaseVirtualTree; var TargetNode: PVirtualNode; TargetColumn: Integer; out TargetIndex: Integer; out TargetElement: IwbElement; out aAlignedMemoryIndex: Integer): Boolean;
     function IsPinned: Boolean;
     procedure JumpTo(aInterface: IInterface; aBackward: Boolean);
+    procedure Follow(const aElement: IwbElement);
     function GetFocusedViewElementSafely: IwbElement;
     function PerformDrop(TargetTree: TBaseVirtualTree; TargetNode: PVirtualNode; TargetColumn: Integer; const SourceElement: IwbElement): Boolean; overload;
     function PerformDrop(const TargetElement: IwbElement; TargetIndex, AlignedMemoryIndex: Integer; TargetCell: TwbConflictNodeData; const SourceElement: IwbElement): Boolean; overload;
@@ -945,10 +946,8 @@ begin
     Exit;
 
   var lLinksTo := ViewCellLink(vstView.HotNode, vstView.HotColumn);
-  if Assigned(lLinksTo) then begin
-    ForwardHistory := nil;
-    JumpTo(lLinksTo, False);
-  end;
+  if Assigned(lLinksTo) then
+    Follow(lLinksTo);
 end;
 
 procedure TxeViewFrame.vstViewCollapsed(Sender: TBaseVirtualTree; Node: PVirtualNode);
@@ -1543,7 +1542,7 @@ begin
       Element := ActiveRecords[Column].Element;
       if not Supports(Element, IwbMainRecord, MainRecord) then
         Exit;
-      JumpTo(MainRecord, True);
+      Follow(MainRecord);
     end;
   end;
 end;
@@ -1668,7 +1667,7 @@ begin
 
         Host.HoldMessages;
         try
-          if not Element.CanMoveUp then
+          if not Element.CanMoveUp or not Host.EditWarn then
             Exit;
           Key := 0;
           Element.MoveUp;
@@ -1686,7 +1685,7 @@ begin
 
         Host.HoldMessages;
         try
-          if not Element.CanMoveDown then
+          if not Element.CanMoveDown or not Host.EditWarn then
             Exit;
           Key := 0;
           Element.MoveDown;
@@ -1719,7 +1718,7 @@ begin
       Ord('X'): begin
         Host.HoldMessages;
         try
-          if not (Element.EditValue = '') then
+          if not (Element.EditValue = '') and Host.EditWarn then
           begin
             Clipboard.AsText := Element.EditValue;
             Element.EditValue := '';
@@ -1734,9 +1733,10 @@ begin
       Ord('V'): begin
         Host.HoldMessages;
         try
-          if not (Clipboard.AsText = '') then
+          var lText := Clipboard.AsText;
+          if (lText <> '') and Host.EditWarn then
           begin
-            Element.EditValue := Clipboard.AsText;
+            Element.EditValue := lText;
             ResetActiveTree;
             Exit;
           end;
@@ -2262,6 +2262,12 @@ begin
       Exit(not FoundValue)
     else
       Exit(False);
+end;
+
+procedure TxeViewFrame.Follow(const aElement: IwbElement);
+begin
+  ForwardHistory := nil;
+  JumpTo(aElement, False);
 end;
 
 procedure TxeViewFrame.JumpTo(aInterface: IInterface; aBackward: Boolean);
