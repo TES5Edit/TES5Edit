@@ -388,6 +388,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Game link: where a filter leaves the winning version of a record out of the tree, the last version that is left is selected and shown.
 * "Create Delta Patch" asks the warning before the first edit before it asks for the file; answered with no later, it left a loaded copy that was no patch. A text changed in the window that a double click opens asks that warning too.
 * BSArch, BSArchPro: a file in a folder such as "meshes", "textures" or "Data" directly below the folder that is packed gets its name from there. The first such folder anywhere in the path counted, so that a mod kept in D:\Data\MyMod was packed below "mymod\", "interface\music\" became "music\", and a file in "textures\data\" stopped the run.
+* Create Merged Patch (Oblivion, Fallout 3, New Vegas): when one plugin deletes a leveled list, container or other list that a later plugin has whole again, the patch no longer loses the master's entries. A list that plugins changed and the last one deletes is left out, and a message says so.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

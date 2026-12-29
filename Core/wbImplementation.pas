@@ -6136,9 +6136,14 @@ var
     Result := [fsIsCompareLoad, fsIsDeltaPatch] * aRecord._File.FileStates = [fsIsCompareLoad];
   end;
 
+  function IsGone(const aRecord: IwbMainRecord): Boolean;
+  begin
+    Result := aRecord.IsDeleted or (flContextObj.GameDefObj.IsMorrowind and aRecord.Flags.IsIgnored);
+  end;
+
   function IsLeftOut(const aRecord: IwbMainRecord): Boolean;
   begin
-    Result := IsCompareCopy(aRecord) or (flContextObj.GameDefObj.IsMorrowind and (aRecord.IsDeleted or aRecord.Flags.IsIgnored));
+    Result := IsCompareCopy(aRecord) or IsGone(aRecord);
   end;
 
   procedure UpdateOrderedTargetList(aLeftList, aRightList, aTargetList: TStringList);
@@ -6723,20 +6728,24 @@ var
         Result := ListOf(aMaster);
     end;
 
-    function OwnMaster(const aRecord: IwbMainRecord): IwbMainRecord;
+    function VersionOf(const aRecord: IwbMainRecord): Integer;
     begin
-      var lRecords := aRecord.MasterRecordsFromMasterFilesAndSelf;
-      for var i := High(lRecords) downto Low(lRecords) do
-        if not aRecord.Equals(lRecords[i]) then
-          Exit(lRecords[i]);
-      Result := nil;
+      if not Assigned(aRecord) or not lVersions.TryGetValue(aRecord.ElementID, Result) then
+        Result := -1;
     end;
 
     function ComparedMaster(const aRecord: IwbMainRecord): IwbMainRecord;
     begin
-      Result := OwnMaster(aRecord);
-      while Assigned(Result) and IsLeftOut(Result) do
-        Result := OwnMaster(Result);
+      var lLast := -1;
+      for var m in lMastersOf[VersionOf(aRecord)] do
+        if m > lLast then
+          lLast := m;
+      case lLast of
+        -1: Result := nil;
+         0: Result := aMaster;
+      else
+        Result := aMaster.Overrides[Pred(lLast)];
+      end;
     end;
 
     function Entries(const aEntries: IwbElement): TArray<IwbElement>;
@@ -6798,12 +6807,6 @@ var
       Result := nil;
     end;
 
-    function VersionOf(const aRecord: IwbMainRecord): Integer;
-    begin
-      if not Assigned(aRecord) or not lVersions.TryGetValue(aRecord.ElementID, Result) then
-        Result := -1;
-    end;
-
     function IsMasterOf(aMaster, aVersion: Integer): Boolean;
     begin
       for var m in lMastersOf[aVersion] do
@@ -6822,17 +6825,17 @@ var
       SetLength(lClosures, Succ(aMaster.OverrideCount));
       for var i := 0 to Pred(aMaster.OverrideCount) do begin
         var lVersion := aMaster.Overrides[i];
-        if IsLeftOut(lVersion) then
-          Continue;
-        for var lRecord in lVersion.MasterRecordsFromMasterFilesAndSelf do
-          if not lVersion.Equals(lRecord) then begin
-            var lAncestor := lRecord;
-            if IsLeftOut(lAncestor) then
-              lAncestor := ComparedMaster(lAncestor);
-            var m := VersionOf(lAncestor);
-            if (m >= 0) and (m <= i) and not IsMasterOf(m, Succ(i)) then
+        for var lRecord in lVersion.MasterRecordsFromMasterFilesAndSelf do begin
+          var k := VersionOf(lRecord);
+          if lVersion.Equals(lRecord) or (k < 0) or (k > i) then
+            Continue;
+          var lStandsOn := TArray<Integer>.Create(k);
+          if IsLeftOut(lRecord) then
+            lStandsOn := lMastersOf[k];
+          for var m in lStandsOn do
+            if not IsMasterOf(m, Succ(i)) then
               lMastersOf[Succ(i)] := lMastersOf[Succ(i)] + [m];
-          end;
+        end;
       end;
     end;
 
@@ -7215,6 +7218,8 @@ var
               Continue;
           end;
 
+        if not Assigned(lVersions) then
+          FindMasters;
         if lHasCopy then
           for j := 0 to Pred(aMaster.OverrideCount) do begin
             lOverride := aMaster.Overrides[j];
@@ -7243,8 +7248,6 @@ var
         lFresh := nil;
         try
           if not lIsOrderedList then begin
-            if not Assigned(lVersions) then
-              FindMasters;
             SetLength(lSpaces, Succ(aMaster.OverrideCount));
             SetLength(lBases, Succ(aMaster.OverrideCount));
             SetLength(lOwnLists, Succ(aMaster.OverrideCount));
@@ -7353,7 +7356,7 @@ var
           lWinningLists[l].Free;
           lWinningLists[l] := lAligned;
         end;
-        if flContextObj.GameDefObj.IsMorrowind and not lChangedFromBase and (lWinner.IsDeleted or lWinner.Flags.IsIgnored) then begin
+        if not lChangedFromBase and IsGone(lWinner) then begin
           var lBaseList := BuildList(BaseEntries);
           try
             if not aRow.AsSet and not lIsOrderedList then begin
@@ -7392,7 +7395,7 @@ var
           end;
         end;
 
-      if Assigned(lWinner) and (lWinner.IsDeleted or lWinner.Flags.IsIgnored) and flContextObj.GameDefObj.IsMorrowind then begin
+      if Assigned(lWinner) and IsGone(lWinner) then begin
         if lChangedFromBase then begin
           Report(lWinner.Name + ' can not be merged: its winning version in "' + lWinner._File.FileName + '" is deleted');
           lFailed.Add(aMaster);
