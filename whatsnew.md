@@ -349,6 +349,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * With `-AllowMakePartial`, a worldspace that is copied along as a partial form has the bounds of its source. It had default values, and its table of offsets was too small.
 * With `-AllowMakePartial`, "Copy as new record into..." makes a full copy of a worldspace, quest or location. It made a partial form with nothing but the Editor ID.
 * Copying an actor keeps a Level Mult with three decimals. It was rounded to the two that the View tab shows.
+* "Compare", in the window that a double click on a value opens, starts bcomp.exe by default. With bcompare.exe, changes were lost when Beyond Compare was already open. If you have chosen bcompare.exe as the tool, choose bcomp.exe in its folder instead.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
