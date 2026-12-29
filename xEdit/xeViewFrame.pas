@@ -89,6 +89,7 @@ type
     cbViewFilterKeepChildren: TCheckBox;
     cbViewFilterKeepSiblings: TCheckBox;
     cbViewFilterKeepParentsSiblings: TCheckBox;
+    cbViewFilterKeepAll: TCheckBox;
     pnlViewTopLegend: TPanel;
     bnLegend: TSpeedButton;
     tmrUpdateColumnWidths: TTimer;
@@ -182,6 +183,8 @@ type
     function CollectViewContainers: TwbContainerElementRefs;
     function IsViewNodeFiltered(aNode: PVirtualNode): Boolean;
     procedure ApplyViewFilter;
+    procedure GoToFound(aForward: Boolean);
+    procedure ShowFound(aFound: Boolean);
     procedure LockOutPinned;
     procedure UnLockOutPinned;
     function ViewRow(aNode: PVirtualNode): TwbConflictTreeNode;
@@ -1627,6 +1630,12 @@ var
 begin
   Host.UserActed;
 
+  if (Key = VK_F3) and (Shift * [ssCtrl, ssAlt] = []) then begin
+    Key := 0;
+    GoToFound(not (ssShift in Shift));
+    Exit;
+  end;
+
   if (ViewShows = vsVersions) and ((Shift <> [ssCtrl]) or (Key <> Ord('C'))) then
     Exit;
 
@@ -1946,6 +1955,7 @@ end;
 
 procedure TxeViewFrame.edViewFilterChange(Sender: TObject);
 begin
+  ShowFound(True);
   tmrViewFilterApply.Enabled := False;
   tmrViewFilterApply.Enabled := True;
 end;
@@ -1969,8 +1979,15 @@ procedure TxeViewFrame.edViewFilterNameKeyDown(Sender: TObject; var Key: Word; S
 
 begin
   case Key of
+    VK_F3:
+      if Shift * [ssCtrl, ssAlt] = [] then begin
+        Key := 0;
+        GoToFound(not (ssShift in Shift));
+      end;
     VK_RETURN:
-      if (ssCtrl in Shift) or (Sender = edViewFilterValue) then
+      if cbViewFilterKeepAll.Checked and (Sender <> cobViewFilter) and (Shift * [ssCtrl, ssAlt] = []) then
+        GoToFound(not (ssShift in Shift))
+      else if (ssCtrl in Shift) or (Sender = edViewFilterValue) then
         FocusTreeView
       else if Sender = edViewFilterName then
         cobViewFilter.SetFocus
@@ -2320,6 +2337,68 @@ begin
     HistoryEntry.Show;
 end;
 
+procedure TxeViewFrame.ShowFound(aFound: Boolean);
+begin
+  for var lBox in TArray<TEdit>.Create(edViewFilterName, edViewFilterValue) do
+    if aFound or (lBox.Text = '') then
+      lBox.Color := clWindow
+    else
+      lBox.Color := wbLighter(clRed, 0.85);
+end;
+
+procedure TxeViewFrame.GoToFound(aForward: Boolean);
+
+  // not a row that "Hide no conflict and empty rows" has taken away, itself or with the one it is in
+  function IsFound(aNode: PVirtualNode): Boolean;
+  begin
+    Result := not vstView.IsFiltered[aNode];
+    var lNode := aNode;
+    while Result and Assigned(lNode) do begin
+      Result := vstView.IsVisible[lNode];
+      lNode := vstView.NodeParent[lNode];
+    end;
+    Result := Result and not IsViewNodeFiltered(aNode);
+  end;
+
+  function Next(aNode: PVirtualNode): PVirtualNode;
+  begin
+    if aForward then
+      if Assigned(aNode) then
+        Result := vstView.GetNext(aNode)
+      else
+        Result := vstView.GetFirst
+    else
+      if Assigned(aNode) then
+        Result := vstView.GetPrevious(aNode)
+      else
+        Result := vstView.GetLast;
+  end;
+
+begin
+  if (edViewFilterName.Text = '') and (edViewFilterValue.Text = '') then
+    Exit;
+  if tmrViewFilterApply.Enabled then
+    tmrViewFilterApplyTimer(nil);
+
+  var lStart := vstViewFocusedNode;
+  var lNode := lStart;
+  var lTurns := 0;
+  repeat
+    lNode := Next(lNode);
+    if not Assigned(lNode) then
+      Inc(lTurns);
+  until (lTurns > 1) or Assigned(lNode) and ((lNode = lStart) or IsFound(lNode));
+  var lFound := Assigned(lNode) and IsFound(lNode);
+  ShowFound(lFound);
+  if not lFound then
+    Exit;
+  vstView.FullyVisible[lNode] := True;
+  vstView.ClearSelection;
+  vstViewFocusedNode := lNode;
+  vstView.Selected[lNode] := True;
+  vstView.ScrollIntoView(lNode, False);
+end;
+
 procedure TxeViewFrame.ApplyViewFilter;
 var
   Node         : PVirtualNode;
@@ -2329,6 +2408,13 @@ begin
   with vstView do begin
     Unfiltered := nil;
     Node := GetFirst;
+    if cbViewFilterKeepAll.Checked then begin
+      while Assigned(Node) do begin
+        IsFiltered[Node] := False;
+        Node := GetNext(Node);
+      end;
+      Exit;
+    end;
     while Assigned(Node) do begin
       IsFiltered[Node] := IsViewNodeFiltered(Node);
       if not IsFiltered[Node] then begin

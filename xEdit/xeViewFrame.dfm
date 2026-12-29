@@ -171,7 +171,7 @@ object xeViewFrame: TxeViewFrame
         AlignWithMargins = True
         Left = 469
         Top = 0
-        Width = 259
+        Width = 325
         Height = 27
         Margins.Top = 0
         Margins.Bottom = 0
@@ -214,6 +214,19 @@ object xeViewFrame: TxeViewFrame
           Height = 21
           Caption = '&parent'#39's siblings'
           TabOrder = 2
+          OnClick = edViewFilterChange
+        end
+        object cbViewFilterKeepAll: TCheckBox
+          AlignWithMargins = True
+          Left = 255
+          Top = 3
+          Width = 60
+          Height = 21
+          Hint = 'Search and hide nothing: Enter and F3 go to the next row, Shift+F3 to the previous one'
+          Caption = '&all rows'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 3
           OnClick = edViewFilterChange
         end
       end
