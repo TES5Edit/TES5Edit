@@ -2791,7 +2791,8 @@ type
     vnfUseSortOrder,
     vnfIsSorted,
     vnfIsAligned,
-    vnfIsPartialForm
+    vnfIsPartialForm,
+    vnfEarlierVersion
   );
   TwbConflictNodeFlags = set of TwbConflictNodeFlag;
 
@@ -3222,6 +3223,7 @@ type
     function GetEditType(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): TwbEditType;
     function GetEditInfo(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): TwbStringArray;
     function SetToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+    function HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
 
     function IncludeFlag(aFlag: TwbDefFlag; aOnlyWhenTrue : Boolean = True): IwbValueDef{Self};
     function SetSummaryName(const aName: string): IwbValueDef;
@@ -10709,6 +10711,7 @@ type
 
     function SetDefaultEditValue(const aValue: string): IwbValueDef;
     function SetDefaultNativeValue(const aValue: Variant): IwbValueDef; virtual;
+    function HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; virtual;
     function SetLinksToCallback(const aCallback: TwbLinksToCallback): IwbValueDef;
     function SetSummaryLinksToCallback(const aCallback: TwbLinksToCallback): IwbValueDef;
     function SetToStr(const aToStr : TwbToStrCallback): IwbValueDef;
@@ -11320,6 +11323,7 @@ type
     function SetToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
 
     function SetDefaultNativeValue(const aValue: Variant): IwbValueDef; override; final;
+    function HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
 
     function MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aMasters: PwbUsedMasters); override; final;
@@ -11376,6 +11380,7 @@ type
     function Assign(const aTarget: IwbElement; aIndex: Integer; const aSource: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
 
     function SetDefaultNativeValue(const aValue: Variant): IwbValueDef; override; final;
+    function HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean; override; final;
 
     function ToValue(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Extended;
     procedure FromValue(aValue: Extended; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
@@ -18314,6 +18319,14 @@ begin
   defReported := True;
 end;
 
+function TwbIntegerDef.HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  if vdsHasDefaultEditValue in vdStates then
+    Result := inherited HoldsDefault(aBasePtr, aEndPtr, aElement)
+  else
+    Result := ToInt(aBasePtr, aEndPtr, aElement) = inDefault;
+end;
+
 function TwbIntegerDef.SetDefaultNativeValue(const aValue: Variant): IwbValueDef;
 begin
   if defIsLocked then
@@ -22502,6 +22515,15 @@ begin
   end;
 end;
 
+function TwbFloatDef.HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  if vdsHasDefaultEditValue in vdStates then
+    Exit(inherited HoldsDefault(aBasePtr, aEndPtr, aElement));
+
+  var lValue := ToValue(aBasePtr, aEndPtr, aElement);
+  Result := not IsNan(lValue) and SingleSameValue(lValue, fdDefault);
+end;
+
 function TwbFloatDef.SetDefaultNativeValue(const aValue: Variant): IwbValueDef;
 begin
   if defIsLocked then
@@ -25446,6 +25468,16 @@ begin
   vdDefaultEditValue := aValue;
   Include(vdStates, vdsHasDefaultEditValue);
   Result := Self;
+end;
+
+function TwbValueDef.HoldsDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  if vdsHasDefaultNativeValue in vdStates then
+    Exit(VarSameValue(ToNativeValue(aBasePtr, aEndPtr, aElement), vdDefaultNativeValue));
+  if vdsHasDefaultEditValue in vdStates then
+    Exit(ToEditValue(aBasePtr, aEndPtr, aElement) = vdDefaultEditValue);
+
+  Result := aElement.ContentIsAllZero;
 end;
 
 function TwbValueDef.SetDefaultNativeValue(const aValue: Variant): IwbValueDef;

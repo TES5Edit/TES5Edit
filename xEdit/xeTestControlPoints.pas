@@ -1830,7 +1830,7 @@ end;
 
 procedure TxeTestFormHelper.DoTestViewTree;
 const
-  cFlagChars: array[TwbConflictNodeFlag] of Char = ('D', 'I', 'U', 'S', 'A', 'P');
+  cFlagChars: array[TwbConflictNodeFlag] of Char = ('D', 'I', 'U', 'S', 'A', 'P', 'E');
 var
   lLines   : TStringList;
   lList    : TStringList;

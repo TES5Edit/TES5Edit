@@ -10104,7 +10104,7 @@ begin
       wbFloat('Noise UV Scale').SetDefaultEditValue('512.0'),
       wbFloat('Material UV Scale').SetDefaultEditValue('512.0'),
       wbVec3('Projection Vector'),
-      wbFromVersion(19, wbFloat('Normal Dampener')).SetDefaultEditValue('1.0'),
+      wbFromVersion(19, wbFloat('Normal Dampener').SetDefaultNativeValue(1)),
       wbFromVersion(25, wbFloatColors('Single Pass Color')),
       wbFromVersion(31, wbInteger('Single Pass', itU32, wbBoolEnum))
     ]).SetSummaryKeyOnValue([0, 1, 2, 3, 4, 5, 6, 7])

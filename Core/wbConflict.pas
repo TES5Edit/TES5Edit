@@ -454,7 +454,37 @@ begin
   Result := Assigned(lPosition) and (lMasterPosition.DisplaySortKey[True] <> lPosition.DisplaySortKey[True]);
 end;
 
-function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells): TConflictAll;
+// a record whose form version is from before the member: the member's place is there, without data
+function IsEarlierVersion(const aNodeDatas: PwbConflictNodeDatas; aNodeCount, aIndex: Integer): Boolean;
+
+  function VersionOf(const aElement: IwbElement): Cardinal;
+  begin
+    var lRecord := aElement.ContainingMainRecord;
+    if Assigned(lRecord) then
+      Result := lRecord.Version
+    else
+      Result := 0;
+  end;
+
+begin
+  if vnfEarlierVersion in aNodeDatas[aIndex].ViewNodeFlags then
+    Exit(True);
+
+  Result := False;
+  var lElement := aNodeDatas[aIndex].Element;
+  if not Assigned(lElement) or not Assigned(lElement.ValueDef) or (lElement.ValueDef.DefType <> dtEmpty) or
+     (lElement.ConflictPriority <> cpIgnore) then
+    Exit;
+
+  var lVersion := VersionOf(lElement);
+  for var i := 0 to Pred(aNodeCount) do begin
+    var lOther := aNodeDatas[i].Element;
+    if Assigned(lOther) and Assigned(lOther.ValueDef) and (lOther.ValueDef.DefType <> dtEmpty) and (VersionOf(lOther) > lVersion) then
+      Exit(True);
+  end;
+end;
+
+function LevelForCells(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells; out aHasEarlier: Boolean): TConflictAll;
 var
   Element                : IwbElement;
   CompareElement         : IwbElement;
@@ -526,6 +556,7 @@ begin
 //    Priority := cpNormal;
 //  IgnoreConflicts := False;
   FoundAny := False;
+  aHasEarlier := False;
   MasterPosition := 0;
   OverallConflictThis := ctUnknown;
 
@@ -542,6 +573,8 @@ begin
         ConflictThis := ctNotDefined;
         if Assigned(Element) and (vnfIgnore in ViewNodeFlags) then
           ConflictThis := ctIgnored;
+        if vnfEarlierVersion in ViewNodeFlags then
+          aHasEarlier := True;
       end else begin
         Inc(lNodeCount);
         if not Assigned(lFirstNode) then begin
@@ -696,6 +729,10 @@ begin
         OverallConflictThis := aNodeDatas[i].ConflictThis;
     end;
 
+    if (dtEmpty in DefTypes) and (DefTypes <> [dtEmpty]) then
+      for i := 0 to Pred(aNodeCount) do
+        aHasEarlier := aHasEarlier or IsEarlierVersion(aNodeDatas, aNodeCount, i);
+
     case KeyCount + Ord(HasEmptyKey) of
       0: Result := caNoConflict;
       1: Result := caNoConflict;
@@ -769,6 +806,7 @@ begin
 
     if    (Result > caNoConflict)
       and OptionalAndMissing
+      and not Assigned(aCells)
       and (ElementTypes <= [etArray, etStruct, etValue])
       and (dtEmpty in DefTypes)
       and ((DefTypes - [dtEmpty]).Count = 1)
@@ -790,6 +828,68 @@ begin
 
     end;
   end;
+end;
+
+function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells): TConflictAll;
+const
+  cDefault = #1;
+
+  function HoldsDefault(const aElement: IwbElement): Boolean;
+  var
+    lData : IwbDataContainer;
+  begin
+    if Assigned(aElement.ValueDef) and Supports(aElement, IwbDataContainer, lData) then
+      Result := aElement.ValueDef.HoldsDefault(lData.DataBasePtr, lData.DataEndPtr, aElement)
+    else
+      Result := aElement.ContentIsAllZero;
+  end;
+
+var
+  lHasEarlier : Boolean;
+begin
+  Result := LevelForCells(aNodeDatas, aNodeCount, aSiblingCompare, aInjected, aCells, lHasEarlier);
+  if not lHasEarlier or Assigned(aCells) then
+    Exit;
+
+  var lNodes: TwbDynConflictNodeDatas := nil;
+  SetLength(lNodes, aNodeCount);
+  var lCells: TwbConflictCells := nil;
+  SetLength(lCells, aNodeCount);
+  var lLater := -1;
+  for var i := 0 to Pred(aNodeCount) do begin
+    lNodes[i].ViewNodeFlags := aNodeDatas[i].ViewNodeFlags;
+    if IsEarlierVersion(aNodeDatas, aNodeCount, i) then begin
+      lNodes[i].ViewNodeFlags := lNodes[i].ViewNodeFlags - [vnfIgnore] + [vnfEarlierVersion];
+      lCells[i].Key := cDefault;
+    end else if Assigned(aNodeDatas[i].Element) then begin
+      var lElement := aNodeDatas[i].Element;
+      lNodes[i].Element := lElement;
+      lCells[i].Priority := lElement.ConflictPriority;
+      lCells[i].CanChange := lElement.ConflictPriorityCanChange;
+      if HoldsDefault(lElement) then
+        lCells[i].Key := cDefault
+      else
+        lCells[i].Key := lElement.DisplaySortKey[True];
+      if (lLater < 0) and not (Assigned(lElement.ValueDef) and (lElement.ValueDef.DefType = dtEmpty)) then
+        lLater := i;
+    end;
+  end;
+  if lLater < 0 then
+    Exit;
+
+  for var i := 0 to Pred(aNodeCount) do
+    if vnfEarlierVersion in lNodes[i].ViewNodeFlags then begin
+      lNodes[i].Element := lNodes[lLater].Element;
+      lCells[i].Priority := lCells[lLater].Priority;
+      lCells[i].CanChange := lCells[lLater].CanChange;
+    end;
+
+  Result := LevelForCells(@lNodes[0], aNodeCount, aSiblingCompare, aInjected, lCells, lHasEarlier);
+  for var i := 0 to Pred(aNodeCount) do
+    if (vnfEarlierVersion in lNodes[i].ViewNodeFlags) and (lNodes[i].ConflictThis in [ctIdenticalToMaster, ctMaster]) then
+      aNodeDatas[i].ConflictThis := ctIgnored
+    else
+      aNodeDatas[i].ConflictThis := lNodes[i].ConflictThis;
 end;
 
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
@@ -855,8 +955,11 @@ begin
       if Assigned(Element) then
         Exclude(aStates, cnsDisabled)
       else begin
-        if Assigned(aParentDatas) and ((vnfIgnore in aParentDatas[i].ViewNodeFlags) or (Assigned(aParentDatas[i].Element) and (aParentDatas[i].Element.ConflictPriority in [cpIgnore, cpNormalIgnoreEmpty]))) then
+        if Assigned(aParentDatas) and ((vnfIgnore in aParentDatas[i].ViewNodeFlags) or (Assigned(aParentDatas[i].Element) and (aParentDatas[i].Element.ConflictPriority in [cpIgnore, cpNormalIgnoreEmpty]))) then begin
           Include(ViewNodeFlags, vnfIgnore);
+          if IsEarlierVersion(aParentDatas, aNodeCount, i) then
+            Include(ViewNodeFlags, vnfEarlierVersion);
+        end;
         if Assigned(aParentDatas) and (vnfIsPartialForm in aParentDatas[i].ViewNodeFlags) then
           Include(ViewNodeFlags, vnfIsPartialForm);
       end;

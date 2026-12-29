@@ -323,6 +323,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying with overwriting a deleted cell, worldspace, dialogue topic or quest, with "yes" to removing the target's version, no longer brings that record back together with the records below it.
 * Copying a record keeps the "Reset Hours" of a response and the subtype number of a Skyrim dialogue topic as the source has them. They were rounded to what the View tab shows, or looked up anew.
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands: where an override of a renumbered record could not get the new FormID, for example because its plugin does not have the new master, the references to that record kept the old FormID in every plugin, the record's own among them. They get the new one now, and the message that errors have occurred still comes.
+* A version of a record that differs from its master only in a value the master's older form version has no place for, such as "Is Snow" of Skyrim SE's materials, is no longer "Identical to Master", so cleaning keeps it.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
