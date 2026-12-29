@@ -541,6 +541,7 @@ type
     dfNotAlignable,
     dfRemoveLastOnly,
     dfSkipImplicitEdit,
+    dfStoredWithSibling,
     dfStringTrim,
     dfStructFirstNotRequired,
     dfSummaryExcludeEmpty,
@@ -22230,6 +22231,11 @@ begin
      Equals(aTarget.ValueDef) and
      Equals(aSource.ValueDef)
   then begin
+    if (dfStoredWithSibling in defFlags) and (wbAssignDepth = 1) then begin
+      aTarget.EditValue := aSource.EditValue;
+      Exit;
+    end;
+
     var lSourceBasePtr := aSourceDataContainer.DataBasePtr;
     if Assigned(lSourceBasePtr) then begin
       var lSize: Integer;

@@ -62,7 +62,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
 * The script function NifTextureListUVRange found textures only in meshes of the first Skyrim. It lists the texture sets of the lit shapes in those of Fallout 3, New Vegas, Skyrim Special Edition and Fallout 4 too now (not the textures of a material file or of an effect shader).
-* Scripts: an entry or a text that was taken out of a plugin with RemoveElement still says what it said there; a FormID read as one that can not be resolved, a text of a localized plugin as four odd characters. Put into another plugin with AddElement or InsertElement, it refers to the same record and holds the same text; before, it pointed to whatever the number means there. If the other plugin lacks a master for it, both functions say so and change nothing. Whole records and groups still go in as they are: copy them instead.
+* Scripts: an entry or a text that was taken out of a plugin with RemoveElement still says what it said there; a FormID read as one that can not be resolved, a text of a localized plugin as four odd characters. Put into another plugin with AddElement or InsertElement, it refers to the same record and holds the same text, also where that plugin has another code page; before, it pointed to whatever the number means there. If the other plugin lacks a master for it, both functions say so and change nothing. Whole records and groups still go in as they are: copy them instead.
 * Scripts: a name or an editor ID put into a record with AddElement or InsertElement shows at once in what Name and EditorID answer.
 * Skyrim, Fallout 3 and New Vegas, LOD of trees: where a plugin takes the last trees out of one part of a worldspace, the LOD of the game's archives stayed for that part and showed trees that are gone, with the pictures of other kinds. An empty block is written there now, together with the blocks of the other parts.
 * Fallout 76: the precombined mesh a reference is part of had a name no file has ("0001234Cnif"). It is the one in the archives of the game now ("0001234C_physics.nif").
@@ -334,9 +334,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FNV \ CHAL \ DATA, SNAM, XNAM - The fields that depend on Type are decoded: Body Part, Weapon Actor Value, Creature Type, Type of Hit, Weapon Category, Misc Stat, and the target, item or list of the challenge. Changing the Type clears them (contributed by robertgk2017)
 * FO4 \ NPC_ \ NAM7 - No longer required (contributed by robertgk2017)
 * SF1 \ QUST \ Aliases - Orbit Altitude Mult is on ALAM of the ref collection aliases. ALFG is Extra Flags, with Force to Player location in Cruise Mode on location aliases. A change of that flag was shown as identical to master before (reported on Discord)
-* SF1 \ BIOM \ Noise Scale, Texture Scale - Shown and edited as the scale with one decimal, as in the Creation Kit. The edit box opened with the stored value before
+* SF1 \ BIOM \ Noise Scale, Texture Scale - Shown and edited as the scale the Creation Kit shows, with two decimals. The edit box opened with the stored value before
 * SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
-* SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit
+* SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit. A biome an older xEdit saved in its own order is shown the same way
 * SF1 \ BIOM \ Noise Contrast, Alt Texture Coverage - Shown and edited as the values from 0 to 1 that the Creation Kit shows, also for scripts
 
 # What's New in xEdit 4.1.5t?

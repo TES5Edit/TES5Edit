@@ -33593,7 +33593,11 @@ var
     lContainer : IwbContainerElementRef;
     lText      : TwbElementText;
   begin
-    if Assigned(aElement.ValueDef) and (aElement.ValueDef.DefType = dtLString) then
+    if Assigned(aElement.ValueDef) and (aElement.ValueDef.DefType in [dtString, dtLenString]) and (dfTranslatable in aElement.ValueDef.DefFlags) then begin
+      lText.Element := aElement;
+      lText.Text := aElement.EditValue;
+      lTexts := lTexts + [lText];
+    end else if Assigned(aElement.ValueDef) and (aElement.ValueDef.DefType = dtLString) then
       if lOther or lKind or (aElement.Localized = tbFalse) then begin
         lText.Element := aElement;
         lText.Text := aElement.EditValue;
@@ -33658,7 +33662,7 @@ begin
 
   for var lText in lTexts do
   begin
-    if aFile.IsLocalized then
+    if aFile.IsLocalized and (lText.Element.ValueDef.DefType = dtLString) then
       lText.Element.EditValue := sStringID + '00000000'
     else
       lText.Element.Delocalize;

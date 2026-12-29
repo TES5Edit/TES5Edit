@@ -1061,8 +1061,11 @@ begin
       begin
         if aValue.Trim = '' then
           lValue := 0.0
-        else if not TryStrToFloat(aValue, lValue) or IsNan(lValue) then
-          Exit;
+        else begin
+          lValue := StrToFloat(aValue);
+          if IsNan(lValue) then
+            raise EConvertError.Create('"' + aValue + '" is not a number');
+        end;
 
         lValue := EnsureRange(lValue, 0.0, 1.0);
 
@@ -1112,66 +1115,130 @@ begin
     Result := wbBIOMTerrainMask(aContainer.Elements[0]);
 end;
 
-procedure wbBIOMTerrainDataAfterLoad(const aElement: IwbElement);
+function wbBIOMMaskToDefault(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+var
+  lPart, lEntry : IwbContainerElementRef;
 begin
-  var lTerrainData: IwbContainerElementRef;
-  if not Supports(aElement, IwbContainerElementRef, lTerrainData) then
+  Result := False;
+  if not Assigned(aElement) or not Assigned(aBasePtr) or (NativeUInt(aEndPtr) - NativeUInt(aBasePtr) < SizeOf(Cardinal)) or
+     not Supports(aElement.Container, IwbContainerElementRef, lPart) or
+     not Supports(lPart.Container, IwbContainerElementRef, lEntry) then
     Exit;
 
-  var lEntries: TArray<IwbContainerElementRef>;
-
-  SetLength(lEntries, 7);
-
-  var lEntry: IwbContainerElementRef;
-  var lSorted := True;
-
-  for var lIndex1 := 0 to Pred(lTerrainData.ElementCount) do
-    if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
-      for var lIndex2 := 0 to Pred(lEntry.ElementCount) do
-      begin
-        var lMask := wbBIOMTerrainMask(lEntry.Elements[lIndex2]);
-        if not InRange(lMask, Low(lEntries), High(lEntries)) then
-          Continue;
-
-        if (lIndex2 = 0) and not Assigned(lEntries[lMask]) then
-          lEntries[lMask] := lEntry
-        else if not lEntry.Equals(lEntries[lMask]) then
-          lSorted := False;
+  for var i := 0 to Pred(lEntry.ElementCount) do
+    if not lEntry.Elements[i].Equals(lPart) then begin
+      var lMask := wbBIOMTerrainMask(lEntry.Elements[i]);
+      if lMask >= 0 then begin
+        PCardinal(aBasePtr)^ := lMask;
+        Exit(True);
       end;
+    end;
+end;
 
-  if lSorted then
+procedure wbBIOMMainMaskAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+var
+  lMain, lEntry, lAlternate : IwbContainerElementRef;
+begin
+  if not Assigned(aElement) or VarSameValue(aOldValue, aNewValue) or
+     not Supports(aElement.Container, IwbContainerElementRef, lMain) or
+     not Supports(lMain.Container, IwbContainerElementRef, lEntry) then
     Exit;
 
-  if aElement.ContextObj.BeginInternalEdit(True) then
-  try
-    for var lIndex1 := Pred(lTerrainData.ElementCount) downto 0 do
-      if Supports(lTerrainData.Elements[lIndex1], IwbContainerElementRef, lEntry) then
-      begin
-        for var lIndex2 := Pred(lEntry.ElementCount) downto 0 do
-        begin
-          var lPart := lEntry.Elements[lIndex2];
-          var lMask := wbBIOMTerrainMask(lPart);
+  if Supports(lEntry.ElementBySortOrder[1], IwbContainerElementRef, lAlternate) then
+    lAlternate.ElementNativeValues['Mask'] := aNewValue;
 
-          if not InRange(lMask, Low(lEntries), High(lEntries)) then
-            Continue;
-
-          var lTarget := lEntries[lMask];
-          if not Assigned(lTarget) or
-             lTarget.Equals(lEntry) or
-             Assigned(lTarget.ElementBySortOrder[lPart.SortOrder])
-          then
-            Continue;
-
-          lTarget.Assign(lPart.SortOrder, lPart, False);
-          lEntry.RemoveElement(lIndex2, True);
-        end;
-
-        if lEntry.ElementCount = 0 then
-          lTerrainData.RemoveElement(lIndex1, True);
-      end;
-  finally
-    wbEndInternalEdit;
+  var lTexture := lEntry.ElementBySortOrder[2];
+  var lMask := wbBIOMNoiseTextureDecider(lEntry);
+  if Assigned(lTexture) and InRange(lMask, 0, 5) and (wbBIOMTerrainMask(lTexture) <> lMask) then begin
+    var lText := lTexture.EditValue;
+    lTexture.Remove;
+    lTexture := lEntry.Assign(2, nil, False);
+    lTexture.EditValue := lText;
   end;
+end;
+
+function wbBIOMNoiseTextureDontShow(const aElement: IwbElement): Boolean;
+var
+  lEntry : IwbContainerElementRef;
+begin
+  Result := Assigned(aElement) and (aElement.ElementType = etSubRecordStruct) and Supports(aElement, IwbContainerElementRef, lEntry) and
+    not InRange(wbBIOMNoiseTextureDecider(lEntry), 0, 5);
+end;
+
+procedure wbBIOMTerrainDataAfterLoad(const aElement: IwbElement);
+var
+  lList : IwbContainerElementRef;
+
+  function EntryAt(aIndex: Integer): IwbContainerElementRef;
+  begin
+    if not Supports(lList.Elements[aIndex], IwbContainerElementRef, Result) then
+      Result := nil;
+  end;
+
+  // the first entry with main data for the mask, else the first that begins with a part for it
+  function HomeOf(aMask: Integer): IwbContainerElementRef;
+  begin
+    Result := nil;
+    for var i := 0 to Pred(lList.ElementCount) do begin
+      var lEntry := EntryAt(i);
+      if Assigned(lEntry) and (wbBIOMNoiseTextureDecider(lEntry) = aMask) then
+        if Assigned(lEntry.ElementBySortOrder[0]) then
+          Exit(lEntry)
+        else if not Assigned(Result) then
+          Result := lEntry;
+    end;
+  end;
+
+  procedure PutInto(const aEntry: IwbContainerElementRef; const aPart: IwbElement);
+  begin
+    var lPos := 0;
+    while (lPos < aEntry.ElementCount) and (aEntry.Elements[lPos].SortOrder < aPart.SortOrder) do
+      Inc(lPos);
+    aEntry.InsertElement(lPos, aPart);
+  end;
+
+  function MoveOne: Boolean;
+  begin
+    for var i := 0 to Pred(lList.ElementCount) do begin
+      var lEntry := EntryAt(i);
+      if Assigned(lEntry) then
+        for var j := 0 to Pred(lEntry.ElementCount) do begin
+          var lPart := lEntry.Elements[j];
+          var lMask := wbBIOMTerrainMask(lPart);
+          if lMask < 0 then
+            Continue;
+          var lHome := HomeOf(lMask);
+          if not Assigned(lHome) or lHome.Equals(lEntry) then
+            Continue;
+          var lThere := lHome.ElementBySortOrder[lPart.SortOrder];
+          if Assigned(lThere) and (wbBIOMTerrainMask(lThere) = lMask) then
+            Continue;
+          lEntry.RemoveElement(lPart);
+          if Assigned(lThere) then begin
+            lHome.RemoveElement(lThere);
+            PutInto(lEntry, lThere);
+          end;
+          PutInto(lHome, lPart);
+          Exit(True);
+        end;
+    end;
+    Result := False;
+  end;
+
+begin
+  if not Supports(aElement, IwbContainerElementRef, lList) then
+    Exit;
+
+  var lMoves := 0;
+  while (lMoves < 100) and MoveOne do
+    Inc(lMoves);
+
+  if lMoves > 0 then
+    for var i := Pred(lList.ElementCount) downto 0 do begin
+      var lEntry := EntryAt(i);
+      if Assigned(lEntry) and (lEntry.ElementCount = 0) then
+        lList.RemoveElement(i);
+    end;
 end;
 
 function wbNormalizeBIOMScale(const aElement: IwbElement; aFloat: Extended): Extended;
@@ -9444,14 +9511,14 @@ begin
       wbFloat('Noise Offset V', cpNormal, False, 1, 3)
         .SetNormalizer(wbNormalizeToRange(0, 1))
         .SetToStr(wbBIOMSortKeyToStr),
-      wbFloat('Noise Scale U', cpNormal, False, 1, 1)
+      wbFloat('Noise Scale U', cpNormal, False, 1, 2)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
-      wbFloat('Noise Scale V ', cpNormal, False, 1, 1)
+      wbFloat('Noise Scale V ', cpNormal, False, 1, 2)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
-      wbFloat('Noise Contrast').SetToStr(wbBIOMNoiseToStr(False)),
-      wbFloat('Alt Texture Coverage').SetToStr(wbBIOMNoiseToStr(True)),
+      wbFloat('Noise Contrast').SetToStr(wbBIOMNoiseToStr(False)).IncludeFlag(dfStoredWithSibling),
+      wbFloat('Alt Texture Coverage').SetToStr(wbBIOMNoiseToStr(True)).IncludeFlag(dfStoredWithSibling),
       wbFloat('Alternate Data Contribution Min', cpNormal, False, 1, 2)
         .SetNormalizer(wbNormalizeToRange(0, 1))
         .SetToStr(wbBIOMSortKeyToStr),
@@ -11447,7 +11514,7 @@ begin
     wbRArrayS('Terrain Data',
       wbRStructSK([0], 'Terrain Data', [
         wbStructSK(LNAM, [0], 'Main Data', [
-          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum).SetSetToDefault(wbBIOMMaskToDefault).SetAfterSet(wbBIOMMainMaskAfterSet),
           wbFormIDCk('Land Texture', [LTEX]),
           wbFormIDCk('Ground Cover', [NULL, GCVR]).IncludeFlag(dfSummaryExcludeNULL)
         ]).SetSummaryKeyOnValue([0, 1, 2])
@@ -11456,7 +11523,7 @@ begin
           .SetSummaryDelimiterOnValue(' ')
           .IncludeFlagOnValue(dfSummaryMembersNoName),
         wbStructSK(ANAM, [0], 'Alternate Data', [
-          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum),
+          wbInteger('Mask', itU32, wbBIOMMaskNamesEnum).SetSetToDefault(wbBIOMMaskToDefault),
           wbFormIDCk('Land Texture', [LTEX]),
           wbFormIDCk('Ground Cover', [GCVR, NULL]).IncludeFlag(dfSummaryExcludeNULL)
         ]).SetSummaryKeyOnValue([1, 2])
@@ -11470,12 +11537,13 @@ begin
           wbString(WX00, 'FlatIn - Noise Data Texture'),
           wbString(XX00, 'Talus - Noise Data Texture'),
           wbString(YX00, 'Solid - Noise Data Texture')
-        ])
+        ]).SetDontShow(wbBIOMNoiseTextureDontShow)
       ]).SetSummaryKey([0, 1])
         .SetSummaryMemberPrefixSuffix(1, '(alternate ', ')')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfAllowAnyMember)
+        .IncludeFlag(dfStructFirstNotRequired)
         .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ).SetAfterLoad(wbBIOMTerrainDataAfterLoad)
      .SetSummaryName('Entries'),
@@ -11492,10 +11560,10 @@ begin
     wbStruct(BDFS, 'Distant View', [
       wbFloat('Texture Offset U'),
       wbFloat('Texture Offset V'),
-      wbFloat('Texture Scale U', cpNormal, False, 1, 1)
+      wbFloat('Texture Scale U', cpNormal, False, 1, 2)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
-      wbFloat('Texture Scale V', cpNormal, False, 1, 1)
+      wbFloat('Texture Scale V', cpNormal, False, 1, 2)
         .SetNormalizer(wbNormalizeBIOMScale)
         .SetToStr(wbBIOMSortKeyToStr),
       wbFloat,
