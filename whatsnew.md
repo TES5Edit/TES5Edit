@@ -413,6 +413,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * View tab: a column's header offers "Hide plugin ..." and, for each hidden one, "Unhide plugin": what "Hidden" does in the navigation tree (requested on GitHub).
 * "Compare to..." and "Create delta patch using..." take one of xEdit's backups, "Mod.esp.backup.2026_12_30_...", and a file that waits to be renamed, "Mod.esp.save.2026_12_30_..." (requested on GitHub).
 * View tab: with "all rows" checked beside "Keep", the two boxes above the View search and hide nothing: Enter goes to the next row that is found. F3 and Shift+F3, in the boxes and in the View, go to the next and the previous one with and without it (requested on GitHub).
+* Messages: when the background loader has finished, the errors and warnings it met stand together at the end, not only among everything else it said (requested on GitHub).
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

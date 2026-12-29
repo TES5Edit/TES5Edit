@@ -924,6 +924,7 @@ type
     procedure FlushPostedMessages;
     procedure UpdateActiveFromPluggyLink;
     procedure HidePlugin(const aFile: IwbFile; aHide: Boolean);
+    procedure ShowLoaderErrors;
     function ModuleNameOf(const aFileName: string): string;
     procedure OfferHiddenPlugins;
     procedure OfferHiding(const aRecord: IwbMainRecord);
@@ -14442,7 +14443,33 @@ begin
       bnMainMenu.Enabled := True;
     end;
     PostAddMessage('[' + wbFormatElapsedTime(Now - lLoaderStartTime) + '] Background Loader: finished');
+    ShowLoaderErrors;
   end;
+end;
+
+const
+  cMostLoaderErrors = 200;
+
+var
+  _LoaderProgressLock      : TRTLCriticalSection;
+  _LoaderProgressLastShown : TDateTime;
+  _LoaderProgressAction    : string;
+  _LoaderErrors            : TArray<string>;
+  _LoaderErrorCount        : Integer;
+
+procedure TfrmMain.ShowLoaderErrors;
+begin
+  if (_LoaderErrorCount > 0) and (xeToolMode in [tmView, tmEdit, tmTranslate]) then begin
+    PostAddMessage('');
+    if _LoaderErrorCount > Length(_LoaderErrors) then
+      PostAddMessage(Format('Errors and warnings while loading, the first %d of %d lines:', [Length(_LoaderErrors), _LoaderErrorCount]))
+    else
+      PostAddMessage(Format('Errors and warnings while loading, %d line(s):', [_LoaderErrorCount]));
+    for var lError in _LoaderErrors do
+      PostAddMessage(lError);
+  end;
+  _LoaderErrors := nil;
+  _LoaderErrorCount := 0;
 end;
 
 procedure TfrmMain.WMUser3(var Message: TMessage);
@@ -14667,10 +14694,14 @@ begin
   FreeAndNil(ltLoadList);
 end;
 
-var
-  _LoaderProgressLock      : TRTLCriticalSection;
-  _LoaderProgressLastShown : TDateTime;
-  _LoaderProgressAction    : string;
+procedure NoteLoaderError(const aText: string);
+begin
+  if not (aText.StartsWith('Error') or aText.StartsWith('Fatal: ') or aText.StartsWith('Warning: ') or aText.StartsWith('Couldn''t ') or aText.Contains('<Error') or aText.Contains('<Warning')) then
+    Exit;
+  Inc(_LoaderErrorCount);
+  if Length(_LoaderErrors) < cMostLoaderErrors then
+    _LoaderErrors := _LoaderErrors + [aText];
+end;
 
 procedure LoaderProgressNoAbortCheck(const s: string);
 var
@@ -14690,6 +14721,7 @@ begin
       t := 'still ' + _LoaderProgressAction + '...';
 
     if t <> '' then begin
+      NoteLoaderError(t);
       frmMain.PostAddMessage('[' + wbFormatElapsedTime( lNow - wbStartTime) + '] Background Loader: ' + t);
       _LoaderProgressLastShown := lNow;
     end;
