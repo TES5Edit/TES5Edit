@@ -63,7 +63,7 @@ procedure TfrmLocalizePlugin.FormClose(Sender: TObject;
 var
   i, j: integer;
 begin
-  if cbTranslation.Checked then begin
+  if (ModalResult = mrOk) and cbTranslation.Checked then begin
     j := 0;
     for i := 0 to Pred(clbFrom.Count) do begin
       if clbFrom.Checked[i] and clbTo.Checked[i] then begin

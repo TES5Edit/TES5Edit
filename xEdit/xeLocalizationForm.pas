@@ -103,7 +103,7 @@ end;
 
 procedure TfrmLocalization.memoTextChange(Sender: TObject);
 begin
-  if memoText.Modified and (vetStrings.FocusedNode.Parent <> vetStrings.RootNode) then
+  if memoText.Modified and Assigned(vetStrings.FocusedNode) and (vetStrings.FocusedNode.Parent <> vetStrings.RootNode) then
     pnlControls.Visible := true;
 end;
 
@@ -126,7 +126,7 @@ procedure TfrmLocalization.pmuStringsPopup(Sender: TObject);
 begin
   {Data :=} vetStrings.GetNodeData(vetStrings.FocusedNode);
 
-  mniFileExport.Visible :=  vetStrings.FocusedNode.Parent = vetStrings.RootNode;
+  mniFileExport.Visible := Assigned(vetStrings.FocusedNode) and (vetStrings.FocusedNode.Parent = vetStrings.RootNode);
 end;
 
 procedure TfrmLocalization.vetStringsChange(Sender: TBaseVirtualTree;
