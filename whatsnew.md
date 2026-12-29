@@ -378,6 +378,10 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A script whose file name ends in the name of the game in capitals (Clean.SSEpas) starts xEdit for that game.
 * -C:<folder> without a backslash at its end stores the caches in that folder, not beside it.
 * The folder of the saves is found where the game has made no folder under "My Games" yet. Fallout New Vegas from Epic reads its own Plugins.txt with -M: as well.
+* Options, filter and LOD generation: Escape closes an open list, not the whole window with everything that was changed in it.
+* Filter: a preset whose name was typed with a blank in front or behind is found again.
+* Adding a cell to a worldspace: typing X or Y chooses "Temporary"; with "Persistent" they were ignored.
+* What's New: the search begins again at the top behind the last place, F3 works in the search box, and Escape closes the window when the box is empty.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

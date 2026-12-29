@@ -32,6 +32,7 @@ type
     btnCancel: TButton;
     btnOK: TButton;
     procedure rbTemporaryClick(Sender: TObject);
+    procedure sedChange(Sender: TObject);
     procedure FormCreate(Sender: TObject);
   private
     { Private declarations }
@@ -57,7 +58,14 @@ end;
 
 procedure TfrmWorldspaceCellDetails.rbTemporaryClick(Sender: TObject);
 begin
-  sedX.SetFocus;
+  if rbTemporary.Focused then
+    sedX.SetFocus;
+end;
+
+procedure TfrmWorldspaceCellDetails.sedChange(Sender: TObject);
+begin
+  if Showing and (TSpinEdit(Sender).Text <> '') then
+    rbTemporary.Checked := True;
 end;
 
 function xeGetCellDetailsForWorldspaceImplementation(aWorldspace: IwbMainRecord; var aPersistent: Boolean; var aGridCell: TwbGridCell): Boolean;

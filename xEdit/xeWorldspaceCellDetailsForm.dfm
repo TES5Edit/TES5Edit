@@ -60,6 +60,7 @@ object frmWorldspaceCellDetails: TfrmWorldspaceCellDetails
     MinValue = -9999
     TabOrder = 2
     Value = 0
+    OnChange = sedChange
   end
   object sedY: TSpinEdit
     Left = 48
@@ -70,6 +71,7 @@ object frmWorldspaceCellDetails: TfrmWorldspaceCellDetails
     MinValue = -9999
     TabOrder = 3
     Value = 0
+    OnChange = sedChange
   end
   object btnCancel: TButton
     Left = 89

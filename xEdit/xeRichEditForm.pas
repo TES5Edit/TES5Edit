@@ -71,6 +71,7 @@ type
     InRedirectKey: Integer;
     RichText: string;
     procedure BuildTOC;
+    procedure FindFrom(aStart: Integer);
     procedure TOCSelected(aNode: PVirtualNode);
     procedure ShowRichText;
     procedure CMStyleChanged(var aMessage: TMessage); message CM_STYLECHANGED;
@@ -296,6 +297,14 @@ begin
   tbrZoom.ThumbLength := tbrZoom.Height - 4;
 end;
 
+procedure TfrmRichEdit.FindFrom(aStart: Integer);
+begin
+  if edSearch.Text = '' then
+    Exit;
+  if (reMain.FindText(edSearch.Text, aStart, MaxInt - aStart, [stSetSelection]) < 0) and (aStart > 0) then
+    reMain.FindText(edSearch.Text, 0, MaxInt, [stSetSelection]);
+end;
+
 procedure TfrmRichEdit.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
   i: Integer;
@@ -351,29 +360,25 @@ begin
 
   if edSearch.Focused then begin
 
-    if Key = VK_RETURN then begin
+    if (Key = VK_RETURN) or (Key = VK_F3) then begin
       Key := 0;
-
-      if edSearch.Text = '' then
-        Exit;
-
       i := 0;
       if SameText(reMain.SelText, edSearch.Text) then
         i := reMain.SelStart + reMain.SelLength;
-
-      reMain.FindText(edSearch.Text, i, 1000000, [stSetSelection]);
-    end else
-      if Key = VK_ESCAPE then
-          edSearch.Clear;
+      FindFrom(i);
+    end else if Key = VK_ESCAPE then
+      if edSearch.Text <> '' then
+        edSearch.Clear
+      else begin
+        Key := 0;
+        btnOk.Click;
+      end;
 
     Exit;
   end;
 
   if reMain.Focused and (Key = VK_F3) then begin
-    if edSearch.Text = '' then
-      Exit;
-
-    reMain.FindText(edSearch.Text, reMain.SelStart + reMain.SelLength, 1000000, [stSetSelection]);
+    FindFrom(reMain.SelStart + reMain.SelLength);
     Exit;
   end;
 

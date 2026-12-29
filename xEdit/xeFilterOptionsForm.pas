@@ -196,7 +196,7 @@ end;
 procedure TfrmFilterOptions.FormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_ESCAPE then
+  if (Key = VK_ESCAPE) and not ((ActiveControl is TCustomCombo) and TCustomCombo(ActiveControl).DroppedDown) then
     ModalResult := mrCancel;
 end;
 
@@ -540,11 +540,13 @@ procedure TfrmFilterOptions.btnFilterAddClick(Sender: TObject);
 var
   s: string;
 begin
-  if InputQuery('Filter', 'Preset name', s) and (Trim(s) <> '') then
-    if cmbPreset.Items.IndexOf(s) = -1 then begin
-      cmbPreset.Items.Add(s);
-      cmbPreset.ItemIndex := Pred(cmbPreset.Items.Count);
-    end;
+  if not InputQuery('Filter', 'Preset name', s) then
+    Exit;
+  s := Trim(s);
+  if (s <> '') and (cmbPreset.Items.IndexOf(s) = -1) then begin
+    cmbPreset.Items.Add(s);
+    cmbPreset.ItemIndex := Pred(cmbPreset.Items.Count);
+  end;
 end;
 
 procedure TfrmFilterOptions.btnFilterDelClick(Sender: TObject);
