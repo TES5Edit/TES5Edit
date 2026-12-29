@@ -346,6 +346,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * "Copy as new record into...": where a record points at itself, the new record points at itself too. The conditions and script properties of a copied quest that name the quest, or a faction's relation to itself, still led to the record the copy was made of.
 * Starfield: Quick Auto Clean, Check for ITM and Apply Fixups no longer take out the worldspaces that a plugin made with an older Creation Kit puts on a planet. If they were the plugin's only change to the planet, it was called "Identical to Master" and cleaning removed the whole record.
 * A condition on a quest alias shows the alias's name in messages with an Owner Quest, and in Fallout 76's factions, furniture, talking activators and traps, as well.
+* With `-AllowMakePartial`, a worldspace that is copied along as a partial form has the bounds of its source. It had default values, and its table of offsets was too small.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

@@ -18383,6 +18383,7 @@ begin
     for var i := 0 to Pred(lSource.ElementCount) do begin
       var lElement := lSource.Elements[i];
       if not PartialFormKeeps(lElement.SortOrder, lElement) or
+         not (aSource.IsPartialForm or lElement.Def.Required) or
          ((dfNoCopyAsOverride in lElement.Def.DefFlags) and GetMasterOrSelf.Equals(aSource.MasterOrSelf)) then
         Continue;
       Assign(lElement.SortOrder, lElement, False);
@@ -29987,8 +29988,8 @@ var
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
           else
             Result.Assign(wbAssignThis, aElement, False)
-        else if aSource.IsPartialForm and lResult.IsPartialForm then
-          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, False);
+        else if lResult.IsPartialForm then
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm);
 
         if not lResult.IsDeleted and ((aSource.EditorID <> '') or (aRules.EditorID <> '')) and not lByIdentity then begin
           if ContextObj.BeginInternalEdit(True) then try
