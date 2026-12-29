@@ -108,6 +108,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The View tab: after an Editor ID has been changed while several records are compared, the header of that record's column shows the new one.
 * The View tab: when its columns are wider than the window, it stays where it was scrolled to when it is made anew, such as after an edit or a changed option: it could jump back to the left.
 * Mark Modified on a record whose FormID names no file of the plugin's master list no longer stops the save with an assertion error.
+* A name or a text the player reads that differs from the master's in capital letters alone is a change in every such field, as it was in most: the titles of a faction's ranks, the buttons of a message, short names, words of power and others were "Identical to Master", and cleaning removed the record.
 * Scripts: wbRemoveDuplicateStrings takes out the duplicates and nothing else, whether the list is sorted or not. RemoveElement finds KWDA and KSIZ where ElementExists does, and takes an index held in a Byte or a Smallint, as a small field gives it. The Count of a TJsonArray can be set. DefaultValue of a data format definition gives the value, not its size. CreateProcessWait accepts an empty file name with the program in the command line. RecordByHexFormID gives nil, not Null, for a plugin that is not loaded.
 * Skyrim: Check for Errors no longer asks for the second NEXT marker of a scene, a leftover of Oblivion the game does not need.
 * Fallout 4: a script property may name a material swap (MSWP).

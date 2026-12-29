@@ -22119,7 +22119,10 @@ end;
 
 function TwbStringDef.ToSortKey(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aExtended: Boolean): string;
 begin
-  Result := UpperCase(ToStringTransform(aBasePtr, aEndPtr, aElement, ttToSortKey));
+  var lText := ToStringTransform(aBasePtr, aEndPtr, aElement, ttToSortKey);
+  Result := UpperCase(lText);
+  if aExtended and (dfTranslatable in defFlags) and (Result <> lText) then
+    Result := Result + #1 + lText;
   if Assigned(ndToStr) then
     ndToStr(Result, aBasePtr, aEndPtr, aElement, ctToSortKey);
 end;
