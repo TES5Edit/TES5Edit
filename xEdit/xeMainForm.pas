@@ -780,6 +780,7 @@ type
     procedure EndQuickCleanAfterFailedSave;
     function EditWarn: Boolean;
     function TranslationAllows(const aElement: IwbElement): Boolean;
+    function CanBeWrapped(const aElement: IwbElement): Boolean;
     function TranslationAllowsDrop(const aTarget: IwbElement; aTargetIndex: Integer; const aSource: IwbElement): Boolean;
 
 
@@ -3199,8 +3200,6 @@ begin
             Operation := Operation + ' (with overwrite)';
         end;
 
-        SetLength(lResult, Length(Elements));
-
         if AsWrapper then
           lOptions.Mode := cmWrapper
         else if AsNew then
@@ -3250,7 +3249,10 @@ begin
                 mfTemplate in SelectedModules[i].miFlags) then begin
                 if AllowOverwrite then
                   FrontNav.SweepDue := True;
-                TargetFile.AddCopies(Elements, lResult, lOptions);
+                var lCopies: TDynElements := nil;
+                SetLength(lCopies, Length(Elements));
+                TargetFile.AddCopies(Elements, lCopies, lOptions);
+                lResult := lResult + lCopies;
               end;
             end;
           wbCurrentProgress := '';
@@ -3744,7 +3746,7 @@ begin
       Exit;
 
     for var i := 0 to Pred(CheckListBox1.Items.Count) do
-      if CheckListBox1.Selected[i] then begin
+      if CheckListBox1.Checked[i] then begin
         NewModelPrefix := lGroups[i].Prefix;
 
         repeat
@@ -3752,8 +3754,12 @@ begin
             Exit;
         until not SameText(lGroups[i].Prefix, NewModelPrefix);
 
-        if not lGroups[i].RetargetCopies(CopyInto(True, False, False, True, False, lGroups[i].Records), NewModelPrefix) then
+        var lCopies := CopyInto(True, False, False, True, False, lGroups[i].Records);
+        if Length(lCopies) < 1 then
           Exit;
+        var lCount := Length(lGroups[i].Records);
+        for var j := 0 to Pred(Length(lCopies) div lCount) do
+          lGroups[i].RetargetCopies(Copy(lCopies, j * lCount, lCount), NewModelPrefix);
       end;
   finally
     Free;
@@ -8556,6 +8562,8 @@ begin
   Nodes := FrontNav.SelectedInSight;
 
   // renumber to destination file if several records were selected or Shift is pressed
+  if Length(Nodes) < 1 then
+    Exit;
   if (Length(Nodes) > 1) or (GetKeyState(VK_SHIFT) < 0) then begin
     NodeData := FrontNav.vstNav.GetNodeData(Nodes[0]);
     if not Assigned(NodeData) then
@@ -8608,7 +8616,7 @@ begin
       Continue;
     if not Supports(NodeData.Element, IwbMainRecord, MainRecord) then
       Continue;
-    if not MainRecord.IsEditable then
+    if not MainRecord.IsEditable or (MainRecord.Signature = xeContext.GameDefObj.HeaderSignature) then
       Continue;
 
     OldFormID := MainRecord.LoadOrderFormID;
@@ -8680,7 +8688,7 @@ begin
       NodeData.ConflictAll := caUnknown;
       NodeData.ConflictThis := ctUnknown;
       NodeData.Flags := [];
-      FrontNav.vstNav.InvalidateNode(FrontNav.vstNav.FocusedNode);
+      FrontNav.vstNav.InvalidateNode(Nodes[j]);
 
       if Length(lUpdate.Items) > 0 then
         ShowChangeReferencedBy(OldFormID, NewFormID, lUpdate, Assigned(_File) );
@@ -9967,7 +9975,7 @@ begin
 
     MinSelect := 1;
 
-    if ShowModal < mrOK then
+    if ShowModal <> mrOK then
       Exit;
 
     UpdatedCount := SelectedModGroups.UpdateCRC(Length(MissingAny) > 0, Length(MissingCurrent) > 0);
@@ -10596,7 +10604,7 @@ var
       Exit;
     if not Assigned(NodeData.Element) then
       Exit;
-    if not Supports(NodeData.Element, IwbFile, SourceFile) then
+    if not Supports(NodeData.Element, IwbFile, SourceFile) or not SourceFile.IsEditable then
       Exit;
 
     if FrontNav.lblFilterHint.Visible then begin
@@ -11343,6 +11351,14 @@ begin
   mniNavHeaderINFO.Visible := xeContext.Settings.SortINFO;
 end;
 
+function TfrmMain.CanBeWrapped(const aElement: IwbElement): Boolean;
+var
+  lRecord : IwbMainRecord;
+begin
+  Result := not (xeContext.GameDefObj.IsFallout76 or xeContext.GameDefObj.IsMorrowind) and Supports(aElement, IwbMainRecord, lRecord) and
+    MatchStr(string(lRecord.Signature), ['LVLB', 'LVLC', 'LVLI', 'LVLN', 'LVLP', 'LVSC', 'LVSP']);
+end;
+
 procedure TfrmMain.pmuNavPopup(Sender: TObject);
 var
   NodeData                    : PNavNodeData;
@@ -11388,12 +11404,15 @@ begin
   mniNavChangeName.Visible := not ChangeNameActive and ChangeNameGates(lChangeNameRecord) and
     (lChangeNameRecord.NameChangeRefusal(lChangeNameIdentity, False, lChangeNameText) = ncrNone);
 
+  Nodes := FrontNav.SelectedInSight;
   mniNavRenumberFormIDsFrom.Visible :=
     not xeContext.Settings.TranslationMode and
     xeContext.Settings.EditAllowed and
     Assigned(Element) and
     (Element.ElementType = etFile) and
-    Element.IsEditable;
+    Element.IsEditable and
+    (Length(Nodes) = 1) and
+    (Nodes[0] = FrontNav.FocusedInSight);
 
   mniNavCompactFormIDs.Caption := 'Compact FormIDs for ' + lGameDef.Identity.LightName;
   mniNavCompactFormIDs.Visible :=
@@ -11537,15 +11556,15 @@ begin
   end;
 
   mniNavCopyAsWrapper.Visible := False;
-  if not (lGameDef.IsFallout76 or lGameDef.IsMorrowind) and mniNavCopyAsOverride.Visible and IsMainRecord then
-    mniNavCopyAsWrapper.Visible :=
-      (MainRecord.Signature = 'LVLB') or
-      (MainRecord.Signature = 'LVLC') or
-      (MainRecord.Signature = 'LVLI') or
-      (MainRecord.Signature = 'LVLN') or
-      (MainRecord.Signature = 'LVLP') or
-      (MainRecord.Signature = 'LVSC') or
-      (MainRecord.Signature = 'LVSP');
+  if mniNavCopyAsOverride.Visible then begin
+    Nodes := FrontNav.SelectedInSight;
+    mniNavCopyAsWrapper.Visible := Length(Nodes) > 0;
+    for i := Low(Nodes) to High(Nodes) do begin
+      NodeData := FrontNav.vstNav.GetNodeData(Nodes[i]);
+      if not Assigned(NodeData) or not CanBeWrapped(NodeData.Element) then
+        mniNavCopyAsWrapper.Visible := False;
+    end;
+  end;
   mniNavCopyAsSpawnRateOverride.Visible :=
     mniNavCopyAsWrapper.Visible;
 
@@ -11567,12 +11586,12 @@ begin
         Nodes := nil;
         Break;
       end;
-      Element := NodeData.Element;
-      if Element.ElementType <> etMainRecord then begin
+      var lSelected := NodeData.Element;
+      if lSelected.ElementType <> etMainRecord then begin
         Nodes := nil;
         Break;
       end;
-      if (Element as IwbMainRecord).Signature <> MainRecord.Signature then begin
+      if (lSelected as IwbMainRecord).Signature <> MainRecord.Signature then begin
         Nodes := nil;
         Break;
       end;
@@ -11591,8 +11610,7 @@ begin
         Nodes := nil;
         Break;
       end;
-      Element := NodeData.Element;
-      if Element.ElementType <> etFile then begin
+      if NodeData.Element.ElementType <> etFile then begin
         Nodes := nil;
         Break;
       end;
@@ -11686,8 +11704,10 @@ begin
     mniRefByCopyAsNewInto.Visible := not ByRefSelectionCopyRefused(Selected, True, False);
   end;
 
-  if mniRefByDeepCopyOverrideInto.Visible and ByRefSelectionIncludesOnlyDeepCopyRecords(Selected) then
+  if mniRefByDeepCopyOverrideInto.Visible and ByRefSelectionIncludesOnlyDeepCopyRecords(Selected) then begin
     mniRefByCopyOverrideInto.Visible := False;
+    mniRefByCopyOverrideIntoWithOverwriting.Visible := False;
+  end;
 
   mniRefByVWD.Visible := False;
   mniRefByNotVWD.Visible := False;
@@ -11758,7 +11778,7 @@ begin
     if Assigned(Sender) and (lView.vstView = pmuViewHeader.PopupComponent) then
       MenuView := lView;
 
-  mniViewCreateModGroup.Visible := Length(MenuView.ActiveRecords) > 2;
+  mniViewCreateModGroup.Visible := (Length(MenuView.ActiveRecords) > 2) and (MenuView.ViewShows = vsRecord);
 
   mniViewHeaderCopyAsOverride.Visible := False;
   mniViewHeaderCopyAsOverrideWithOverwriting.Visible := False;
@@ -11769,6 +11789,7 @@ begin
   mniViewHeaderRemove.Visible := False;
   mniViewHeaderHidden.Visible := False;
   mniViewHeaderJumpTo.Visible := False;
+  mniViewHeaderUnhideAll.Visible := False;
   if not xeContext.Settings.EditAllowed then
     Exit;
   if xeContext.Settings.TranslationMode then
@@ -11800,7 +11821,7 @@ begin
     mniViewHeaderDeepCopyAsOverrideWithOverwriting.Visible := mniViewHeaderDeepCopyAsOverride.Visible;
     mniViewHeaderCopyAsNewRecord.Visible := xeContext.CopyOfferRefusal(MainRecord, True, False) = '';
   end;
-  mniViewHeaderCopyAsWrapper.Visible := (MainRecord.Signature = 'LVLC') or (MainRecord.Signature = 'LVLI') or (MainRecord.Signature = 'LVSP') or (MainRecord.Signature = 'LVLN');
+  mniViewHeaderCopyAsWrapper.Visible := CanBeWrapped(MainRecord);
 
   mniViewHeaderJumpTo.Visible := True;
   mniViewHeaderHidden.Visible := True;
