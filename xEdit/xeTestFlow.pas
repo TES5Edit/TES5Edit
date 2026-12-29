@@ -28,6 +28,7 @@ uses
   Vcl.ActnList,
   Vcl.ComCtrls,
   Vcl.Controls,
+  Vcl.Dialogs,
   Vcl.ExtCtrls,
   Vcl.Forms,
   Vcl.Graphics,
@@ -119,6 +120,12 @@ type
     function FlowFilesNode(const aPath: TArray<string>): PVirtualNode;
     procedure FlowFilesRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
     procedure FlowPicture(aFlow: TxeTestFlow; const aName: string);
+  end;
+
+  TxeFlowOpen = class(TOpenDialog)
+  public
+    foFlow : TxeTestFlow;
+    function Execute(aParent: HWND): Boolean; override;
   end;
 
 const
@@ -304,6 +311,12 @@ begin
           TCustomEdit(lForm.Controls[j]).Text := flInputs[0];
       Delete(flInputs, 0, 1);
       lForm.ModalResult := mrOk;
+    end else if (flInput <> '') and (lForm is TfrmViewElements) then begin
+      var lMemo := TfrmViewElements(lForm).pcView.ActivePage.Controls[0] as TSynMemo;
+      lMemo.Text := flInput;
+      lMemo.Modified := True;
+      flInput := '';
+      lForm.ModalResult := mrOk;
     end else if (flInput <> '') and lForm.ClassNameIs('TInputQueryForm') then begin
       for var j := 0 to Pred(lForm.ControlCount) do
         if lForm.Controls[j] is TCustomEdit then
@@ -315,6 +328,14 @@ begin
     Exit;
   end;
   flAnswered := nil;
+end;
+
+{ TxeFlowOpen }
+
+function TxeFlowOpen.Execute(aParent: HWND): Boolean;
+begin
+  foFlow.Add(['file asked', Title]);
+  Result := False;
 end;
 
 { TxeTestFlowHelper }
@@ -760,7 +781,37 @@ begin
     aFlow.flPickEach := lVerb = 'pickeach';
   end else if lVerb = 'input' then
     aFlow.flInputs := Copy(aStep, 1)
-  else if lVerb = 'tick' then
+  else if lVerb = 'type' then
+    aFlow.flInput := aStep[1]
+  else if lVerb = 'unwarned' then
+    EditWarnOk := False
+  else if lVerb = 'gamelink' then begin
+    var lPointed := FlowRecord(aStep[1]).LoadOrderFormID;
+    with Self do begin
+      PluggyFormID := lPointed;
+      PluggyLinkState := plsReference;
+      UpdateActiveFromPluggyLink;
+      PluggyLinkState := plsNone;
+    end;
+  end else if lVerb = 'newpatch' then begin
+    var lReal := odModule;
+    var lOpen := TxeFlowOpen.Create(aFlow);
+    lOpen.foFlow := aFlow;
+    odModule := lOpen;
+    try
+      pmuNavPopup(nil);
+      ClickItem(mniNavCreateDeltaPatch);
+    finally
+      odModule := lReal;
+      lOpen.Free;
+    end;
+  end else if lVerb = 'nothing' then begin
+    FrontNav.RecordFilter.Clear;
+    FrontNav.RecordFilter.Ask(rcConflictThis);
+    FrontNav.RecordFilter.ConflictThis := [];
+    FrontNav.ApplyFilterPreset(False, False);
+    aFlow.Add(['filter', 'nodes ' + IntToStr(FrontNav.vstNav.TotalCount), 'filtered ' + BoolToStr(FrontNav.IsFiltered, True), 'name ' + FrontNav.ShortCaption]);
+  end else if lVerb = 'tick' then
     aFlow.flTick := Copy(aStep, 1)
   else if lVerb = 'offers' then begin
     if SameText(aStep[1], 'nav') then
