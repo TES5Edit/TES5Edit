@@ -2567,6 +2567,7 @@ type
 
     procedure SetToDefaultInternal; override; final;
 
+    function ReplacesEntries(aIndex: Integer; const aElement: IwbElement): Boolean;
     function CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean; override; final;
 //    function GetAssignTemplates(aIndex: Integer): TwbTemplateElements; override;
     function AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
@@ -34406,13 +34407,13 @@ begin
     Exit;
   end;
 
-  if IsInLineageOf(aElement, aIndex = wbAssignThis) then
+  if IsInLineageOf(aElement, ReplacesEntries(aIndex, aElement)) then
     raise Exception.Create(GetName + ' can not be assigned from itself, one of its ancestors or one of its descendants');
 
   if (aIndex = wbAssignThis) and not Assigned(aElement) then
     Exit;
 
-  if (aIndex = wbAssignThis) and arcDef.CanAssign(Self, aIndex, aElement.Def) then begin
+  if ReplacesEntries(aIndex, aElement) then begin
     if aOnlySK then
       Exit;
 
@@ -34544,6 +34545,11 @@ begin
   end;
 end;
 
+function TwbSubRecordArray.ReplacesEntries(aIndex: Integer; const aElement: IwbElement): Boolean;
+begin
+  Result := (aIndex = wbAssignThis) and Assigned(aElement) and Assigned(aElement.Def) and arcDef.CanAssign(Self, aIndex, aElement.Def);
+end;
+
 function TwbSubRecordArray.CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean;
 
   function CheckAssign(const aElement: IwbElement): Boolean;
@@ -34568,7 +34574,7 @@ begin
       Exit;
   end;
 
-  if IsInLineageOf(aElement, aIndex = wbAssignThis) then
+  if IsInLineageOf(aElement, ReplacesEntries(aIndex, aElement)) then
     Exit;
 
   if Assigned(eContainer) then
