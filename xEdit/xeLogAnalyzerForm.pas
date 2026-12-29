@@ -35,7 +35,7 @@ type
   );
 
   TLogEntry = record
-    LoadOrder: Byte;
+    LoadOrder: Integer;
     FormID: TwbFormID;
     Name, Text: string;
     Element: IwbElement;
@@ -187,8 +187,7 @@ begin
       if Len>0 then begin
         SetLength(Data,Length(Data)+Len);
         Move(FBuffer[Start],Data[Succ(Length(Data)-Len)],Len);
-      end else
-        Data:='';
+      end;
     until FOffset<>FSize; // EOL char found
     EOLChar:=FBuffer[FOffset];
     Inc(FOffset);
@@ -211,6 +210,20 @@ begin
 end;
 
 { TfrmLogAnalyzer }
+
+const
+  SavedGameSlot = $FF0000;
+
+// light and medium modules share a full slot, each has a place of its own in it
+function SlotOf(const aFormID: TwbFormID): Integer;
+begin
+  var lFileID := aFormID.FileID[xeContext.SlotLayout];
+  Result := lFileID.FullSlot shl 16;
+  if lFileID.IsLightSlot then
+    Inc(Result, lFileID.LightSlot)
+  else if lFileID.IsMediumSlot then
+    Inc(Result, lFileID.MediumSlot);
+end;
 
 function TfrmLogAnalyzer.RecordByLoadOrderFormID(const FormID: TwbFormID): IwbMainRecord;
 var
@@ -285,8 +298,14 @@ begin
   PEntry2 := PTreeData(Sender.GetNodeData(Node2)).PEntry;
 
   case Column of
-    0: Result := TwbFormID.Compare(PEntry1.FormID, PEntry2.FormID);
-    1: Result := Comparetext(PEntry1.Text, PEntry2.Text);
+    0: if Node1.Parent = Sender.RootNode then
+         Result := CmpI32(PEntry1.LoadOrder, PEntry2.LoadOrder)
+       else
+         Result := TwbFormID.Compare(PEntry1.FormID, PEntry2.FormID);
+    1: if Node1.Parent = Sender.RootNode then
+         Result := CompareText(PEntry1.Text, PEntry2.Text)
+       else
+         Result := CompareText(vstForms.Text[Node1, 1, False], vstForms.Text[Node2, 1, False]);
     2: Result := CmpI32(round(PEntry1.Value1), round(PEntry2.Value1));
     3: Result := CmpI32(round(PEntry1.Value2), round(PEntry2.Value2));
   end;
@@ -466,8 +485,8 @@ begin
 
   // skip papyrus timestamp
   txt := trim(Copy(aData, 27, Length(aData)));
-  if Copy(txt, 1, 6) = 'error:' then IsError := True else
-    if Copy(txt, 1, 8) = 'warning:' then IsWarning := True;
+  if SameText(Copy(txt, 1, 6), 'error:') then IsError := True else
+    if SameText(Copy(txt, 1, 8), 'warning:') then IsWarning := True;
 
   if not (IsError or IsWarning) then
     Exit;
@@ -507,7 +526,7 @@ begin
   SetLength(LogEntries, Succ(Length(LogEntries)));
   with LogEntries[Pred(Length(LogEntries))] do begin
     FormID := fid;
-    LoadOrder := FormID.FileID[xeContext.SlotLayout].FullSlot;
+    LoadOrder := SlotOf(FormID);
     Element := elem;
     Text := txt;
     if IsError then Value1 := 1 else Value1 := 0;
@@ -561,7 +580,7 @@ begin
 
   sTime := Copy(aData, 18, Length(aData));
   sTime := Copy(sTime, 1, Pos(' ', sTime));
-  fTime := StrToFloatDef(sTime, 0);
+  fTime := StrToFloatDef(sTime, 0, TFormatSettings.Invariant);
 
   for i := Low(LogEntries) to High(LogEntries) do
     if LogEntries[i].FormID = fid then with LogEntries[i] do begin
@@ -585,7 +604,7 @@ begin
   SetLength(LogEntries, Succ(Length(LogEntries)));
   with LogEntries[Pred(Length(LogEntries))] do begin
     FormID := fid;
-    LoadOrder := FormID.FileID[xeContext.SlotLayout].FullSlot;
+    LoadOrder := SlotOf(FormID);
     Element := elem;
     Text := txt;
     Value1 := 1;
@@ -661,7 +680,7 @@ begin
         Value2 := LogEntries[i].Value2;
         Value3 := LogEntries[i].Value3;
         LoadOrder := LogEntries[i].LoadOrder;
-        if LoadOrder = $FF then
+        if LoadOrder = SavedGameSlot then
           Text := '[FF] Saved game'
         else
           if Assigned(LogEntries[i].Element) then begin
