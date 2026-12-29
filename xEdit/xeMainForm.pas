@@ -675,7 +675,7 @@ type
     ScriptRunning: Boolean;
     GeneratorStarted: Boolean;
     GeneratorDone: Boolean;
-    UnattendedSaveFailed: Boolean;
+    ModeSaveFailed: Boolean;
     ScriptHotkeys: TStringList;
     CheckResult : Byte;
     LOOTPluginInfos: TwbDirtyInfos;
@@ -2411,7 +2411,7 @@ begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
         TestSaveCaller('endsession');
 {$ENDIF}
-        if not UnattendedSaveFailed then
+        if not ModeSaveFailed then
           case SaveChanged of
             srAbort:
               Exit;
@@ -5457,7 +5457,7 @@ begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
     TestSaveCaller('close');
 {$ENDIF}
-    if not UnattendedSaveFailed and (SaveChanged >= srAbort) then
+    if not ModeSaveFailed and (SaveChanged >= srAbort) then
       if xeUnattended then begin
         if CheckResult = 0 then
           CheckResult := xeFailureExitCode;
@@ -12756,7 +12756,7 @@ procedure TfrmMain.EndQuickCleanAfterFailedSave;
 begin
   if not xeAutoExit then
     Exit;
-  UnattendedSaveFailed := True;
+  ModeSaveFailed := True;
   CheckResult := 1;
   tmrShutdown.Enabled := True;
 end;
@@ -13152,11 +13152,11 @@ begin
       if lSaveResult = srNothingToDo then
         ChangesMade := False;
 
-      if (lSaveResult >= srAbort) and xeUnattended then begin
-        UnattendedSaveFailed := True;
+      if lSaveResult >= srAbort then begin
+        ModeSaveFailed := True;
         CheckResult := xeFailureExitCode;
         PostAddMessage('[' + wbFormatElapsedTime( Now - wbStartTime) + '] --= Error =--');
-        AutoDone := True;
+        AutoDone := xeUnattended;
         Exit;
       end;
 
