@@ -924,6 +924,7 @@ type
     FrontTree: TxeTreeFrame;
     FrontNav: TxeNavFrame;
     MenuTree: TxeTreeFrame;
+    DeltaPatchNav: TxeNavFrame;
     function Navs: TArray<TxeNavFrame>;
     function NewNav: TxeNavFrame;
     function AddNav: TxeNavFrame;
@@ -3713,6 +3714,7 @@ begin
   wbStartTime := Now;
   LetGoOfRecords;
   pgMain.ActivePage := tbsMessages;
+  DeltaPatchNav := FrontNav;
   TLoaderThread.Create(aFileName, aMaster, [fsIsDeltaPatch]);
 end;
 
@@ -5828,6 +5830,8 @@ begin
   tcNavs.Visible := Length(Trees) > 1;
   if MenuTree = aTree then
     MenuTree := nil;
+  if DeltaPatchNav = aTree then
+    DeltaPatchNav := nil;
 
   aTree.CloseDown;
   var lHooked := aTree.MessageControls;
@@ -14252,6 +14256,8 @@ begin
         MasterFile := NewFile.CompareToFile;
       if not xeContext.LoaderError and not wbForceTerminate and Assigned(NewFile) and Assigned(MasterFile) and not MasterFile.Equals(NewFile) then begin
         if fsIsDeltaPatch in NewFile.FileStates then try
+          if Assigned(DeltaPatchNav) then
+            PutTreeInFront(DeltaPatchNav);
 
           PerformLongAction('Creating Delta Patch', '', procedure
           var
