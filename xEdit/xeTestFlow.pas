@@ -52,6 +52,7 @@ uses
   wbModOrganizer,
   wbRecordFilter,
 
+  xeFileSelectForm,
   xeFilesFrame,
   xeInit,
   xeNavFrame,
@@ -80,6 +81,10 @@ type
     flAnswered : TCustomForm;
     flRaised   : Integer;
     flCompare  : string;
+    flStop     : Boolean;
+    flPickEach : Boolean;
+    flInputs   : TArray<string>;
+    flTick     : TArray<string>;
     flStep     : TTimer;
     flDialogs  : TTimer;
     procedure StepTimer(Sender: TObject);
@@ -259,6 +264,10 @@ end;
 
 procedure TxeTestFlow.DialogTimer(Sender: TObject);
 begin
+  if flStop and frmMain.pnlCancel.Visible then begin
+    flStop := False;
+    wbForceTerminate := True;
+  end;
   for var i := 0 to Pred(Screen.CustomFormCount) do begin
     var lForm := Screen.CustomForms[i];
     if (lForm = frmMain) or (lForm = flAnswered) or not lForm.Visible or not (fsModal in lForm.FormState) or (lForm.ModalResult <> mrNone) then
@@ -269,9 +278,31 @@ begin
       CompareTexts(TfrmViewElements(lForm));
     if (flPick <> '') and (lForm is TfrmModuleSelect) then begin
       for var lInfo in TfrmModuleSelect(lForm).AllModules do
-        if SameText(lInfo.miName, flPick) then
+        if MatchText(lInfo.miName, flPick.Split([';'])) then
           Include(lInfo.miFlags, TfrmModuleSelect(lForm).SelectFlag);
-      flPick := '';
+      if not flPickEach then
+        flPick := '';
+      lForm.ModalResult := mrOk;
+    end else if (Length(flTick) > 0) and (lForm is TfrmFileSelect) then begin
+      var lList := TfrmFileSelect(lForm).CheckListBox1;
+      for var j := 0 to Pred(lList.Count) do begin
+        lList.Checked[j] := False;
+        lList.Selected[j] := False;
+      end;
+      for var lName in flTick do
+        for var j := 0 to Pred(lList.Count) do
+          if lList.Items[j].Contains(lName) then begin
+            lList.Checked[j] := True;
+            for var k := 0 to Pred(lList.Count) do
+              lList.Selected[k] := k = j;
+          end;
+      flTick := nil;
+      lForm.ModalResult := mrOk;
+    end else if (Length(flInputs) > 0) and lForm.ClassNameIs('TInputQueryForm') then begin
+      for var j := 0 to Pred(lForm.ControlCount) do
+        if lForm.Controls[j] is TCustomEdit then
+          TCustomEdit(lForm.Controls[j]).Text := flInputs[0];
+      Delete(flInputs, 0, 1);
       lForm.ModalResult := mrOk;
     end else if (flInput <> '') and lForm.ClassNameIs('TInputQueryForm') then begin
       for var j := 0 to Pred(lForm.ControlCount) do
@@ -435,7 +466,7 @@ begin
   if lVerb = 'delay' then
     ViewOptions.ShowDelay := StrToInt(aStep[1])
   else if lVerb = 'answer' then
-    aFlow.flAnswer := IfThen(SameText(aStep[1], 'yes'), IntToStr(mrYes), IntToStr(mrNo)).ToInteger
+    aFlow.flAnswer := IfThen(SameText(aStep[1], 'ok'), IntToStr(mrOk), IfThen(SameText(aStep[1], 'yes'), IntToStr(mrYes), IntToStr(mrNo))).ToInteger
   else if lVerb = 'select' then begin
     for var i := 1 to High(aStep) do
       lNodes := lNodes + [FrontNav.FindNodeForElement(FlowRecord(aStep[i]))];
@@ -683,6 +714,19 @@ begin
     finally
       FrontNav.FilterPreset := False;
     end;
+  end else if lVerb = 'stopfilter' then begin
+    aFlow.flStop := True;
+    var lEnd := 'done';
+    FrontNav.RecordFilter.Clear;
+    FrontNav.RecordFilter.Ask(rcSignature, True, aStep[1]);
+    try
+      FrontNav.ApplyFilterPreset(False, False);
+    except
+      on EAbort do
+        lEnd := 'broken off';
+    end;
+    aFlow.flStop := False;
+    aFlow.Add(['filter', lEnd, 'nodes ' + IntToStr(FrontNav.vstNav.TotalCount), 'filtered ' + BoolToStr(FrontNav.IsFiltered, True), 'name ' + FrontNav.ShortCaption]);
   end else if lVerb = 'loading' then
     xeContext.LoaderDone := not SameText(aStep[1], 'on')
   else if lVerb = 'valuefilter' then begin
@@ -711,8 +755,73 @@ begin
     FrontNav.ApplyFilterPreset(False, True);
   end else if lVerb = 'manual' then
     wbManualCleaningAllow := True
-  else if lVerb = 'pick' then
-    aFlow.flPick := aStep[1]
+  else if (lVerb = 'pick') or (lVerb = 'pickeach') then begin
+    aFlow.flPick := string.Join(';', Copy(aStep, 1));
+    aFlow.flPickEach := lVerb = 'pickeach';
+  end else if lVerb = 'input' then
+    aFlow.flInputs := Copy(aStep, 1)
+  else if lVerb = 'tick' then
+    aFlow.flTick := Copy(aStep, 1)
+  else if lVerb = 'offers' then begin
+    if SameText(aStep[1], 'nav') then
+      pmuNavPopup(nil)
+    else if SameText(aStep[1], 'refby') then
+      pmuRefByPopup(nil)
+    else
+      FlowHeaderMenu(FlowViewColumn(aStep[1]));
+    for var i := 2 to High(aStep) do begin
+      var lItem := FindComponent(aStep[i]) as TMenuItem;
+      aFlow.Add(['offers', aStep[1], lItem.Name, BoolToStr(lItem.Visible, True), lItem.Caption]);
+    end;
+  end else if lVerb = 'andpath' then begin
+    var lNode := FlowNavNode(Copy(aStep, 1));
+    FrontNav.vstNav.FullyVisible[lNode] := True;
+    FrontNav.vstNav.FocusedNode := lNode;
+    FrontNav.vstNav.Selected[lNode] := True;
+  end else if lVerb = 'said' then begin
+    var lUntil := GetTickCount64 + 1500;
+    repeat
+      Application.ProcessMessages;
+      Sleep(20);
+    until GetTickCount64 > lUntil;
+    for var i := 0 to Pred(mmoMessages.Lines.Count) do
+      for var j := 1 to High(aStep) do
+        if mmoMessages.Lines[i].Contains(aStep[j]) and not mmoMessages.Lines[i].Contains('Elapsed') then begin
+          aFlow.Add(['said', mmoMessages.Lines[i]]);
+          Break;
+        end;
+    mmoMessages.Clear;
+  end else if lVerb = 'sheet' then begin
+    var lPage := FindComponent('tbs' + aStep[1] + 'Spreadsheet') as TTabSheet;
+    ShowPage(tbsMessages);
+    ShowPage(lPage);
+    var lSheet := lPage.Controls[0] as TVirtualEditTree;
+    lSheet.Update;
+    aFlow.Add(['sheet', aStep[1], 'rows ' + IntToStr(lSheet.RootNodeCount)]);
+    for var lNode in lSheet.Nodes(False) do
+      aFlow.Add(['sheet', lSheet.Text[lNode, 0, False] + ' | ' + lSheet.Text[lNode, 1, False] + ' | ' + lSheet.Text[lNode, 2, False]]);
+  end else if lVerb = 'sheetdrag' then begin
+    var lSheet := (FindComponent('tbs' + aStep[1] + 'Spreadsheet') as TTabSheet).Controls[0] as TVirtualEditTree;
+    var lRtti := TRttiContext.Create;
+    lRtti.GetType(TBaseVirtualTree).GetField('FDropTargetColumn').SetValue(lSheet, TValue.From<TColumnIndex>(4));
+    var lEffect := 0;
+    var lAccept := False;
+    vstSpreadSheetDragOver(lSheet, lSheet, [], dsDragMove, Point(5, 5), dmNowhere, lEffect, lAccept);
+    aFlow.Add(['sheet drag', 'taken ' + BoolToStr(lAccept, True)]);
+  end else if lVerb = 'refbyfilter' then begin
+    edReferencedByFilterName.Text := IfThen(aStep[1] <> '-', aStep[1]);
+    edReferencedByFilterSignature.Text := IfThen(aStep[2] <> '-', aStep[2]);
+    cobReferencedByFilter.ItemIndex := IfThen(SameText(aStep[3], 'or'), '1', '0').ToInteger;
+    tmrReferencedByFilterApply.Enabled := True;
+  end else if lVerb = 'compareto' then begin
+    for var lFile in Files do
+      if SameText(lFile.FileName, aStep[1]) then
+        DoCompareTo(lFile, xeContext.Settings.DataPath + aStep[2]);
+  end else if lVerb = 'script' then
+    ApplyScript('xEditFlow.pas', '{ ' + aStep[1] + ' }' + sLineBreak + 'unit u; function Initialize: integer; begin AddMessage(''flow begins''); end; function Process(e: IInterface): integer; begin AddMessage(''flow meets ''' +
+      ' + Name(e)); end; function Finalize: integer; begin AddMessage(''flow ends''); end; end.', False)
+  else if lVerb = 'mayedit' then
+    aFlow.Add(['may edit', BoolToStr(EditWarn, True), 'load failed ' + BoolToStr(xeContext.LoaderError, True)])
   else if lVerb = 'treetabs' then begin
     var lTabs := '';
     for var i := 0 to Pred(tcNavs.Tabs.Count) do
