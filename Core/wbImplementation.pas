@@ -27806,7 +27806,14 @@ function TwbSubRecord.LayoutCoversData: Boolean;
     var lContainer: IwbContainerElementRef;
     if (aElement.ElementType = etValue) or not Supports(aElement, IwbContainerElementRef, lContainer) or (lContainer.ElementCount < 1) then
       Exit(aElement.DataSize);
-    Result := (aElement as TObject as TwbDataContainer).GetDataPrefixSize;
+    var lData := aElement as TObject as TwbDataContainer;
+    Result := lData.GetDataPrefixSize;
+    if lData is TwbChunk then
+      if (lData.GetDataSize < Result) or
+         (PwbChunkHeader(lData.GetDataBasePtr).chDataSize <> Cardinal(lData.GetDataSize - Result)) or
+         (PwbChunkHeader(lData.GetDataBasePtr).chSignature <> (aElement.ValueDef as IwbChunkDef).ChunkSignature)
+      then
+        Exit(High(Integer));
     for var lIndex := 0 to Pred(lContainer.ElementCount) do
       Inc(Result, Covered(lContainer.Elements[lIndex]));
   end;
@@ -37261,7 +37268,8 @@ end;
 
 procedure TwbStruct.Init;
 var
-  BasePtr: Pointer;
+  BasePtr : Pointer;
+  EndPtr  : Pointer;
 begin
   inherited;
 
@@ -37271,14 +37279,16 @@ begin
   DecompressIfNeeded;
 
   BasePtr := GetDataBasePtr;
+  EndPtr := dcDataEndPtr;
 
   if Assigned(BasePtr) and (GetDataPrefixSize > 0) then
-    if BasePtr = dcDataEndPtr then
-      BasePtr := nil
-    else
-      BasePtr := PByte(BasePtr) + Min(GetDataPrefixSize, NativeInt(NativeUInt(dcDataEndPtr) - NativeUInt(BasePtr)));
+    if BasePtr = EndPtr then begin
+      BasePtr := nil;
+      EndPtr := nil;
+    end else
+      BasePtr := PByte(BasePtr) + Min(GetDataPrefixSize, NativeInt(NativeUInt(EndPtr) - NativeUInt(BasePtr)));
 
-  StructDoInit(vbValueDef, Self, BasePtr, dcDataEndPtr);
+  StructDoInit(vbValueDef, Self, BasePtr, EndPtr);
 end;
 
 function TwbStruct.GetElementType: TwbElementType;
