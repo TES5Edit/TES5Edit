@@ -355,6 +355,7 @@ type
     Flow                  : Boolean;
     FlowFile              : string;
     FlowPlan              : string;
+    FlowStopLoadAt        : string;
     Merge                 : Boolean;
     MergeFile             : string;
     MergeSource           : string;
@@ -1062,6 +1063,7 @@ begin
       Exit(False);
     end;
     wbFindCmdLineParam('testflowsave', SaveContextsSave);
+    wbFindCmdLineParam('testflowstopload', FlowStopLoadAt);
     Flow := True;
     xeAutoLoad := True;
   end;

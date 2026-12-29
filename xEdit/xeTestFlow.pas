@@ -56,6 +56,7 @@ uses
   xeFileSelectForm,
   xeFilesFrame,
   xeInit,
+  xeLocalizePluginForm,
   xeNavFrame,
   xeMainForm,
   xeModuleSelectForm,
@@ -86,6 +87,7 @@ type
     flPickEach : Boolean;
     flInputs   : TArray<string>;
     flTick     : TArray<string>;
+    flPairs    : TArray<string>;
     flStep     : TTimer;
     flDialogs  : TTimer;
     procedure StepTimer(Sender: TObject);
@@ -138,6 +140,7 @@ begin
   System.SysUtils.DeleteFile(xeTestSwitches.FlowFile);
   lFlow.Add(['# xEdit flow probe']);
   lFlow.Add(['# ' + xeApplicationTitle]);
+  lFlow.Add(['# edits ' + BoolToStr(xeContext.Settings.EditAllowed, True) + ', saves ' + BoolToStr(not xeContext.Settings.DontSave, True)]);
   frmMain.FlowBegin;
   xeContext.Settings.DontSave := True;
   for var lLine in TFile.ReadAllLines(xeTestSwitches.FlowPlan, TEncoding.UTF8) do
@@ -304,6 +307,16 @@ begin
               lList.Selected[k] := k = j;
           end;
       flTick := nil;
+      lForm.ModalResult := mrOk;
+    end else if (Length(flPairs) > 0) and (lForm is TfrmLocalizePlugin) then begin
+      var lOffered := TfrmLocalizePlugin(lForm);
+      lOffered.cbTranslation.Checked := True;
+      for var j := 0 to Pred(lOffered.clbFrom.Count) do begin
+        lOffered.clbFrom.Checked[j] := MatchText(lOffered.clbFrom.Items[j], flPairs[0].Split([';']));
+        lOffered.clbTo.Checked[j] := MatchText(lOffered.clbTo.Items[j], flPairs[1].Split([';']));
+      end;
+      Add(['offered', lOffered.clbFrom.Items.CommaText]);
+      flPairs := nil;
       lForm.ModalResult := mrOk;
     end else if (Length(flInputs) > 0) and lForm.ClassNameIs('TInputQueryForm') then begin
       for var j := 0 to Pred(lForm.ControlCount) do
@@ -818,7 +831,10 @@ begin
       pmuNavPopup(nil)
     else if SameText(aStep[1], 'refby') then
       pmuRefByPopup(nil)
-    else
+    else if SameText(aStep[1], 'view') then begin
+      MenuView := FrontView;
+      pmuViewPopup(nil);
+    end else
       FlowHeaderMenu(FlowViewColumn(aStep[1]));
     for var i := 2 to High(aStep) do begin
       var lItem := FindComponent(aStep[i]) as TMenuItem;
@@ -859,6 +875,24 @@ begin
     var lAccept := False;
     vstSpreadSheetDragOver(lSheet, lSheet, [], dsDragMove, Point(5, 5), dmNowhere, lEffect, lAccept);
     aFlow.Add(['sheet drag', 'taken ' + BoolToStr(lAccept, True)]);
+  end else if lVerb = 'localize' then begin
+    aFlow.flPairs := Copy(aStep, 1);
+    var lLines := mmoMessages.Lines.Count;
+    pmuNavPopup(nil);
+    Inc(NestedPumpDepth);
+    try
+      ClickItem(mniNavLocalizationSwitch);
+    finally
+      Dec(NestedPumpDepth);
+    end;
+    FlushPostedMessages;
+    for var i := lLines to Pred(mmoMessages.Lines.Count) do
+      if Pos('Elapsed Time', mmoMessages.Lines[i]) = 0 then
+        aFlow.Add(['said', mmoMessages.Lines[i]]);
+    var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(FrontNav.FocusedInSight);
+    var lFile := lData.Element as IwbFile;
+    for var i := 0 to Pred(lFile.RecordCount) do
+      aFlow.Add(['name', lFile.Records[i].EditorID, lFile.Records[i].FullName]);
   end else if lVerb = 'refbyfilter' then begin
     edReferencedByFilterName.Text := IfThen(aStep[1] <> '-', aStep[1]);
     edReferencedByFilterSignature.Text := IfThen(aStep[2] <> '-', aStep[2]);
@@ -871,6 +905,8 @@ begin
   end else if lVerb = 'script' then
     ApplyScript('xEditFlow.pas', '{ ' + aStep[1] + ' }' + sLineBreak + 'unit u; function Initialize: integer; begin AddMessage(''flow begins''); end; function Process(e: IInterface): integer; begin AddMessage(''flow meets ''' +
       ' + Name(e)); end; function Finalize: integer; begin AddMessage(''flow ends''); end; end.', False)
+  else if lVerb = 'setscript' then
+    ApplyScript('xEditFlowSet.pas', 'unit u; function Process(e: IInterface): integer; begin SetElementEditValues(e, ''' + aStep[1] + ''', ''' + aStep[2] + '''); end; end.', False)
   else if lVerb = 'mayedit' then
     aFlow.Add(['may edit', BoolToStr(EditWarn, True), 'load failed ' + BoolToStr(xeContext.LoaderError, True)])
   else if lVerb = 'treetabs' then begin

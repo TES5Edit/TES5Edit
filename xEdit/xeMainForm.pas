@@ -13835,6 +13835,10 @@ begin
   if Assigned(lFile.SaveContextObj) then
     xeSaveContexts := xeSaveContexts + [lFile.SaveContextObj as IwbSaveContext];
   AddFile(lFile);
+{$IFDEF XE_TEST_CONTROL_POINTS}
+  if xeTestSwitches.Flow and SameText(lFile.FileName, xeTestSwitches.FlowStopLoadAt) then
+    wbForceTerminate := True;
+{$ENDIF}
 end;
 
 procedure TfrmMain.WMUserLoaderDone(var Message: TMessage);
@@ -13957,6 +13961,10 @@ begin
 
         if wbForceTerminate then begin
           MainLoadTerminated := True;
+{$IFDEF XE_TEST_CONTROL_POINTS}
+          if xeTestSwitches.Flow then
+            TestFlowStart;
+{$ENDIF}
           GeneralProgressNoAbortCheck('Loading of modules got terminated early. Editing is disabled.');
           if xeUnattended and (CheckResult = 0) then
             CheckResult := xeFailureExitCode;
