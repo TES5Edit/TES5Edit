@@ -85,6 +85,7 @@ implementation
 {$R *.dfm}
 
 uses
+  System.IOUtils,
   System.SysUtils,
   System.UITypes,
 
@@ -92,7 +93,18 @@ uses
 
   Winapi.Windows,
 
-  wbHelpers;
+  wbHelpers,
+
+  xeInit;
+
+function ComparedFileName(const aFolder, aNumber: string; aPage: TTabSheet): string;
+begin
+  var lName: string := aPage.Caption;
+  lName := lName.TrimRight(['*']).Replace('%', '_');
+  for var lChar in TPath.GetInvalidFileNameChars do
+    lName := lName.Replace(lChar, '_');
+  Result := aFolder + aNumber + ' ' + lName.Substring(0, 100) + '.txt';
+end;
 
 { TfrmViewElements }
 
@@ -163,87 +175,73 @@ end;
 
 procedure TfrmViewElements.btnCompareClick(Sender: TObject);
 var
-  TabSheet1, TabSheet2 : TTabSheet;
-  idx: integer;
-  Path, aFile1, aFile2, aExe, aParams: string;
-  StartUpInfo: TStartUpInfo;
-  ProcessInfo: TProcessInformation;
-  sl: TStringList;
+  lStartUpInfo : TStartUpInfo;
+  lProcessInfo : TProcessInformation;
+
+  function WriteText(aPage: TTabSheet; const aFile: string): string;
+  begin
+    TFile.WriteAllText(aFile, TSynMemo(aPage.Controls[0]).Lines.Text, TEncoding.UTF8);
+    Result := TFile.ReadAllText(aFile, TEncoding.UTF8);
+  end;
+
+  procedure TakeText(aPage: TTabSheet; const aFile, aWritten: string);
+  begin
+    var lMemo := TSynMemo(aPage.Controls[0]);
+    if lMemo.ReadOnly or not TFile.Exists(aFile) then
+      Exit;
+    var lText := TFile.ReadAllText(aFile, TEncoding.UTF8);
+    if lText = aWritten then
+      Exit;
+    lMemo.Lines.Text := lText;
+    lMemo.Modified := True;
+    aPage.Caption := string(aPage.Caption).TrimRight(['*']) + '*';
+  end;
+
 begin
   if pcView.PageCount < 2 then
     Exit;
 
-  idx := pcView.TabIndex;
-  if idx = 0 then
-    Inc(idx);
+  var lIndex := pcView.TabIndex;
+  if lIndex = 0 then
+    Inc(lIndex);
+  var lPage1 := pcView.Pages[Pred(lIndex)];
+  var lPage2 := pcView.Pages[lIndex];
 
-  Path := ExtractFilePath(Application.ExeName);
-  aExe := Trim(Copy(CompareCmdLine, 1, Pred(Pos('%', CompareCmdLine))));
-  aParams := Copy(CompareCmdLine, Succ(Length(aExe)), Length(CompareCmdLine));
+  var lFolder := xeContext.Settings.TempPath + TPath.GetGUIDFileName + '\';
+  var lFile1 := ComparedFileName(lFolder, '1', lPage1);
+  var lFile2 := ComparedFileName(lFolder, '2', lPage2);
+
+  var lCommand := CompareCmdLine;
+  var lToolEnd := Pos('.EXE', lCommand.ToUpperInvariant);
+  if (lToolEnd > 0) and not lCommand.StartsWith('"') then
+    lCommand := '"' + lCommand.Substring(0, lToolEnd + 3) + '"' + lCommand.Substring(lToolEnd + 3);
+  lCommand := lCommand.Replace('"%1"', '%1').Replace('"%2"', '%2');
+  lCommand := lCommand.Replace('%1', '"' + lFile1 + '"', []).Replace('%2', '"' + lFile2 + '"', []);
+  UniqueString(lCommand);
 
   try
-    TabSheet2 := pcView.Pages[idx];
-    if TabSheet2.Caption[Length(TabSheet2.Caption)] = '*' then
-      aFile2 := Path + Copy(TabSheet2.Caption, 1, Length(TabSheet2.Caption) - 1) + '.txt'
-    else
-      aFile2 := Path + TabSheet2.Caption + '.txt';
-    TSynMemo(TabSheet2.Controls[0]).Lines.SaveToFile(aFile2);
-    aParams := StringReplace(aParams, '%2', '"'+aFile2+'"', []);
+    if not ForceDirectories(lFolder) then
+      RaiseLastOSError;
+    var lText1 := WriteText(lPage1, lFile1);
+    var lText2 := WriteText(lPage2, lFile2);
 
-    TabSheet1 := pcView.Pages[Pred(idx)];
-    if TabSheet1.Caption[Length(TabSheet1.Caption)] = '*' then
-      aFile1 := Path + Copy(TabSheet1.Caption, 1, Length(TabSheet1.Caption) - 1) + '.txt'
-    else
-      aFile1 := Path + TabSheet1.Caption + '.txt';
-    TSynMemo(TabSheet1.Controls[0]).Lines.SaveToFile(aFile1);
-    aParams := StringReplace(aParams, '%1', '"'+aFile1+'"', []);
+    FillChar(lStartUpInfo, SizeOf(lStartUpInfo), 0);
+    lStartUpInfo.cb := SizeOf(lStartUpInfo);
+    lStartUpInfo.dwFlags := STARTF_USESHOWWINDOW or STARTF_FORCEONFEEDBACK;
+    lStartUpInfo.wShowWindow := SW_SHOWNORMAL;
+    if not CreateProcess(nil, PChar(lCommand), nil, nil, False, NORMAL_PRIORITY_CLASS, nil, nil, lStartUpInfo, lProcessInfo) then
+      RaiseLastOSError;
+    WaitForSingleObject(lProcessInfo.hProcess, INFINITE);
+    CloseHandle(lProcessInfo.hThread);
+    CloseHandle(lProcessInfo.hProcess);
 
-    FillChar(StartUpInfo, SizeOf(TStartUpInfo), 0);
-    with StartUpInfo do begin
-      cb := SizeOf(TStartUpInfo);
-      dwFlags := STARTF_USESHOWWINDOW or STARTF_FORCEONFEEDBACK;
-      wShowWindow := SW_SHOWNORMAL;
-    end;
-
-    aParams := '"'+aExe+'"'+aParams;
-
-    if CreateProcess(PChar(aExe), PChar(aParams),
-      nil, nil, false, NORMAL_PRIORITY_CLASS,
-      nil, nil, StartUpInfo, ProcessInfo)
-    then begin
-      WaitforSingleObject(ProcessInfo.hProcess, INFINITE);
-      //GetExitCodeProcess(ProcessInfo.hProcess, ExitCode);
-      CloseHandle(ProcessInfo.hThread);
-      CloseHandle(ProcessInfo.hProcess);
-      sl := TStringList.Create;
-      try
-        sl.LoadfromFile(aFile1);
-        with TSynMemo(TabSheet1.Controls[0]) do
-          if (sl.Text<>Lines.Text) and not ReadOnly then begin
-            TSynMemo(TabSheet1.Controls[0]).Lines.Text := sl.Text;
-            TSynMemo(TabSheet1.Controls[0]).Modified := True;
-            with TabSheet1 do
-              if (Length(Caption)>0) and (Caption[Length(Caption)]<>'*') then Caption := Caption + '*';
-          end;
-        sl.LoadfromFile(aFile2);
-        with TSynMemo(TabSheet2.Controls[0]) do
-          if (sl.Text<>Lines.Text) and not ReadOnly then begin
-            TSynMemo(TabSheet2.Controls[0]).Lines.Text := sl.Text;
-            TSynMemo(TabSheet2.Controls[0]).Modified := True;
-            with TabSheet2 do
-              if (Length(Caption)>0) and (Caption[Length(Caption)]<>'*') then Caption := Caption + '*';
-          end;
-      finally
-        FreeAndNil(sl);
-      end;
-      System.SysUtils.DeleteFile(aFile1);
-      System.SysUtils.DeleteFile(aFile2);
-    end else
-      raise Exception.Create(SysErrorMessage(GetLastError));
+    TakeText(lPage1, lFile1, lText1);
+    TakeText(lPage2, lFile2, lText2);
   except
     on E: Exception do
-      MessageBox(0, PChar('Could not execute command line'#13 + aExe + ' ' + aParams + #13'Error: ' + E.Message), 'Error', 0);
+      MessageBox(0, PChar('Could not execute command line'#13 + lCommand + #13'Error: ' + E.Message), 'Error', 0);
   end;
+  DeleteDirectory(ExcludeTrailingPathDelimiter(lFolder));
 end;
 
 destructor TfrmViewElements.Destroy;
