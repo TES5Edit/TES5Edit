@@ -840,9 +840,15 @@ procedure wbRACEHeadDataNormalizeMarkers(const aHeadData: IwbContainerElementRef
       lMarker.Remove;
   end;
 
+  function HasData(const aDataName: string): Boolean;
+  begin
+    var lData: IwbContainerElementRef;
+    Result := Supports(aHeadData.ElementByName[aDataName], IwbContainerElementRef, lData) and (lData.ElementCount > 0);
+  end;
+
 begin
-  var lHasMale   := Assigned(aHeadData.ElementByName['Male Head Data']);
-  var lHasFemale := Assigned(aHeadData.ElementByName['Female Head Data']);
+  var lHasMale   := HasData('Male Head Data');
+  var lHasFemale := HasData('Female Head Data');
 
   SyncMarker('NAM0 - Female Head Data Marker', 2, lHasFemale);
   SyncMarker('NAM0 - Male Head Data Marker',   0, lHasMale);
@@ -1369,8 +1375,16 @@ begin
   if aElement.ContextObj.BeginInternalEdit then
   try
     var lHeadData: IwbContainerElementRef;
-    if Supports(aElement, IwbContainerElementRef, lHeadData) then
-      wbRACEHeadDataNormalizeMarkers(lHeadData);
+    if not Supports(aElement, IwbContainerElementRef, lHeadData) then
+      Exit;
+
+    wbRACEHeadDataNormalizeMarkers(lHeadData);
+
+    for var lIndex := 1 to Pred(lHeadData.ElementCount) do
+      if lHeadData.Elements[lIndex].SortOrder < lHeadData.Elements[Pred(lIndex)].SortOrder then begin
+        lHeadData.SortBySortOrder;
+        Break;
+      end;
   finally
     wbEndInternalEdit;
   end;

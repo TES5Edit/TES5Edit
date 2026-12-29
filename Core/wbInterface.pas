@@ -530,6 +530,7 @@ type
     dfKeptOnAssign,
     dfKeptWhenDeleted,
     dfLandTextureIndices,
+    dfMarkerOfNextMember,
     dfMergeIfMultiple,
     dfMustBeUnion,
     dfNeedsPrepareSave,
