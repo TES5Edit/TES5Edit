@@ -360,6 +360,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * SF1 \ BIOM \ Terrain Data \ Mask - Flow and Solid were swapped
 * SF1 \ BIOM \ Terrain Data - Main Data, Alternate Data and the noise texture are grouped by mask, and saved in the order of the Creation Kit. A biome an older xEdit saved in its own order is shown the same way
 * SF1 \ BIOM \ Noise Contrast, Alt Texture Coverage - Shown and edited as the values from 0 to 1 that the Creation Kit shows, also for scripts
+* FO4 \ IMAD \ DNAM - Vignette Radius and Vignette Strength have their default of 2 in new records
 
 # What's New in xEdit 4.1.5t?
 
