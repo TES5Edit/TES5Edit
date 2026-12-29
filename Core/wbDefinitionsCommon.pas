@@ -1337,10 +1337,10 @@ begin
            lWorldspace.Remove
         end;
 
-      if Assigned(lEOVR) then
+      if Assigned(lEOVR) and (lEOVR.ElementCount < 1) then
         lEOVR.Remove;
     end else begin
-      if not Assigned(lEOVR) then
+      if not Assigned(lEOVR) and (not Assigned(lCNAM) or (lCNAM.ElementCount < 1)) then
         lEOVR := lMainRecord.Add('EOVR', True) as IwbContainerElementRef;
 
       if Assigned(lEOVR) then
@@ -1353,7 +1353,7 @@ begin
             lWorldspace.Remove;
         end;
 
-      if Assigned(lCNAM) then
+      if Assigned(lCNAM) and (lCNAM.ElementCount < 1) then
         lCNAM.Remove;
     end;
   finally

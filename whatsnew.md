@@ -344,6 +344,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * "Apply Filter for Cleaning (selected files only)" leaves ModGroups and "Only Show Master and Leafs" as they are when its file selection is cancelled.
 * A plugin with a damaged record inside a cell, worldspace or topic is reported with what is wrong with it. The message was "Assertion failure", and closing xEdit while a plugin was loading could end in an error box for the same reason.
 * "Copy as new record into...": where a record points at itself, the new record points at itself too. The conditions and script properties of a copied quest that name the quest, or a faction's relation to itself, still led to the record the copy was made of.
+* Starfield: Quick Auto Clean, Check for ITM and Apply Fixups no longer take out the worldspaces that a plugin made with an older Creation Kit puts on a planet. If they were the plugin's only change to the planet, it was called "Identical to Master" and cleaning removed the whole record.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
