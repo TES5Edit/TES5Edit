@@ -5098,6 +5098,7 @@ type
   TwbLocalizationFile = class
   private
     fEncoding    : array [Boolean] of TEncoding;
+    fHeld        : array [Boolean] of Boolean; // whether a text beyond ASCII was read that is UTF-8, and one that is not
     fName        : string;
     fLanguage    : string;
     fFileName    : string;
@@ -6587,6 +6588,28 @@ var
 
 function wbMBCSEncoding(aCP: Cardinal): TEncoding; overload;
 function wbMBCSEncoding(s: string): TEncoding; overload;
+
+type
+  /// <summary>English texts from Skyrim Special Edition on: UTF-8, and code page 1252 where the bytes are not valid UTF-8, as the games read them. Written in 1252 where that reads
+  /// back as the same text.</summary>
+  TwbEnglishEncoding = class(TMBCSEncoding)
+  private
+    function NeedsUTF8(aChars: PChar; aCharCount: Integer): Boolean;
+  strict protected
+    function GetByteCount(aChars: PChar; aCharCount: Integer): Integer; overload; override;
+    function GetBytes(aChars: PChar; aCharCount: Integer; aBytes: PByte; aByteCount: Integer): Integer; overload; override;
+    function GetCharCount(aBytes: PByte; aByteCount: Integer): Integer; overload; override;
+    function GetChars(aBytes: PByte; aByteCount: Integer; aChars: PChar; aCharCount: Integer): Integer; overload; override;
+    function GetEncodingName: string; override;
+  public
+    constructor Create(aCodePage, aMBToWCharFlags, aWCharToMBFlags: Integer); overload; override;
+    function Clone: TEncoding; override;
+    function GetMaxByteCount(aCharCount: Integer): Integer; override;
+
+    class function IsASCII(aBytes: PByte; aByteCount: Integer): Boolean; static;
+    class function IsUTF8(aBytes: PByte; aByteCount: Integer): Boolean; static;
+    class function Shared: TEncoding; static;
+  end;
 
 procedure wbVCI1ToStrBeforeFO4(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbVCI1ToStrAfterFO4(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -31059,9 +31082,9 @@ begin
   else begin
     case gcGameDefObj.GameMode of
     gmSSE, gmTES5VR, gmEnderalSE:
-      AddLEncodingIfMissing('english', '1252', False);
+      AddLEncodingIfMissing('english', TwbEnglishEncoding.Shared, False);
     else
-      AddLEncodingIfMissing('en', '1252', False);
+      AddLEncodingIfMissing('en', TwbEnglishEncoding.Shared, False);
     end;
   end;
 
@@ -31100,6 +31123,105 @@ begin
     else
       Result := wbMBCSEncoding(CP);
   end;
+end;
+
+{ TwbEnglishEncoding }
+
+var
+  _EnglishEncoding: TEncoding;
+
+class function TwbEnglishEncoding.Shared: TEncoding;
+begin
+  Result := _EnglishEncoding;
+end;
+
+constructor TwbEnglishEncoding.Create(aCodePage, aMBToWCharFlags, aWCharToMBFlags: Integer);
+begin
+  inherited;
+  FIsSingleByte := False;
+end;
+
+function TwbEnglishEncoding.Clone: TEncoding;
+begin
+  Result := TwbEnglishEncoding.Create(1252);
+end;
+
+function TwbEnglishEncoding.GetEncodingName: string;
+begin
+  Result := 'UTF-8, else ' + inherited;
+end;
+
+function TwbEnglishEncoding.GetMaxByteCount(aCharCount: Integer): Integer;
+begin
+  Result := Succ(aCharCount) * 3;
+end;
+
+class function TwbEnglishEncoding.IsASCII(aBytes: PByte; aByteCount: Integer): Boolean;
+begin
+  for var i := 0 to Pred(aByteCount) do
+    if aBytes[i] >= $80 then
+      Exit(False);
+  Result := True;
+end;
+
+class function TwbEnglishEncoding.IsUTF8(aBytes: PByte; aByteCount: Integer): Boolean;
+begin
+  Result := not IsASCII(aBytes, aByteCount) and
+    (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, PAnsiChar(aBytes), aByteCount, nil, 0) > 0);
+end;
+
+function TwbEnglishEncoding.NeedsUTF8(aChars: PChar; aCharCount: Integer): Boolean;
+var
+  lBytes : TBytes;
+  lText  : string;
+  lBack  : string;
+begin
+  Result := False;
+  var i := 0;
+  while (i < aCharCount) and (Ord(aChars[i]) < $80) do
+    Inc(i);
+  if i >= aCharCount then
+    Exit;
+  SetLength(lBytes, inherited GetByteCount(aChars, aCharCount));
+  if Length(lBytes) = 0 then
+    Exit(True);
+  inherited GetBytes(aChars, aCharCount, @lBytes[0], Length(lBytes));
+  SetLength(lBack, inherited GetCharCount(@lBytes[0], Length(lBytes)));
+  inherited GetChars(@lBytes[0], Length(lBytes), PChar(lBack), Length(lBack));
+  SetString(lText, aChars, aCharCount);
+  Result := IsUTF8(@lBytes[0], Length(lBytes)) or (lBack <> lText);
+end;
+
+function TwbEnglishEncoding.GetByteCount(aChars: PChar; aCharCount: Integer): Integer;
+begin
+  if NeedsUTF8(aChars, aCharCount) then
+    Result := WideCharToMultiByte(CP_UTF8, 0, aChars, aCharCount, nil, 0, nil, nil)
+  else
+    Result := inherited;
+end;
+
+function TwbEnglishEncoding.GetBytes(aChars: PChar; aCharCount: Integer; aBytes: PByte; aByteCount: Integer): Integer;
+begin
+  if NeedsUTF8(aChars, aCharCount) then
+    Result := WideCharToMultiByte(CP_UTF8, 0, aChars, aCharCount, PAnsiChar(aBytes), aByteCount, nil, nil)
+  else
+    Result := inherited;
+end;
+
+function TwbEnglishEncoding.GetCharCount(aBytes: PByte; aByteCount: Integer): Integer;
+begin
+  if IsUTF8(aBytes, aByteCount) then
+    Result := MultiByteToWideChar(CP_UTF8, 0, PAnsiChar(aBytes), aByteCount, nil, 0)
+  else
+    Result := inherited;
+end;
+
+function TwbEnglishEncoding.GetChars(aBytes: PByte; aByteCount: Integer; aChars: PChar; aCharCount: Integer): Integer;
+begin
+  if IsUTF8(aBytes, aByteCount) then
+    Result := MultiByteToWideChar(CP_UTF8, 0, PAnsiChar(aBytes), aByteCount, aChars, aCharCount)
+  else
+    Result := inherited;
 end;
 
 procedure wbVCI1ToStrBeforeFO4(var aValue:string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -32332,7 +32454,7 @@ begin
   if fEncoding[True] = fEncoding[False] then
     fEncoding[True] := nil;
 
-  if Assigned(fEncoding[True]) then
+  if Assigned(fEncoding[True]) and not (fEncoding[False] is TwbEnglishEncoding) then
     s := s + ' with fallback (from languange) to: ' + fEncoding[True].EncodingName;
 
   wbProgress(s);
@@ -32370,6 +32492,8 @@ end;
 
 function TwbLocalizationFile.Decode(const aBytes: TBytes): string;
 begin
+  if (fEncoding[False] is TwbEnglishEncoding) and not TwbEnglishEncoding.IsASCII(PByte(aBytes), Length(aBytes)) then
+    fHeld[TwbEnglishEncoding.IsUTF8(PByte(aBytes), Length(aBytes))] := True;
   try
     Result := fEncoding[False].GetString(aBytes);
   except
@@ -32494,6 +32618,8 @@ begin
         fNextID := Succ(id);
       aStream.Position := oldPos;
     end;
+  if fHeld[True] and not fHeld[False] then
+    fEncoding[False] := TEncoding.UTF8;
 end;
 
 procedure TwbLocalizationFile.WriteToStream(const aStream: TStream);
@@ -33481,6 +33607,8 @@ initialization
   _MBCSEncodings.Sorted := True;
   _MBCSEncodings.Duplicates := dupError;
   _MBCSEncodings.OwnsObjects := True;
+  _EnglishEncoding := TwbEnglishEncoding.Create(1252);
+  _MBCSEncodings.AddObject('english', _EnglishEncoding);
 
   wbEncodingVMAD := TEncoding.UTF8;
 

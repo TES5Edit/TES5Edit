@@ -9300,6 +9300,14 @@ begin
 end;
 
 function TwbFile.BuildOrLoadRefInner(aOnlyLoad: Boolean): TwbBuildOrLoadRefResult;
+
+  function CodePageOf(aEncoding: TEncoding): string;
+  begin
+    Result := aEncoding.CodePage.ToString;
+    if aEncoding is TwbEnglishEncoding then
+      Result := Result + 'u';
+  end;
+
 var
   CacheFileName : string;
   lCache        : TRefCache;
@@ -9320,9 +9328,9 @@ begin
     if flContextObj.Settings.AllowInternalEdit then
       CacheFileName := CacheFileName + '_fixups';
     CacheFileName := CacheFileName +
-      '_g' + GetEncoding(False).CodePage.ToString +
-      '_t' + GetEncoding(True).CodePage.ToString +
-      '_l' + flContextObj.EncodingForLanguage(flContextObj.Settings.Language, False).CodePage.ToString +
+      '_g' + CodePageOf(GetEncoding(False)) +
+      '_t' + CodePageOf(GetEncoding(True)) +
+      '_l' + CodePageOf(flContextObj.EncodingForLanguage(flContextObj.Settings.Language, False)) +
       '_' + flContextObj.Settings.Language;
 
     CacheFileName := CacheFileName + wbRefCacheExt;
@@ -14049,9 +14057,10 @@ begin
     s := Header.ElementEditValues['SNAM'].ToLower;
     i := Pos('<cp:', s);
     if i > 0 then begin
-      s := Copy(s, i, 9);
-      if (Length(s) = 9) and (s[9] = '>') then begin
-        s := Copy(s, 5, 4);
+      s := s.Substring(Pred(i) + 4, 6);
+      i := Pos('>', s);
+      if i > 1 then begin
+        SetLength(s, Pred(i));
         try
           flEncodingTrans := wbMBCSEncoding(s);
           flProgress(Format('Using encoding (from File Header Description): %s', [flEncodingTrans.EncodingName]));
