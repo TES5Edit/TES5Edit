@@ -910,6 +910,12 @@ begin
     end;
 end;
 
+function SaysNothingInPartialForm(const aElement: IwbElement): Boolean;
+begin
+  Result := Assigned(aElement) and (aElement.ConflictPriority = cpNormalIgnoreEmpty) and
+    Assigned(aElement.ContainingMainRecord) and aElement.ContainingMainRecord.IsPartialForm;
+end;
+
 procedure wbConflictSettleNodes(const aNodeDatas: PwbConflictNodeDatas;
   const aParentDatas: PwbConflictNodeDatas;
   aNodeCount: Integer;
@@ -957,7 +963,7 @@ begin
           if IsEarlierVersion(aParentDatas, aNodeCount, i) then
             Include(ViewNodeFlags, vnfEarlierVersion);
         end;
-        if Assigned(aParentDatas) and (vnfIsPartialForm in aParentDatas[i].ViewNodeFlags) then
+        if Assigned(aParentDatas) and ((vnfIsPartialForm in aParentDatas[i].ViewNodeFlags) or SaysNothingInPartialForm(aParentDatas[i].Element)) then
           Include(ViewNodeFlags, vnfIsPartialForm);
       end;
 
@@ -1479,7 +1485,7 @@ begin
           if (vnfIgnore in aNodeDatas[i].ViewNodeFlags) or
              (Assigned(aNodeDatas[i].Element) and (aNodeDatas[i].Element.ConflictPriority in [cpIgnore, cpNormalIgnoreEmpty])) then
             Include(lNodes[i].ViewNodeFlags, vnfIgnore);
-          if vnfIsPartialForm in aNodeDatas[i].ViewNodeFlags then
+          if (vnfIsPartialForm in aNodeDatas[i].ViewNodeFlags) or SaysNothingInPartialForm(aNodeDatas[i].Element) then
             Include(lNodes[i].ViewNodeFlags, vnfIsPartialForm);
         end;
       end;
