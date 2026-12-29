@@ -30118,6 +30118,7 @@ var
         if not aSource.IsPartialForm then begin
           if lIsNew and
              not (cfAsNew in aFlags) and
+             not aSource.IsDeleted and
              ContextObj.Settings.AllowMakePartial and
              lResult.CanBePartial
           then
@@ -30125,15 +30126,18 @@ var
           else
             lResult.IsPartialForm := False;
         end else if not lKeepsData then
-          lResult.IsPartialForm := True;
+          lResult.IsPartialForm := not (cfAsNew in aFlags);
 
         if lKeepsData then
           (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, True)
         else if lOntoTombstone or not (lResult.IsPartialForm or lResult.IsDeleted) then
           if not (cfAsNew in aFlags) and (lResult as TObject as TwbMainRecord).IsEmbeddedReference then
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
-          else
-            Result.Assign(wbAssignThis, aElement, False)
+          else begin
+            Result.Assign(wbAssignThis, aElement, False);
+            if (cfAsNew in aFlags) and lResult.IsPartialForm then
+              lResult.IsPartialForm := False;
+          end
         else if lResult.IsPartialForm then
           (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm);
 

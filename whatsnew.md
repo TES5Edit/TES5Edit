@@ -399,6 +399,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying an actor keeps a Level Mult with three decimals. It was rounded to the two that the View tab shows.
 * "Compare", in the window that a double click on a value opens, starts bcomp.exe by default. With bcompare.exe, changes were lost when Beyond Compare was already open. If you have chosen bcompare.exe as the tool, choose bcomp.exe in its folder instead.
 * TES5 \ RACE \ Head Data - The Male and Female Head Data Markers now always belong to the head data behind them, with fixups on or off. Markers without head data are left out, Apply Fixups adds missing ones (contributed by robertgk2017)
+* A partial form copied with "Copy as new record into..." is a record of its own, without the flag: there is no master the rest of it could come from.
+* With `-AllowMakePartial`, a deleted worldspace, quest or location is copied as deleted. The copy was a partial form that deleted nothing.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
