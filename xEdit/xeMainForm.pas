@@ -919,6 +919,7 @@ type
     procedure SaveLogs(aAllowReplace: Boolean);
     procedure FlushPostedMessages;
     procedure UpdateActiveFromPluggyLink;
+    procedure OfferHiding(const aRecord: IwbMainRecord);
   public
     Settings: TMemIniFile;
     ViewOptions: TxeViewOptions;
@@ -11739,11 +11740,23 @@ begin
     GetSortedSelection(True)) > 1;
 end;
 
+procedure TfrmMain.OfferHiding(const aRecord: IwbMainRecord);
+begin
+  var lHidden := FrontNav.ConflictView.Hidden;
+  mniViewHeaderJumpTo.Visible := True;
+  mniViewHeaderHidden.Visible := True;
+  mniViewHeaderHidden.Checked := lHidden.Contains(aRecord);
+
+  var lMaster := aRecord.MasterOrSelf;
+  var lAny := lHidden.Contains(lMaster);
+  for var i := 0 to Pred(lMaster.OverrideCount) do
+    lAny := lAny or lHidden.Contains(lMaster.Overrides[i]);
+  mniViewHeaderUnhideAll.Visible := lAny;
+end;
+
 procedure TfrmMain.pmuViewHeaderPopup(Sender: TObject);
 var
   MainRecord : IwbMainRecord;
-  AnyHidden  : Boolean;
-  i          : Integer;
 begin
   for var lView in AllViews do
     if Assigned(Sender) and (lView.vstView = pmuViewHeader.PopupComponent) then
@@ -11761,12 +11774,13 @@ begin
   mniViewHeaderHidden.Visible := False;
   mniViewHeaderJumpTo.Visible := False;
   mniViewHeaderUnhideAll.Visible := False;
+  MainRecord := MenuView.PopupRecord;
+  if not Assigned(MainRecord) then
+    Exit;
+  OfferHiding(MainRecord);
   if not xeContext.Settings.EditAllowed then
     Exit;
   if xeContext.Settings.TranslationMode then
-    Exit;
-  MainRecord := MenuView.PopupRecord;
-  if not Assigned(MainRecord) then
     Exit;
 
   mniViewHeaderCopyAsOverride.Visible := True;
@@ -11794,20 +11808,7 @@ begin
   end;
   mniViewHeaderCopyAsWrapper.Visible := CanBeWrapped(MainRecord);
 
-  mniViewHeaderJumpTo.Visible := True;
-  mniViewHeaderHidden.Visible := True;
-  mniViewHeaderHidden.Checked := FrontNav.ConflictView.Hidden.Contains(MainRecord);
   mniViewHeaderRemove.Visible := MainRecord.IsRemovable;
-
-  MainRecord := MainRecord.MasterOrSelf;
-  AnyHidden := FrontNav.ConflictView.Hidden.Contains(MainRecord);
-  if not AnyHidden then
-    for i := 0 to Pred(MainRecord.OverrideCount) do
-      if FrontNav.ConflictView.Hidden.Contains(MainRecord.Overrides[i]) then begin
-        AnyHidden := True;
-        Break;
-      end;
-  mniViewHeaderUnhideAll.Visible := AnyHidden;
 end;
 
 procedure TfrmMain.pmuViewPopup(Sender: TObject);
@@ -11847,9 +11848,6 @@ begin
   mniViewCopyMultipleToSelectedRecords.Visible := False;
   mniViewCompareReferencedRow.Visible := False;
 
-  if not xeContext.Settings.EditAllowed then
-    Exit;
-
   if (Length(MenuView.ActiveRecords) < 1) or (MenuView.ViewShows = vsVersions) then
     Exit;
 
@@ -11873,6 +11871,12 @@ begin
     mniViewStickSelected.Caption := NodeLabel;
   end;
 
+  mniViewCompareReferencedRow.Visible := not xeContext.Settings.TranslationMode and (MenuView.vstView.FocusedColumn > 0) and
+    Assigned(MenuView.ViewCells(MenuView.vstViewFocusedNode)) and (Length(MenuView.RowLinks) > 1);
+
+  if not xeContext.Settings.EditAllowed then
+    Exit;
+
   if MenuView.vstView.FocusedColumn > 0 then begin
     NodeDatas := MenuView.ViewCells(MenuView.vstViewFocusedNode);
     if Assigned(NodeDatas) then begin
@@ -11889,7 +11893,6 @@ begin
       mniViewRemoveFromSelected.Visible := not xeContext.Settings.TranslationMode and mniViewRemove.Visible and MenuView.ComparingSiblings;
       mniViewCopyMultipleToSelectedRecords.Visible := not xeContext.Settings.TranslationMode and (MenuView = FollowingView) and MenuView.ComparingSiblings;
       mniViewCopyToSelectedRecords.Visible := not xeContext.Settings.TranslationMode and MenuView.ComparingSiblings and Assigned(Element);
-      mniViewCompareReferencedRow.Visible := not xeContext.Settings.TranslationMode and (Length(MenuView.RowLinks) > 1);
       mniViewNextMember.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.CanChangeMember;
       mniViewPreviousMember.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.CanChangeMember;
     end;
