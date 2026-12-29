@@ -44,7 +44,10 @@ type
     wbWardStateEnum: IwbEnumDef;
     wbKeywordTypeEnum: IwbEnumDef;
     wbReverbClassEnum: IwbEnumDef;
+    wbObjectModOverlayEnum: IwbEnumDef;
     wbHitBehaviourEnum: IwbEnumDef;
+    wbWeaponAnimTypeEnum: IwbEnumDef;
+    wbBodyPartTypeEnum: IwbEnumDef;
 
     wbEDID: IwbSubRecordDef;
     wbCOED: IwbRecordMemberDef;
@@ -161,6 +164,9 @@ type
     function ObjectModPropertyEnum(const aElement: IwbElement): IwbEnumDef;
     function ObjectModPropertyToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
     function ObjectModPropertyToInt(const aString: string; const aElement: IwbElement): Int64;
+    function ObjectModValueEnum(const aElement: IwbElement): IwbEnumDef;
+    function ObjectModValueToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
+    function ObjectModValueToInt(const aString: string; const aElement: IwbElement): Int64;
 
     function wbGenericModel(aRequired: Boolean = False; aDontShow: TwbDontShowCallback = nil): IwbRecordMemberDef;
     function wbFaceMorphs(const aName: string): IwbSubRecordArrayDef;
@@ -174,6 +180,7 @@ implementation
 
 uses
   System.Classes,
+  System.StrUtils,
   System.SysUtils,
   System.Variants,
 
@@ -2433,29 +2440,30 @@ begin
     Result := gdActorPropertyEnum;
 end;
 
-function TwbGameDefFO4.ObjectModPropertyToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
-var
-  PropEnum: IwbEnumDef;
+function ObjectModEnumToStr(const aEnum: IwbEnumDef; aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 begin
   Result := '';
 
-  PropEnum := ObjectModPropertyEnum(aElement);
-
-  if not Assigned(PropEnum) then begin
+  if not Assigned(aEnum) then begin
     case aType of
       ctToStr, ctToSummary, ctToSortKey, ctToEditValue: Result := aInt.ToString;
     end;
     Exit;
   end;
 
-    case aType of
-      ctToStr, ctToSummary: Result := PropEnum.ToString(aInt, aElement, aType = ctToSummary);
-      ctToSortKey: Result := PropEnum.ToSortKey(aInt, aElement);
-      ctCheck: Result := PropEnum.Check(aInt, aElement);
-      ctToEditValue: Result := PropEnum.ToEditValue(aInt, aElement);
-      ctEditType: Result := 'ComboBox';
-      ctEditInfo: Result := PropEnum.EditInfo[aElement].ToCommaText;
-    end;
+  case aType of
+    ctToStr, ctToSummary: Result := aEnum.ToString(aInt, aElement, aType = ctToSummary);
+    ctToSortKey: Result := aEnum.ToSortKey(aInt, aElement);
+    ctCheck: Result := aEnum.Check(aInt, aElement);
+    ctToEditValue: Result := aEnum.ToEditValue(aInt, aElement);
+    ctEditType: Result := 'ComboBox';
+    ctEditInfo: Result := aEnum.EditInfo[aElement].ToCommaText;
+  end;
+end;
+
+function TwbGameDefFO4.ObjectModPropertyToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
+begin
+  Result := ObjectModEnumToStr(ObjectModPropertyEnum(aElement), aInt, aElement, aType);
 end;
 
 function TwbGameDefFO4.ObjectModPropertyToInt(const aString: string; const aElement: IwbElement): Int64;
@@ -2470,6 +2478,38 @@ begin
   end;
 
   Result := PropEnum.FromEditValue(aString, aElement);
+end;
+
+function TwbGameDefFO4.ObjectModValueEnum(const aElement: IwbElement): IwbEnumDef;
+begin
+  Result := nil;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  var lPropName := lContainer.ElementEditValues['Property'];
+
+  if lPropName = 'BodyPart' then
+    Result := wbBodyPartTypeEnum
+  else if lPropName = 'Type' then
+    Result := wbWeaponAnimTypeEnum
+  else if lPropName = 'ZoomDataOverlay' then
+    Result := wbObjectModOverlayEnum;
+end;
+
+function TwbGameDefFO4.ObjectModValueToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
+begin
+  Result := ObjectModEnumToStr(ObjectModValueEnum(aElement), aInt, aElement, aType);
+end;
+
+function TwbGameDefFO4.ObjectModValueToInt(const aString: string; const aElement: IwbElement): Int64;
+begin
+  var lEnum := ObjectModValueEnum(aElement);
+  if Assigned(lEnum) then
+    Result := lEnum.FromEditValue(aString, aElement)
+  else
+    Result := StrToInt64(aString);
 end;
 
 function wbOMODDataFunctionTypeDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -2492,6 +2532,62 @@ begin
     5: Result := 2;
     6: Result := 0;
   end;
+end;
+
+// names a record of a kind the property can not take
+procedure wbOMODPropertyFormIDToStr(var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+begin
+  if (aType <> ctCheck) or (aValue <> '') then
+    Exit;
+
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+
+  var lRecord: IwbMainRecord;
+  if not Supports(aElement.LinksTo, IwbMainRecord, lRecord) then
+    Exit;
+
+  var lPropName := lContainer.ElementEditValues['Property'];
+  var lKinds := '';
+
+  if lPropName = 'Keywords' then
+    lKinds := 'KYWD'
+  else if lPropName = 'MaterialSwaps' then
+    lKinds := 'MSWP'
+  else if lPropName = 'Enchantments' then
+    lKinds := 'ENCH'
+  else if MatchStr(lPropName, ['DamageTypeValue', 'DamageTypeValues']) then
+    lKinds := 'DMGT'
+  else if lPropName = 'ActorValues' then
+    lKinds := 'AVIF'
+  else if lPropName = 'BlockMaterial' then
+    lKinds := 'MATT'
+  else if MatchStr(lPropName, ['BashImpactDataSet', 'ImpactDataSet']) then
+    lKinds := 'IPDS'
+  else if lPropName = 'ForcedInventory' then
+    lKinds := 'ALCH,AMMO,ARMO,BOOK,COBJ,INGR,KEYM,LIGH,LVLI,MISC,NOTE,WEAP'
+  else if lPropName = 'ZoomData' then
+    lKinds := 'ZOOM'
+  else if lPropName = 'ZoomDataImageSpace' then
+    lKinds := 'IMAD,IMGS'
+  else if lPropName = 'EquipSlot' then
+    lKinds := 'EQUP'
+  else if MatchStr(lPropName, ['AttackSound', 'AttackSound2D', 'AttackLoop', 'AttackFailSound', 'IdleSound', 'EquipSound', 'UnEquipSound', 'FastEquipSound']) then
+    lKinds := 'SNDR'
+  else if lPropName = 'OverrideProjectile' then
+    lKinds := 'PROJ'
+  else if lPropName = 'Ammo' then
+    lKinds := 'AMMO'
+  else if lPropName = 'NPCAmmoList' then
+    lKinds := 'LVLI'
+  else if lPropName = 'CritEffect' then
+    lKinds := 'SPEL'
+  else if lPropName = 'AimModel' then
+    lKinds := 'AMDL';
+
+  if (lKinds <> '') and not MatchStr(string(lRecord.Signature), lKinds.Split([','])) then
+    aValue := Format('Found a %s reference, expected for %s: %s', [string(lRecord.Signature), lPropName, lKinds]);
 end;
 
 function wbOMODDataPropertyValue1Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -3804,6 +3900,52 @@ begin
     'Class D',
     'Class E'
   ]);
+
+  wbBodyPartTypeEnum := wbEnum([
+    {0}  'Torso',
+    {1}  'Head1',
+    {2}  'Eye',
+    {3}  'LookAt',
+    {4}  'Fly Grab',
+    {5}  'Head2',
+    {6}  'LeftArm1',
+    {7}  'LeftArm2',
+    {8}  'RightArm1',
+    {9}  'RightArm2',
+    {10} 'LeftLeg1',
+    {11} 'LeftLeg2',
+    {12} 'LeftLeg3',
+    {13} 'RightLeg1',
+    {14} 'RightLeg2',
+    {15} 'RightLeg3',
+    {16} 'Brain',
+    {17} 'Weapon',
+    {18} 'Root',
+    {19} 'COM',
+    {20} 'Pelvis',
+    {21} 'Camera',
+    {22} 'Offset Root',
+    {23} 'Left Foot',
+    {24} 'Right Foot',
+    {25} 'Face Target Source'
+  ]);
+
+  wbWeaponAnimTypeEnum := wbEnum([
+    'HandToHandMelee',
+    'OneHandSword',
+    'OneHandDagger',
+    'OneHandAxe',
+    'OneHandMace',
+    'TwoHandSword',
+    'TwoHandAxe',
+    'Bow',
+    'Staff',
+    'Gun',
+    'Grenade',
+    'Mine'
+  ]);
+
+  wbObjectModOverlayEnum := wbZoomOverlayEnum;
 
   wbHitBehaviourEnum := wbEnum([
     'Normal formula behaviour',
@@ -5746,8 +5888,8 @@ begin
         { 1} wbInteger('Value 1 - Int', itU32),
         { 2} wbFloat('Value 1 - Float'),
         { 3} wbInteger('Value 1 - Bool', itU32, wbBoolEnum),
-        { 4} wbFormID('Value 1 - FormID'),
-        { 5} wbInteger('Value 1 - Enum', itU32),
+        { 4} wbFormID('Value 1 - FormID').SetToStr(wbOMODPropertyFormIDToStr),
+        { 5} wbInteger('Value 1 - Enum', itU32, ObjectModValueToStr, ObjectModValueToInt),
         { 6} wbInteger('Sound Level', itU32, wbSoundLevelEnum),
         { 7} wbInteger('Stagger Value', itU32, wbStaggerEnum),
         { 8} wbInteger('Hit Behaviour', itU32, wbHitBehaviourEnum)
@@ -8293,34 +8435,7 @@ begin
               {7} 'Show Cripple Geometry'
           ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
           wbInteger('Part Type', itU8,
-            wbEnum([
-              {0}  'Torso',
-              {1}  'Head1',
-              {2}  'Eye',
-              {3}  'LookAt',
-              {4}  'Fly Grab',
-              {5}  'Head2',
-              {6}  'LeftArm1',
-              {7}  'LeftArm2',
-              {8}  'RightArm1',
-              {9}  'RightArm2',
-              {10} 'LeftLeg1',
-              {11} 'LeftLeg2',
-              {12} 'LeftLeg3',
-              {13} 'RightLeg1',
-              {14} 'RightLeg2',
-              {15} 'RightLeg3',
-              {16} 'Brain',
-              {17} 'Weapon',
-              {18} 'Root',
-              {19} 'COM',
-              {20} 'Pelvis',
-              {21} 'Camera',
-              {22} 'Offset Root',
-              {23} 'Left Foot',
-              {24} 'Right Foot',
-              {25} 'Face Target Source'
-            ])).IncludeFlag(dfSummaryNoName),
+            wbBodyPartTypeEnum).IncludeFlag(dfSummaryNoName),
           wbInteger('Health Percent', itU8),
           wbFormIDCk('Actor Value', [AVIF, NULL]).IncludeFlag(dfSummaryExcludeNULL),
           wbInteger('To Hit Chance', itU8),
@@ -14399,20 +14514,7 @@ begin
         {0x80000000} 'Unknown 32'
       ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger('Capacity', itU16),
-      wbInteger('Animation Type', itU8, wbEnum([
-        'HandToHandMelee',
-        'OneHandSword',
-        'OneHandDagger',
-        'OneHandAxe',
-        'OneHandMace',
-        'TwoHandSword',
-        'TwoHandAxe',
-        'Bow',
-        'Staff',
-        'Gun',
-        'Grenade',
-        'Mine'
-      ])).IncludeFlag(dfSummaryNoName),
+      wbInteger('Animation Type', itU8, wbWeaponAnimTypeEnum).IncludeFlag(dfSummaryNoName),
       wbFloat('Damage - Secondary'),
       wbFloat('Weight'),
       wbInteger('Value', itU32),
