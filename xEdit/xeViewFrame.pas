@@ -42,7 +42,20 @@ uses
   xeHost;
 
 type
-  TxeViewShows = (vsNothing, vsRecord, vsComparison, vsContainer);
+  TxeViewShows = (vsNothing, vsRecord, vsComparison, vsContainer, vsVersions);
+
+  TxeVersions = record
+    Elements : TDynElements;
+    Captions : TArray<string>;
+    Active   : Integer;
+  end;
+
+  IxeVersions = interface
+    ['{7C3F6C0B-6D5B-4C0E-9E0B-2F6B8C3D51A4}']
+    function GetName: string;
+    function Read: TxeVersions;
+    property Name: string read GetName;
+  end;
 
   TxeViewPlace = record
     vpOffset   : TPoint;
@@ -138,6 +151,7 @@ type
     ForwardHistory: IInterfaceList;
     PendingContainer: IwbDataContainer;
     PendingMainRecords: TDynMainRecords;
+    PendingVersions: IxeVersions;
     PendingResetActiveTree: Boolean;
     DelayedExpandView: Boolean;
     RebuildingViewTree: Boolean;
@@ -157,6 +171,7 @@ type
     HeaderMenu: TPopupMenu;
     vfFollows: Boolean;
     KeptRows: TxeKeptRows;
+    ShownVersions: TxeVersions;
     function KeepRows: TxeKeptRows;
     procedure PostAddMessage(const s: string);
     function ViewOptions: TxeViewOptions;
@@ -173,7 +188,8 @@ type
     procedure SetViewTree;
     procedure DropPendingView;
     function ViewColumnWidth: Integer;
-    function ViewColumnText(const aElement: IwbElement): string;
+    function ViewColumnText(aIndex: Integer): string;
+    function TextIsHidden(const aElement: IwbElement): Boolean;
     procedure BuildViewColumns;
     procedure BuildView(aShows: TxeViewShows; const aRecord: IwbMainRecord; const aRecords: TDynMainRecords; const aContainer: IwbDataContainer);
     procedure ClearViewTree;
@@ -181,6 +197,7 @@ type
     procedure ApplyViewVisibility(aNode: PVirtualNode);
     procedure FindViewFocusedNode;
     procedure DoSetActiveContainer(const aContainer: IwbDataContainer);
+    function FindColors(const aText: string; out aColors: TArray<TColor>): Boolean;
     function ViewShowsRecords(const aMainRecords: TDynMainRecords): Boolean;
     procedure SetViewFocusedNode(aNode: PVirtualNode);
     function GetViewFocusedNode: PVirtualNode;
@@ -191,6 +208,7 @@ type
     ActiveRecord: IwbMainRecord;
     ActiveMaster: IwbMainRecord;
     ActiveContainer: IwbDataContainer;
+    ActiveVersions: IxeVersions;
     CompareRecords: TDynMainRecords;
     ComparingSiblings: Boolean;
     ViewShows: TxeViewShows;
@@ -253,6 +271,8 @@ type
     procedure DoSetActiveRecord(const aMainRecord: IwbMainRecord; aForce: Boolean = False); overload;
     procedure DoSetActiveRecord(const aMainRecords: TDynMainRecords); overload;
     procedure SetActiveContainer(const aContainer: IwbDataContainer);
+    procedure DoSetActiveVersions(const aVersions: IxeVersions);
+    procedure SetActiveVersions(const aVersions: IxeVersions);
     procedure SetActiveRecord(const aMainRecord: IwbMainRecord); overload;
     procedure SetActiveRecord(const aMainRecords: TDynMainRecords); overload;
     function GetViewNodePositionLabel(aNode: PVirtualNode = nil): string;
@@ -529,7 +549,7 @@ end;
 
 procedure TxeViewFrame.DropRows;
 begin
-  if RowsDropped or not Assigned(ViewTree) then
+  if RowsDropped or not Assigned(ViewTree) or (ViewShows = vsVersions) then
     Exit;
   KeptRows := KeepRows;
   RowsDropped := True;
@@ -670,7 +690,9 @@ begin
     vstViewFocusedNode := FoundViewLabelNode;
 
   var lColumn: Integer := Min(Max(1, aPlace.vpColumn), Pred(vstView.Header.Columns.Count));
-  if Assigned(aPlace.vpFile) then begin
+  if (ViewShows = vsVersions) and not IsPinned then
+    lColumn := Succ(ActiveIndex)
+  else if Assigned(aPlace.vpFile) then begin
     var lFound := ColumnOf(aPlace.vpFile);
     if lFound > NoColumn then
       lColumn := lFound;
@@ -1031,12 +1053,14 @@ begin
       Settings := Host.Settings;
 
       if Assigned(ActiveMaster) then
-        Caption := ActiveMaster.Name + '\' + Caption;
+        Caption := ActiveMaster.Name + '\' + Caption
+      else if Assigned(ActiveVersions) then
+        Caption := ActiveVersions.Name + '\' + Caption;
 
       for var I := Low(ActiveRecords) to High(ActiveRecords) do begin
         var lNodeElement := NodeDatas[i].Element;
         if Assigned(lNodeElement) then
-          AddElement(lNodeElement, vstView.FocusedColumn = Succ(i), lNodeElement.IsEditable and Host.TranslationAllows(lNodeElement));
+          AddElement(lNodeElement, vstView.FocusedColumn = Succ(i), lNodeElement.IsEditable and Host.TranslationAllows(lNodeElement), ViewColumnText(i));
       end;
 
       ShowModal;
@@ -1050,7 +1074,7 @@ var
   NodeDatas                   : PwbConflictNodeDatas;
 begin
   Allowed := False;
-  if not xeContext.Settings.EditAllowed then
+  if not xeContext.Settings.EditAllowed or (ViewShows = vsVersions) then
     Exit;
   if Column < 1 then
     Exit;
@@ -1100,13 +1124,18 @@ begin
     Host.TranslationAllowsDrop(TargetElement, TargetIndex, SourceElement);
 end;
 
+function TxeViewFrame.FindColors(const aText: string; out aColors: TArray<TColor>): Boolean;
+begin
+  Result := (ViewShows <> vsVersions) and Host.Cells.FindColors(aText, aColors);
+end;
+
 procedure TxeViewFrame.vstViewDrawText(Sender: TBaseVirtualTree; TargetCanvas: TCanvas; Node: PVirtualNode; Column: TColumnIndex; const Text: string; var CellRect: TRect; var DefaultDraw: Boolean);
 var
   Colors : TArray<TColor>;
 begin
   Dec(Column);
   if InRange(Column, Low(ActiveRecords), High(ActiveRecords)) then begin
-    if Host.Cells.FindColors(Text, Colors) then begin
+    if FindColors(Text, Colors) then begin
       if wbDontDrawColorText then
         DefaultDraw := False;
 
@@ -1142,7 +1171,7 @@ begin
     if DefaultDraw then begin
       var NodeDatas : PwbConflictNodeDatas := ViewCells(Node);
       with NodeDatas[Column] do
-        if Assigned(Element) and (dfHideText in Element.Def.DefFlags) then
+        if Assigned(Element) and TextIsHidden(Element) then
           DefaultDraw := False;
     end;
   end;
@@ -1153,6 +1182,8 @@ begin
   Allowed := False;
 
   if not xeContext.Settings.EditAllowed then
+    Exit;
+  if ViewShows = vsVersions then
     Exit;
 
   if Column < 1 then
@@ -1523,7 +1554,7 @@ var
 begin
   Column := vstView.Header.Columns.ColumnFromPosition(Point(X, Y));
   Dec(Column);
-  if (Column >= Low(ActiveRecords)) and (Column <= High(ActiveRecords)) then
+  if (Column >= Low(ActiveRecords)) and (Column <= High(ActiveRecords)) and (ViewShows <> vsVersions) then
     vstView.Header.PopupMenu := HeaderMenu
   else
     vstView.Header.PopupMenu := nil;
@@ -1596,6 +1627,9 @@ var
   Column                      : TColumnIndex;
 begin
   Host.UserActed;
+
+  if (ViewShows = vsVersions) and ((Shift <> [ssCtrl]) or (Key <> Ord('C'))) then
+    Exit;
 
   Column := Pred(vstView.FocusedColumn);
 
@@ -1749,10 +1783,10 @@ begin
   if InRange(Column, Low(ActiveRecords), High(ActiveRecords)) then begin
     var NodeDatas : PwbConflictNodeDatas := ViewCells(Node);
     with NodeDatas[Column] do
-      if Assigned(Element) and (dfHideText in Element.Def.DefFlags) then
+      if Assigned(Element) and TextIsHidden(Element) then
         Extent := 0;
     var Colors : TArray<TColor>;
-    if Host.Cells.FindColors(Text, Colors) then
+    if FindColors(Text, Colors) then
       Inc(Extent, (Length(Colors) * Node.NodeHeight) + vstView.TextMargin );
   end;
 end;
@@ -1901,11 +1935,11 @@ begin
   if InRange(Column, Low(ActiveRecords), High(ActiveRecords)) then begin
     var NodeDatas : PwbConflictNodeDatas := ViewCells(Node);
     with NodeDatas[Column] do
-      if Assigned(Element) and (dfHideText in Element.Def.DefFlags) then
+      if Assigned(Element) and TextIsHidden(Element) then
         Done := True;
     if not Done then begin
       var Colors: TArray<TColor>;
-      Done := Host.Cells.FindColors(s, Colors);
+      Done := FindColors(s, Colors);
     end;
   end;
 end;
@@ -1984,7 +2018,10 @@ begin
     Exit;
   tmrPendingSetActive.Enabled := False;
   var lRecords := RecordsInFiles(PendingMainRecords);
-  if Assigned(PendingContainer) and Assigned(PendingContainer._File) then
+  var lVersions := PendingVersions;
+  if Assigned(lVersions) then
+    DoSetActiveVersions(lVersions)
+  else if Assigned(PendingContainer) and Assigned(PendingContainer._File) then
     DoSetActiveContainer(PendingContainer)
   else if Length(lRecords) > 0 then
     DoSetActiveRecord(lRecords)
@@ -2465,6 +2502,8 @@ begin
         ViewTree := TwbConflictTree.CreateForContainer(vfNavigation.ConflictView, ActiveContainer, Host.Files, PostAddMessage)
       else
         ViewTree := TwbConflictTree.CreateForElement(vfNavigation.ConflictView, ActiveContainer, PostAddMessage);
+    vsVersions:
+      ViewTree := TwbConflictTree.CreateForVersions(vfNavigation.ConflictView, ShownVersions.Elements, PostAddMessage);
     vsRecord:
       if xeContext.LoaderDone then
         ViewTree := TwbConflictTree.CreateForMainRecord(vfNavigation.ConflictView, ActiveRecord, Host.Files, PostAddMessage)
@@ -2479,6 +2518,7 @@ begin
   tmrPendingSetActive.Enabled := False;
   PendingContainer := nil;
   PendingMainRecords := nil;
+  PendingVersions := nil;
   if PendingResetActiveTree then
     Host.AskForTurn;
 end;
@@ -2488,17 +2528,27 @@ begin
   Result := Host.ScaleSize(ViewOptions.ColumnWidth);
 end;
 
-function TxeViewFrame.ViewColumnText(const aElement: IwbElement): string;
+function TxeViewFrame.ViewColumnText(aIndex: Integer): string;
 var
   lRecord: IwbMainRecord;
 begin
+  if ViewShows = vsVersions then
+    Exit(ShownVersions.Captions[aIndex]);
+
   Result := '';
-  if not Assigned(aElement) or not Assigned(aElement._File) then
+  var lElement := ActiveRecords[aIndex].Element;
+  if not Assigned(lElement) or not Assigned(lElement._File) then
     Exit;
-  if (ViewShows = vsComparison) and Supports(aElement, IwbMainRecord, lRecord) then
+  if (ViewShows = vsComparison) and Supports(lElement, IwbMainRecord, lRecord) then
     Result := lRecord.EditorID + ' [' + lRecord._File.FileName + ']'
   else
-    Result := aElement._File.Name;
+    Result := lElement._File.Name;
+end;
+
+function TxeViewFrame.TextIsHidden(const aElement: IwbElement): Boolean;
+begin
+  var lDef := aElement.Def;
+  Result := Assigned(lDef) and (dfHideText in lDef.DefFlags);
 end;
 
 procedure TxeViewFrame.BuildViewColumns;
@@ -2519,14 +2569,15 @@ begin
     for var i := Low(ActiveRecords) to High(ActiveRecords) do begin
       var lElement := ActiveRecords[i].Element;
       lColumn := lColumns.Add;
-      lColumn.Text := ViewColumnText(lElement);
+      lColumn.Text := ViewColumnText(i);
       lColumn.Hint := lColumn.Text;
       lColumn.Style := vsOwnerDraw;
       lColumn.Width := ViewColumnWidth;
       lColumn.MinWidth := lColumn.Width div 2;
       lColumn.MaxWidth := Screen.DesktopWidth;
       lColumn.Options := lColumn.Options - [coAllowclick, coShowDropMark] + [coAutoSpring, coDraggable];
-      if ((ViewShows = vsRecord) and ActiveRecord.Equals(lElement)) or ((ViewShows = vsContainer) and ActiveContainer.Equals(lElement)) then
+      if ((ViewShows = vsRecord) and ActiveRecord.Equals(lElement)) or ((ViewShows = vsContainer) and ActiveContainer.Equals(lElement)) or
+         ((ViewShows = vsVersions) and (ShownVersions.Active = i)) then
         ActiveIndex := i;
     end;
 
@@ -2558,6 +2609,16 @@ begin
 
     vstView.Clear;
     ClearViewTree;
+    if aShows = vsVersions then begin
+      if not Assigned(ShownVersions.Elements) then
+        ShownVersions := ActiveVersions.Read;
+      if not Assigned(ShownVersions.Elements) then
+        aShows := vsNothing;
+    end;
+    if aShows <> vsVersions then begin
+      ActiveVersions := nil;
+      ShownVersions := Default(TxeVersions);
+    end;
     ActiveMaster := nil;
     ActiveIndex := NoColumn;
     RowsDropped := False;
@@ -2592,11 +2653,10 @@ begin
       BuildViewTree;
       ExpandView;
     end;
-    if ViewShows = vsRecord then begin
+    if ViewShows = vsRecord then
       SetViewNodePositionLabel(lLabel);
-      if (vstView.FocusedColumn < 1) and (ColumnForViewFocusedElement < 1) and (ActiveIndex > NoColumn) then
-        vstView.FocusedColumn := ActiveIndex + 1;
-    end;
+    if (ViewShows in [vsRecord, vsVersions]) and (vstView.FocusedColumn < 1) and (ColumnForViewFocusedElement < 1) and (ActiveIndex > NoColumn) then
+      vstView.FocusedColumn := ActiveIndex + 1;
     UpdateColumnWidths;
   finally
     vstView.EndUpdate;
@@ -2835,6 +2895,29 @@ begin
   end;
 end;
 
+procedure TxeViewFrame.DoSetActiveVersions(const aVersions: IxeVersions);
+begin
+  DropPendingView;
+  Host.UserActed;
+
+  if (ViewShows = vsVersions) and (Length(ActiveRecords) > 0) and (ActiveVersions = aVersions) then begin
+    Host.ViewWanted(Self);
+    Exit;
+  end;
+
+  try
+    Host.ViewChanging(Self, True);
+    NodeForViewFocusedElement := nil;
+    ColumnForViewFocusedElement := NoColumn;
+    ActiveVersions := aVersions;
+    ShownVersions := Default(TxeVersions);
+    BuildView(vsVersions, nil, nil, nil);
+    Host.ViewShown(Self, False);
+  finally
+    Host.ViewChanged(Self);
+  end;
+end;
+
 procedure TxeViewFrame.DoSetActiveRecord(const aMainRecords: TDynMainRecords);
 begin
   DropPendingView;
@@ -2911,9 +2994,24 @@ begin
   if Assigned(aContainer) and (ViewOptions.ShowDelay > 0) then begin
     PendingContainer := aContainer;
     PendingMainRecords := nil;
+    PendingVersions := nil;
     ShowAfterDelay;
   end else
     DoSetActiveContainer(aContainer);
+end;
+
+procedure TxeViewFrame.SetActiveVersions(const aVersions: IxeVersions);
+begin
+  Host.UserActed;
+  if not Assigned(aVersions) then
+    DoSetActiveContainer(nil)
+  else if ViewOptions.ShowDelay > 0 then begin
+    PendingContainer := nil;
+    PendingMainRecords := nil;
+    PendingVersions := aVersions;
+    ShowAfterDelay;
+  end else
+    DoSetActiveVersions(aVersions);
 end;
 
 procedure TxeViewFrame.SetActiveRecord(const aMainRecord: IwbMainRecord);
@@ -2922,6 +3020,7 @@ begin
   if Assigned(aMainRecord) and (ViewOptions.ShowDelay > 0) then begin
     PendingContainer := nil;
     PendingMainRecords := [aMainRecord];
+    PendingVersions := nil;
     ShowAfterDelay;
   end else
     DoSetActiveRecord(aMainRecord);
@@ -2933,6 +3032,7 @@ begin
   if (Length(aMainRecords) > 0) and (ViewOptions.ShowDelay > 0) then begin
     PendingContainer := nil;
     PendingMainRecords := aMainRecords;
+    PendingVersions := nil;
     ShowAfterDelay;
   end else
     DoSetActiveRecord(aMainRecords);

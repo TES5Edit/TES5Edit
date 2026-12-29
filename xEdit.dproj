@@ -269,6 +269,11 @@
             <FormType>dfm</FormType>
             <DesignClass>TFrame</DesignClass>
         </DCCReference>
+        <DCCReference Include="xEdit\xeFilesFrame.pas">
+            <Form>xeFilesFrame</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TFrame</DesignClass>
+        </DCCReference>
         <DCCReference Include="xEdit\xeViewFrame.pas">
             <Form>xeViewFrame</Form>
             <FormType>dfm</FormType>

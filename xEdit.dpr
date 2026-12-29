@@ -123,6 +123,7 @@ uses
   xeCells in 'xEdit\xeCells.pas',
   xeTreeFrame in 'xEdit\xeTreeFrame.pas',
   xeNavFrame in 'xEdit\xeNavFrame.pas' {xeNavFrame: TFrame},
+  xeFilesFrame in 'xEdit\xeFilesFrame.pas' {xeFilesFrame: TFrame},
   xeViewFrame in 'xEdit\xeViewFrame.pas' {xeViewFrame: TFrame},
   xeModGroupEditForm in 'xEdit\xeModGroupEditForm.pas',
   xeModGroupSelectForm in 'xEdit\xeModGroupSelectForm.pas',

@@ -25,6 +25,7 @@ uses
   System.SysUtils,
   System.Types,
 
+  Vcl.ActnList,
   Vcl.ComCtrls,
   Vcl.Controls,
   Vcl.ExtCtrls,
@@ -41,19 +42,24 @@ uses
   VirtualTrees.Types,
   VirtualEditTree,
 
+  SynMemo,
+
   Winapi.Messages,
   Winapi.PsAPI,
   Winapi.Windows,
 
   wbInterface,
+  wbModOrganizer,
   wbRecordFilter,
 
+  xeFilesFrame,
   xeInit,
   xeNavFrame,
   xeMainForm,
   xeModuleSelectForm,
   xeTestControlPoints,
   xeTestHost,
+  xeViewElementsForm,
   xeViewFrame;
 
 type
@@ -72,10 +78,14 @@ type
     flPick     : string;
     flInput    : string;
     flAnswered : TCustomForm;
+    flRaised   : Integer;
+    flCompare  : string;
     flStep     : TTimer;
     flDialogs  : TTimer;
     procedure StepTimer(Sender: TObject);
     procedure DialogTimer(Sender: TObject);
+    procedure Raised(Sender: TObject; E: Exception);
+    procedure CompareTexts(aForm: TfrmViewElements);
     procedure KeysDown(const aKeys: TArray<Byte>);
     procedure Add(const aFields: array of string);
   end;
@@ -98,11 +108,16 @@ type
     procedure FlowReport(aFlow: TxeTestFlow);
     procedure FlowRows(aFlow: TxeTestFlow);
     procedure FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
+    function FlowFiles: TxeFilesFrame;
+    procedure FlowMods(const aFolder: string);
+    function FlowFilesNode(const aPath: TArray<string>): PVirtualNode;
+    procedure FlowFilesRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
     procedure FlowPicture(aFlow: TxeTestFlow; const aName: string);
   end;
 
 const
   cQuietTicks = 3;
+  cMostRaised = 20;
 
 procedure TestFlowStart;
 begin
@@ -116,6 +131,7 @@ begin
     if (Trim(lLine) <> '') and not lLine.StartsWith('#') then
       lFlow.flPlan := lFlow.flPlan + [lLine.Split([#9])];
   lFlow.flAnswer := mrYes;
+  Application.OnException := lFlow.Raised;
   lFlow.flStep := TTimer.Create(lFlow);
   lFlow.flStep.Interval := 60;
   lFlow.flStep.OnTimer := lFlow.StepTimer;
@@ -171,6 +187,8 @@ begin
         Exit;
       end;
       var lStep := flPlan[flNext];
+      if lStep[0] = '+' then
+        lStep := Copy(lStep, 1);
       Inc(flNext);
       flBefore := flBegan;
       flBegan := GetTickCount64;
@@ -186,14 +204,56 @@ begin
     except
       on E: Exception do begin
         Add(['# FAILED', IntToStr(flNext), E.ClassName, E.Message]);
-        flStep.Enabled := False;
         KeysDown(nil);
-        frmMain.FlowEnd(2);
+        Inc(flRaised);
+        if flRaised >= cMostRaised then begin
+          flStep.Enabled := False;
+          frmMain.FlowEnd(2);
+        end;
       end;
     end;
   finally
     flRunning := False;
   end;
+end;
+
+procedure TxeTestFlow.Raised(Sender: TObject; E: Exception);
+begin
+  Inc(flRaised);
+  if flRaised > cMostRaised then
+    Exit;
+  Add(['# RAISED', IntToStr(flNext), E.ClassName, E.Message]);
+  if flRaised < cMostRaised then
+    Exit;
+  flStep.Enabled := False;
+  Add(['# FAILED', IntToStr(flNext), 'too many exceptions']);
+  frmMain.FlowEnd(2);
+end;
+
+procedure TxeTestFlow.CompareTexts(aForm: TfrmViewElements);
+begin
+  aForm.CompareCmdLine := GetEnvironmentVariable('SystemRoot') + '\System32\fc.exe %1 %2';
+  if flCompare <> 'leave' then begin
+    var lTool := TPath.GetTempPath + 'xEditFlow.cmd';
+    TFile.WriteAllText(TPath.GetTempPath + 'xEditFlow.new', 'changed by the tool');
+    TFile.WriteAllLines(lTool, ['@echo off', 'dir /b "%~dp1" >"%~dp0xEditFlow.txt"', 'copy /y "%~dp0xEditFlow.new" %2 >nul']);
+    aForm.CompareCmdLine := 'cmd.exe /c ' + lTool + ' %1 %2';
+    if flCompare = 'delete' then begin
+      ForceDirectories(TPath.GetTempPath + 'x Edit');
+      TFile.Copy(GetEnvironmentVariable('SystemRoot') + '\System32\cmd.exe', TPath.GetTempPath + 'x Edit\tool.exe', True);
+      TFile.AppendAllText(lTool, 'del %1' + sLineBreak + 'copy %2 "%~dp2left.bak" >nul' + sLineBreak);
+      aForm.CompareCmdLine := TPath.GetTempPath + 'x Edit\tool.exe /c ' + lTool + ' "%1" "%2"';
+    end;
+  end;
+  aForm.LiteCompareButton.Click;
+  if flCompare <> 'leave' then
+    Add(['files', TFile.ReadAllText(TPath.GetTempPath + 'xEditFlow.txt').Trim.Replace(#13#10, ' / ')]);
+  var lLeft := 0;
+  if TDirectory.Exists(xeContext.Settings.TempPath) then
+    lLeft := Length(TDirectory.GetDirectories(xeContext.Settings.TempPath));
+  Add(['left behind', IntToStr(lLeft)]);
+  for var i := 0 to Pred(aForm.pcView.PageCount) do
+    Add(['text', aForm.pcView.Pages[i].Caption, TSynMemo(aForm.pcView.Pages[i].Controls[0]).Text.Replace(#13#10, ' / ')]);
 end;
 
 procedure TxeTestFlow.DialogTimer(Sender: TObject);
@@ -204,6 +264,8 @@ begin
       Continue;
     flAnswered := lForm;
     Add(['modal', lForm.ClassName, lForm.Caption]);
+    if (flCompare <> '') and (lForm is TfrmViewElements) then
+      CompareTexts(TfrmViewElements(lForm));
     if (flPick <> '') and (lForm is TfrmModuleSelect) then begin
       for var lInfo in TfrmModuleSelect(lForm).AllModules do
         if SameText(lInfo.miName, flPick) then
@@ -416,10 +478,107 @@ begin
   end else if lVerb = 'newtab' then begin
     pmuNavPopup(nil);
     ClickItem(mniNavOpenInNewView);
+  end else if lVerb = 'files' then begin
+    pmuMainPopup(nil);
+    ClickItem(mniMainGameFiles);
+  end else if lVerb = 'mods' then
+    FlowMods(aStep[1])
+  else if lVerb = 'shortcut' then begin
+    FrontView.vstView.Perform(CN_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
+  end else if lVerb = 'viewkey' then begin
+    if High(aStep) > 1 then
+      aFlow.KeysDown([VK_CONTROL]);
+    FrontView.vstView.Perform(WM_KEYDOWN, Byte(TextToShortCut(aStep[1])), 0);
+    aFlow.KeysDown(nil);
+  end else if lVerb = 'filepath' then begin
+    FlowFiles.edFilePath.Text := aStep[1].Replace('<data>', xeContext.Settings.DataPath);
+    var lReturn: Word := VK_RETURN;
+    FlowFiles.edFilePathKeyDown(FlowFiles.edFilePath, lReturn, []);
+    aFlow.Add(['file path', IntToHex(Integer(FlowFiles.edFilePath.Color), 8)]);
+  end else if lVerb = 'refresh' then
+    ClickItem(mniFilesRefresh)
+  else if lVerb = 'putfile' then begin
+    var lName := xeContext.Settings.DataPath + aStep[1];
+    ForceDirectories(ExtractFilePath(lName));
+    TFile.WriteAllText(lName, aStep[2]);
+    TFile.SetLastWriteTime(lName, EncodeDate(2026, 1, 2));
+  end else if lVerb = 'dropfile' then
+    TFile.Delete(xeContext.Settings.DataPath + aStep[1])
+  else if lVerb = 'compareedit' then begin
+    var lBeside := ExtractFilePath(Application.ExeName) + aStep[3];
+    TFile.WriteAllText(lBeside, 'the user''s own');
+    FocusCell(aStep[1], StrToInt(aStep[2]));
+    var lAnswer := aFlow.flAnswer;
+    aFlow.flAnswer := mrOk;
+    aFlow.flCompare := IfThen(High(aStep) > 3, aStep[High(aStep)], 'leave');
+    try
+      FrontView.vstViewDblClick(FrontView.vstView);
+    finally
+      aFlow.flCompare := '';
+      aFlow.flAnswer := lAnswer;
+    end;
+    aFlow.Add(['beside the program', BoolToStr(TFile.Exists(lBeside), True)]);
+    System.SysUtils.DeleteFile(lBeside);
+  end else if lVerb = 'file' then begin
+    var lNode := FlowFilesNode(Copy(aStep, 1));
+    FlowFiles.vstFiles.FullyVisible[lNode] := True;
+    FlowFiles.vstFiles.FocusedNode := lNode;
+    FlowFiles.vstFiles.ClearSelection;
+    FlowFiles.vstFiles.Selected[lNode] := True;
+  end else if lVerb = 'filesrows' then
+    FlowFilesRows(aFlow, nil, 0, StrToInt(aStep[1]))
+  else if lVerb = 'message' then begin
+    AddMessage('[' + aStep[1] + ']');
+    mmoMessages.SelStart := mmoMessages.Text.LastIndexOf('[' + aStep[1] + ']');
+    mmoMessages.SelLength := Length(aStep[1]) + 2;
+    aFlow.KeysDown([VK_CONTROL]);
+    mmoMessagesDblClick(mmoMessages);
+    aFlow.KeysDown(nil);
+  end else if lVerb = 'hotkey' then begin
+    var lScript := TPath.Combine(TPath.GetTempPath, 'xEditFlow.pas');
+    TFile.WriteAllText(lScript, 'unit u; function Process(e: IInterface): integer; begin AddMessage(''met '' + Name(e)); end; end.');
+    if not Assigned(ScriptHotkeys) then
+      ScriptHotkeys := TStringList.Create;
+    ScriptHotkeys.Add(lScript);
+    var lAction := TAction.Create(aFlow);
+    lAction.Tag := ScriptHotkeys.Count;
+    mmoMessages.Clear;
+    acScriptExecute(lAction);
+    var lUntil := GetTickCount64 + 1500;
+    repeat
+      Application.ProcessMessages;
+      Sleep(20);
+    until GetTickCount64 > lUntil;
+    var lMet := 0;
+    for var i := 0 to Pred(mmoMessages.Lines.Count) do
+      if mmoMessages.Lines[i].Contains('met ') then
+        Inc(lMet);
+    aFlow.Add(['hotkey', 'records met ' + IntToStr(lMet)]);
+  end else if lVerb = 'options' then begin
+    var lAnswer := aFlow.flAnswer;
+    aFlow.flAnswer := mrOk;
+    try
+      mniNavOptionsClick(nil);
+    finally
+      aFlow.flAnswer := lAnswer;
+    end;
+    aFlow.Add(['options', 'path ' + IntToHex(ColorToRGB(lblPath.Color), 6) + ' ' + IntToHex(ColorToRGB(lblPath.Font.Color), 6), 'tree ' + IntToHex(ColorToRGB(FrontTree.Tree.Color), 6)]);
+  end else if lVerb = 'columns' then begin
+    var lRecords: TDynMainRecords := nil;
+    for var i := 1 to High(aStep) do
+      lRecords := lRecords + [FlowRecord(aStep[i])];
+    FrontView.DoSetActiveRecord(lRecords);
+  end else if lVerb = 'header' then begin
+    FrontView.vstViewHeaderMouseMove(FrontView.vstView.Header, [], FrontView.vstView.Header.Columns[StrToInt(aStep[1])].GetRect.CenterPoint.X, 4);
+    aFlow.Add(['header menu', BoolToStr(Assigned(FrontView.vstView.Header.PopupMenu), True)]);
+  end else if lVerb = 'dragallowed' then begin
+    var lAllowed := True;
+    FrontView.vstViewDragAllowed(FrontView.vstView, FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn, lAllowed);
+    aFlow.Add(['drag allowed', BoolToStr(lAllowed, True)]);
   end else if lVerb = 'tab' then
-    ShowPage(PageOf(FrontNav.Views[Pred(StrToInt(aStep[1]))]))
+    ShowPage(PageOf(FrontTree.Views[Pred(StrToInt(aStep[1]))]))
   else if lVerb = 'closetab' then begin
-    var lPage := PageOf(FrontNav.Views[Pred(StrToInt(aStep[1]))]);
+    var lPage := PageOf(FrontTree.Views[Pred(StrToInt(aStep[1]))]);
     var lTab := pgMain.TabRect(lPage.TabIndex);
     aFlow.Add(['tab at', BoolToStr(pgMain.IndexOfTabAt(lTab.CenterPoint.X, lTab.CenterPoint.Y) = lPage.TabIndex, True)]);
     pgMainMouseUp(pgMain, mbMiddle, [], lTab.CenterPoint.X, lTab.CenterPoint.Y);
@@ -603,7 +762,7 @@ begin
     var lKey := TextToShortCut(aStep[1]);
     var lFocus := GetFocus;
     if lFocus = 0 then
-      lFocus := FrontNav.vstNav.Handle;
+      lFocus := FrontTree.Tree.Handle;
     aFlow.KeysDown(lKeys);
     SendMessage(lFocus, IfThen(lAlt, IntToStr(WM_SYSKEYDOWN), IntToStr(WM_KEYDOWN)).ToInteger, Byte(lKey), IfThen(lAlt, '536870912', '0').ToInteger);
   end else if lVerb = 'rows' then
@@ -712,8 +871,82 @@ begin
   end;
 end;
 
+function TxeTestFlowHelper.FlowFiles: TxeFilesFrame;
+begin
+  for var lTree in Trees do
+    if lTree is TxeFilesFrame then
+      Exit(TxeFilesFrame(lTree));
+  raise Exception.Create('there is no tree of files');
+end;
+
+procedure TxeTestFlowHelper.FlowMods(const aFolder: string);
+begin
+  var lMods := Default(TwbActiveMods);
+  lMods.Problem := 'mods of the test';
+  for var lFolder in TDirectory.GetDirectories(xeContext.Settings.DataPath + aFolder) do begin
+    var lMod: TwbActiveMod;
+    lMod.Name := ExtractFileName(lFolder);
+    lMod.Folder := IncludeTrailingPathDelimiter(lFolder);
+    lMods.Mods := lMods.Mods + [lMod];
+  end;
+  FlowFiles.ShowRoots(lMods);
+end;
+
+function TxeTestFlowHelper.FlowFilesNode(const aPath: TArray<string>): PVirtualNode;
+begin
+  Result := nil;
+  var lTree := FlowFiles.vstFiles;
+  for var lName in aPath do begin
+    if Assigned(Result) then
+      lTree.Expanded[Result] := True;
+    var lNode := lTree.GetFirstChild(Result);
+    while Assigned(lNode) and not SameText(lTree.Text[lNode, 0, False], lName) do
+      lNode := lTree.GetNextSibling(lNode);
+    if not Assigned(lNode) then
+      raise Exception.Create('no node ' + lName + ' in the tree of files');
+    Result := lNode;
+  end;
+end;
+
+procedure TxeTestFlowHelper.FlowFilesRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
+begin
+  var lTree := FlowFiles.vstFiles;
+  if Assigned(aParent) then
+    lTree.Expanded[aParent] := True;
+  aFlow.Add(['files', StringOfChar(' ', 2 * aLevel) + IntToStr(lTree.ChildCount[aParent]) + ' below']);
+  var lNode := lTree.GetFirstChild(aParent);
+  var lCount := 0;
+  while Assigned(lNode) and (lCount < 12) do begin
+    aFlow.Add(['files', StringOfChar(' ', 2 * aLevel) + IfThen(lTree.HasChildren[lNode], '+ ', '  ') + lTree.Text[lNode, 0, False]]);
+    if (aLevel + 1 < aLevels) and lTree.HasChildren[lNode] then
+      FlowFilesRows(aFlow, lNode, aLevel + 1, aLevels);
+    lNode := lTree.GetNextSibling(lNode);
+    Inc(lCount);
+  end;
+end;
+
 procedure TxeTestFlowHelper.FlowReport(aFlow: TxeTestFlow);
 begin
+  for var lTree in Trees do
+    if lTree is TxeFilesFrame then begin
+      var lStrip := '';
+      for var i := 0 to Pred(tcNavs.Tabs.Count) do
+        lStrip := lStrip + IfThen(i = tcNavs.TabIndex, '[' + tcNavs.Tabs[i] + ']', ' ' + tcNavs.Tabs[i] + ' ');
+      var lFiles := TxeFilesFrame(lTree).vstFiles;
+      var lOpen := '';
+      var lNode := lFiles.GetFirstInitialized;
+      while Assigned(lNode) do begin
+        if lFiles.Expanded[lNode] then
+          lOpen := lOpen + IfThen(lOpen <> '', '; ') + lFiles.Text[lNode, 0, False];
+        lNode := lFiles.GetNextInitialized(lNode);
+      end;
+      var lFocused: string := '-';
+      if Assigned(lFiles.FocusedNode) then
+        lFocused := lFiles.Text[lFiles.FocusedNode, 0, False];
+      aFlow.Add(['  files', 'strip=' + lStrip, 'panel=' + BoolToStr(pnlNav.Visible, True), 'visible=' + BoolToStr(lTree.Visible, True), 'focused=' + lFocused,
+        'selected=' + IntToStr(lFiles.SelectedCount), 'open=' + lOpen]);
+    end;
+
   var lPages := '';
   for var i := 0 to Pred(pgMain.PageCount) do
     if pgMain.Pages[i].TabVisible then

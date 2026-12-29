@@ -70,7 +70,7 @@ type
   public
     Settings: TMemIniFile;
     CompareCmdLine: string;
-    procedure AddElement(const aElement: IwbElement; aFocused, aEditable: Boolean);
+    procedure AddElement(const aElement: IwbElement; aFocused, aEditable: Boolean; const aCaption: string = '');
     function ShowModal: Integer; override; final;
     destructor Destroy; override; final;
   end;
@@ -109,19 +109,22 @@ end;
 { TfrmViewElements }
 
 procedure TfrmViewElements.AddElement(const aElement: IwbElement;
-  aFocused, aEditable: Boolean);
+  aFocused, aEditable: Boolean; const aCaption: string);
 var
   TabSheet : TwbTabSheet;
   Memo     : TSynMemo;
 begin
   if not Assigned(aElement) then
     Exit;
-  if not Assigned(aElement._File) then
+  if (aCaption = '') and not Assigned(aElement._File) then
     Exit;
 
   TabSheet := TwbTabSheet.Create(Self);
   TabSheet.PageControl := pcView;
-  TabSheet.Caption := aElement._File.Name;
+  if Assigned(aElement._File) then
+    TabSheet.Caption := aElement._File.Name
+  else
+    TabSheet.Caption := aCaption;
 //  TabSheet.Element := aElement;
 
   Memo := TSynMemo.Create(TabSheet);

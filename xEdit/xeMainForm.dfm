@@ -2150,6 +2150,12 @@ object frmMain: TfrmMain
       OnExecute = acForwardExecute
       OnUpdate = acForwardUpdate
     end
+    object acFilesRefresh: TAction
+      Caption = 'Refresh'
+      ShortCut = 116
+      OnExecute = acFilesRefreshExecute
+      OnUpdate = acFilesRefreshUpdate
+    end
     object acScript: TAction
       Caption = 'acScript'
       OnExecute = acScriptExecute
@@ -2389,6 +2395,13 @@ object frmMain: TfrmMain
       OnClick = mniNavTabCloseClick
     end
   end
+  object pmuFiles: TPopupMenu
+    Left = 152
+    Top = 232
+    object mniFilesRefresh: TMenuItem
+      Action = acFilesRefresh
+    end
+  end
   object pmuViewTab: TPopupMenu
     Left = 760
     Top = 208
@@ -2472,6 +2485,11 @@ object frmMain: TfrmMain
       Caption = 'New Navigation Tree'
       GroupIndex = 4
       OnClick = mniNavNewTreeClick
+    end
+    object mniMainGameFiles: TMenuItem
+      Caption = 'Game Files'
+      GroupIndex = 4
+      OnClick = mniMainGameFilesClick
     end
     object mniMainPluggyLink: TMenuItem
       Caption = 'Pluggy Link'

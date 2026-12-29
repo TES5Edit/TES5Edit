@@ -225,6 +225,10 @@ type
     mniNavTabClose: TMenuItem;
     mniNavNewTree: TMenuItem;
     mniMainNewTree: TMenuItem;
+    mniMainGameFiles: TMenuItem;
+    pmuFiles: TPopupMenu;
+    mniFilesRefresh: TMenuItem;
+    acFilesRefresh: TAction;
     mniSpreadsheetCompareSelected: TMenuItem;
     N7: TMenuItem;
     N8: TMenuItem;
@@ -476,6 +480,10 @@ type
     procedure mniRefByOpenInNewViewClick(Sender: TObject);
     procedure mniViewTabCloseClick(Sender: TObject);
     procedure mniNavNewTreeClick(Sender: TObject);
+    procedure mniMainGameFilesClick(Sender: TObject);
+    procedure acFilesRefreshExecute(Sender: TObject);
+    procedure acFilesRefreshUpdate(Sender: TObject);
+    procedure tbsFilesShow(Sender: TObject);
     procedure mniNavTabCloseClick(Sender: TObject);
     procedure tcNavsChange(Sender: TObject);
     procedure tcNavsChanging(Sender: TObject; var AllowChange: Boolean);
@@ -1141,6 +1149,7 @@ uses
 
   xeDeveloperMessageForm,
   xeEditWarningForm,
+  xeFilesFrame,
   xeFilterOptionsForm,
   xeFileSelectForm,
   xeInit,
@@ -1678,7 +1687,7 @@ end;
 
 procedure TfrmMain.UpdateReferencedBy(aKeepPage: Boolean);
 begin
-  if FrontView.ViewShows = vsComparison then begin
+  if (FrontView.ViewShows = vsComparison) or (FrontTree <> FrontNav) then begin
     if pgMain.ActivePage = tbsReferencedBy then
       pgMain.ActivePage := PageOf(FrontView);
     tbsReferencedBy.TabVisible := False;
@@ -1755,8 +1764,10 @@ end;
 
 procedure TfrmMain.JumpTo(aInterface: IInterface; aBackward: Boolean);
 begin
-  if not ClosedDown then
-    FollowingView.JumpTo(aInterface, aBackward);
+  if ClosedDown then
+    Exit;
+  PutTreeInFront(FrontNav);
+  FollowingView.JumpTo(aInterface, aBackward);
 end;
 
 procedure TfrmMain.PostResetActiveTree;
@@ -1866,7 +1877,7 @@ var
   i: integer;
   s, t: string;
 begin
-  if not Assigned(Sender) then
+  if not Assigned(Sender) or (FrontTree <> FrontNav) then
     Exit;
 
   i := Pred((Sender as TAction).Tag);
@@ -5790,8 +5801,48 @@ end;
 procedure TfrmMain.mniNavNewTreeClick(Sender: TObject);
 begin
   UserWasActive := True;
-  if CanOpenTree then
-    AddNav;
+  if not CanOpenTree then
+    Exit;
+  pnlNav.Show;
+  AddNav;
+end;
+
+procedure TfrmMain.mniMainGameFilesClick(Sender: TObject);
+begin
+  UserWasActive := True;
+  if not CanOpenTree then
+    Exit;
+  pnlNav.Show;
+  for var lTree in Trees do
+    if lTree is TxeFilesFrame then begin
+      PutTreeInFront(lTree);
+      Exit;
+    end;
+
+  FrontTree.FollowingView.ShowPendingNow;
+  var lFiles := TxeFilesFrame.CreateFor(Self, Self, Trees[0]);
+  lFiles.vstFiles.PopupMenu := pmuFiles;
+  TakeTree(lFiles);
+  AddTree(lFiles);
+  PageOf(lFiles.FollowingView).OnShow := tbsFilesShow;
+  PutTreeInFront(lFiles);
+  lFiles.ReadRoots;
+end;
+
+procedure TfrmMain.acFilesRefreshExecute(Sender: TObject);
+begin
+  UserWasActive := True;
+  (FrontTree as TxeFilesFrame).ReadRoots;
+end;
+
+procedure TfrmMain.acFilesRefreshUpdate(Sender: TObject);
+begin
+  acFilesRefresh.Enabled := (FrontTree is TxeFilesFrame) and IsFree and not InNestedLoop and not ClosedDown;
+end;
+
+procedure TfrmMain.tbsFilesShow(Sender: TObject);
+begin
+  pnlNav.Show;
 end;
 
 procedure TfrmMain.tcNavsChange(Sender: TObject);
@@ -7571,6 +7622,9 @@ begin
     Exit;
   if GetKeyState(VK_CONTROL) >= 0 then
     Exit;
+  if StrToInt64Def('$' + s, -1) < 0 then
+    Exit;
+  PutTreeInFront(FrontNav);
   FrontNav.edFormIDSearch.Text := s;
   Key := VK_RETURN;
   FrontNav.edFormIDSearchKeyDown(FrontNav.edFormIDSearch, Key, []);
@@ -10020,6 +10074,7 @@ begin
     NodeDatas := vstSpreadsheet.GetNodeData(Nodes[i]);
     Records[i] := NodeDatas[0].Element as IwbMainRecord;
   end;
+  PutTreeInFront(FrontNav);
   FollowingView.CompareInHistory(Records);
 end;
 
@@ -11207,6 +11262,7 @@ begin
   end;
 
   mniMainNewTree.Visible := CanOpenTree;
+  mniMainGameFiles.Visible := CanOpenTree;
   mniMainPluggyLink.Visible := (lGameDef.GameMode = gmTES4) or FileExists(xeContext.Settings.DataPath + 'xEdit\xEditLink.ini');
   if lGameDef.GameMode <> gmTES4 then
     mniMainPluggyLink.Caption := 'GameLink';
@@ -11721,6 +11777,8 @@ begin
   mniViewClipboard.Visible := Assigned(Element);
 
   mniViewHideNoConflict.Visible := True;
+  mniModGroups.Visible := FrontTree = FrontNav;
+  mniMasterAndLeafs.Visible := FrontTree = FrontNav;
   mniViewStick.Visible := False;
   mniViewEdit.Visible := False;
   mniViewSetToDefault.Visible := False;
@@ -11740,7 +11798,7 @@ begin
   if not xeContext.Settings.EditAllowed then
     Exit;
 
-  if Length(MenuView.ActiveRecords) < 1 then
+  if (Length(MenuView.ActiveRecords) < 1) or (MenuView.ViewShows = vsVersions) then
     Exit;
 
   mniViewStick.Visible := True;
@@ -14289,7 +14347,7 @@ begin
       end;
     end;
     FrontView.ExpandWhenDue;
-    if Enabled and pnlClient.Enabled then
+    if Enabled and pnlClient.Enabled and (FrontTree = FrontNav) then
       FrontNav.NavUpdate(False);
     if FrontView.ViewRefreshDue then
       FrontView.ResetActiveTree;
