@@ -18256,7 +18256,12 @@ begin
 
       if ContextObj.Settings.SortSubRecords and (Length(cntElements) > 1) then
         wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSubRecords);
-    end else begin
+    end else
+    if (cfDeepCopy in aFlags) or
+       ((Result as IwbContainerElementRef).ElementCount = 0) or
+       not aElement.Def.Equals(Result.Def)
+    then
+    begin
       Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
       if not Assigned(Result.Container) then
         Result := GetElementBySortOrder(aElement.SortOrder + GetAdditionalElementCount);
@@ -35104,7 +35109,8 @@ begin
       wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSubRecords);
   end else begin
     Result := lHeld;
-    Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
+    if (cfDeepCopy in aFlags) or (Result.ElementType <> etSubRecordStruct) then
+      Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
   end;
 end;
 
