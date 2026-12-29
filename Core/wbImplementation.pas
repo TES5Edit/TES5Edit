@@ -30027,6 +30027,10 @@ var
       end;
     end;
 
+    var lOwn: IwbMainRecord;
+    if ([cfAsNew, cfDeepCopy] * aFlags = [cfAsNew, cfDeepCopy]) and Supports(Result, IwbMainRecord, lOwn) then
+      lOwn.CompareExchangeFormID(aSource.LoadOrderFormID, lOwn.LoadOrderFormID);
+
     if not (cfAsNew in aFlags) then begin
       var lRoot := aSource.MasterOrSelf;
       if (Result._File.LoadOrder < lRoot._File.LoadOrder) or
