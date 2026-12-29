@@ -61,6 +61,7 @@ uses
   xeCells,
   xeHost,
   xeNavFrame,
+  xeTreeFrame,
   xeViewFrame,
 
 {$IFDEF XE_TEST_CONTROL_POINTS}
@@ -910,17 +911,22 @@ type
     ViewOptions: TxeViewOptions;
     Cells: TxeCells;
     MenuView: TxeViewFrame;
-    Navs: TArray<TxeNavFrame>;
+    Trees: TArray<TxeTreeFrame>;
+    FrontTree: TxeTreeFrame;
     FrontNav: TxeNavFrame;
-    MenuNav: TxeNavFrame;
+    MenuTree: TxeTreeFrame;
+    function Navs: TArray<TxeNavFrame>;
     function NewNav: TxeNavFrame;
     function AddNav: TxeNavFrame;
-    function NavOf(aView: TxeFrame): TxeNavFrame;
+    procedure TakeTree(aTree: TxeTreeFrame);
+    procedure AddTree(aTree: TxeTreeFrame);
+    procedure TakeFrontNav(aNav: TxeNavFrame);
+    function TreeOf(aView: TxeFrame): TxeTreeFrame;
     function CanOpenTree: Boolean;
     procedure NameTree(aNavigation: TxeFrame);
-    procedure PutTreeInFront(aNav: TxeNavFrame);
-    procedure AskToCloseTree(aNav: TxeNavFrame);
-    procedure CloseTree(aNav: TxeNavFrame);
+    procedure PutTreeInFront(aTree: TxeTreeFrame);
+    procedure AskToCloseTree(aTree: TxeTreeFrame);
+    procedure CloseTree(aTree: TxeTreeFrame);
     procedure FreeView(aView: TxeViewFrame);
     function AddViewPage: TTabSheet;
     procedure JoinMessageScope(const aControls: array of TControl);
@@ -930,7 +936,7 @@ type
     function FollowingView: TxeViewFrame;
     function PageOf(aView: TxeFrame): TTabSheet;
     function ViewOn(aPage: TTabSheet): TxeViewFrame;
-    function NewView(aNav: TxeNavFrame; aPage: TTabSheet): TxeViewFrame;
+    function NewView(aTree: TxeTreeFrame; aPage: TTabSheet): TxeViewFrame;
     function AddView: TxeViewFrame;
     procedure PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
     procedure OpenInNewView(const aRecords: TDynMainRecords);
@@ -1440,20 +1446,20 @@ begin
   Result := nil;
 end;
 
-function TfrmMain.NewView(aNav: TxeNavFrame; aPage: TTabSheet): TxeViewFrame;
+function TfrmMain.NewView(aTree: TxeTreeFrame; aPage: TTabSheet): TxeViewFrame;
 begin
-  Result := TxeViewFrame.CreateFor(Self, Self, aNav, Length(aNav.Views) = 0);
+  Result := TxeViewFrame.CreateFor(Self, Self, aTree, Length(aTree.Views) = 0);
   Result.Name := '';
   Result.Align := alClient;
   Result.TakeMenus(pmuView, pmuViewHeader);
   Result.Parent := aPage;
-  aNav.Views := aNav.Views + [Result];
+  aTree.Views := aTree.Views + [Result];
 end;
 
 procedure TfrmMain.PutInFront(aView: TxeViewFrame; aShowPage: Boolean);
 begin
   var lOther := FrontView <> aView;
-  FrontNav.FrontView := aView;
+  FrontTree.FrontView := aView;
   if aShowPage then
     pgMain.ActivePage := PageOf(aView);
   if not lOther then
@@ -1501,24 +1507,24 @@ end;
 
 procedure TfrmMain.CloseView(aView: TxeViewFrame);
 begin
-  var lNav := NavOf(aView);
-  if (aView = lNav.FollowingView) or not aView.EndEdit then
+  var lTree := TreeOf(aView);
+  if (aView = lTree.FollowingView) or not aView.EndEdit then
     Exit;
 
-  lNav.FollowingView.ShowPendingNow;
-  var lIndex := High(lNav.Views);
-  while lNav.Views[lIndex] <> aView do
+  lTree.FollowingView.ShowPendingNow;
+  var lIndex := High(lTree.Views);
+  while lTree.Views[lIndex] <> aView do
     Dec(lIndex);
-  var lNext := lNav.Views[Pred(lIndex)];
+  var lNext := lTree.Views[Pred(lIndex)];
   var lPage := PageOf(aView);
-  Delete(lNav.Views, lIndex, 1);
+  Delete(lTree.Views, lIndex, 1);
   if MenuView = aView then
     MenuView := lNext;
   try
     if FrontView = aView then
       PutInFront(lNext, pgMain.ActivePage = lPage)
-    else if lNav.FrontView = aView then
-      lNav.FrontView := lNext;
+    else if lTree.FrontView = aView then
+      lTree.FrontView := lNext;
   finally
     FreeView(aView);
   end;
@@ -1648,7 +1654,7 @@ begin
   Inc(ActiveRecordLock);
   vstReferencedBy.BeginUpdate;
   if aShows then
-    NavOf(aView).FrontView := aView as TxeViewFrame;
+    TreeOf(aView).FrontView := aView as TxeViewFrame;
   if aView = FrontView then
     ClearReferencedByListData;
 end;
@@ -1709,13 +1715,13 @@ end;
 
 procedure TfrmMain.NameView(aView: TxeFrame; const aName: string);
 begin
-  if aView <> NavOf(aView).FollowingView then
+  if aView <> TreeOf(aView).FollowingView then
     PageOf(aView).Caption := aName.Replace('&', '&&');
 end;
 
 procedure TfrmMain.ViewWanted(aView: TxeFrame);
 begin
-  if (aView <> FrontView) and (NavOf(aView) = FrontNav) then
+  if (aView <> FrontView) and (TreeOf(aView) = FrontTree) then
     PutInFront(aView as TxeViewFrame, pgMain.ActivePage <> tbsReferencedBy);
 end;
 
@@ -2550,26 +2556,39 @@ begin
   end;
 end;
 
+function TfrmMain.Navs: TArray<TxeNavFrame>;
+begin
+  Result := nil;
+  for var lTree in Trees do
+    if lTree is TxeNavFrame then
+      Result := Result + [TxeNavFrame(lTree)];
+end;
+
+procedure TfrmMain.TakeTree(aTree: TxeTreeFrame);
+begin
+  aTree.Name := '';
+  aTree.Align := alClient;
+  aTree.Parent := pnlNav;
+  Trees := Trees + [aTree];
+end;
+
 function TfrmMain.NewNav: TxeNavFrame;
 begin
   Result := TxeNavFrame.CreateFor(Self, Self);
-  Result.Name := '';
-  Result.Align := alClient;
   Result.TakeMenus(pmuNav, pmuNavHeaderPopup);
-  Result.Parent := pnlNav;
-  Navs := Navs + [Result];
+  TakeTree(Result);
 end;
 
 function TfrmMain.AllViews: TArray<TxeViewFrame>;
 begin
   Result := nil;
-  for var lNav in Navs do
-    Result := Result + lNav.Views;
+  for var lTree in Trees do
+    Result := Result + lTree.Views;
 end;
 
 function TfrmMain.FrontView: TxeViewFrame;
 begin
-  Result := FrontNav.FrontView;
+  Result := FrontTree.FrontView;
 end;
 
 function TfrmMain.FollowingView: TxeViewFrame;
@@ -2629,7 +2648,7 @@ end;
 
 procedure TfrmMain.ShowPath(aNavigation: TxeFrame; const aPath: string);
 begin
-  if aNavigation <> FrontNav then
+  if aNavigation <> FrontTree then
     Exit;
   if aPath <> '' then
     lblPath.Text := aPath;
@@ -2638,12 +2657,12 @@ end;
 
 procedure TfrmMain.ColorPath(aNavigation: TxeFrame; aConflictAll: TConflictAll; aConflictThis: TConflictThis);
 begin
-  if aNavigation <> FrontNav then
+  if aNavigation <> FrontTree then
     Exit;
   if aConflictAll >= caNoConflict then
     lblPath.Color := wbLighter(ConflictAllToColor(aConflictAll), 0.85)
   else
-    lblPath.Color := FrontNav.vstNav.Color;
+    lblPath.Color := FrontTree.Tree.Color;
   lblPath.Font.Color := wbDarker(ConflictThisToColor(aConflictThis));
 end;
 
@@ -4298,6 +4317,7 @@ begin
   Cells := TxeCells.Create;
   FrontNav := NewNav;
   FrontNav.vstNav.PopupMenu := nil;
+  FrontTree := FrontNav;
   FrontNav.FrontView := NewView(FrontNav, tbsView);
   MenuView := FollowingView;
   inherited;
@@ -4307,17 +4327,18 @@ destructor TfrmMain.Destroy;
 begin
   Application.UnhookMainWindow(AppWindowHook);
   MenuView := nil;
-  for var lNav in Navs do begin
-    lNav.CloseDown;
-    var lViews := lNav.Views;
-    lNav.FrontView := nil;
-    lNav.Views := nil;
+  for var lTree in Trees do begin
+    lTree.CloseDown;
+    var lViews := lTree.Views;
+    lTree.FrontView := nil;
+    lTree.Views := nil;
     for var lView in lViews do
       lView.Free;
   end;
   FrontNav := nil;
-  MenuNav := nil;
-  Navs := nil;
+  FrontTree := nil;
+  MenuTree := nil;
+  Trees := nil;
   inherited;
   for var lHook in MessageScopeHooks do
     lHook.Free;
@@ -4508,10 +4529,8 @@ begin
   pgMain.ActivePage := tbsMessages;
   Application.OnMessage := ApplicationMessage;
   Application.OnIdle := ApplicationIdle;
-  MessageScopeHooks := [TScopedWindowProc.Create(FrontNav.vstNav), TScopedWindowProc.Create(FollowingView.vstView),
-    TScopedWindowProc.Create(vstSpreadSheetWeapon), TScopedWindowProc.Create(vstSpreadsheetArmor),
-    TScopedWindowProc.Create(vstSpreadSheetAmmo), TScopedWindowProc.Create(vstReferencedBy),
-    TScopedWindowProc.Create(FrontNav.edEditorIDSearch), TScopedWindowProc.Create(FrontNav.edFormIDSearch)];
+  JoinMessageScope(FrontNav.MessageControls);
+  JoinMessageScope([FollowingView.vstView, vstSpreadSheetWeapon, vstSpreadsheetArmor, vstSpreadSheetAmmo, vstReferencedBy]);
   lblPath.DoubleBuffered := True;
 
   wbDisplayLoadOrderFormID := True;
@@ -5474,15 +5493,15 @@ begin
   try
     for var lView in AllViews do
       lView.CloseDown;
-    for var lNav in Navs do
-      lNav.vstNav.Free;
+    for var lTree in Trees do
+      lTree.Tree.Free;
     for var lView in AllViews do
       lView.vstView.Free;
     vstSpreadSheetWeapon.Free;
     vstSpreadSheetArmor.Free;
     vstSpreadSheetAmmo.Free;
-    for var lNav in Navs do
-      lNav.Parent := nil;
+    for var lTree in Trees do
+      lTree.Parent := nil;
     pnlNav.Free;
 {$IFDEF XE_TEST_CONTROL_POINTS}
     TestCloseRouteFault('raisemid');
@@ -5575,13 +5594,13 @@ begin
   end;
 end;
 
-function TfrmMain.NavOf(aView: TxeFrame): TxeNavFrame;
+function TfrmMain.TreeOf(aView: TxeFrame): TxeTreeFrame;
 begin
-  for Result in Navs do
+  for Result in Trees do
     for var lView in Result.Views do
       if lView = aView then
         Exit;
-  Result := FrontNav;
+  Result := FrontTree;
 end;
 
 function TfrmMain.CanOpenTree: Boolean;
@@ -5612,64 +5631,77 @@ begin
       end;
 end;
 
-function TfrmMain.AddNav: TxeNavFrame;
+procedure TfrmMain.AddTree(aTree: TxeTreeFrame);
 begin
-  var lFrom := FrontNav;
-  lFrom.FollowingView.ShowPendingNow;
-  Result := NewNav;
-  Result.Visible := False;
+  aTree.Visible := False;
+  aTree.TakeLook(FrontTree);
+  xeSetDoubleBuffered(aTree);
+  JoinMessageScope(aTree.MessageControls);
+
   var lPage := AddViewPage;
   lPage.Caption := tbsView.Caption;
   lPage.TabVisible := False;
-  lPage.OnShow := tbsViewShow;
-  var lView := NewView(Result, lPage);
-  Result.FrontView := lView;
-  lView.TakeLook(lFrom.FollowingView);
-  Result.TakeFrom(lFrom, Files);
-  xeSetDoubleBuffered(Result);
-  xeSetDoubleBuffered(lView);
-  JoinMessageScope([Result.vstNav, Result.edEditorIDSearch, Result.edFormIDSearch, lView.vstView]);
+  aTree.FrontView := NewView(aTree, lPage);
+  aTree.FrontView.TakeLook(FrontTree.FollowingView);
+  xeSetDoubleBuffered(aTree.FrontView);
+  JoinMessageScope([aTree.FrontView.vstView]);
+
   tcNavs.Tabs.Add('');
-  NameTree(lFrom);
-  NameTree(Result);
+  NameTree(aTree);
   tcNavs.Visible := True;
+end;
+
+function TfrmMain.AddNav: TxeNavFrame;
+begin
+  FrontTree.FollowingView.ShowPendingNow;
+  Result := NewNav;
+  AddTree(Result);
+  PageOf(Result.FollowingView).OnShow := tbsViewShow;
+  Result.TakeFrom(FrontNav, Files);
   PutTreeInFront(Result);
 end;
 
 procedure TfrmMain.NameTree(aNavigation: TxeFrame);
 begin
-  for var i := Low(Navs) to Min(High(Navs), Pred(tcNavs.Tabs.Count)) do
-    if Navs[i] = aNavigation then
-      tcNavs.Tabs[i] := Navs[i].ShortCaption.Replace('&', '&&');
+  for var i := Low(Trees) to Min(High(Trees), Pred(tcNavs.Tabs.Count)) do
+    if Trees[i] = aNavigation then
+      tcNavs.Tabs[i] := Trees[i].ShortCaption.Replace('&', '&&');
 end;
 
-procedure TfrmMain.PutTreeInFront(aNav: TxeNavFrame);
+procedure TfrmMain.TakeFrontNav(aNav: TxeNavFrame);
 begin
-  if aNav = FrontNav then
+  FrontNav := aNav;
+  mniMasterAndLeafsEnabled.Checked := aNav.ConflictView.OnlyMasterAndLeafs;
+  mniMasterAndLeafsDisabled.Checked := not mniMasterAndLeafsEnabled.Checked;
+end;
+
+procedure TfrmMain.PutTreeInFront(aTree: TxeTreeFrame);
+begin
+  if aTree = FrontTree then
     Exit;
 
-  var lOld := FrontNav;
+  var lOld := FrontTree;
   lOld.FollowingView.ShowPendingNow;
   var lSharedPage := not Assigned(ViewOn(pgMain.ActivePage));
   ClearReferencedByListData;
 
-  FrontNav := aNav;
-  MenuView := aNav.FrontView;
-  for var i := Low(Navs) to High(Navs) do
-    if Navs[i] = aNav then
+  FrontTree := aTree;
+  if aTree is TxeNavFrame then
+    TakeFrontNav(TxeNavFrame(aTree));
+  MenuView := aTree.FrontView;
+  for var i := Low(Trees) to High(Trees) do
+    if Trees[i] = aTree then
       tcNavs.TabIndex := i;
-  mniMasterAndLeafsEnabled.Checked := aNav.ConflictView.OnlyMasterAndLeafs;
-  mniMasterAndLeafsDisabled.Checked := not mniMasterAndLeafsEnabled.Checked;
 
   Inc(ActiveRecordLock);
   try
-    aNav.Refresh;
-    aNav.Visible := True;
+    aTree.Refresh;
+    aTree.Visible := True;
     lOld.Visible := False;
-    for var lView in aNav.Views do
+    for var lView in aTree.Views do
       PageOf(lView).TabVisible := True;
     if not lSharedPage then
-      pgMain.ActivePage := PageOf(aNav.FrontView);
+      pgMain.ActivePage := PageOf(aTree.FrontView);
     for var lView in lOld.Views do
       PageOf(lView).TabVisible := False;
   finally
@@ -5684,56 +5716,60 @@ begin
   if (pgMain.ActivePage = tbsReferencedBy) and not tbsReferencedBy.TabVisible then
     pgMain.ActivePage := PageOf(FrontView);
   FrontView.ShowInLegend;
-  aNav.ShowPathNow;
+  aTree.ShowPathNow;
   if Assigned(pgMain.ActivePage) then
     pgMain.ActivePage.Visible := True;
 end;
 
-procedure TfrmMain.AskToCloseTree(aNav: TxeNavFrame);
+procedure TfrmMain.AskToCloseTree(aTree: TxeTreeFrame);
 begin
-  PostMessage(Handle, WM_USER + 8, WPARAM(aNav), 0);
+  PostMessage(Handle, WM_USER + 8, WPARAM(aTree), 0);
 end;
 
 procedure TfrmMain.WMUserCloseTree(var Message: TMessage);
 begin
   if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
     Exit;
-  for var lNav in Navs do
-    if WPARAM(lNav) = Message.WParam then begin
-      CloseTree(lNav);
+  for var lTree in Trees do
+    if WPARAM(lTree) = Message.WParam then begin
+      CloseTree(lTree);
       Exit;
     end;
 end;
 
-procedure TfrmMain.CloseTree(aNav: TxeNavFrame);
+procedure TfrmMain.CloseTree(aTree: TxeTreeFrame);
 begin
-  if aNav = Navs[0] then
+  if aTree = Trees[0] then
     Exit;
-  for var lView in aNav.Views do
+  for var lView in aTree.Views do
     if not lView.EndEdit then
       Exit;
 
-  var lIndex := High(Navs);
-  while Navs[lIndex] <> aNav do
+  var lIndex := High(Trees);
+  while Trees[lIndex] <> aTree do
     Dec(lIndex);
-  if aNav = FrontNav then
-    PutTreeInFront(Navs[Pred(lIndex)]);
-  Delete(Navs, lIndex, 1);
+  if aTree = FrontTree then
+    PutTreeInFront(Trees[Pred(lIndex)]);
+  if aTree = FrontNav then
+    TakeFrontNav(Trees[0] as TxeNavFrame);
+  Delete(Trees, lIndex, 1);
   tcNavs.Tabs.Delete(lIndex);
-  for var i := Low(Navs) to High(Navs) do
-    if Navs[i] = FrontNav then
+  for var i := Low(Trees) to High(Trees) do
+    if Trees[i] = FrontTree then
       tcNavs.TabIndex := i;
-  tcNavs.Visible := Length(Navs) > 1;
+  tcNavs.Visible := Length(Trees) > 1;
+  if MenuTree = aTree then
+    MenuTree := nil;
 
-  aNav.CloseDown;
-  var lHooked: TArray<TControl> := [aNav.vstNav, aNav.edEditorIDSearch, aNav.edFormIDSearch];
+  aTree.CloseDown;
+  var lHooked := aTree.MessageControls;
   try
-    for var lView in aNav.Views do
+    for var lView in aTree.Views do
       FreeView(lView);
   finally
-    aNav.FrontView := nil;
-    aNav.Views := nil;
-    aNav.Free;
+    aTree.FrontView := nil;
+    aTree.Views := nil;
+    aTree.Free;
     LeaveMessageScope(lHooked);
   end;
 end;
@@ -5760,8 +5796,8 @@ end;
 
 procedure TfrmMain.tcNavsChange(Sender: TObject);
 begin
-  if InRange(tcNavs.TabIndex, Low(Navs), High(Navs)) then
-    PutTreeInFront(Navs[tcNavs.TabIndex]);
+  if InRange(tcNavs.TabIndex, Low(Trees), High(Trees)) then
+    PutTreeInFront(Trees[tcNavs.TabIndex]);
 end;
 
 procedure TfrmMain.tcNavsChanging(Sender: TObject; var AllowChange: Boolean);
@@ -5774,12 +5810,12 @@ begin
   if not (Button in [mbMiddle, mbRight]) then
     Exit;
   var lTab := tcNavs.IndexOfTabAt(X, Y);
-  if not InRange(lTab, Low(Navs), High(Navs)) then
+  if not InRange(lTab, Low(Trees), High(Trees)) then
     Exit;
   if Button = mbMiddle then
-    AskToCloseTree(Navs[lTab])
+    AskToCloseTree(Trees[lTab])
   else begin
-    MenuNav := Navs[lTab];
+    MenuTree := Trees[lTab];
     mniNavTabNew.Enabled := CanOpenTree;
     mniNavTabClose.Enabled := xeContext.LoaderDone and (lTab > 0);
     var lPoint := tcNavs.ClientToScreen(Point(X, Y));
@@ -5789,7 +5825,7 @@ end;
 
 procedure TfrmMain.mniNavTabCloseClick(Sender: TObject);
 begin
-  AskToCloseTree(MenuNav);
+  AskToCloseTree(MenuTree);
 end;
 
 function TfrmMain.AddView: TxeViewFrame;
@@ -6035,16 +6071,17 @@ begin
         lView.ShiftChanged(True);
     end;
 
-  if (Key = VK_F4) and (Shift = [ssCtrl]) and (pgMain.ActivePage = PageOf(FrontView)) and (FrontView <> FollowingView) then begin
+  if (Key = VK_F4) and (Shift = [ssCtrl]) and (pgMain.ActivePage = PageOf(FrontView)) and (FrontView <> FrontTree.FollowingView) then begin
     Key := 0;
     AskToClose(FrontView);
     Exit;
   end;
 
-  if Assigned(FrontNav.vstNav) then begin
-    FrontNav.vstNav.UpdateHotTrack;
+  var lTree := FrontTree.Tree;
+  if Assigned(lTree) then begin
+    lTree.UpdateHotTrack;
     if Key = VK_SHIFT then
-      FrontNav.vstNav.Header.Options := FrontNav.vstNav.Header.Options + [hoAutoSpring];
+      lTree.Header.Options := lTree.Header.Options + [hoAutoSpring];
   end;
 
   if (
@@ -6053,20 +6090,20 @@ begin
      ) and
      (Key in [VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT])
   then begin
-    if not Assigned(FollowingView.vstView) then
+    if not Assigned(FrontTree.FollowingView.vstView) then
       Exit;
-    if not Assigned(FrontNav.vstNav) then
+    if not Assigned(lTree) then
       Exit;
     if not ((pgMain.ActivePage = PageOf(FrontView)) or (pgMain.ActivePage = tbsReferencedBy)) then
       Exit;
     if Assigned(FrontView.vstView.EditLink) then
       Exit;
 
-    var lView := FollowingView;
+    var lView := FrontTree.FollowingView;
     lView.vstView.BeginUpdate;
     try
       var lPlace := lView.KeepPlace;
-      if FrontNav.MoveFocus(Key) then
+      if FrontTree.MoveFocus(Key) then
         lView.GoToPlace(lPlace);
     finally
       lView.vstView.EndUpdate;
@@ -6085,10 +6122,11 @@ begin
       if Key = VK_SHIFT then
         lView.ShiftChanged(False);
     end;
-  if Assigned(FrontNav.vstNav) then begin
-    FrontNav.vstNav.UpdateHotTrack;
+  var lTree := FrontTree.Tree;
+  if Assigned(lTree) then begin
+    lTree.UpdateHotTrack;
     if Key = VK_SHIFT then
-      FrontNav.vstNav.Header.Options := FrontNav.vstNav.Header.Options - [hoAutoSpring];
+      lTree.Header.Options := lTree.Header.Options - [hoAutoSpring];
   end;
 end;
 
@@ -10798,14 +10836,14 @@ begin
       TStyleManager.TrySetStyle(GetSelectedTheme, False);
       ApplySpreadsheetColor;
     end;
-    for var lNav in Navs do
-      lNav.vstNav.Font := pnlFontRecords.Font;
+    for var lTree in Trees do
+      lTree.TakeFont(pnlFontRecords.Font);
     for var lView in AllViews do begin
       lView.ApplyViewHeaderColor;
       lView.TakeFont(pnlFontRecords.Font);
     end;
     lblPath.Font := pnlFontRecords.Font;
-    FrontNav.ApplyPathColor;
+    FrontTree.ApplyPathColor;
     //pnlTop.Height := Abs(lblPath.Font.Height) + Trunc(20 * (GetCurrentPPIScreen/PixelsPerInch));
     mmoMessages.Font := pnlFontMessages.Font;
     if not xeContext.Settings.TranslationMode then begin
@@ -11098,8 +11136,8 @@ begin
       UpdateReferencedBy(True);
   end else begin
     var lView := ViewOn(pgMain.ActivePage);
-    if Assigned(lView) and (lView <> FollowingView) then
-      FollowingView.ShowPendingNow;
+    if Assigned(lView) and (lView <> FrontTree.FollowingView) then
+      FrontTree.FollowingView.ShowPendingNow;
     if lView = FrontView then
       FrontView.CheckViewForChange
     else if Assigned(lView) then
@@ -11115,7 +11153,7 @@ begin
   if lTab < 0 then
     Exit;
   for var lView in AllViews do
-    if (lView <> FollowingView) and (PageOf(lView).TabIndex = lTab) then begin
+    if (lView <> TreeOf(lView).FollowingView) and (PageOf(lView).TabIndex = lTab) then begin
       if Button = mbMiddle then
         AskToClose(lView)
       else begin
@@ -11801,15 +11839,15 @@ procedure TfrmMain.UpdateTreeLineColor;
 begin
   if wbIsDarkMode then
   begin
-    for var lNav in Navs do
-      lNav.TakeColors(Darker(clWindowText), 80);
+    for var lTree in Trees do
+      lTree.TakeColors(Darker(clWindowText), 80);
     for var lView in AllViews do
       lView.TakeColors(Darker(clWindowText));
   end
   else
   begin
-    for var lNav in Navs do
-      lNav.TakeColors(clBtnShadow, 64);
+    for var lTree in Trees do
+      lTree.TakeColors(clBtnShadow, 64);
     for var lView in AllViews do
       lView.TakeColors(clBtnShadow);
   end;
@@ -12636,8 +12674,8 @@ procedure TfrmMain.SetDefaultNodeHeight(aHeight: Integer; aScaleNodes: Boolean);
   end;
 
 begin
-  for var lNav in Navs do
-    lNav.TakeHeight(aHeight, aScaleNodes);
+  for var lTree in Trees do
+    lTree.TakeHeight(aHeight, aScaleNodes);
   for var lView in AllViews do
     lView.TakeHeight(aHeight, aScaleNodes);
   SetTreeHeights(vstSpreadSheetWeapon);

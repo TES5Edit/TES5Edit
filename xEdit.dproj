@@ -263,6 +263,7 @@
         </DCCReference>
         <DCCReference Include="xEdit\xeHost.pas"/>
         <DCCReference Include="xEdit\xeCells.pas"/>
+        <DCCReference Include="xEdit\xeTreeFrame.pas"/>
         <DCCReference Include="xEdit\xeNavFrame.pas">
             <Form>xeNavFrame</Form>
             <FormType>dfm</FormType>

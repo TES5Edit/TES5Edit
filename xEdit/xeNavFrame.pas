@@ -41,6 +41,7 @@ uses
   wbRecordFilter,
 
   xeHost,
+  xeTreeFrame,
   xeViewFrame;
 
 type
@@ -71,7 +72,7 @@ type
   TxeFilterOption = (foFlattenBlocks, foFlattenCellChilds, foAssignPersWrldChild, foInheritConflictByParent);
   TxeFilterOptions = set of TxeFilterOption;
 
-  TxeNavFrame = class(TxeFrame, IxeNavigation)
+  TxeNavFrame = class(TxeTreeFrame)
     lblFilterHint: TLabel;
     vstNav: TVirtualEditTree;
     pnlSearch: TPanel;
@@ -121,15 +122,13 @@ type
     nfEpoch: Cardinal;
     nfSweptAt: UInt64;
     procedure ColorPath;
-    {--- IxeNavigation ---}
-    function GetConflictView: TwbConflictView;
+  protected
+    function GetConflictView: TwbConflictView; override; final;
   public
     ConflictView: TwbConflictView;
     ModGroupsExist: Boolean;
     SortDue: Boolean;
     SweepDue: Boolean;
-    Views: TArray<TxeViewFrame>;
-    FrontView: TxeViewFrame;
 
     RecordFilter: TwbRecordFilter;
     FilterPreset: Boolean;
@@ -154,30 +153,25 @@ type
     destructor Destroy; override;
     procedure TakeGame;
     procedure TakeMenus(aNodeMenu, aHeaderMenu: TPopupMenu);
-    procedure TakeHeight(aHeight: Integer; aScaleNodes: Boolean);
-    procedure TakeColors(aTreeLines: TColor; aSelectionBlend: Byte);
-
     procedure TakeFrom(aOther: TxeNavFrame; const aFiles: TwbFiles);
-    procedure CloseDown;
-    function ShortCaption: string;
     function IsFiltered: Boolean;
     function FilterForCleaning: Boolean;
-    procedure Refresh;
     procedure DropNodes(const aElement: IwbElement);
     procedure DropGoneNodes;
 
-    function FollowingView: TxeViewFrame;
     procedure AddFile(const aFile: IwbFile);
     procedure SortAgain;
-    procedure ShowPathNow;
-    procedure ApplyPathColor;
-    function MoveFocus(aKey: Word): Boolean;
 
-    {--- IxeNavigation ---}
-    procedure SelectRecords(const aRecords: TDynMainRecords);
-    procedure ShowSelection;
-    function DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean;
-    function IsDragging: Boolean;
+    {--- TxeTreeFrame ---}
+    function Tree: TVirtualEditTree; override; final;
+    function MessageControls: TArray<TControl>; override; final;
+    function ShortCaption: string; override; final;
+    procedure Refresh; override; final;
+    procedure ShowPathNow; override; final;
+    procedure ApplyPathColor; override; final;
+    procedure SelectRecords(const aRecords: TDynMainRecords); override; final;
+    procedure ShowSelection; override; final;
+    function DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean; override; final;
 
     procedure ClearConflict(Sender: TBaseVirtualTree; Node: PVirtualNode; Data: Pointer; var Abort: Boolean);
     function NavCheckForChanges: Boolean;
@@ -271,28 +265,9 @@ begin
   vstNav.Header.PopupMenu := aHeaderMenu;
 end;
 
-procedure TxeNavFrame.TakeHeight(aHeight: Integer; aScaleNodes: Boolean);
-begin
-  TakeTreeHeight(vstNav, aHeight, aScaleNodes);
-end;
-
-procedure TxeNavFrame.TakeColors(aTreeLines: TColor; aSelectionBlend: Byte);
-begin
-  vstNav.Colors.TreeLineColor := aTreeLines;
-  vstNav.SelectionBlendFactor := aSelectionBlend;
-end;
-
 procedure TxeNavFrame.TakeFrom(aOther: TxeNavFrame; const aFiles: TwbFiles);
 begin
-  TakeScale(aOther);
   var lTree := aOther.vstNav;
-  vstNav.Font := lTree.Font;
-  vstNav.Indent := lTree.Indent;
-  vstNav.Margin := lTree.Margin;
-  vstNav.TextMargin := lTree.TextMargin;
-  TakeColors(lTree.Colors.TreeLineColor, lTree.SelectionBlendFactor);
-  TakeHeight(lTree.DefaultNodeHeight, False);
-  vstNav.Header.Height := lTree.Header.Height;
   vstNav.Header.SortColumn := lTree.Header.SortColumn;
   vstNav.Header.SortDirection := lTree.Header.SortDirection;
   for var i := 0 to Pred(vstNav.Header.Columns.Count) do begin
@@ -311,13 +286,14 @@ begin
   end;
 end;
 
-procedure TxeNavFrame.CloseDown;
+function TxeNavFrame.Tree: TVirtualEditTree;
 begin
-  if not Assigned(vstNav) then
-    Exit;
-  vstNav.OnChange := nil;
-  vstNav.OnFocusChanged := nil;
-  vstNav.Clear;
+  Result := vstNav;
+end;
+
+function TxeNavFrame.MessageControls: TArray<TControl>;
+begin
+  Result := [vstNav, edEditorIDSearch, edFormIDSearch];
 end;
 
 function TxeNavFrame.ShortCaption: string;
@@ -395,11 +371,6 @@ begin
   end;
 end;
 
-function TxeNavFrame.FollowingView: TxeViewFrame;
-begin
-  Result := Views[0];
-end;
-
 function TxeNavFrame.GetConflictView: TwbConflictView;
 begin
   Result := ConflictView;
@@ -437,39 +408,6 @@ begin
   var lData: PNavNodeData := vstNav.GetNodeData(vstNav.FocusedNode);
   if Assigned(lData) then
     Host.ColorPath(Self, lData.ConflictAll, lData.ConflictThis);
-end;
-
-function TxeNavFrame.MoveFocus(aKey: Word): Boolean;
-begin
-  var lNode := vstNav.FocusedNode;
-  case aKey of
-    VK_UP:
-      if Assigned(lNode) then
-        lNode := vstNav.GetPreviousVisible(lNode)
-      else
-        lNode := vstNav.GetLast;
-    VK_DOWN:
-      if Assigned(lNode) then
-        lNode := vstNav.GetNextVisible(lNode)
-      else
-        lNode := vstNav.GetFirst;
-    VK_LEFT:
-      if Assigned(lNode) then
-        lNode := vstNav.NodeParent[lNode];
-    VK_RIGHT:
-      if Assigned(lNode) then begin
-        vstNav.Expanded[lNode] := True;
-        lNode := vstNav.GetFirstVisibleChild(lNode);
-      end;
-  end;
-  Result := Assigned(lNode);
-  if not Result then
-    Exit;
-  vstNav.ClearSelection;
-  vstNav.FocusedNode := lNode;
-  vstNav.Selected[vstNav.FocusedNode] := True;
-  if aKey = VK_LEFT then
-    vstNav.Expanded[vstNav.FocusedNode] := False;
 end;
 
 function FindSortElement(const aElement: IwbElement): IwbElement;
@@ -2504,11 +2442,6 @@ end;
 procedure TxeNavFrame.ShowSelection;
 begin
   vstNavChange(vstNav, vstNav.FocusedNode);
-end;
-
-function TxeNavFrame.IsDragging: Boolean;
-begin
-  Result := [tsOLEDragging, tsOLEDragPending, tsVCLDragging, tsVCLDragPending] * vstNav.TreeStates <> [];
 end;
 
 function TxeNavFrame.DraggedElement(aSource: TObject; out aElement: IwbElement): Boolean;
