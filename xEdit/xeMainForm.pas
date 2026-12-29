@@ -7583,6 +7583,14 @@ begin
   FrontNav.vstNav.Invalidate;
 end;
 
+function HoldsRecords(const aRecord: IwbMainRecord): Boolean;
+begin
+  Result := Assigned(aRecord.ChildGroup) and (aRecord.ChildGroup.ElementCount > 0);
+end;
+
+const
+  cRemoveDialog : array[Boolean] of TMsgDlgType = (mtConfirmation, mtWarning);
+
 procedure TfrmMain.mniRefByRemoveClick(Sender: TObject);
 var
   MainRecords                 : TDynMainRecords;
@@ -7615,10 +7623,14 @@ begin
   if not EditWarn then
     Exit;
 
+  var lHolds := False;
+  for var lRecord in MainRecords do
+    lHolds := lHolds or HoldsRecords(lRecord);
+
   if Length(MainRecords) = 1 then
-    DialogResult := MessageDlg('Are you sure you want to permanently remove ' + MainRecords[0].Name + ' from file "' + MainRecords[0]._File.FileName + '"?', mtConfirmation, [mbYes, mbNo], 0)
+    DialogResult := MessageDlg('Are you sure you want to permanently remove ' + MainRecords[0].Name + IfThen(lHolds, ' and all other records it contains') + ' from file "' + MainRecords[0]._File.FileName + '"?', cRemoveDialog[lHolds], [mbYes, mbNo], 0)
   else
-    DialogResult := MessageDlg('Are you sure you want to permanently remove the '+Length(MainRecords).ToString+' selected records from their containing file(s)?', mtConfirmation, [mbYes, mbNo], 0);
+    DialogResult := MessageDlg('Are you sure you want to permanently remove the '+Length(MainRecords).ToString+' selected records' + IfThen(lHolds, ' and all other records they contain') + ' from their containing file(s)?', cRemoveDialog[lHolds], [mbYes, mbNo], 0);
 
   if DialogResult <> mrYes then
     Exit;
@@ -8829,7 +8841,10 @@ begin
   if not EditWarn then
     Exit;
 
-  DialogResult := MessageDlg('Are you sure you want to permanently remove ' + Element.Name + ' from file "' + Element._File.FileName + '"?', mtConfirmation, [mbYes, mbNo], 0);
+  if HoldsRecords(MainRecord) then
+    DialogResult := MessageDlg('Are you sure you want to permanently remove ' + Element.Name + ' and all other records it contains from file "' + Element._File.FileName + '"?', mtWarning, [mbYes, mbNo], 0)
+  else
+    DialogResult := MessageDlg('Are you sure you want to permanently remove ' + Element.Name + ' from file "' + Element._File.FileName + '"?', mtConfirmation, [mbYes, mbNo], 0);
 
   if DialogResult <> mrYes then
     Exit;
