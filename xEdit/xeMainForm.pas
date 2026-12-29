@@ -141,7 +141,7 @@ type
     FileName: string;
     LoadOrderFormID: string;
     RawFileName: string;
-    Data: Pointer;
+    Rec: IwbMainRecord;
   end;
 
   TfrmMain = class(TForm, IxeHost)
@@ -1019,7 +1019,11 @@ type
   private
     ReferencedByAllItems : TObjectList<TRefByListItem>;
     ReferencedByFilteredItems: TList<TRefByListItem>;
+    ReferencedByGeneration: Integer;
+    ReferencedByLookedAt: Integer;
     procedure ApplyReferencedByFilter;
+    procedure RefillReferencedBy;
+    function ReferencedByOutdated: Boolean;
     procedure ApplyReferencedByAlphaSort;
     procedure PopulateReferencedByListData(aMaster: IwbMainRecord);
     function ReferencedByNote: string;
@@ -1685,6 +1689,52 @@ begin
   Result := (FrontView.ViewShows = vsRecord) and not FrontView.RowsDropped and Assigned(FrontView.ActiveMaster) and Assigned(FrontView.ActiveMaster._File) and xeContext.LoaderDone {$IFDEF USE_PARALLEL_BUILD_REFS}and not xeContext.BuildingRefsParallel{$ENDIF};
 end;
 
+procedure TfrmMain.RefillReferencedBy;
+begin
+  tmrReferencedByFilterApply.Enabled := False;
+  var lRecords := GetRefBySelectionAsMainRecords;
+  var lTop := vstReferencedBy.OffsetY;
+  PopulateReferencedByListData(FrontView.ActiveMaster);
+  ApplyReferencedByFilter;
+
+  var lSelected := TDictionary<Pointer, Boolean>.Create;
+  try
+    for var lRecord in lRecords do
+      lSelected.AddOrSetValue(lRecord.ElementID, True);
+    if lSelected.Count > 0 then begin
+      vstReferencedBy.BeginUpdate;
+      try
+        for var lNode in vstReferencedBy.Nodes do
+          if lSelected.ContainsKey(ReferencedByFilteredItems[lNode.Index].Rec.ElementID) then begin
+            vstReferencedBy.Selected[lNode] := True;
+            if not Assigned(vstReferencedBy.FocusedNode) then
+              vstReferencedBy.FocusedNode := lNode;
+          end;
+      finally
+        vstReferencedBy.EndUpdate;
+      end;
+    end;
+  finally
+    lSelected.Free;
+  end;
+  vstReferencedBy.OffsetY := lTop;
+end;
+
+function TfrmMain.ReferencedByOutdated: Boolean;
+begin
+  if not CanShowReferences then
+    Exit(ReferencedByAllItems.Count > 0);
+  var lMaster := FrontView.ActiveMaster;
+  if ReferencedByAllItems.Count <> lMaster.ReferencedByCount then
+    Exit(True);
+  if ReferencedByLookedAt <> xeContext.GlobalGeneration then
+    for var i := 0 to Pred(ReferencedByAllItems.Count) do
+      if not ReferencedByAllItems[i].Rec.Equals(lMaster.ReferencedBy[i]) then
+        Exit(True);
+  ReferencedByLookedAt := xeContext.GlobalGeneration;
+  Result := False;
+end;
+
 procedure TfrmMain.UpdateReferencedBy(aKeepPage: Boolean);
 begin
   if (FrontView.ViewShows = vsComparison) or (FrontTree <> FrontNav) then begin
@@ -1696,10 +1746,8 @@ begin
 
   if CanShowReferences then begin
     vstReferencedBy.Tag := FrontView.ActiveMaster.ReferencedByCount;
-    if pgMain.ActivePage = tbsReferencedBy then begin
-      PopulateReferencedByListData(FrontView.ActiveMaster);
-      ApplyReferencedByFilter;
-    end;
+    if pgMain.ActivePage = tbsReferencedBy then
+      RefillReferencedBy;
   end else begin
     vstReferencedBy.Tag := 0;
     if ReferencedByAllItems.Count > 0 then
@@ -1755,7 +1803,10 @@ procedure TfrmMain.ShowPage(aView: TxeFrame; aPage: TxePage; aOther: TObject);
 begin
   case aPage of
     xpView         : pgMain.ActivePage := PageOf(aView);
-    xpReferencedBy : pgMain.ActivePage := tbsReferencedBy;
+    xpReferencedBy : if tbsReferencedBy.TabVisible then
+                       pgMain.ActivePage := tbsReferencedBy
+                     else
+                       pgMain.ActivePage := PageOf(aView);
   else
     pgMain.ActivePage := aOther as TTabSheet;
   end;
@@ -6256,8 +6307,8 @@ begin
   while Assigned(Node) do begin
     if vstReferencedBy.Selected[Node] and (Integer(Node.Index) < ReferencedByFilteredItems.Count) then begin
       Item := ReferencedByFilteredItems[Node.Index];
-      if Assigned(Item.Data) then begin
-        Result[j] := IwbMainRecord(Item.Data);
+      if Assigned(Item.Rec) and Assigned(Item.Rec._File) then begin
+        Result[j] := Item.Rec;
         Inc(j);
       end;
     end;
@@ -7158,10 +7209,11 @@ begin
     Item.FileName := aMaster.ReferencedBy[i]._File.Name;
     Item.LoadOrderFormID := aMaster.ReferencedBy[i].LoadOrderFormID.ToDisplayString(xeContext.SlotLayout);
     Item.RawFileName := aMaster.ReferencedBy[i]._File.FileName;
-    Item.Data := Pointer(aMaster.ReferencedBy[i]);
+    Item.Rec := aMaster.ReferencedBy[i];
     ReferencedByAllItems.Add(Item);
   end;
-
+  ReferencedByGeneration := xeContext.GlobalGeneration;
+  ReferencedByLookedAt := ReferencedByGeneration;
 end;
 
 var
@@ -11184,10 +11236,7 @@ begin
   if FrontView.RowsDropped and not InNestedLoop then
     FrontView.TakeTurn;
   if pgMain.ActivePage = tbsReferencedBy then begin
-    var lCount := 0;
-    if CanShowReferences then
-      lCount := FrontView.ActiveMaster.ReferencedByCount;
-    if (lCount <> ReferencedByAllItems.Count) or (lCount <> vstReferencedBy.Tag) then
+    if (ReferencedByGeneration <> xeContext.GlobalGeneration) or ReferencedByOutdated then
       UpdateReferencedBy(True);
   end else begin
     var lView := ViewOn(pgMain.ActivePage);
@@ -14351,6 +14400,8 @@ begin
       FrontNav.NavUpdate(False);
     if FrontView.ViewRefreshDue then
       FrontView.ResetActiveTree;
+    if (pgMain.ActivePage = tbsReferencedBy) and not InNestedLoop and ReferencedByOutdated then
+      UpdateReferencedBy(True);
     inherited;
 
     if GetAsyncKeyState(VK_SHIFT) and $8000 <> 0 then

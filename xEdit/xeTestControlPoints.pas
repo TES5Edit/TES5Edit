@@ -12003,8 +12003,8 @@ begin
   var lNode := vstReferencedBy.GetFirst;
   while Assigned(lNode) do begin
     var lItem := ReferencedByItems[lNode.Index];
-    if Assigned(lItem.Data) then begin
-      lRecord := IwbMainRecord(lItem.Data);
+    if Assigned(lItem.Rec) then begin
+      lRecord := lItem.Rec;
       for var lWanted in TestHost.TestChangeFormIDRecords do
         if lWanted.Equals(lRecord) then begin
           vstReferencedBy.Selected[lNode] := True;
@@ -12055,8 +12055,8 @@ begin
   var lNode := vstReferencedBy.GetFirst;
   while Assigned(lNode) do begin
     var lItem := ReferencedByItems[lNode.Index];
-    if Assigned(lItem.Data) then begin
-      lRecord := IwbMainRecord(lItem.Data);
+    if Assigned(lItem.Rec) then begin
+      lRecord := lItem.Rec;
       aLines.Add('refbyrow' + #9 + aWhen + #9 + IntToStr(lNode.Index) + #9 + TestChangeFormIDText(lRecord.LoadOrderFormID) + #9 +
         string(lRecord.Signature) + #9 + lRecord.EditorID + #9 + lItem.FileName + #9 + 'selected ' + BoolToStr(vstReferencedBy.Selected[lNode], True));
     end else
