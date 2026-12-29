@@ -430,6 +430,7 @@ function wbFlagREFRSkyMarkerDontShow       (const aElement: IwbElement): Boolean
 {>>> Don't Show Callbacks <<<} //26
 function wbActorSoundsDontShow      (const aElement: IwbElement): Boolean;
 function wbAlwaysDontShow           (const aElement: IwbElement): Boolean;
+function wbMissingDontShow          (const aElement: IwbElement): Boolean;
 function wbBookTeachesDontSHow      (const aElement: IwbElement): Boolean;
 function wbCellInteriorDontShow     (const aElement: IwbElement): Boolean;
 function wbCellExteriorDontShow     (const aElement: IwbElement): Boolean;
@@ -2526,6 +2527,12 @@ end;
 function wbAlwaysDontShow(const aElement: IwbElement): Boolean;
 begin
   Result := True;
+end;
+
+function wbMissingDontShow(const aElement: IwbElement): Boolean;
+begin
+  // a member no version has is asked for with the record around it
+  Result := not Assigned(aElement) or (aElement.ElementType = etMainRecord);
 end;
 
 function wbBookTeachesDontSHow(const aElement: IwbElement): Boolean;

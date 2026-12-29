@@ -3731,7 +3731,7 @@ begin
       .SetSummaryPrefixSuffixOnValue(4, '{', '}')
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse)
-      .SetDontShow(wbAlwaysDontShow)
+      .SetDontShow(wbMissingDontShow)
   ]).SetSummaryKey([1])
     .SetAfterLoad(wbSOUNAfterLoad);
 
