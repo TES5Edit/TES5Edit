@@ -32,6 +32,7 @@ uses
   Vcl.Graphics,
   Vcl.Imaging.pngimage,
   Vcl.Menus,
+  Vcl.StdCtrls,
   Vcl.Themes,
 
   VirtualTrees,
@@ -69,6 +70,7 @@ type
     flKeys     : TArray<Byte>;
     flAnswer   : TModalResult;
     flPick     : string;
+    flInput    : string;
     flAnswered : TCustomForm;
     flStep     : TTimer;
     flDialogs  : TTimer;
@@ -207,6 +209,12 @@ begin
         if SameText(lInfo.miName, flPick) then
           Include(lInfo.miFlags, TfrmModuleSelect(lForm).SelectFlag);
       flPick := '';
+      lForm.ModalResult := mrOk;
+    end else if (flInput <> '') and lForm.ClassNameIs('TInputQueryForm') then begin
+      for var j := 0 to Pred(lForm.ControlCount) do
+        if lForm.Controls[j] is TCustomEdit then
+          TCustomEdit(lForm.Controls[j]).Text := flInput;
+      flInput := '';
       lForm.ModalResult := mrOk;
     end else
       lForm.ModalResult := flAnswer;
@@ -550,6 +558,11 @@ begin
     for var i := 0 to Pred(tcNavs.Tabs.Count) do
       lTabs := lTabs + '[' + tcNavs.Tabs[i] + ']';
     aFlow.Add(['treetabs', lTabs]);
+  end
+  else if lVerb = 'renumber' then begin
+    aFlow.flInput := aStep[1];
+    pmuNavPopup(nil);
+    ClickItem(mniNavRenumberFormIDsFrom);
   end
   else if lVerb = 'removeitm' then begin
     aFlow.Add(['removeitm', 'allowed ' + BoolToStr(FrontNav.FilterForCleaning, True), 'hidden ' + IntToStr(FrontNav.ConflictView.Hidden.Count)]);
