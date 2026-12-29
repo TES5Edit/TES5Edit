@@ -297,7 +297,7 @@ begin
     end;
 
     { Perform a global search for T in S }
-    FSelPos := Pos(FindText, S);
+    FSelPos := Pos(T, S);
     if FSelPos > 0 then begin
        { Found something, correct position for the location of the start
          of search. }
