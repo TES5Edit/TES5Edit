@@ -2982,44 +2982,6 @@ begin
   end;
 end;
 
-procedure wbLLEAfterLoad(const aElement: IwbElement);
-var
-  Container  : IwbContainerElementRef;
-  Entries    : IwbContainerElementRef;
-  MainRecord : IwbMainRecord;
-  i          : integer;
-begin
-  if aElement.ContextObj.BeginInternalEdit then try
-    // zero entries' Chance None if Form Version < 69
-    if wbFormVersionDecider(69)(nil, nil, aElement) = 1 then
-      Exit;
-
-    if not Supports(aElement, IwbContainerElementRef, Container) then
-      Exit;
-
-    if Container.ElementCount < 1 then
-      Exit;
-
-    if not Supports(aElement, IwbMainRecord, MainRecord) then
-      Exit;
-
-    if MainRecord.IsDeleted then
-      Exit;
-
-    if not Supports(MainRecord.ElementByName['Leveled List Entries'], IwbContainerElementRef, Entries) then
-      Exit;
-
-    for i := 0 to Pred(Entries.ElementCount) do begin
-      if not Supports(Entries.Elements[i], IwbContainerElementRef, Container) then
-        Exit;
-      if Container.ElementNativeValues['LVLO\Chance None'] <> 0 then
-        Container.ElementNativeValues['LVLO\Chance None'] := 0;
-    end;
-  finally
-    wbEndInternalEdit;
-  end;
-end;
-
 function wbPubPackCNAMDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
   rANAM: IwbRecord;
@@ -13405,7 +13367,6 @@ begin
     ),
     wbGenericModel
   ]).SetSummaryKey([12])
-    .SetAfterLoad(wbLLEAfterLoad)
     .IncludeFlag(dfSummaryMembersNoName);
 
   RegisterRecordDef(LVLI , 'Leveled Item',
@@ -13452,7 +13413,6 @@ begin
     wbGenericModel
   ]).SetSummaryKey([19])
     .SetUnordered
-    .SetAfterLoad(wbLLEAfterLoad)
     .IncludeFlag(dfSummaryMembersNoName);
 
   RegisterRecordDef(LVLP, 'Leveled Pack In', [
@@ -13490,7 +13450,6 @@ begin
     wbGenericModel
     //wbLStringKC(ONAM, 'Override Name', 0, cpTranslate)
   ]).SetSummaryKey([7])
-    .SetAfterLoad(wbLLEAfterLoad)
     .IncludeFlag(dfSummaryMembersNoName);
 
   RegisterRecordDef(LVSP, 'Leveled Spell', [

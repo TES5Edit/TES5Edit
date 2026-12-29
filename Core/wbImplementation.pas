@@ -15657,7 +15657,7 @@ begin
                 end else if Supports(sElement.ValueDef, IwbEmptyDef) then begin
                   // this might be a case the source begin a struct
                   // with "OptionalFromElement" empty elements at the end
-                  If Supports(Container.ResolvedValueDef, IwbStructDef, StructDef) then
+                  if (esOptionalAndMissing in sElement.ElementStates) and Supports(Container.ResolvedValueDef, IwbStructDef, StructDef) then
                     if StructDef.OptionalFromElement >= 0 then
                       if StructDef.OptionalFromElement <= j then begin
                         //yes it is

@@ -10315,10 +10315,13 @@ begin
       wbFormIDCk(aObjectName, aSigs),
       wbInteger('Count', itU16).SetDefaultNativeValue(1),
       IsFO4Plus(
-        wbInteger('Chance None', itU8),
+        wbFromVersion(69, wbInteger('Chance None', itU8)),
         wbUnused(2)),
       IsFO4Plus(
-        wbUnused(1),
+        wbUnion('Unused', wbFormVersionDecider(69), [
+          wbUnused(2),
+          wbUnused(1)
+        ]).IncludeFlag(dfUnionStaticResolve),
         nil)
     ]).SetOptionalFrom(3)
       .SetSummaryDelimiterOnValue(' ')
