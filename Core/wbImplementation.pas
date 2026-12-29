@@ -41083,6 +41083,7 @@ var
   Group1       : IwbGroupRecord;
   Group2       : IwbGroupRecord;
   Group3       : IwbGroupRecord;
+  Children     : IwbGroupRecord;
   CorrectGroup : Integer;
   i            : Integer;
   OwnerDef     : IwbFormIDChecked;
@@ -41111,6 +41112,7 @@ begin
       if not _File.Equals(NewOwner._File) then
         NewOwner := _File.AddCopy(NewOwner, [cfDeepCopy], wbNoCopyRules) as IwbMainRecord;
       GroupRecord := NewOwner.EnsureChildGroup;
+      Children := MainRecord.ChildGroup;
 
       case GroupRecord.GroupType of
         1: begin
@@ -41151,6 +41153,8 @@ begin
           end;
 
           Group1.RemoveElement(MainRecord);
+          if Assigned(Children) then
+            Group1.RemoveElement(Children);
           if Group1.ElementCount = 0 then begin
             (Group1 as IwbGroupRecordInternal).SetModified(True);
             Group1.Remove;
@@ -41170,6 +41174,8 @@ begin
             (Group1 as IwbGroupRecordInternal).SetModified(True);
 
           GroupRecord.AddElement(MainRecord);
+          if Assigned(Children) then
+            GroupRecord.AddElement(Children);
           (GroupRecord as IwbGroupRecordInternal).SetModified(True);
           (GroupRecord as IwbGroupRecordInternal).Sort;
         end;
@@ -41215,11 +41221,15 @@ begin
              var lGameDef := GameDefObj;
              if lGameDef.IsFallout4 or lGameDef.IsFallout76 or lGameDef.IsStarfield then begin
                OldGroup.RemoveElement(MainRecord);
+               if Assigned(Children) then
+                 OldGroup.RemoveElement(Children);
                if OldGroup.ElementCount = 0 then
                  OldGroup.Remove
                else
                  (OldGroup as IwbGroupRecordInternal).SetModified(True);
                GroupRecord.AddElement(MainRecord);
+               if Assigned(Children) then
+                 GroupRecord.AddElement(Children);
                (GroupRecord as IwbGroupRecordInternal).SetModified(True);
                (GroupRecord as IwbGroupRecordInternal).Sort;
              end;
