@@ -3849,7 +3849,7 @@ begin
   if (s = '')  or SameText(s, 'None') then
     Result := -1
   else
-    Result := StrToIntDef(aString, 0);
+    Result := StrToIntDef(s, 0);
 end;
 
 function wbEdgeToInt0(const aString: string; const aElement: IwbElement): Int64;
@@ -9145,7 +9145,7 @@ begin
       1059, IsFO3 ('Tutorial', ''),
       1060, IsFO3 ('You''re SPECIAL Book', ''),
       1061, IsFNV ('Item Mod Menu', '') ,
-      1069, IsFNV ('Tweaks Menu (LStewieAI'' Tweaks', ''),
+      1069, IsFNV ('Tweaks Menu (LStewieAI''s Tweaks)', ''),
       1074, IsFNV ('Love Tester', ''),
       1075, IsFNV ('Companion Wheel', ''),
       1076, IsFNV ('The Medical Questionnaire (Unused)', ''),
