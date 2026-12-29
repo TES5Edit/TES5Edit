@@ -1918,6 +1918,7 @@ type
     srsIsUnion,
     srsLayoutChecked,
     srsLayoutCovers,
+    srsShapeOnly,
     srsSorted,
     srsSortedByCallback,
     srsSortInvalid
@@ -1952,6 +1953,8 @@ type
     function IsReflection(const aDef: IwbNamedDef): Boolean;
     function TakesReflectionOf(const aElement: IwbElement): Boolean;
     function HasOtherLayoutThan(const aElement: IwbElement): Boolean;
+    function MembersFor(aBasePtr, aEndPtr: Pointer): TArray<IwbValueDef>;
+    function TakesShapeOf(const aElement: IwbElement; out aBlock: TBytes): Boolean;
     function FormIDsAreInData: Boolean;
     function LayoutCoversData: Boolean;
     procedure ReplaceData(const aData: TBytes);
@@ -27641,6 +27644,81 @@ begin
       Exit(True);
 end;
 
+// what the deciders choose for these bytes: the subrecord's own value and the members of its struct that are decided with it
+function TwbSubRecord.MembersFor(aBasePtr, aEndPtr: Pointer): TArray<IwbValueDef>;
+var
+  lStructDef : IwbStructDef;
+begin
+  Result := nil;
+  var lOldBasePtr := dcDataBasePtr;
+  var lOldEndPtr := dcDataEndPtr;
+  dcDataBasePtr := aBasePtr;
+  dcDataEndPtr := aEndPtr;
+  try
+    var lDef := srDef.Value;
+    if Assigned(lDef) and (lDef.DefType = dtUnion) then begin
+      lDef := Resolve(lDef, aBasePtr, aEndPtr, Self);
+      Result := [lDef];
+    end;
+    if Supports(lDef, IwbStructDef, lStructDef) then
+      for var lIndex := 0 to Pred(lStructDef.MemberCount) do begin
+        lDef := lStructDef.Members[lIndex];
+        if (lDef.DefType = dtUnion) and (dfUnionStaticResolve in lDef.DefFlags) then
+          Result := Result + [Resolve(lDef, aBasePtr, aEndPtr, Self)];
+      end;
+  finally
+    dcDataBasePtr := lOldBasePtr;
+    dcDataEndPtr := lOldEndPtr;
+  end;
+end;
+
+function TwbSubRecord.TakesShapeOf(const aElement: IwbElement; out aBlock: TBytes): Boolean;
+
+  function SameMembers(const aOurs, aTheirs: TArray<IwbValueDef>): Boolean;
+  begin
+    Result := Length(aOurs) = Length(aTheirs);
+    for var lIndex := 0 to Pred(Length(aOurs)) do
+      Result := Result and Assigned(aOurs[lIndex]) and aOurs[lIndex].Equals(aTheirs[lIndex]);
+  end;
+
+begin
+  Result := False;
+  aBlock := nil;
+  if not Assigned(aElement) or not Assigned(srDef) or not srDef.Equals(aElement.Def) or not (aElement as TObject is TwbSubRecord) then
+    Exit;
+  var lValueDef := srDef.Value;
+  if not Assigned(lValueDef) or not (lValueDef.DefType in [dtUnion, dtStruct]) then
+    Exit;
+
+  var lSource := aElement as TObject as TwbSubRecord;
+  var lSourceRef := aElement as IwbContainerElementRef;
+  lSource.DoInit(False);
+  var lBasePtr := lSource.GetDataBasePtr;
+  var lMembers := lSource.MembersFor(lBasePtr, lSource.dcDataEndPtr);
+  if Length(lMembers) < 1 then
+    Exit;
+
+  lBasePtr := GetDataBasePtr;
+  var lSize := lSource.GetDataSize;
+  if lSize = GetDataSize then
+    Exit;
+  var lRecord := GetContainingMainRecord;
+  var lOtherRecord := aElement.ContainingMainRecord;
+  if not Assigned(lRecord) or not Assigned(lOtherRecord) then
+    Exit;
+  if (lRecord.Version <> lOtherRecord.Version) and (lSize > 0) and (GetDataSize > 0) then
+    Exit;
+  if SameMembers(MembersFor(lBasePtr, dcDataEndPtr), lMembers) then
+    Exit;
+
+  if lSize > 0 then begin
+    SetLength(aBlock, lSize);
+    lBasePtr := @aBlock[0];
+  end else
+    lBasePtr := @EmptyPtr;
+  Result := SameMembers(MembersFor(lBasePtr, PByte(lBasePtr) + lSize), lMembers);
+end;
+
 function TwbSubRecord.TakesReflectionOf(const aElement: IwbElement): Boolean;
 begin
   Result := IsReflection(srDef) and srDef.Equals(aElement.Def);
@@ -27777,6 +27855,18 @@ begin
     var lRefusal := (GetFile as TObject as TwbFile).LandTexturesRefusal(aElement);
     if lRefusal <> '' then
       raise Exception.Create(lRefusal);
+  end;
+
+  var lBlock: TBytes;
+  if (aIndex = wbAssignThis) and not aOnlySK and TakesShapeOf(aElement, lBlock) and
+     (not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self)) then begin
+    ReplaceData(lBlock);
+    Include(srStates, srsShapeOnly);
+    try
+      DoInit(True);
+    finally
+      Exclude(srStates, srsShapeOnly);
+    end;
   end;
 
   if (aIndex = wbAssignThis) and not aOnlySK and Assigned(srDef) and (dfFastAssign in srDef.DefFlags) and not (srsIsArray in srStates) and
@@ -28465,7 +28555,7 @@ begin
       end;
 
   if Assigned(dcDataEndPtr) and Assigned(BasePtr) and (BasePtr <> dcDataEndPtr) and (BasePtr <> lInitEndPtr) then begin
-    HasUnusedData := Assigned(ValueDef) and not SameText(ValueDef.Name, 'Unused');
+    HasUnusedData := Assigned(ValueDef) and not SameText(ValueDef.Name, 'Unused') and not (srsShapeOnly in srStates);
     if HasUnusedData and Assigned(ValueDef) and (ValueDef.DefType = dtString) then begin
       HasUnusedData := False;
       if dcDataEndPtr = lInitEndPtr then
