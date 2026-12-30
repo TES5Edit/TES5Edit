@@ -122,6 +122,7 @@ begin
     Add('- Update collision rigid body settings depending on Havok layer');
     Add('- Update Havok Filters in bhkListShape');
     Add('- Update Consistency Flags value in shapes: CT_MUTABLE for geometries that use NiGeomMorpherController or NiUVController and CT_STATIC for the rest. CT_VOLATILE isn''t used by Bethesda');
+    Add('- [SSE] Convert NiTriShape and NiTriStrips to BSTriShape');
     Add('- [SSE] Add Particle Data to mesh emitters if missing');
     EndUpdate;
   end;
@@ -1121,6 +1122,34 @@ begin
 end;
 
 //===========================================================================
+function FixOldShapes(const nif: TwbNifFile; const Log: TStrings): Boolean;
+begin
+  Result := False;
+
+  if nif.NifVersion <> nfSSE then
+    Exit;
+
+  for var lShape in nif.BlocksByType('NiTriBasedGeom', True) do
+  begin
+    if (lShape.BlockType <> 'NiTriShape') and (lShape.BlockType <> 'NiTriStrips') then
+      Continue;
+
+    var lSkin := lShape.GetSkin;
+    if Assigned(lSkin) or Assigned(lShape.GetController('NiGeomMorpherController', True)) then
+      Continue;
+
+    var lShapeData := TwbNifBlock(lShape.Elements['Data'].LinksTo);
+    if not Assigned(lShapeData) or (lShapeData.NativeValues['Num Vertices'] = 0) then
+      Continue;
+
+    Log.Add(#9 + lShape.Name + ': Converted to BSTriShape');
+    nif.ConvertBlock(lShape.Index, 'BSTriShape');
+    lShapeData.RemoveBranch;
+    Result := True;
+  end;
+end;
+
+//===========================================================================
 function FixShaderProperty(const nif: TwbNifFile; const Log: TStrings): Boolean;
 var
   shape, shader, texset: TwbNifBlock;
@@ -1551,6 +1580,7 @@ begin
     // remove empty geometry after fixing array links so it won't report empty links leaved by us
     // removed later by nfoCollapseLinkArrays on save
     bChanged := FixRedundantBlocks(nif, Log) or bChanged;
+    bChanged := FixOldShapes(nif, Log) or bChanged;
     bChanged := FixAbsolutePaths(nif, Log) or bChanged;
     // hiding markers before anims because they check hidden flag
     //bChanged := FixEditorMarker(nif, Log) or bChanged;

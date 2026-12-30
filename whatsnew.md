@@ -61,6 +61,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands take well under a minute for a large plugin: all 48,701 records of Fallout 4's Automatron, where the first 600 of them alone took two minutes. A record that refers to renumbered ones was read and written again for each FormID that changed; it is read and written once for all of them now.
 * Starfield: xEdit starts faster and takes about 480 MB less memory at the start: the layouts of Reflection data are made when a record that has such data is looked at, no longer at every start.
 * Scripts: ConvertBlock of a .nif file moves the vertices and triangles too when it turns a NiTriShape or NiTriStrips into a BSTriShape, which was left empty before. A skin is not converted (contributed by robertgk2017)
+* Sniff: the Universal fixer converts old NiTriShape and NiTriStrips blocks that are left in Skyrim SE meshes to BSTriShape. Skinned meshes, meshes with a NiGeomMorpherController and Skyrim LE files are left alone (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
