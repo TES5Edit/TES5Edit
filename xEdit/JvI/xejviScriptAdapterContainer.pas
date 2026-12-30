@@ -108,6 +108,25 @@ begin
   end;
 end;
 
+procedure RequireRoom(const aContainer: IwbContainerElementRef);
+begin
+  var lMaxCount: UInt64 := 0;
+  var lArrayDef: IwbArrayDef;
+  var lSubRecordArrayDef: IwbSubRecordArrayDef;
+
+  if Supports(aContainer.Def, IwbSubRecordArrayDef, lSubRecordArrayDef) then
+    lMaxCount := lSubRecordArrayDef.MaxCount
+  else if Supports(aContainer.ResolvedValueDef, IwbArrayDef, lArrayDef) then begin
+    lMaxCount := lArrayDef.MaxCount;
+    if lArrayDef.ElementCount > 0 then
+      lMaxCount := lArrayDef.ElementCount;
+  end;
+
+  if (lMaxCount > 0) and (UInt64(aContainer.ElementCount) >= lMaxCount) then
+    raise Exception.Create(aContainer.Path + ': Already holds its maximum of ' + UIntToStr(lMaxCount) + ' entries');
+end;
+
+
 function IsFileOrInFileHeader(const aContainer: IwbContainerElementRef): Boolean;
 begin
   Result := Supports(aContainer, IwbFile) or IsFileHeader(aContainer.ContainingMainRecord);
@@ -173,21 +192,26 @@ begin
 end;
 
 procedure IwbContainer_AddElement(var Value: Variant; Args: TJvInterpreterArgs);
-var
-  Container: IwbContainerElementRef;
-  Element: IwbElement;
 begin
-  if Supports(IInterface(Args.Values[0]), IwbContainerElementRef, Container) then
-    if Supports(IInterface(Args.Values[1]), IwbElement, Element) then begin
-      RequireEditable(Container);
-      if Assigned(Element.Container) then
-        raise Exception.Create(Element.Path + ': The element is held by ' + Element.Container.Path + '; remove it first');
-      RequireNotInFileHeader(Container, 'extended');
-      if Container.ElementType in [etFile, etGroupRecord] then
-        Container.AddElement(Element)
+  var lContainer: IwbContainerElementRef;
+  if Supports(IInterface(Args.Values[0]), IwbContainerElementRef, lContainer) then
+  begin
+    var lElement: IwbElement;
+    if Supports(IInterface(Args.Values[1]), IwbElement, lElement) then begin
+      RequireEditable(lContainer);
+
+      if Assigned(lElement.Container) then
+        raise Exception.Create(lElement.Path + ': The element is held by ' + lElement.Container.Path + '; remove it first');
+
+      RequireNotInFileHeader(lContainer, 'extended');
+      RequireRoom(lContainer);
+
+      if lContainer.ElementType in [etFile, etGroupRecord] then
+        lContainer.AddElement(lElement)
       else
-        Container.InsertElement(High(Integer), Element, True);
+        lContainer.InsertElement(High(Integer), lElement, True);
     end;
+  end;
 end;
 
 procedure IwbContainer_AdditionalElementCount(var Value: Variant; Args: TJvInterpreterArgs);
@@ -308,20 +332,27 @@ begin
 end;
 
 procedure IwbContainer_InsertElement(var Value: Variant; Args: TJvInterpreterArgs);
-var
-  Container: IwbContainerElementRef;
-  Element: IwbElement;
 begin
-  if Supports(IInterface(Args.Values[0]), IwbContainerElementRef, Container) then
-    if Supports(IInterface(Args.Values[2]), IwbElement, Element) then begin
-      RequireEditable(Container);
-      if Assigned(Element.Container) then
-        raise Exception.Create(Element.Path + ': The element is held by ' + Element.Container.Path + '; remove it first');
-      RequireNotInFileHeader(Container, 'extended');
-      if Supports(Container, IwbFile) and (integer(Args.Values[1]) <= 0) then
-        raise Exception.Create(Container.Name + ': Nothing can be inserted before a file''s header');
-      Container.InsertElement(integer(Args.Values[1]), Element, not (Container.ElementType in [etFile, etGroupRecord]));
+  var lContainer: IwbContainerElementRef;
+  if Supports(IInterface(Args.Values[0]), IwbContainerElementRef, lContainer) then
+  begin
+    var lElement: IwbElement;
+    if Supports(IInterface(Args.Values[2]), IwbElement, lElement) then
+    begin
+      RequireEditable(lContainer);
+
+      if Assigned(lElement.Container) then
+        raise Exception.Create(lElement.Path + ': The element is held by ' + lElement.Container.Path + '; remove it first');
+
+      RequireNotInFileHeader(lContainer, 'extended');
+      RequireRoom(lContainer);
+
+      if Supports(lContainer, IwbFile) and (Integer(Args.Values[1]) <= 0) then
+        raise Exception.Create(lContainer.Name + ': Nothing can be inserted before a file''s header');
+
+      lContainer.InsertElement(Integer(Args.Values[1]), lElement, not (lContainer.ElementType in [etFile, etGroupRecord]));
     end;
+  end;
 end;
 
 procedure IwbContainer_IsSorted(var Value: Variant; Args: TJvInterpreterArgs);

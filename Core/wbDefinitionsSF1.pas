@@ -2389,6 +2389,18 @@ begin
   end;
 end;
 
+function wbINFOWEMFileToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
+begin
+  Result := wbIntToHexStr(aInt and $FFFFFF, aElement, aType);
+end;
+
+function wbINFOWEMFileToInt(const aString: string; const aElement: IwbElement): Int64;
+begin
+  var lStoredValue: Int64 := aElement.NativeValue;
+
+  Result := (wbHexStrToInt(aString, aElement) and $FFFFFF) or (lStoredValue and $FF000000);
+end;
+
 function wbResolveSnapTemplateNodeFromReference(const aReference    : IwbMainRecord;
                                                 const aFile         : IwbFile; {the links are read as this file sees them}
                                                       aNodeID       : Int64;
@@ -9284,7 +9296,7 @@ begin
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt)
         .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
-      wbRUnion('Fill  Type', [
+      wbRUnion('Fill Type', [
       {0} wbRStruct('Specific Location', [
             wbFormIDCk(ALFL, 'Location', [LCTN])
           ]).SetSummaryKey([0])
@@ -14441,7 +14453,7 @@ begin
       wbRStruct('Response', [
         wbStruct(TRDA, 'Response Data', [
           wbFormIDCk('Emotion', [KYWD, FFFF]).IncludeFlag(dfSummaryNoName),
-          wbInteger('WEM File', itU32, wbIntToHexStr, wbHexStrToInt),
+          wbInteger('WEM File', itU32, wbINFOWEMFileToStr, wbINFOWEMFileToInt),
           wbFloat('Emotion Out') // Interrupt Percentage?
         ]).SetSummaryKeyOnValue([0, 2, 1])
           .IncludeFlagOnValue(dfSummaryMembersAsList),

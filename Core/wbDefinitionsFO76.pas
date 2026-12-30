@@ -14486,54 +14486,54 @@ begin
     .IncludeFlag(dfSummaryMembersNoName);
 
   wbQUSTAliasFlagsActual := wbFlags([
-    {0x00000000001} { 0} 'Reserves Location/Reference',
-    {0x00000000002} { 1} 'Optional',
-    {0x00000000004} { 2} 'Quest Object',
-    {0x00000000008} { 3} 'Allow Reuse in Quest',
-    {0x00000000010} { 4} 'Allow Dead',
-    {0x00000000020} { 5} 'Matching Ref - In Loaded Area',
-    {0x00000000040} { 6} 'Essential',
-    {0x00000000080} { 7} 'Allow Disabled',
-    {0x00000000100} { 8} 'Stores Text',
-    {0x00000000200} { 9} 'Allow Reserved',
-    {0x00000000400} {10} 'Protected',
-    {0x00000000800} {11} 'Forced by Aliases',
-    {0x00000001000} {12} 'Allow Destroyed',
-    {0x00000002000} {13} 'Matching Ref - Closest',
-    {0x00000004000} {14} 'Uses Stored Text',
-    {0x00000008000} {15} 'Initially Disabled',
-    {0x00000010000} {16} 'Allow Cleared',
-    {0x00000020000} {17} 'Clear Names When Removed',
-    {0x00000040000} {18} 'Matching Ref - Actors Only',
-    {0x00000080000} {19} 'Create Ref - Temp',
-    {0x00000100000} {20} 'External Alias - Linked',
-    {0x00000200000} {21} 'No Pickpocket',
-    {0x00000400000} {22} 'Can Apply Data To Non-Aliased Refs',
-    {0x00000800000} {23} 'Is Companion',
-    {0x00001000000} {24} 'Optional All Scenes',
-    {0x00002000000} {25} 'Unknown 25',
-    {0x00004000000} {26} 'Unknown 26',
-    {0x00008000000} {27} 'Unknown 27',
-    {0x00010000000} {28} 'Unknown 28',
-    {0x00020000000} {29} 'Unknown 29',
-    {0x00040000000} {30} 'Unknown 30',
-    {0x00080000000} {31} 'Unknown 31',
-    {0x00100000000} {32} 'Unknown 32',
-    {0x00200000000} {33} 'Unknown 33',
-    {0x00400000000} {34} 'Unknown 34',
-    {0x00800000000} {35} 'Unknown 35',
-    {0x01000000000} {36} 'Unknown 36',
-    {0x02000000000} {37} 'Unknown 37',
-    {0x04000000000} {38} 'Unknown 38',
-    {0x08000000000} {39} 'Unknown 39',
-    {0x10000000000} {40} 'Unknown 40',
-    {0x20000000000} {41} 'Unknown 41'
+    {0}  'Reserves Location/Reference',
+    {1}  'Optional',
+    {2}  'Quest Object',
+    {3}  'Allow Reuse in Quest',
+    {4}  'Allow Dead',
+    {5}  'Matching Ref - In Loaded Area',
+    {6}  'Essential',
+    {7}  'Allow Disabled',
+    {8}  'Stores Text',
+    {9}  'Allow Reserved',
+    {10} 'Protected',
+    {11} 'Forced by Aliases',
+    {12} 'Allow Destroyed',
+    {13} 'Matching Ref - Closest',
+    {14} 'Uses Stored Text',
+    {15} 'Initially Disabled',
+    {16} 'Allow Cleared',
+    {17} 'Clear Names When Removed',
+    {18} 'Matching Ref - Actors Only',
+    {19} 'Create Ref - Temp',
+    {20} 'External Alias - Linked',
+    {21} 'No Pickpocket',
+    {22} 'Can Apply Data To Non-Aliased Refs',
+    {23} 'Is Companion',
+    {24} 'Optional All Scenes',
+    {25} 'Unknown 25',
+    {26} 'Matching Ref - Players Only',
+    {27} 'Unknown 27',
+    {28} 'Unknown 28',
+    {29} 'Unknown 29',
+    {30} 'Unknown 30',
+    {31} 'Unknown 31',
+    {32} 'Unknown 32',
+    {33} 'Unknown 33',
+    {34} 'Unknown 34',
+    {35} 'Unknown 35',
+    {36} 'Unknown 36',
+    {37} 'Unknown 37',
+    {38} 'Unknown 38',
+    {39} 'Unknown 39',
+    {40} 'Unknown 40',
+    {41} 'Unknown 41'
   ]);
 
   wbQUSTAliasFlags :=
     wbUnion(FNAM, 'Flags', wbRecordSizeDecider(8), [
-      wbInteger('Flags', itU32, wbQUSTAliasFlagsActual).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbInteger('Flags', itU64, wbQUSTAliasFlagsActual).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
+      wbInteger('', itU32, wbQUSTAliasFlagsActual).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
+      wbInteger('', itU64, wbQUSTAliasFlagsActual).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
     ], cpNormal, True);
 
   RegisterRecordDef(QUST, 'Quest',
@@ -14871,7 +14871,7 @@ begin
             wbQUSTAliasFlags.IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
             wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt),
             wbRUnion('Fill Type', [
-            {0} wbRStruct(' Specific Reference', [
+            {0} wbRStruct('Specific Reference', [
                   wbFormIDCk(ALFR, 'Reference', [ACHR,PARW,PBAR,PBAR,PCON,PFLA,PGRE,PHZD,PLYR,PMIS,REFR], True)
                 ]).SetSummaryKey([0])
                   .SetSummaryDelimiter(' ')
@@ -15610,16 +15610,24 @@ begin
     wbBSMPSequence,
     wbLString(SNAM, 'Comments'),
     wbUnknown(TSLT),
-    wbRArray('Unknown',
-      wbRStruct('Unknown', [
-        wbUnknown(CMDT),
-        wbUnknown(CMDN),
-        wbUnknown(CMDE),
+    wbRArray('Commands',
+      wbRStruct('Command', [
+        wbInteger(CMDT, 'Type', itU8,
+          wbEnum([
+          {0} 'Stay',
+          {1} 'Follow',
+          {2} 'Defend',
+          {3} 'Attack'
+          ])),
+        wbLString(CMDN, 'Name', 0, cpTranslate),
+        wbFormIDCk(CMDE, 'Emote', [EMOT]),
         wbUnknown(CMDI)
-      ])),
-    wbUnknown(PGTF)
+      ]).SetSummaryKey([0, 1, 2])
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ),
+    wbFormIDCk(PGTF, 'Progression Track', [PGTR])
   ]);
-
 
   RegisterRefRecordDef(REFR, 'Placed Object', wbFormaterUnion(wbREFRRecordFlagsDecider, [
     wbFlags(wbFlagsList([
@@ -18658,12 +18666,12 @@ begin
         wbUnknown(NAM2),
         wbRArray('Entries',
           wbRStruct('Entry', [
-            wbInteger(NAM1, 'Entry ID', itU32),
-            wbUnknown(NAM2),
-            wbUnknown(NAM3),
+            wbLString(NAM1, 'Name', 0, cpTranslate),
+            wbLString(NAM2, 'Category', 0, cpTranslate),
+            wbLString(NAM3, 'Description', 0, cpTranslate),
             wbFormIDCk(NAM4, 'Image Keyword', [KYWD]),
             wbFormIDCk(NAM5, 'Icon Keyword', [KYWD]),
-            wbUnknown(NAM6),
+            wbInteger(NAM6, 'Rank Count', itU32),
             wbRArray('Values',
               wbRStruct('Value', [
                 wbInteger(VPRI, 'Rank', itU32),
@@ -18673,13 +18681,12 @@ begin
               ]).SetSummaryKey([0, 2, 1])
                 .IncludeFlag(dfSummaryMembersAsList)
                 .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
-            ),
+            ).SetCountPath(NAM6),
             wbUnknown(NAM7),
             wbEmpty(ITME, 'End Marker'),
             wbUnknown(NAM3)
-          ]).SetSummaryKey([0, 3, 4, 6])
-            .SetSummaryMemberPrefixSuffix(0, '[', ']')
-            .SetSummaryMemberPrefixSuffix(4, '(icon ', ')')
+          ]).SetSummaryKey([0, 1, 6])
+            .SetSummaryMemberPrefixSuffix(1, '(', ')')
             .SetSummaryDelimiter(' ')
             .IncludeFlag(dfSummaryMembersNoName)
         ).IncludeFlag(dfSummaryNoName),
