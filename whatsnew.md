@@ -472,6 +472,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Group shapes" failed on shapes with a None link in Properties (contributed by robertgk2017)
 * Sniff, and scripts that call RemoveBranch: taking a block out of a .nif file together with what only it uses no longer ends in an access violation now and then. "Unskin mesh" did in one of six of the skinned meshes of Oblivion and Skyrim LE that were tried.
 * Fallout 4 saves: saves of game version 1.5 are read. xEdit looked for a list of light plugins in them, which came later, and read everything behind it from the wrong place.
+* Fallout 4 saves: the kinds of extra data have their own names, as far as they are known. They had those of Skyrim's: the modifications of a weapon or armor stood under "Unknown53", keywords under "Unknown12".
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
