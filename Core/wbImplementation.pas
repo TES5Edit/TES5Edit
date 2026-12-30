@@ -41609,6 +41609,11 @@ begin
           PCardinal(dcDataBasePtr)^ := OldFormID.ToCardinal;
         Exit;
       end;
+      if NewOwner.Equals(_File.RecordByFormID[OldFormID, False, True]) then begin
+        if Assigned(dcDataBasePtr) then
+          PCardinal(dcDataBasePtr)^ := OldFormID.ToCardinal;
+        Exit;
+      end;
       OwnerDef := (vbValueDef as IwbIntegerDef).Formater[Self] as IwbFormIDChecked;
       if NewOwner.Signature <> OwnerDef.Signatures[0] then begin
         if Assigned(dcDataBasePtr) then

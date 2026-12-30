@@ -494,6 +494,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4 and later: a partial form copied as new record keeps what it holds itself, such as a location's lists of references, and its other record flags
 * The tables of cell places in worldspaces (OFST, CLSZ; the game can crash on a wrong one) are worked out as the last step of a save: they could be wrong after a save that made a reference persistent or corrected a FormID in the plugin, after the last exterior cell was removed, and with "Write offset data" switched off while the worldspace was open. "Check for Errors" names a table that an earlier version left wrong; a save puts it right once something in the worldspace was changed
 * Deep copies of cells and worldspaces: where the first reference of a cell lies in another cell by its position, the references behind it were left out of the copy
+* Scripts: setting the "Cell" of a reference to the cell it already stands in changes nothing. In a plugin whose load order index is not the number of its masters the reference was lost; so was a cell with its "Worldspace", or a topic or response with its "Quest" or "Topic"
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
