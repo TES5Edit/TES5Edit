@@ -373,6 +373,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Remove nodes" could remove the root node, and all unnamed blocks if the list of names had an empty entry (contributed by robertgk2017)
 * Sniff: "Update Havok settings" changes the materials of packed strips in Oblivion and Fallout 3 meshes, and "Search for Havok material" no longer crashes on ragdolls (contributed by robertgk2017)
 * Sniff: "Unskin mesh" lost shapes and nodes that are attached to a bone (contributed by robertgk2017)
+* Sniff: "Merge shapes" didn't update the tangents of merged Oblivion shapes (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
