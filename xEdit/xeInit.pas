@@ -1239,7 +1239,7 @@ procedure xeSaveLogs(const aText: string; aAllowReplace: Boolean);
 
   procedure SaveLog(const s: string);
   var
-    txt      : AnsiString;
+    txt      : UTF8String;
     fs       : TFileStream;
   begin
     fs := nil;
@@ -1253,7 +1253,7 @@ procedure xeSaveLogs(const aText: string; aAllowReplace: Boolean);
         if aAllowReplace then
           if fs.Size > 3 * 1024 * 1024 then // truncate log file at 3MB
             fs.Size := 0;
-        txt := AnsiString(aText) + #13#10;
+        txt := UTF8Encode(aText) + #13#10;
         fs.WriteBuffer(txt[1], Length(txt));
       // suppress log saving errors, it is not critical for xEdit
       except end;
