@@ -1044,6 +1044,7 @@ var
   RecordRowCount              : Integer;
   StructDef                   : IwbValueDef;
   FieldsDiffer                : Boolean;
+  lSubRecords                 : Boolean;
   lArrayDef                   : IwbArrayDef;
   lEntries                    : TArray<TwbAlignEntries>;
 
@@ -1079,6 +1080,7 @@ var
 begin
   RecordRowCount := -1;
   FieldsDiffer := False;
+  lSubRecords := False;
   SortedCount := 0;
   NonSortedCount := 0;
   AlignableCount := 0;
@@ -1102,10 +1104,14 @@ begin
           NoteFields(Container.ValueDef)
       end else begin
         Inc(NonSortedCount);
-        if Container.ElementType = etStruct then
-          NoteFields(Container.ValueDef);
+        case Container.ElementType of
+          etStruct: NoteFields(Container.ValueDef);
+          etMainRecord, etSubRecordStruct: lSubRecords := True;
+        end;
       end;
   end;
+  if lSubRecords then
+    FieldsDiffer := False;
 
   i := 0;
   if SortedCount > 0 then
@@ -1200,6 +1206,7 @@ begin
         if Assigned(Container) then begin
           case Container.ElementType of
             etMainRecord, etSubRecordStruct: if Assigned(Container.Def) then begin
+                var lRowCount := aChildCount;
                 aChildCount := (Container.Def as IwbRecordDef).MemberCount;
                 Inc(aChildCount, Container.AdditionalElementCount);
                 if (Cardinal(Container.ElementCount) > aChildCount) and Assigned(aOnMessage) then begin
@@ -1212,7 +1219,8 @@ begin
                   if RecordRowCount < 0 then
                     RecordRowCount := wbConflictRecordRowCount(aNodeDatas, aNodeCount);
                   aChildCount := RecordRowCount;
-                end;
+                end else if aChildCount < lRowCount then
+                  aChildCount := lRowCount;
               end;
             etSubRecordArray, etSubRecord, etArray: begin
 
