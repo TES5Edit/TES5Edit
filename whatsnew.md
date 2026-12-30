@@ -446,6 +446,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: the Universal fixer removed BSXFlags that only have Articulated, Complex or Dynamic set (contributed by robertgk2017)
 * Sniff: the Universal fixer set animated shapes to CT_STATIC if their NiGeomMorpherController or NiUVController came after another controller (contributed by robertgk2017)
 * Sniff: "Check for errors" reports all white vertex colors in Skyrim LE and older meshes, differences between _0 and _1 weight models, and Parallax Occ shaders without the Parallax_Occlusion flag (contributed by robertgk2017)
+* Fallout 4 saves: what changed on quests, NPCs, cells, scenes, hazards, references and actors is read: stages, objectives and aliases, positions, inventories, locks, owners and much more, where there were only undecoded bytes.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

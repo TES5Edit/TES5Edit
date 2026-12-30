@@ -17,6 +17,7 @@ uses
   System.SysUtils,
 
   wbDefinitionsCommon,
+  wbHelpers,
   wbImplementation,
   wbInterface,
   wbSaveInterface;
@@ -150,10 +151,14 @@ begin
     {0x0200} 'Exclude from dialogue export',
     {0x0400} 'Warn on alias fill failure',
     {0x0800} 'Unknown 12',
-    {0x1000} 'Unknown 13'
+    {0x1000} 'Unknown 13',
+    {0x2000} 'Unknown 14',
+    {0x4000} 'Unknown 15',
+    {0x8000} 'Unknown 16'
   ]));
 
   sdExtraTypeEnum := wbEnum([
+    'None',
     'Havok',
     'Cell3D',
     'CellWaterType',
@@ -1963,40 +1968,6 @@ begin
   end;
 end;
 
-function ChangedFormExtraUnknown12HasUnk010Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-var
-  Element   : IwbElement;
-  Container : IwbDataContainer;
-begin
-  Result := 0;
-  Element := aElement;
-  Element := wbFindSaveElement('Extra Unknown 12', Element);
-  Assert(Element.BaseName='Extra Unknown 12');
-
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Has Unk010'];
-    if Assigned(Element) then
-      Result := Element.NativeValue;
-  end;
-end;
-
-function ChangedFormActorHasEquipDataDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-var
-  Element   : IwbElement;
-  Container : IwbDataContainer;
-begin
-  Result := 0;
-  Element := aElement;
-  Element := wbFindSaveElement('Change Actor', Element);
-  Assert(Element.BaseName='Change Actor');
-
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Has Equip Data'];
-    if Assigned(Element) then
-      Result := Element.NativeValue;
-  end;
-end;
-
 function ChangedFormHavokMovedSubBufferCounter(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
 var
   Element    : IwbElement;
@@ -2044,20 +2015,29 @@ begin
 end;
 
 function ChangedFlagXXDecider(aMask: Cardinal; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-var
-  Element : IwbElement;
-  Container: IwbDataContainer;
 begin
   Result := 0;
-  if not Assigned(aElement) then Exit;
-  Element := wbFindSaveElement('Changed Form', aElement);
-  Assert(Element.BaseName='Changed Form');
+  if not Assigned(aElement) then
+    Exit;
 
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Change Flags'];
-    if Assigned(Element) then
-      if (Element.NativeValue and aMask)<>0 then
-        Result := 1;
+  var lFlagsName := '';
+  var lElement := aElement;
+  while Assigned(lElement) do begin
+    if lElement.BaseName = 'Changed Form' then
+      lFlagsName := 'Change Flags'
+    else if lElement.BaseName = 'Leveled Creature' then
+      lFlagsName := 'Flags';
+    if lFlagsName <> '' then
+      Break;
+    lElement := lElement.Container;
+  end;
+  Assert(Assigned(lElement));
+
+  var lContainer: IwbContainer;
+  if Supports(lElement, IwbContainer, lContainer) then begin
+    var lFlags := lContainer.ElementByName[lFlagsName];
+    if Assigned(lFlags) and (lFlags.NativeValue and aMask <> 0) then
+      Result := 1;
   end;
 end;
 
@@ -2353,7 +2333,7 @@ begin
         Result := 2
       else if (ChangedFlag30Decider(aBasePtr, aEndPtr, aElement)<>0) then
         Result := 3;
-    if aType in [0,1,2,3,4,5,40,41,42] then begin  // REFR or descendant
+    if aType in [0,1,2,3,4,5,39,40,41,46] then begin  // REFR or descendant
       Element := Container.ElementByName['RefID'];
       if Assigned(Element) and (2 = (Element.NativeValue shr 22)) then // Form is Constructed
         Result := 5
@@ -2366,42 +2346,107 @@ begin
 end;
 
 function ChangedExtraUnionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-const
-  ExtraTypeToDecider : array [0..164] of Byte = (
-    0,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,1,2,3,4,5,6,7,
-    8,9,$0A,$4A,$0B,$0C,$0D,$0E,$0F,$4A,$10,$11,$4A,$12,
-    $13,$14,$15,$16,$17,$4A,$18,$19,$4A,$1A,$4A,$4A,$4A,
-    $1B,$4A,$4A,$4A,$4A,$1C,$1D,$4A,$4A,$4A,$4A,$4A,$1E,
-    $1F,$4A,$4A,$20,$21,$4A,$4A,$22,$23,$4A,$24,$4A,$4A,
-    $4A,$25,$26,$27,$4A,$4A,$28,$29,$4A,$2A,$2B,$2C,$4A,
-    $4A,$4A,$4A,$4A,$4A,$4A,$2D,$4A,$4A,$2E,$4A,$2F,$4A,
-    $30,$4A,$4A,$31,$32,$33,$4A,$4A,$4A,$4A,$4A,$4A,$34,
-    $4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$4A,$35,
-    $4A,$36,$37,$4A,$4A,$4A,$38,$4A,$39,$4A,$4A,$4A,$3A,
-    $4A,$4A,$3B,$3C,$4A,$3D,$3E,$4A,$3F,$40,$41,$4A,$42,
-    $43,$44,$4A,$4A,$45,$4A,$4A,$4A,$4A,$46,$4A,$4A,$4A,
-    $4A,$47,$48,$49
-  );
-var
-  aType     : Integer;
-  Element   : IwbElement;
-  Container : IwbDataContainer;
 begin
   Result := 0;
-  if not Assigned(aElement) then Exit;
-  Element := wbFindSaveElement('Extra', aElement);
-  Assert(Element.BaseName='Extra');
+  var lExtra: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lExtra) then
+    Exit;
+  var lType := lExtra.ElementByName['Extra Type'];
+  if not Assigned(lType) then
+    Exit;
 
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Extra Type'];
-    if Assigned(Element) then begin
-      aType := Element.NativeValue;
-      if (aType>=$0C) and (aType<=$0C+164) then
-        Result := 1+ExtraTypeToDecider[aType-$0C];
-      if Result=$4A+1 then Result := 0;
-    end;
+  case Integer(lType.NativeValue) of
+    12: Result := 1;
+    22, 23, 29, 61: Result := 2;
+    24: Result := 3;
+    28: Result := 4;
+    30: Result := 5;
+    31: Result := 6;
+    33: Result := 7;
+    34: Result := 8;
+    35: Result := 9;
+    36: Result := 10;
+    37: Result := 11;
+    42: Result := 12;
+    44: Result := 13;
+    45: Result := 14;
+    46: Result := 15;
+    53: Result := 16;
+    73, 84: Result := 17;
+    80: Result := 18;
+    91: Result := 19;
+    112: Result := 20;
+    121: Result := 21;
+    135: Result := 22;
+    136: Result := 23;
+    140: Result := 24;
+    142: Result := 25;
+    146: Result := 26;
+    149: Result := 27;
+    153: Result := 28;
+    159: Result := 29;
+    160: Result := 30;
+    161: Result := 31;
+    176: Result := 32;
+    187, 189: Result := 33;
+    192: Result := 34;
+    193: Result := 35;
+    194: Result := 36;
+    198: Result := 37;
+    207: Result := 38;
   end;
-  if Result > 1+$10 then Result := 0;
+end;
+
+function ChangedExtraLeveledCreatureDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lFlags := lContainer.ElementByName['Flags'];
+    if Assigned(lFlags) and (lFlags.NativeValue <> 0) then
+      Result := 1;
+  end;
+end;
+
+function ChangedExtraTextDisplayDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lType := lContainer.ElementByName['Type'];
+    var lMessage := lContainer.ElementByName['Message'];
+    var lQuest := lContainer.ElementByName['Quest'];
+    if Assigned(lType) and Assigned(lMessage) and Assigned(lQuest) and (lType.NativeValue = -2) and (lMessage.NativeValue = 0) and (lQuest.NativeValue = 0) then
+      Result := 1;
+  end;
+end;
+
+function ChangedSceneActionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+  var lType := lContainer.ElementByName['Type'];
+  if Assigned(lType) then
+    case Integer(lType.NativeValue) of
+      0: Result := 1;
+      1: Result := 2;
+      2: Result := 3;
+      4: Result := 4;
+      6: Result := 5;
+    end;
+end;
+
+function ChangedFormVersion62Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lForm: IwbContainer;
+  if Supports(wbFindSaveElement('Changed Form', aElement), IwbContainer, lForm) then begin
+    var lVersion := lForm.ElementByName['Version'];
+    if Assigned(lVersion) and (lVersion.NativeValue > 61) then
+      Result := 1;
+  end;
 end;
 
 function ChangedFormExtraDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -2415,11 +2460,11 @@ begin
   aType := ChangedFormGetRawType(Element) and $3f;
 
   if aType>=0 then begin
-    if aType in [0,2,3,4,5,40, 41, 42, 47] then  // REFR or descendant
-      if ChangedFlagXXDecider($0A6021C40, aBasePtr, aEndPtr, aElement)<>0 then
+    if aType in [0,2,3,4,5,39,40,41,46] then  // REFR or descendant
+      if ChangedFlagXXDecider($0A6021F40, aBasePtr, aEndPtr, aElement)<>0 then
         Result := 1;
     if aType in [1] then  // Actor or descendant
-      if ChangedFlagXXDecider($0A6061840, aBasePtr, aEndPtr, aElement)<>0 then
+      if ChangedFlagXXDecider($0A6061B40, aBasePtr, aEndPtr, aElement)<>0 then
         Result := 1;
   end;
 end;
@@ -2846,8 +2891,6 @@ var
   wbChangedNPC            : IwbStructDef;
   wbChangedExtra          : IwbUnionDef;
   wbChangedREFR           : IwbStructDef;
-  wbChangedActor          : IwbStructDef;
-  wbChangedCharacter      : IwbStructDef;
   wbChangedProjectile     : IwbStructDef;
   wbChangedExtraData      : IwbArrayDef;
   wbChangedInventory      : IwbArrayDef;
@@ -2939,24 +2982,6 @@ var
   wbUnionCHANGE_INR_MERGE_TARGET : IwbUnionDef;
 
   // (re)added until decoding properly
-  wbUnionCHANGE_REFR_EXTRA_OWNERSHIP : IwbUnionDef;
-  wbUnionCHANGE_REFR_EXTRA_LINK_REF : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_EXTRA_AMMO : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_EXTRA_LOCK : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_FORCE_MOVE : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_EMPTY : IwbUnionDef;
-  wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE : IwbUnionDef;
-  wbUnionCHANGE_REFR_PROMOTED : IwbUnionDef;
-  wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN : IwbUnionDef;
-  wbUnionCHANGE_REFR_LEVELED_INVENTORY : IwbUnionDef;
-  wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE : IwbUnionDef;
-  wbUnionCHANGE_REFR_EXTRA_GAME_ONLY : IwbUnionDef;
-  wbUnionCHANGE_ACTOR_EXTRA_PACKAGE_DATA : IwbUnionDef;
-  wbUnionCHANGE_ACTOR_EXTRA_MERCHANT_CONTAINER : IwbUnionDef;
-  wbUnionCHANGE_ACTOR_EXTRA_DISMEMBERED_LIMBS : IwbUnionDef;
-  wbUnionCHANGE_ACTOR_LEVELED_ACTOR : IwbUnionDef;
   wbUnionCHANGE_NPC_BODY_SCALES : IwbUnionDef;
 
 begin
@@ -6189,18 +6214,14 @@ begin
   wbUnionCHANGE_REFR_MOVE := wbUnion('Moved', ChangedFlag01Decider, [wbNull, wbNull]);
   wbUnionCHANGE_REFR_HAVOK_MOVE := wbUnion('Havok Moved', ChangedFlag02Decider, [wbNull,
     wbStruct('Havok Moved SubBuffer', [
+      wbInteger('Version', itU8),
       wbInteger('Length', itU6to30),
       wbByteArray('Data', ChangedFormHavokMovedSubBufferCounter)
     ])
   ]);
   wbUnionCHANGE_REFR_CELL_CHANGED := wbUnion('Cell Changed', ChangedFlag03Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_REFR_SCALE := wbUnion('Scale', ChangedFlag04Decider, [wbNull,
-    wbUnion('Change Scale', SaveFormVersion55Decider, [
-      wbFloat('Scale'),
-      wbArray('Scales', wbInteger('Scale', itU16), 1)
-    ])
-  ]);
+  wbUnionCHANGE_REFR_SCALE := wbUnion('Scale', ChangedFlag04Decider, [wbNull, wbFloat('Scale')]);
 
 // included in ExtraDataList  wbUnionCHANGE_REFR_EXTRA_OWNERSHIP := wbUnion('Ownership Extra', ChangedFlag06Decider, [wbNull, wbNull]);
 
@@ -6219,6 +6240,7 @@ begin
 
   wbUnionCHANGE_REFR_ANIMATION := wbUnion('Animation', ChangedFlag28Decider, [wbNull,
     wbStruct('Animation SubBuffer', [
+      wbInteger('Version', itU8),
       wbInteger('Length', itU6to30),
       wbByteArray('Data', ChangedFormAnimationSubBufferCounter)
     ])
@@ -6258,8 +6280,8 @@ begin
       wbByteArray('Change Seen Data', 32),
       wbStruct('Change Interior Seen Data', [
         wbArray('Unknown', wbStruct('Data', [
-          wbInteger('Unknown', itU8),
-          wbInteger('Unknown', itS8),
+          wbInteger('X', itS8),
+          wbInteger('Y', itS8),
           wbByteArray('Change Seen Data', 32)
         ]), -254)
       ])
@@ -6342,7 +6364,7 @@ begin
     wbStruct('Objectives Data', [
       wbArray('Objectives', wbStruct('Objective', [
         wbInteger('Objective ID', itU32),
-        wbInteger('Objective Status (Byte)', itU32, wbFlags(['Displayed', 'Completed']))
+        wbInteger('Objective Status', itU32, wbFlags(['Displayed', 'Completed']))
       ]), -254)
     ])
   ]);
@@ -6358,11 +6380,11 @@ begin
     ])
   ]);
 
-  wbUnionCHANGE_ACTOR_BASE_DATA := wbUnion('Base Data', ChangedFlag01Decider, [wbNull, wbByteArray('Change Actor Base Data ACBS', 24)]);
+  wbUnionCHANGE_ACTOR_BASE_DATA := wbUnion('Base Data', ChangedFlag01Decider, [wbNull, wbByteArray('Change Actor Base Data ACBS', 20)]);
 
   wbUnionCHANGE_ACTOR_BASE_ATTRIBUTES := wbUnion('Attributes', ChangedFlag02Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_ACTOR_BASE_AIDATA := wbUnion('AI Data', ChangedFlag03Decider, [wbNull, wbByteArray('Change Actor AI Data AIDT', 20)]);
+  wbUnionCHANGE_ACTOR_BASE_AIDATA := wbUnion('AI Data', ChangedFlag03Decider, [wbNull, wbByteArray('Change Actor AI Data AIDT', 24)]);
 
   wbUnionCHANGE_ACTOR_BASE_SPELLLIST := wbUnion('Spell List', ChangedFlag04Decider, [wbNull,
     wbStruct('Change Actor Spell Lists', [
@@ -6382,7 +6404,13 @@ begin
   ]);
 
   wbUnionCHANGE_NPC_SKILLS := wbUnion('NPC Skills', ChangedFlag09Decider, [wbNull,
-    wbArray('Change Actor Skills', wbInteger('Skill', itU8), 52)
+    wbStruct('Change Actor Calculated Values', [
+      wbInteger('Calculated Health', itU16),
+      wbInteger('Calculated Action Points', itU16),
+      wbInteger('Far Away Model Distance', itU16),
+      wbInteger('Geared Up Weapons', itU8),
+      wbUnused(1)
+    ])
   ]);
 
   wbUnionCHANGE_NPC_CLASS := wbUnion('Class', ChangedFlag10Decider, [wbNull, wbRefID('Change Actor Class')]);
@@ -6393,6 +6421,7 @@ begin
       wbUnion('Head Data', ChangedFormNPCFaceHasHeadDataDecider, [ wbNull,
         wbStruct('Data', [
           wbRefID('Hair Color'),
+          wbUnion('Facial Hair Color', ChangedFormVersion62Decider, [wbNull, wbRefID('Facial Hair Color')]),
           wbArray('Skin Color', wbInteger('Color', itU8), ['R', 'G', 'B', 'T']),
           wbRefID('Texture Set')
         ])
@@ -6401,10 +6430,34 @@ begin
       wbInteger('Has Face Morph', itU8),
       wbUnion('Face Morph', ChangedFormNPCFaceHasFaceMorphDecider, [ wbNull,
         wbStruct('Data', [
-          wbArray('Options', wbFloat('Option'), -1),
-          wbArray('Presets', wbInteger('Preset', itU32), -1)
+          wbArray('Morphs', wbStruct('Morph', [
+            wbInteger('Key', itU32),
+            wbFloat('Value')
+          ]), -1),
+          wbArray('Face Morphs', wbStruct('Face Morph', [
+            wbInteger('Index', itU32),
+            wbPosition,
+            wbRotation,
+            wbFloat('Scale'),
+            wbFloat('Unknown'),
+            wbFloat('Unknown')
+          ]), -1),
+          wbArray('Tint Layers', wbStruct('Tint Layer', [
+            wbInteger('Index', itU16),
+            wbArray('Color', wbInteger('Color', itU8), ['R', 'G', 'B', 'A']),
+            wbFloat('Value')
+          ]), -1),
+          wbArray('Body Morph Regions', wbFloat('Value'), -1)
         ])
       ])
+    ])
+  ]);
+
+  wbUnionCHANGE_NPC_BODY_SCALES := wbUnion('Body Scales', ChangedFlag14Decider, [wbNull,
+    wbStruct('Change Actor Weight', [
+      wbFloat('Thin'),
+      wbFloat('Muscular'),
+      wbFloat('Fat')
     ])
   ]);
 
@@ -6448,7 +6501,55 @@ begin
 
   wbUnionCHANGE_QUEST_NODE_TIME_RUN := wbUnion('Time Last Run', ChangedFlag31Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull,
+    wbStruct('Change Scene Data', [
+      wbInteger('Current Phase', itS32),
+      wbArray('Actions', wbStruct('Action', [
+        wbInteger('Type', itU32, wbEnum(['Dialogue', 'Package', 'Timer', 'Player Dialogue', 'Start Scene', 'NPC Response Dialogue', 'Radio'])),
+        wbUnion('Data', ChangedSceneActionDecider, [
+          wbByteArray('<ERROR BAD CODE ******************>'),
+          wbStruct('Dialogue', [
+            wbInteger('Unknown', itU32),
+            wbInteger('Unknown', itS32),
+            wbInteger('Unknown', itU8),
+            wbInteger('Unknown', itU8)
+          ]),
+          wbStruct('Package', [
+            wbInteger('Unknown', itU32),
+            wbInteger('Unknown', itU8),
+            wbInteger('Unknown', itU8)
+          ]),
+          wbStruct('Timer', [
+            wbFloat('Elapsed'),
+            wbUnknown(4),
+            wbFloat('Length')
+          ]),
+          wbStruct('Start Scene', [
+            wbRefID('Scene'),
+            wbInteger('Unknown', itU32),
+            wbInteger('Unknown', itU8)
+          ]),
+          wbStruct('Radio', [
+            wbRefID('Unknown'),
+            wbFloat('Unknown'),
+            wbInteger('Unknown', itU8),
+            wbInteger('Unknown', itS32),
+            wbInteger('Unknown', itU32),
+            wbInteger('Unknown', itU8)
+          ])
+        ])
+      ]), -1),
+      wbArray('Phases', wbStruct('Phase', [
+        wbInteger('Unknown', itU8),
+        wbInteger('Unknown', itU8),
+        wbInteger('Active', itU8, wbBoolEnum)
+      ]), -1),
+      wbInteger('Flags', itU32),
+      wbInteger('Unknown', itS32),
+      wbRefID('Unknown'),
+      wbInteger('Unknown', itU8)
+    ])
+  ]);
 
   wbUnionCHANGE_LOCATION_KEYWORDDATA := wbUnion('KeywordData', ChangedFlag30Decider, [wbNull, wbNull]);
   wbUnionCHANGE_LOCATION_CLEARED := wbUnion('Cleared', ChangedFlag31Decider, [wbNull, wbNull]);
@@ -6478,8 +6579,9 @@ begin
     wbUnionCHANGE_NPC_SKILLS,
     wbUnionCHANGE_NPC_CLASS,
     wbUnionCHANGE_NPC_RACE,
-    wbUnionCHANGE_NPC_FACE,
     wbUnionCHANGE_NPC_GENDER,
+    wbUnionCHANGE_NPC_FACE,
+    wbUnionCHANGE_NPC_BODY_SCALES,
     wbUnionCHANGE_NPC_DEFAULT_OUTFIT,
     wbUnionCHANGE_NPC_SLEEP_OUTFIT
   ]);
@@ -6557,55 +6659,139 @@ begin
     wbInteger('Extra Type', itU8, sdExtraTypeEnum),
     wbUnion('Extra Union', ChangedExtraUnionDecider, [
      wbByteArray('<ERROR BAD CODE ******************>'),
-     wbStruct('Extra Unknown 12', [ // 00 Unknown12
-       wbRefID('Unknown'),
-       wbArray('Unk00C', wbStruct('Data', [
-         wbInteger('Unknown', itU32),
-         wbRefID('Unknown'),
-         wbByteArray('Unknwon', 8)
-       ]), -254),
-       wbInteger('Has Unk010', itU8),
-       wbUnion('Unk010', ChangedFormExtraUnknown12HasUnk010Decider, [ wbNull, wbByteArray('Unknwon', 8)]),
-       wbInteger('Unknown', itU8)
+     wbStruct('Actions', [
+       wbArray('Action Refs', wbRefID('Reference'), -254),
+       wbArray('Flags', wbInteger('Flag', itU8), -254)
      ]),
-     wbNull,  // 01 ExtraWorn
-     wbNull,  // 02 ExtraWornLeft
-     wbStruct('Package Start Location', [                       // 003
-       wbRefID('WorldSpace or Cell'),
+     wbNull,
+     wbStruct('Package Start Location', [
+       wbRefID('Worldspace or Cell'),
        wbPosition,
        wbInteger('Unknown', itU32)
      ]),
-     wbStruct('Package', [                                      // 004
-       wbRefID('Package'),
+     wbStruct('Reference Handle', [
        wbRefID('Reference'),
-       wbInteger('Unk010', itU32),
-       wbInteger('Byte018', itU8),  // Xor'ed flag, updates bit0 of unk014
-       wbInteger('Byte019', itU8),  // Xor'ed flag, updates bit1 of unk014
-       wbInteger('Byte01A', itU8)   // Xor'ed flag, updates bit2 of unk014
+       wbRefID('Unknown')
      ]),
-     wbRefID('TresPass Package'),                               // 005
-     wbArray('RunOncePacks', wbStruct('RunOncePack', [          // 006
-       wbRefID('Package'),
-       wbInteger('Unk004', itU8)
+     wbInteger('Leveled Creature Modifier', itU32),
+     wbInteger('Ghost', itU8),
+     wbStruct('Ownership', [
+       wbRefID('Owner'),
+       wbInteger('Unknown', itU32)
+     ]),
+     wbRefID('Global'),
+     wbInteger('Rank', itS32),
+     wbInteger('Count', itS16),
+     wbFloat('Health'),
+     wbStruct('Lock', [
+       wbInteger('Level', itU8),
+       wbInteger('Flags', itU8),
+       wbRefID('Key'),
+       wbInteger('Unknown', itU32)
+     ]),
+     wbInteger('Flags', itU8),
+     wbStruct('Leveled Creature', [
+       wbRefID('Base'),
+       wbArray('Templates', wbRefID('Template'), ['Traits', 'Stats', 'Factions', 'Spell List', 'AI Data', 'AI Packages', 'Model/Animation', 'Base Data', 'Inventory', 'Script', 'Def Pack List', 'Attack Data', 'Keywords']),
+       wbRefID('NPC'),
+       wbInteger('Flags', itU32),
+       wbUnion('Changed Base', ChangedExtraLeveledCreatureDecider, [wbNull, wbChangedNPC])
+     ]),
+     wbInteger('Leveled Item', itU32),
+     wbStruct('Object Instance', [
+       wbInteger('Unknown', itU16),
+       wbArray('Modifications', wbStruct('Modification', [
+         wbRefID('Object Modification'),
+         wbInteger('Attachment Index', itU8),
+         wbInteger('Unknown', itU8),
+         wbInteger('Unknown', itU8)
+       ]), -1)
+     ]),
+     wbInteger('Unknown', itU8),
+     wbArray('Linked References', wbStruct('Linked Reference', [
+       wbRefID('Keyword'),
+       wbRefID('Reference')
      ]), -254),
-     wbRefID('Reference Handle'),                               // 007
-     wbNull, // no effect                                       // 008 Follower
-     wbInteger('Leveled Creature Modifier', itU32),             // 009
-     wbInteger('Ghost', itU8),                                  // 00A
-     wbRefID('Ownership'),                                      // 00B
-     wbRefID('Global'),                                         // 00C
-     wbInteger('Rank', itS32),                                  // 00D
-     wbInteger('Count', itS16),                                 // 00E
-     wbFloat('Heath'),                                          // 00F
-     wbNull
+     wbStruct('Faction Changes', [
+       wbArray('Factions', wbStruct('Faction', [
+         wbRefID('Faction'),
+         wbInteger('Rank', itS8)
+       ]), -254),
+       wbRefID('Crime Faction'),
+       wbInteger('Unknown', itS8)
+     ]),
+     wbRefID('Encounter Zone'),
+     wbUnknown(8),
+     wbStruct('Follower Swim Breadcrumbs', [
+       wbPosition,
+       wbRefID('Navmesh'),
+       wbInteger('Unknown', itU32),
+       wbInteger('Unknown', itU8)
+     ]),
+     wbArray('Aliases', wbStruct('Alias', [
+       wbRefID('Quest'),
+       wbInteger('Alias', itU32)
+     ]), -254),
+     wbArray('Promoted By', wbRefID('Form'), -254),
+     wbRefID('Outfit'),
+     wbRefID('Scene'),
+     wbStruct('From Alias', [
+       wbRefID('Quest'),
+       wbInteger('Alias', itU32)
+     ]),
+     wbStruct('Text Display Data', [
+       wbRefID('Message'),
+       wbRefID('Quest'),
+       wbInteger('Type', itS32),
+       wbInteger('Unknown', itU16),
+       wbUnion('Text', ChangedExtraTextDisplayDecider, [wbNull, wbLenString('Text', 2)]),
+       wbInteger('Unknown', itU8)
+     ]),
+     wbStruct('Unique ID', [
+       wbInteger('ID', itU16),
+       wbRefID('Base')
+     ]),
+     wbInteger('Flags', itU32),
+     wbStruct('Path', [
+       wbArray('Unknown', wbFloat('Unknown'), 21),
+       wbInteger('Unknown', itU32)
+     ]),
+     wbStruct('Cached Scale', [
+       wbFloat('Scale'),
+       wbFloat('Unknown')
+     ]),
+     wbInteger('Unknown', itU32),
+     wbStruct('Unknown', [
+       wbFloat('Unknown'),
+       wbFloat('Unknown'),
+       wbInteger('Unknown', itU8),
+       wbRefID('Reference')
+     ]),
+     wbArray('Body Parts', wbLenString('Body Part', 2), -254),
+     wbStruct('Unknown', [
+       wbArray('Values', wbStruct('Value', [
+         wbRefID('Actor Value'),
+         wbFloat('Value')
+       ]), -254),
+       wbInteger('Unknown', itU8)
+     ]),
+     wbArray('Unknown', wbFloat('Unknown'), -254),
+     wbArray('Loose Particles', wbStruct('Particle', [
+       wbLenString('Name', 2),
+       wbLenString('Node', 2),
+       wbInteger('Unknown', itU32)
+     ]), -254)
     ])
   ]), -254);
 
-  wbChangedInventory := wbArray('Entry Datas', wbStruct('Entry Data', [
-    wbRefID('Type'),
-    wbInteger('Delta', itS32),
-    wbArray('Extend Datas', wbStruct('Extra Data List', [wbChangedExtraData]), -254)
-  ]), -254);
+  wbChangedInventory := wbArray('Items', wbStruct('Item', [
+    wbRefID('Object'),
+    wbArray('Stacks', wbStruct('Stack', [
+      wbChangedExtraData,
+      wbInteger('Count', itS32),
+      wbInteger('Unknown', itU16)
+    ]), -1)
+  ]), -1);
 
   wbUnionCHANGE_REFR_INVENTORY := wbUnion('Inventory', ChangedFlag05or27Decider, [wbNull, wbChangedInventory]);
 //identical to wbUnionCHANGE_REFR_INVENTORY  wbUnionCHANGE_REFR_LEVELED_INVENTORY := wbUnion('Leveled Inventory', ChangedFlag05or27Decider, [wbNull, wbChangedInventory]);
@@ -6642,28 +6828,6 @@ begin
   ]);
 // not seen   ,wbUnionCHANGE_OBJECT_OPEN_STATE
 // not seen   ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-
-  wbChangedActor := wbStruct('Change Actor', [
-     wbInteger('Has EquipData', itU32)
-    ,wbInteger('flags1', itU32)
-    ,wbChangedREFR
-    ,wbUnion('Change Equip Data', ChangedFormActorHasEquipDataDecider, [ wbNull,
-      wbStruct('Data', [
-      ])
-    ])
-  ]);
-
-//  wbUnionCHANGE_ACTOR_LIFESTATE := wbUnion('Life State', ChangedFlag10Decider, [wbNull, wbNull]);
-//
-//  wbUnionCHANGE_ACTOR_DISPOSITION_MODIFIERS := wbUnion('Disp Modifiers', ChangedFlag19Decider, [wbNull, wbNull]);
-//  wbUnionCHANGE_ACTOR_TEMP_MODIFIERS := wbUnion('Temp Modifiers', ChangedFlag20Decider, [wbNull, wbNull]);
-//  wbUnionCHANGE_ACTOR_DAMAGE_MODIFIERS := wbUnion('Damage Modifiers', ChangedFlag21Decider, [wbNull, wbNull]);
-//  wbUnionCHANGE_ACTOR_OVERRIDE_MODIFIERS := wbUnion('Override Modifiers', ChangedFlag22Decider, [wbNull, wbNull]);
-//  wbUnionCHANGE_ACTOR_PERMANENT_MODIFIERS := wbUnion('Permanent Modifiers', ChangedFlag23Decider, [wbNull, wbNull]);
-
-  wbChangedCharacter := wbStruct('Changed Character', [
-    wbChangedActor
-  ]);
 
   wbChangedProjectile := wbStruct('Changed Projectile', [
     wbChangedREFR,
@@ -6722,35 +6886,10 @@ begin
     ])
   ]);
 
-  // (re) added until decoded
-
-  wbUnionCHANGE_ACTOR_BASE_AIDATA := wbUnion('AI Data', ChangedFlag03Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_BASE_ATTRIBUTES := wbUnion('Attributes', ChangedFlag02Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_BASE_DATA := wbUnion('Base Data', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_BASE_FACTIONS := wbUnion('Factions', ChangedFlag06Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_BASE_FULLNAME := wbUnion('Full Name', ChangedFlag05Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_BASE_SPELLLIST := wbUnion('Spell List', ChangedFlag04Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_DAMAGE_MODIFIERS := wbUnion('Damage Modifiers', ChangedFlag21Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_DISPOSITION_MODIFIERS := wbUnion('Disp Modifiers', ChangedFlag19Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_EXTRA_DISMEMBERED_LIMBS := wbUnion('Dismembered Limbs', ChangedFlag17Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_EXTRA_MERCHANT_CONTAINER := wbUnion('Merchant Container', ChangedFlag12Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_EXTRA_PACKAGE_DATA := wbUnion('Package Data Extra', ChangedFlag11Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_LEVELED_ACTOR := wbUnion('Leveled Actor', ChangedFlag18Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_LIFESTATE := wbUnion('Life State', ChangedFlag10Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_OVERRIDE_MODIFIERS := wbUnion('Override Modifiers', ChangedFlag22Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_PERMANENT_MODIFIERS := wbUnion('Permanent Modifiers', ChangedFlag23Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ACTOR_TEMP_MODIFIERS := wbUnion('Temp Modifiers', ChangedFlag20Decider, [wbNull, wbNull]);
   wbUnionCHANGE_BASE_OBJECT_FULLNAME := wbUnion('Object Full Name', ChangedFlag02Decider, [wbNull, wbNull]);
   wbUnionCHANGE_BASE_OBJECT_VALUE := wbUnion('Object Value', ChangedFlag01Decider, [wbNull, wbNull]);
   wbUnionCHANGE_BOOK_READ := wbUnion('Read', ChangedFlag06Decider, [wbNull, wbNull]);
   wbUnionCHANGE_BOOK_TEACHES := wbUnion('Teaches Skill', ChangedFlag05Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_DETACHTIME := wbUnion('Detach Time', ChangedFlag30Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_EXTERIOR_CHAR := wbUnion('Exterior Char', ChangedFlag29Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_EXTERIOR_SHORT := wbUnion('Exterior Short', ChangedFlag28Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_FLAGS := wbUnion('Flags', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_FULLNAME := wbUnion('Full name', ChangedFlag02Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_OWNERSHIP := wbUnion('Ownership', ChangedFlag03Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_CELL_SEENDATA := wbUnion('Seen Data', ChangedFlag31Decider, [wbNull, wbNull]);
   wbUnionCHANGE_CLASS_TAG_SKILLS := wbUnion('Tag Skills', ChangedFlag01Decider, [wbNull, wbNull]);
   wbUnionCHANGE_ENCOUNTER_ZONE_FLAGS := wbUnion('Zone Flags', ChangedFlag01Decider, [wbNull, wbNull]);
   wbUnionCHANGE_ENCOUNTER_ZONE_GAME_DATA := wbUnion('Game Data', ChangedFlag31Decider, [wbNull,
@@ -6775,7 +6914,6 @@ begin
       ]))
     ]), -254)
   ]);
-  wbUnionCHANGE_FORM_FLAGS := wbUnion('Flags', ChangedFlag00Decider, [wbNull, wbNull]);
   wbUnionCHANGE_FORM_LIST_ADDED_FORM := wbUnion('Added Form', ChangedFlag31Decider, [wbNull, wbArray('Forms', wbRefID('RefID'), -1)]);
   wbUnionCHANGE_INGREDIENT_USE := wbUnion('Ingredient Use', ChangedFlag31Decider, [wbNull, wbNull]);
   wbUnionCHANGE_LEVELED_LIST_ADDED_OBJECT := wbUnion('Added Object', ChangedFlag31Decider, [wbNull,
@@ -6788,227 +6926,42 @@ begin
   wbUnionCHANGE_LOCATION_CLEARED := wbUnion('Cleared', ChangedFlag31Decider, [wbNull, wbNull]);
   wbUnionCHANGE_LOCATION_KEYWORDDATA := wbUnion('KeywordData', ChangedFlag30Decider, [wbNull, wbNull]);
   wbUnionCHANGE_NOTE_READ := wbUnion('Note Read', ChangedFlag31Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_BODY_SCALES := wbUnion('Body Scales', ChangedFlag14Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_CLASS := wbUnion('Class', ChangedFlag10Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_DEFAULT_OUTFIT := wbUnion('Default Outfit', ChangedFlag12Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_FACE := wbUnion('Face', ChangedFlag11Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_GENDER := wbUnion('Gender', ChangedFlag24Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_RACE := wbUnion('Race', ChangedFlag25Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_SKILLS := wbUnion('NPC Skills', ChangedFlag09Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_NPC_SLEEP_OUTFIT := wbUnion('Sleep Outfit', ChangedFlag13Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_EMPTY := wbUnion('Empty', ChangedFlag21Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_EXTRA_AMMO := wbUnion('Ammo Extra', ChangedFlag11Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA := wbUnion('Item Data Extra', ChangedFlag10Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_EXTRA_LOCK := wbUnion('Lock Extra', ChangedFlag12Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP := wbUnion('Workshop Extra', ChangedFlag09Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_FORCE_MOVE := wbUnion('Force Move', ChangedFlag13Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE := wbUnion('Open Default State', ChangedFlag22Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_OBJECT_OPEN_STATE := wbUnion('Open State', ChangedFlag23Decider, [wbNull, wbNull]);
   wbUnionCHANGE_PACKAGE_NEVER_RUN := wbUnion('Never Run Flag', ChangedFlag31Decider, [wbNull, wbNull]);
   wbUnionCHANGE_PACKAGE_WAITING := wbUnion('Waiting Flag', ChangedFlag30Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_ALREADY_RUN := wbUnion('Quest Already Run', ChangedFlag26Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_FLAGS := wbUnion('Quest Flags', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_INSTANCES := wbUnion('Quest Instance Data', ChangedFlag27Decider, [wbNull, wbNull]);
   wbUnionCHANGE_QUEST_NODE_TIME_RUN := wbUnion('Time Last Run', ChangedFlag31Decider, [wbNull,
     wbArray('Change Quest Node Times Run', wbFloat('Time'), -1)
   ]);
-  wbUnionCHANGE_QUEST_OBJECTIVES := wbUnion('Quest Objectives', ChangedFlag29Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_RUNDATA := wbUnion('Quest Runtime Data', ChangedFlag28Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_SCRIPT := wbUnion('Quest Script', ChangedFlag30Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_SCRIPT_DELAY := wbUnion('Quest Script Delay', ChangedFlag02Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_QUEST_STAGES := wbUnion('Quest Stages', ChangedFlag31Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_ANIMATION := wbUnion('Animation', ChangedFlag28Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_BASEOBJECT := wbUnion('BaseObject', ChangedFlag07Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_CELL_CHANGED := wbUnion('Cell Changed', ChangedFlag03Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN := wbUnion('Activating Children', ChangedFlag26Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY := wbUnion('Created Only Extra', ChangedFlag30Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE := wbUnion('Enc Zone Extra', ChangedFlag29Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_GAME_ONLY := wbUnion('Game Only Extra', ChangedFlag31Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_LINK_REF := wbUnion('Link Ref Extra', ChangedFlag08Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_EXTRA_OWNERSHIP := wbUnion('Ownership Extra', ChangedFlag06Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_HAVOK_MOVE := wbUnion('Havok Moved', ChangedFlag02Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_INVENTORY := wbUnion('Inventory', ChangedFlag05Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_LEVELED_INVENTORY := wbUnion('Leveled Inventory', ChangedFlag27Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_MOVE := wbUnion('Moved', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_PROMOTED := wbUnion('Promoted', ChangedFlag25Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_REFR_SCALE := wbUnion('Scale', ChangedFlag04Decider, [wbNull, wbNull]);
   wbUnionCHANGE_RELATIONSHIP_DATA := wbUnion('Relationship Data', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull, wbNull]);
   wbUnionCHANGE_TALKING_ACTIVATOR_SPEAKER := wbUnion('Speaker', ChangedFlag23Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_TOPIC_SAIDONCE := wbUnion('Said Once', ChangedFlag31Decider, [wbNull, wbNull]);
 
   wbChangedFormData := wbStruct('Changed Form Data', [
     wbInitialDataType,
     wbUnion('CForm Union', ChangedFormDataDecider, [
        wbNull
-      ,wbStruct('Change REFR Data', [ {040}
-         wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
-       ])
+      ,wbChangedREFR {040}
       ,wbStruct('Change ACHR Data', [ {041}
-         wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_ACTOR_LIFESTATE
-        ,wbUnionCHANGE_ACTOR_EXTRA_PACKAGE_DATA
-        ,wbUnionCHANGE_ACTOR_EXTRA_MERCHANT_CONTAINER
-        ,wbUnionCHANGE_ACTOR_EXTRA_DISMEMBERED_LIMBS
-        ,wbUnionCHANGE_ACTOR_LEVELED_ACTOR
-        ,wbUnionCHANGE_ACTOR_DISPOSITION_MODIFIERS
-        ,wbUnionCHANGE_ACTOR_TEMP_MODIFIERS
-        ,wbUnionCHANGE_ACTOR_DAMAGE_MODIFIERS
-        ,wbUnionCHANGE_ACTOR_OVERRIDE_MODIFIERS
-        ,wbUnionCHANGE_ACTOR_PERMANENT_MODIFIERS
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
+         wbInteger('Process Level', itS32)
+        ,wbInteger('Unknown', itU32)
+        ,wbChangedREFR
        ])
       ,wbStruct('Change PMIS Data', [ {042}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change PGRE Data', [ {044}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change PBEA Data', [ {045}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change PFLA Data', [ {046}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change CELL Data', [ {03F}
          wbUnionCHANGE_FORM_FLAGS
         ,wbUnionCHANGE_CELL_FLAGS
+        ,wbUnionCHANGE_CELL_SEENDATA
         ,wbUnionCHANGE_CELL_FULLNAME
         ,wbUnionCHANGE_CELL_OWNERSHIP
-        ,wbUnionCHANGE_CELL_EXTERIOR_SHORT
-        ,wbUnionCHANGE_CELL_EXTERIOR_CHAR
-        ,wbUnionCHANGE_CELL_DETACHTIME
-        ,wbUnionCHANGE_CELL_SEENDATA
        ])
       ,wbStruct('Change INFO Data', [ {04F}
          wbUnionCHANGE_FORM_FLAGS
@@ -7018,30 +6971,14 @@ begin
          wbUnionCHANGE_FORM_FLAGS
         ,wbUnionCHANGE_QUEST_FLAGS
         ,wbUnionCHANGE_QUEST_SCRIPT_DELAY
-        ,wbUnionCHANGE_QUEST_ALREADY_RUN
-        ,wbUnionCHANGE_QUEST_INSTANCES
-        ,wbUnionCHANGE_QUEST_RUNDATA
-        ,wbUnionCHANGE_QUEST_OBJECTIVES
-        ,wbUnionCHANGE_QUEST_SCRIPT
         ,wbUnionCHANGE_QUEST_STAGES
+        ,wbUnionCHANGE_QUEST_OBJECTIVES
+        ,wbUnionCHANGE_QUEST_RUNDATA
+        ,wbUnionCHANGE_QUEST_INSTANCES
+        ,wbUnionCHANGE_QUEST_ALREADY_RUN
+        ,wbUnionCHANGE_QUEST_SCRIPT
        ])
-      ,wbStruct('Change NPC_ Data', [ {02D}
-         wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_ACTOR_BASE_DATA
-        ,wbUnionCHANGE_ACTOR_BASE_ATTRIBUTES
-        ,wbUnionCHANGE_ACTOR_BASE_AIDATA
-        ,wbUnionCHANGE_ACTOR_BASE_SPELLLIST
-        ,wbUnionCHANGE_ACTOR_BASE_FULLNAME
-        ,wbUnionCHANGE_ACTOR_BASE_FACTIONS
-        ,wbUnionCHANGE_NPC_SKILLS
-        ,wbUnionCHANGE_NPC_CLASS
-        ,wbUnionCHANGE_NPC_FACE
-        ,wbUnionCHANGE_NPC_DEFAULT_OUTFIT
-        ,wbUnionCHANGE_NPC_SLEEP_OUTFIT
-        ,wbUnionCHANGE_NPC_BODY_SCALES
-        ,wbUnionCHANGE_NPC_GENDER
-        ,wbUnionCHANGE_NPC_RACE
-       ])
+      ,wbChangedNPC {02D}
       ,wbStruct('Change ACTI Data', [ {01B}
          wbUnionCHANGE_FORM_FLAGS
         ,wbUnionCHANGE_BASE_OBJECT_VALUE
@@ -7186,82 +7123,23 @@ begin
         ,wbUnionCHANGE_RELATIONSHIP_DATA
        ])
       ,wbStruct('Change PHZD Data', [ {049}
-         wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
+         wbChangedREFR
+        ,wbStruct('Hazard Data', [
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbInteger('Unknown', itU32),
+           wbInteger('Unknown', itU32),
+           wbRefID('Hazard'),
+           wbRefID('Unknown')
+         ])
        ])
       ,wbStruct('Change PBAR Data', [ {048}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change PCON Data', [ {047}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change FLST Data', [ {05E}
          wbUnionCHANGE_FORM_FLAGS
@@ -7281,29 +7159,6 @@ begin
        ])
       ,wbStruct('Change PARW Data', [ {043}
          wbUnionCHANGE_FORM_FLAGS
-        ,wbUnionCHANGE_REFR_MOVE
-        ,wbUnionCHANGE_REFR_HAVOK_MOVE
-        ,wbUnionCHANGE_REFR_CELL_CHANGED
-        ,wbUnionCHANGE_REFR_SCALE
-        ,wbUnionCHANGE_REFR_INVENTORY
-        ,wbUnionCHANGE_REFR_EXTRA_OWNERSHIP
-        ,wbUnionCHANGE_REFR_BASEOBJECT
-        ,wbUnionCHANGE_REFR_EXTRA_LINK_REF
-        ,wbUnionCHANGE_OBJECT_EXTRA_WORKSHOP
-        ,wbUnionCHANGE_OBJECT_EXTRA_ITEM_DATA
-        ,wbUnionCHANGE_OBJECT_EXTRA_AMMO
-        ,wbUnionCHANGE_OBJECT_EXTRA_LOCK
-        ,wbUnionCHANGE_OBJECT_FORCE_MOVE
-        ,wbUnionCHANGE_OBJECT_EMPTY
-        ,wbUnionCHANGE_OBJECT_OPEN_DEFAULT_STATE
-        ,wbUnionCHANGE_OBJECT_OPEN_STATE
-        ,wbUnionCHANGE_REFR_PROMOTED
-        ,wbUnionCHANGE_REFR_EXTRA_ACTIVATING_CHILDREN
-        ,wbUnionCHANGE_REFR_LEVELED_INVENTORY
-        ,wbUnionCHANGE_REFR_ANIMATION
-        ,wbUnionCHANGE_REFR_EXTRA_ENCOUNTER_ZONE
-        ,wbUnionCHANGE_REFR_EXTRA_CREATED_ONLY
-        ,wbUnionCHANGE_REFR_EXTRA_GAME_ONLY
        ])
       ,wbStruct('Change ENCH Data', [ {018}
          wbUnionCHANGE_FORM_FLAGS
