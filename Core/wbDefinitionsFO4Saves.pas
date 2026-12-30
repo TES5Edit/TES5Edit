@@ -1276,6 +1276,17 @@ begin
   end;
 end;
 
+function StackTableDataEntryStackExtra2Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if Assigned(aElement) and Supports(wbFindSaveElement('Stack', aElement), IwbContainer, lContainer) then begin
+    var lFlag := lContainer.ElementByName['Extra Flag'];
+    if Assigned(lFlag) and (lFlag.NativeValue and $2 <> 0) then
+      Result := 1;
+  end;
+end;
+
 function StackTableDataEntryStackTypeDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
   aType     : Integer;
@@ -1349,12 +1360,32 @@ begin
       aVersion := Element.NativeValue;
       case aVersion of
         1: Result := 1;
-        2: Result := 2;
+        2..$FFFE: Result := 2;
       else
         Result := 0;
       end;
     end;
   end;
+end;
+
+function VMIsWideDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if Assigned(aElement) and Supports(wbFindSaveElement('Papyrus Struct', aElement), IwbContainer, lContainer) then begin
+    var lVersion := lContainer.ElementByName['VM_version'];
+    if Assigned(lVersion) and (lVersion.NativeValue > 2) then
+      Result := 1;
+  end;
+end;
+
+function wbFallout4VMString(const aName: string): IwbValueDef;
+begin
+  Result :=
+    wbUnion(aName, VMIsWideDecider, [
+      wbInteger(aName, itU16, wbVMType),
+      wbInteger(aName, itU32, wbVMType)
+    ]).IncludeFlag(dfUnionStaticResolve);
 end;
 
 function VMVersionGreaterThan1Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -1429,7 +1460,7 @@ begin
     Element := Container.ElementByName['Save File Version'];
     if Assigned(Element) then begin
       aVersion := Element.NativeValue;
-      if (0 <= aVersion) and (aVersion <= $E) then
+      if (0 <= aVersion) and (aVersion <= $11) then
         Result := 1;
     end;
   end;
@@ -1609,8 +1640,8 @@ begin
     Element := Container.ElementByName['Type'];
     if Assigned(Element) then begin
       aValue := Element.NativeValue;
-      if (aValue >= 0) or (aValue<25) then
-        Result := aValue+1;
+      if (aValue >= 0) and (aValue < 25) then
+        Result := aValue;
     end;
   end;
 end;
@@ -2931,18 +2962,18 @@ var
 begin
   wbNull := wbByteArray('Unused', -255);
   wbTypeData2 := wbStruct('VM Type Data 2', [      // UESP : scriptInstance
-    wbInteger('Script Name', itU16, wbVMType),
-    wbInteger('Script Type', itU16, wbVMType),
+    wbFallout4VMString('Script Name'),
+    wbFallout4VMString('Script Type'),
     wbArray('Script Variables', wbStruct('Variable', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbFallout4VMString('Name'),
+      wbFallout4VMString('Type')
     ]), -1)
   ]);
   wbTypeData1 := wbStruct('VM Type Data 1', [      // UESP : scriptInstance
-    wbInteger('Script Name', itU16, wbVMType),
+    wbFallout4VMString('Script Name'),
     wbArray('Script Variables', wbStruct('Variable', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbFallout4VMString('Name'),
+      wbFallout4VMString('Type')
     ]), -1)
   ]);
 
@@ -2954,14 +2985,14 @@ begin
 
   wbObjectTableEntry := wbStruct('Full Object Table Entry', [  // UESP : reference
     wbInteger('Object Handle', itU64, wbVMHandle),
-    wbInteger('Name', itU16, wbVMType),
+    wbFallout4VMString('Name'),
     wbVMGroup,
     wbInteger('Unknown', itU8, wbDumpInteger)
   ]);
 
   wbObjectDetachedTableEntry := wbStruct('Simple Object Table Entry', [   // UESP : detachedReference
     wbInteger('Object Handle', itU64, wbVMHandle),
-    wbInteger('Name', itU16, wbVMType)
+    wbFallout4VMString('Name')
   ]);
 
   wbNonRecursiveVariable := wbStruct('Variable', [
@@ -2969,20 +3000,20 @@ begin
     wbUnion('Value', VariableDecider, [
       wbInteger('Int32', itS32),
       wbStruct('Object', [
-        wbInteger('Object Type', itU16, wbVMType),
+        wbFallout4VMString('Object Type'),
         wbInteger('Object Handle', itU64, wbVMObjectHandle)
       ]),
-      wbInteger('String', itU16, wbVMType),
+      wbFallout4VMString('String'),
       wbInteger('Int32', itU32),
       wbFloat('Float'),
       wbInteger('Bool', itU32, wbBoolEnum),
       wbNull, // avoid recursive variable
       wbStruct('Struct', [
-        wbInteger('Struct Type', itU16, wbVMType),
+        wbFallout4VMString('Struct Type'),
         wbInteger('Struct Handle', itU64, wbVMObjectHandle)
       ]),
       wbStruct('Object Array', [
-        wbInteger('Object Type', itU16, wbVMType),
+        wbFallout4VMString('Object Type'),
         wbInteger('Array Handle', itU64, wbVMArrayHandle)
       ]),
       wbInteger('String Array Handle', itU64, wbVMArrayHandle),
@@ -2991,7 +3022,7 @@ begin
       wbInteger('Bool Array Handle', itU64, wbVMArrayHandle),
       wbInteger('Variable Array Handle', itU64, wbVMArrayHandle),
       wbStruct('Struct Array', [
-        wbInteger('Struct Type', itU16, wbVMType),
+        wbFallout4VMString('Struct Type'),
         wbInteger('Array Handle', itU64, wbVMArrayHandle)
       ])
     ])
@@ -3002,20 +3033,20 @@ begin
     wbUnion('Value', VariableDecider, [
       wbInteger('Int32', itS32),
       wbStruct('Object', [
-        wbInteger('Object Type', itU16, wbVMType),
+        wbFallout4VMString('Object Type'),
         wbInteger('Object Handle', itU64, wbVMObjectHandle)
       ]),
-      wbInteger('String', itU16, wbVMType),
+      wbFallout4VMString('String'),
       wbInteger('Int32', itU32),
       wbFloat('Float'),
       wbInteger('Bool', itU32, wbBoolEnum),
       wbNonRecursiveVariable,
       wbStruct('Struct', [
-        wbInteger('Struct Type', itU16, wbVMType),
+        wbFallout4VMString('Struct Type'),
         wbInteger('Struct Handle', itU64, wbVMObjectHandle)
       ]),
       wbStruct('Object Array', [
-        wbInteger('Object Type', itU16, wbVMType),
+        wbFallout4VMString('Object Type'),
         wbInteger('Array Handle', itU64, wbVMArrayHandle)
       ]),
       wbInteger('String Array Handle', itU64, wbVMArrayHandle),
@@ -3024,7 +3055,7 @@ begin
       wbInteger('Bool Array Handle', itU64, wbVMArrayHandle),
       wbInteger('Variable Array Handle', itU64, wbVMArrayHandle),
       wbStruct('Struct Array', [
-        wbInteger('Struct Type', itU16, wbVMType),
+        wbFallout4VMString('Struct Type'),
         wbInteger('Array Handle', itU64, wbVMArrayHandle)
       ])
     ])
@@ -3107,14 +3138,14 @@ begin
     wbInteger('Type', itU8, sdCodeTypeEnum),  // Lower than 8 and lower than 5
     wbUnion('Value', CodeParameterTypeValueDecider, [
       wbNull,
-      wbInteger('Object Type', itU16, wbVMType),
-      wbInteger('String', itU16, wbVMType),
+      wbFallout4VMString('Object Type'),
+      wbFallout4VMString('String'),
       wbInteger('Unsigned Integer', itU32),
       wbFloat('Float'),
       wbInteger('Boolean', itU8, wbBoolEnum),
       wbInteger('Unknown 6', itU32),  // Guess and/or placeholder
       wbInteger('Unknown 7', itU32),  // Guess and/or placeholder
-      wbInteger('Unknown 8', itU16, wbVMType)  // Guess
+      wbFallout4VMString('Unknown 8')  // Guess
     ])
   ]);
 
@@ -3131,17 +3162,17 @@ begin
   ]);
 
   wbFunction := wbStruct('Function', [
-    wbInteger('Return Type', itU16, wbVMType),
-    wbInteger('DocString', itU16, wbVMType),
+    wbFallout4VMString('Return Type'),
+    wbFallout4VMString('DocString'),
     wbInteger('User Flags', itU32, wbDumpInteger),
     wbInteger('Function Flags', itU8, wbDumpInteger),
     wbArray('Parameters', wbStruct('Parameter', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbFallout4VMString('Name'),
+      wbFallout4VMString('Type')
     ]), -2),
     wbArray('Locals', wbStruct('Local', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbFallout4VMString('Name'),
+      wbFallout4VMString('Type')
     ]), -2),
     wbArray('Codes', wbCode, -2)
   ]);
@@ -3150,7 +3181,7 @@ begin
     wbInteger('Object Handle', itU64, wbVMObjectHandle),
     wbStruct('Script', [
       wbInteger('Unknown Flags', itU8),
-      wbInteger('Type', itU16, wbVMType),
+      wbFallout4VMString('Type'),
       wbInteger('Unknown', itU32, wbDumpInteger),
       wbUnion('Unknown', ObjectDataTableEntryExtraDecider, [
         wbNull,
@@ -3174,7 +3205,7 @@ begin
     wbUnion('Data', ArrayTableEntryOptionalStringDecider, [
       wbNull,
       wbNull,
-      wbInteger('Name', itU16, wbVMType)
+      wbFallout4VMString('Name')
     ]),
     wbInteger('Count', itU32)
   ]);
@@ -3262,12 +3293,12 @@ begin
         wbStruct('Frame Data', [
           wbInteger('Flags', itU8),
           wbInteger('Function Type', itU8), // Should be lower than 3
-          wbInteger('Unknown', itU16, wbVMType),
-          wbInteger('Unknown', itU16, wbVMType),
-          wbInteger('Unknown', itU16, wbVMType),
+          wbFallout4VMString('Unknown'),
+          wbFallout4VMString('Unknown'),
+          wbFallout4VMString('Unknown'),
           wbUnion('Unknown', FunctionTypeAndFlagsDecider, [ // (version < 2 or Function Type = 0) and not Flags bit 0
             wbNull,
-            wbInteger('Unknown', itU16, wbVMType)
+            wbFallout4VMString('Unknown')
           ]),
           wbInteger('Unknown', itU8, wbDumpInteger),
           wbInteger('Unknown', itU8, wbDumpInteger),
@@ -3277,8 +3308,7 @@ begin
           wbArray('Variables', wbvariable, FrameExtraVariablesCounter)
         ])
       ]), -1),
-      wbUnion('Extra 2', StackTableDataEntryStackExtraDecider, [ // Extra Flag and $2 = $2
-        wbNull,
+      wbUnion('Extra 2', StackTableDataEntryStackExtra2Decider, [ // Extra Flag and $2 = $2
         wbNull,
         wbInteger('Unknown', itU8)  // Should be lower than 6
       ])
@@ -3287,8 +3317,8 @@ begin
 
   wbUnknownS1 := wbStruct('Unknown', [  // Shared between Function message and Suspended Stack
     wbInteger('Unknown', itU8, wbDumpInteger),  // lower than 4
-    wbInteger('Unknown', itU16, wbVMType),
-    wbInteger('Unknown', itU16, wbVMType),
+    wbFallout4VMString('Unknown'),
+    wbFallout4VMString('Unknown'),
     wbVariable,
     wbArray('Variables', wbVariable, -1)
   ]);
@@ -3898,9 +3928,12 @@ begin
         ]), -254)
       ]),
       wbStruct('Papyrus Struct', [
-        wbInteger('VM_version', itU16),  // FFFF marks an invalid save, 4 seems current max     UESP: header
+        wbInteger('VM_version', itU16),  // FFFF marks an invalid save, 2 in 2015, 3 since 2016     UESP: header
         wbStruct('Tables', [
-          wbArray('String Table for Internal VM save data', wbLenString('String', 2), -2).SetAfterLoad(VMTypeAfterLoad),  // UESP strings
+          wbUnion('String Table for Internal VM save data', VMIsWideDecider, [  // UESP strings
+            wbArray('String Table for Internal VM save data', wbLenString('String', 2), -2).SetAfterLoad(VMTypeAfterLoad),
+            wbArray('String Table for Internal VM save data', wbLenString('String', 2), -1).SetAfterLoad(VMTypeAfterLoad)
+          ]).IncludeFlag(dfUnionStaticResolve),
           wbStruct('Type tables for internal VM save data', [
            wbInteger('Type Table 2 Count', itU32),
            wbInteger('Type Table 1 Count', itU32),
@@ -3943,7 +3976,7 @@ begin
         wbArray('Events', wbStruct('Event', [
           wbVMGroup,
           wbArray('Event Target List', wbStruct('Event Target', [
-            wbInteger('Unknown', itU16, wbVMType),
+            wbFallout4VMString('Unknown'),
             wbArray('Targets', wbInteger('Handle', itU64, wbVMObjectHandle), -1)
           ]), -1)
         ]), -1),
@@ -3991,8 +4024,8 @@ begin
                     ])
                   ]),
                   wbInteger('Unknown', itU8),  // valid if less than 3
-                  wbInteger('String', itU16, wbVMType),
-                  wbInteger('String', itU16, wbVMType)
+                  wbFallout4VMString('String'),
+                  wbFallout4VMString('String')
                 ])      // Type = 1
               ])
             ]), -1),
@@ -4015,7 +4048,7 @@ begin
             wbArray('Custom Event Handler', wbStruct('Custom Event', [
               wbInteger('Handle', itU64, wbVMObjectHandle),
               wbArray('Custom Event Data', wbStruct('Data', [
-                wbInteger('Unknown', itU16, wbVMType),
+                wbFallout4VMString('Unknown'),
                 wbArray('Unknown', wbInteger('Handle', itU64, wbVMObjectHandle), -1)
               ]), -1)
             ]), -1),
