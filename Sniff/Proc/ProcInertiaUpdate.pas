@@ -152,7 +152,6 @@ var
   mult, m, x, y, z, r, lx, ly, lz, m11, m22, m33: Single;
   tx, ty, tz: Single;
   v1, v2, c: TVector3;
-  rmin: Double;
   bDynamic, bChanged: Boolean;
 
   function SetInertia(Inertia: TdfElement; m11, m22, m33: Single): Boolean;
@@ -315,7 +314,6 @@ begin
 
       // convex or MOPP shape
       else if (shape.BlockType = 'bhkConvexVerticesShape') or (shape.BlockType = 'bhkMoppBvTreeShape') then begin
-        var dm := fDepthMult;
         var verts: TVector3Array;
 
         if shape.BlockType = 'bhkConvexVerticesShape' then
@@ -328,11 +326,8 @@ begin
           shape := TwbNifBlock(shape.Elements['Data'].LinksTo);
           if not Assigned(shape) then Continue;
 
-          if shape.BlockType = 'hkPackedNiTriStripsData' then begin
-            verts := shape.GetVertices;
-            // strips data vertices are in game units, need to convert to Havok
-            dm := dm / HK2GU[nif.NifVersion];
-          end
+          if shape.BlockType = 'hkPackedNiTriStripsData' then
+            verts := shape.GetVertices
 
           else if shape.BlockType = 'bhkCompressedMeshShapeData' then begin
             var bigverts := shape.Elements['Big Verts'];
@@ -381,7 +376,7 @@ begin
         if Length(verts) = 0 then
           Continue;
 
-        // treating as a box for inertia
+        // treating as a box
         CalculateMinMax(verts, v1, v2);
         x := v2.x - v1.x;
         y := v2.y - v1.y;
@@ -390,13 +385,13 @@ begin
         m22 := m * (x*x + z*z) / 12;
         m33 := m * (x*x + y*y) / 12;
         m11 := m11 * mult; m22 := m22 * mult; m33 := m33 * mult;
-        CalculateCenterRadius(verts, c, rmin, True, False);
+        c := (v1 + v2) / 2;
         if fInertia then
           bChanged := SetInertia(Inertia, m11, m22, m33) or bChanged;
         if fCenter then
           bChanged := SetCenter(Center, tx + c.x, ty + c.y, tz + c.z) or bChanged;
         if fPenetration then
-          bChanged := SetPenetration(Depth, Max(2*rmin * dm, minpen)) or bChanged;
+          bChanged := SetPenetration(Depth, Max(MinValue([x, y, z]) * fDepthMult, minpen)) or bChanged;
       end;
     end;
 
