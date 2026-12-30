@@ -507,6 +507,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Update Havok inertia" gave thin convex and mesh shapes a penetration depth far larger than their thickness (contributed by robertgk2017)
 * Fallout 76: the Specific Reference of a quest alias no longer has a space in front of its name. A script that reads it by the old name needs the new one (contributed by robertgk2017)
 * Fallout 76: a quest alias that is neither optional nor filled is reported by Check for Errors and marked in the View tab, as in the other games. Its flags are shown directly in FNAM (contributed by robertgk2017)
+* Sniff: "Update Havok inertia" treated a capsule at an angle as a shorter one along the nearest axis (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

@@ -149,7 +149,7 @@ var
   nif: TwbNifFile;
   bodypart: Integer;
   Inertia, Center, Depth: TdfElement;
-  mult, m, x, y, z, r, lx, ly, lz, m11, m22, m33: Single;
+  mult, m, x, y, z, r, m11, m22, m33: Single;
   tx, ty, tz: Single;
   v1, v2, c: TVector3;
   bDynamic, bChanged: Boolean;
@@ -281,35 +281,29 @@ begin
       // capsule
       else if shape.BlockType = 'bhkCapsuleShape' then begin
         r := shape.NativeValues['Radius'];
-        lx := Abs(shape.NativeValues['First Point\X'] - shape.NativeValues['Second Point\X']);
-        ly := Abs(shape.NativeValues['First Point\Y'] - shape.NativeValues['Second Point\Y']);
-        lz := Abs(shape.NativeValues['First Point\Z'] - shape.NativeValues['Second Point\Z']);
-        if (lx >= ly) and (lx >= lz) then begin
-          m11 := m * r*r / 2;
-          m22 := m * r*r / 4 + m * sqr(lx + 2*r) / 12;
-          m33 := m22;
-        end
-        else if (ly >= lx) and (ly >= lz) then begin
-          m11 := m * r*r / 4 + m * sqr(ly + 2*r) / 12;
-          m22 := m * r*r / 2;
-          m33 := m11;
-        end
-        else begin
-          m11 := m * r*r / 4 + m * sqr(lz + 2*r) / 12;
-          m22 := m11;
-          m33 := m * r*r / 2;
-        end;
+        v1.x := shape.NativeValues['First Point\X'];
+        v1.y := shape.NativeValues['First Point\Y'];
+        v1.z := shape.NativeValues['First Point\Z'];
+        v2.x := shape.NativeValues['Second Point\X'];
+        v2.y := shape.NativeValues['Second Point\Y'];
+        v2.z := shape.NativeValues['Second Point\Z'];
+
+        var lAxis := v2 - v1;
+        var lAlong := m * r*r / 2;
+        var lAcross := m * r*r / 4 + m * Sqr(lAxis.Length + 2*r) / 12;
+        lAxis.Normalize;
+        m11 := lAcross + (lAlong - lAcross) * Sqr(lAxis.x);
+        m22 := lAcross + (lAlong - lAcross) * Sqr(lAxis.y);
+        m33 := lAcross + (lAlong - lAcross) * Sqr(lAxis.z);
         m11 := m11 * mult; m22 := m22 * mult; m33 := m33 * mult;
         if fInertia then
           bChanged := SetInertia(Inertia, m11, m22, m33) or bChanged;
         if fCenter then begin
-          x := (shape.NativeValues['First Point\X'] + shape.NativeValues['Second Point\X']) / 2;
-          y := (shape.NativeValues['First Point\Y'] + shape.NativeValues['Second Point\Y']) / 2;
-          z := (shape.NativeValues['First Point\Z'] + shape.NativeValues['Second Point\Z']) / 2;
-          bChanged := SetCenter(Center, x + tx, y + ty, z + tz) or bChanged;
+          c := (v1 + v2) / 2;
+          bChanged := SetCenter(Center, tx + c.x, ty + c.y, tz + c.z) or bChanged;
         end;
         if fPenetration then
-          bChanged := SetPenetration(Depth, {MinValue([2*r, Abs(lx), Abs(ly), Abs(lz)])} Max(2*r * fDepthMult, minpen)) or bChanged;
+          bChanged := SetPenetration(Depth, Max(2*r * fDepthMult, minpen)) or bChanged;
       end
 
       // convex or MOPP shape
