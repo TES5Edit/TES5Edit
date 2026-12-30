@@ -39,15 +39,14 @@ begin
   end;
   Sig := Signature(e);
   
-  // build a list of temporary cells
-  // persistent references always remain in 0,0 persistent cell, so we don't need it
+  // build a list of temporary cells, to name references that leave them
   if (Sig = 'CELL') and not GetIsPersistent(e) then begin
     s := Format('%d,%d', [
       Integer(GetElementNativeValues(e, 'XCLC\X')),
       Integer(GetElementNativeValues(e, 'XCLC\Y'))
     ]);
     if slCELL.IndexOf(s) = -1 then
-      slCELL.AddObject(s, GetLoadOrderFormID(e))
+      slCELL.Add(s)
     else
       AddMessage('Duplicate cell ' + s);
   end
@@ -72,10 +71,10 @@ end;
 
 function Finalize: integer;
 var
-  i, idx, formid: integer;
+  i: integer;
   c: TwbGridCell;
   s: string;
-  ref: IInterface;
+  ref, data: IInterface;
 begin
   // for each reference
   for i := 0 to slRefs.Count - 1 do begin
@@ -83,29 +82,22 @@ begin
     // skip references without position data, such as deleted ones
     if not ElementExists(ref, 'DATA') then
       Continue;
-    // update position
-    SetElementNativeValues(ref, 'DATA\Position\X', (GetElementNativeValues(ref, 'DATA\Position\X') - CenterX)*ScaleXY + CenterX);
-    SetElementNativeValues(ref, 'DATA\Position\Y', (GetElementNativeValues(ref, 'DATA\Position\Y') - CenterY)*ScaleXY + CenterY);
-    // move temporary references to another cell if needed
+    // update position, in one step: a temporary reference goes to the cell its position lies in, a persistent one stays in the persistent cell
+    data := ElementBySignature(ref, 'DATA');
+    BeginUpdate(data);
+    try
+      SetElementNativeValues(ref, 'DATA\Position\X', (GetElementNativeValues(ref, 'DATA\Position\X') - CenterX)*ScaleXY + CenterX);
+      SetElementNativeValues(ref, 'DATA\Position\Y', (GetElementNativeValues(ref, 'DATA\Position\Y') - CenterY)*ScaleXY + CenterY);
+    finally
+      EndUpdate(data);
+    end;
     if not GetIsPersistent(ref) then begin
-      // new cell coordinates
       c := wbPositionToGridCell(GetPosition(ref));
       s := Format('%d,%d', [c.X, c.Y]);
-      // find that cell in list
-      idx := slCELL.IndexOf(s);
-      if idx <> - 1 then begin
-        // get FormID of the current cell
-        formid := GetElementNativeValues(ref, 'Cell');
-        // move reference if current cell differs from new cell
-        if formid <> Integer(slCELL.Objects[idx]) then
-          SetElementNativeValues(ref, 'Cell', Integer(slCELL.Objects[idx]));
-      end else
-        AddMessage(Format('No %s cell available for %s at new position (%s,%s)', [
-          s,
-          Name(ref),
-          GetElementEditValues(ref, 'DATA\Position\X'),
-          GetElementEditValues(ref, 'DATA\Position\Y')
-        ]));
+      if slCELL.IndexOf(s) = -1 then begin
+        slCELL.Add(s);
+        AddMessage(Format('Outside of the selected cells: %s stands in %s now', [Name(ref), GetElementEditValues(ref, 'Cell')]));
+      end;
     end;
   end;
   

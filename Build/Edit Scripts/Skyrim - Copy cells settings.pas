@@ -29,7 +29,7 @@ begin
   if GetElementNativeValues(e, 'DATA') and 1 = 0 then
     Exit;
   
-  s := IntToHex(FormID(e), 8);
+  s := IntToHex(GetLoadOrderFormID(e), 8);
   idx := cells.IndexOf(s);
   if idx = -1 then begin
     recs[cells.Count] := e;

@@ -119,6 +119,22 @@ begin
 end;
 
 //============================================================================
+// both coordinates in one step: a reference goes to the cell its position lies in
+procedure ShiftPosition(r: IInterface; path: string);
+var
+  subrecord: IInterface;
+begin
+  subrecord := ElementByPath(r, Copy(path, 1, 4));
+  BeginUpdate(subrecord);
+  try
+    SetElementNativeValues(r, path + 'X', GetElementNativeValues(r, path + 'X') + AddPosX);
+    SetElementNativeValues(r, path + 'Y', GetElementNativeValues(r, path + 'Y') + AddPosY);
+  finally
+    EndUpdate(subrecord);
+  end;
+end;
+
+//============================================================================
 // move the content of source cell to the destination one at <x,y>
 function MoveCell(SrcCell: IInterface; x, y: integer): Boolean;
 var
@@ -166,9 +182,10 @@ begin
       
       // move references to destination cell and update position
       if Pos(Signature(r), sRefSignatures) <> 0 then begin
+        // the position first: a reference that lies beside its cell stays with the others of its cell
+        if ElementExists(r, 'DATA') then
+          ShiftPosition(r, 'DATA\Position\');
         SetElementEditValues(r, 'Cell', Name(DstCell));
-        SetElementNativeValues(r, 'DATA\Position\X', GetElementNativeValues(r, 'DATA\Position\X') + AddPosX);
-        SetElementNativeValues(r, 'DATA\Position\Y', GetElementNativeValues(r, 'DATA\Position\Y') + AddPosY);
       end
       
       // move landscape data, no updates needed
@@ -284,8 +301,7 @@ begin
       Continue;
       
     // update ref position
-    SetElementNativeValues(r, 'DATA\Position\X', GetElementNativeValues(r, 'DATA\Position\X') + AddPosX);
-    SetElementNativeValues(r, 'DATA\Position\Y', GetElementNativeValues(r, 'DATA\Position\Y') + AddPosY);
+    ShiftPosition(r, 'DATA\Position\');
     
     // if moved persistent ref is referenced by a DOOR with teleport data then update it
     for j := 0 to Pred(ReferencedByCount(r)) do begin
@@ -303,8 +319,7 @@ begin
             AddMessage(Format('Teleport position is not updated on %s, it is in %s', [Name(rref), GetFileName(rref)]));
           Continue;
         end;
-        SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\X', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\X') + AddPosX);
-        SetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Y', GetElementNativeValues(rref, 'XTEL\Position/Rotation\Position\Y') + AddPosY);
+        ShiftPosition(rref, 'XTEL\Position/Rotation\Position\');
         // if we removed navmeshes, then also remove navmesh ref from door
         if bRemoveNavmeshes then
           RemoveElement(rref, 'XNDP');

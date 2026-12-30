@@ -93,17 +93,25 @@ begin
 end;
 
 //===========================================================================
+// in one step: a reference goes to the cell its position lies in
 procedure UpdateRefPosition(aRef: IInterface; aPath: string);
 var
   x, y, z: Single;
+  subrecord: IInterface;
 begin
   // calculate and update new position
   x := GetElementNativeValues(aRef, aPath + 'X') + fOffsetX;
   y := GetElementNativeValues(aRef, aPath + 'Y') + fOffsetY;
   z := GetElementNativeValues(aRef, aPath + 'Z') + fOffsetZ;
-  SetElementNativeValues(aRef, aPath + 'X', x);
-  SetElementNativeValues(aRef, aPath + 'Y', y);
-  SetElementNativeValues(aRef, aPath + 'Z', z);
+  subrecord := ElementByPath(aRef, Copy(aPath, 1, 4));
+  BeginUpdate(subrecord);
+  try
+    SetElementNativeValues(aRef, aPath + 'X', x);
+    SetElementNativeValues(aRef, aPath + 'Y', y);
+    SetElementNativeValues(aRef, aPath + 'Z', z);
+  finally
+    EndUpdate(subrecord);
+  end;
 end;
 
 //===========================================================================
@@ -113,6 +121,10 @@ var
   c: TwbGridCell;
   NewPos: TwbVector;
 begin
+  // skip references without position data
+  if not ElementExists(aRef, 'DATA') then
+    Exit;
+
   // find destination cell coordinates
   NewPos := GetPosition(aRef);
   NewPos.x := NewPos.x + fOffsetX;
@@ -132,9 +144,9 @@ begin
     cell := wbCopyElementToFile(cell, GetFile(aRef), False, True);
   end;
   
-  // move reference
-  UpdateRefPosition(aRef, 'DATA\Position\');
+  // move reference, the cell first: the new position belongs to the other worldspace
   SetElementEditValues(aRef, 'Cell', Name(cell));
+  UpdateRefPosition(aRef, 'DATA\Position\');
 end;
 
 //============================================================================
