@@ -975,6 +975,7 @@ type
     procedure UpdateReferencedBy(aKeepPage: Boolean);
     procedure LegendHidden;
     procedure JumpTo(aInterface: IInterface; aBackward: Boolean);
+    procedure JumpToFromLogAnalyzer(aInterface: IInterface; aBackward: Boolean);
     procedure PostResetActiveTree;
     procedure DoSetActiveRecord(const aMainRecord: IwbMainRecord; aForce: Boolean = False); overload;
     procedure DoSetActiveRecord(const aMainRecords: TDynMainRecords); overload;
@@ -1837,6 +1838,14 @@ begin
     Exit;
   PutTreeInFront(FrontNav);
   FollowingView.JumpTo(aInterface, aBackward);
+end;
+
+procedure TfrmMain.JumpToFromLogAnalyzer(aInterface: IInterface; aBackward: Boolean);
+begin
+  if InNestedLoop or not IsFree then
+    Exit;
+
+  JumpTo(aInterface, aBackward);
 end;
 
 procedure TfrmMain.PostResetActiveTree;
@@ -10475,7 +10484,7 @@ begin
     lDataPath := xeContext.Settings.DataPath;
     lMyGamesTheGamePath := xeContext.Settings.MyGamesTheGamePath;
     PFiles := @Files;
-    JumpTo := frmMain.JumpTo;
+    JumpTo := frmMain.JumpToFromLogAnalyzer;
     ltLog := TLogType(TMenuItem(Sender).Tag);
     Show;
   end;
