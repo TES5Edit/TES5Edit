@@ -169,6 +169,9 @@ type
     cExceptionIsXboxDDS = 'DDS is in XBox format';
     cExceptionIsNotXboxDDS = 'DDS is not in XBox format';
     cExceptionSingleChunk = 'Archive supports single chunk only';
+    cExceptionSourceTooLarge = 'Files of 2 GB and more can''t be packed';
+    cExceptionFileTooLarge = 'File takes 1 GB or more in the archive, its format can''t hold that';
+    cExceptionArchiveTooLarge = 'Archives of this format can''t be larger than 4 GB, split it by 2 GB';
 
     cArchiveTargetNames: array[TwbBSArchiveTarget] of string = (
       'PC',
@@ -385,6 +388,7 @@ type
     function AddArchive: TwbBSArchive;
     procedure MakeArchiveForLoaded;
     function GetFile(var aChain: PPackedFile; aWait: Boolean = False): PPackedFile;
+    function ReadSource(aPackedFile: PPackedFile): TBytes;
     procedure LoadFile(aPackedFile: PPackedFile);
     procedure WriteFile(aPackedFile: PPackedFile);
 
@@ -2236,6 +2240,19 @@ begin
 
     StartPosition := fStream.Position;
 
+    if (fType in [baTES3, baTES4, baFO3, baSSE]) and (StartPosition > High(Cardinal)) then
+      raise Exception.Create(cExceptionArchiveTooLarge);
+
+    if fType in [baTES4, baFO3, baSSE] then begin
+      var lStoredSize: Int64 := aSize;
+      if (fType <> baTES4) and (fHeader.Flags and ARCHIVE_EMBEDNAME <> 0) then
+        Inc(lStoredSize, Succ(Length(AnsiString(aFile.Name))));
+      if aFile.Compress then
+        Inc(lStoredSize, SizeOf(Cardinal));
+      if lStoredSize >= FILE_SIZE_COMPRESS then
+        raise Exception.Create(cExceptionFileTooLarge);
+    end;
+
     // embedded filename for Fallout 3/NV/Skyrim/Skyrim SE
     if (fType in [baFO3, baSSE]) and (fHeader.Flags and ARCHIVE_EMBEDNAME <> 0) then
       fStream.WriteStringLen(aFile.Name, False);
@@ -2765,14 +2782,10 @@ begin
 end;
 
 function TwbSplitPacker.NewArchiveName: string;
-var
-  s: string;
-  i: Integer;
 begin
-  if Length(fArchives) > 1 then s := IntToStr(Length(fArchives)) else s := '';
   Result := fFileName;
-  i := TwbAsset.LastCharPos(Result, '.');
-  if i <> 0 then Insert(s, Result, i) else Result := Result + s;
+  if Length(fArchives) > 1 then
+    Result := ChangeFileExt(fFileName, IntToStr(Length(fArchives)) + ExtractFileExt(fFileName));
 end;
 
 function TwbSplitPacker.AddArchive: TwbBSArchive;
@@ -2826,10 +2839,18 @@ begin
   end;
 end;
 
+function TwbSplitPacker.ReadSource(aPackedFile: PPackedFile): TBytes;
+begin
+  Result := GetSourceFileData(aPackedFile.FileName, aPackedFile.FileObject);
+  if Int64(Length(Result)) > MaxInt then
+    raise Exception.Create(cExceptionSourceTooLarge);
+end;
+
 procedure TwbSplitPacker.LoadFile(aPackedFile: PPackedFile);
 var
   buf: TBytes;
-  Size, SharedSize, Off, MipSize: Integer;
+  Size, SharedSize: Int64;
+  Off, MipSize: Integer;
   DDSHeader: PDDSHeader;
 
   procedure AddChunk(const aData: TBytes; aCompress: Boolean);
@@ -2856,7 +2877,7 @@ begin
   Inc(fLoadingCount);
   SyncEndWrite;
   try
-    buf := GetSourceFileData(aPackedFile.FileName, aPackedFile.FileObject);
+    buf := ReadSource(aPackedFile);
 
     // non DDS archives - single chunk holding entire file data
     if not IsDDSArchive(fType) then
@@ -2985,7 +3006,7 @@ begin
   try
     // we are not preloading files when no splitting
     if SplitSize = 0 then
-      buf := GetSourceFileData(aPackedFile.FileName, aPackedFile.FileObject);
+      buf := ReadSource(aPackedFile);
 
     bsa.Pack(aPackedFile.FileName, buf);
     // free memory

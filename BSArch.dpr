@@ -128,9 +128,27 @@ begin
 end;
 
 //======================================================================
-procedure DoPack;
+function SplitSizeFromText(const aText: string): Int64;
 const
-  GB = 1024 * 1024 * 1024;
+  MB = 1024 * 1024;
+  GB = 1024 * MB;
+begin
+  if SameText(aText, 'no') then
+    Exit(0);
+
+  var lUnit := GB;
+  var lNumber := LowerCase(aText);
+  if lNumber.EndsWith('mb') then
+    lUnit := MB;
+  if lNumber.EndsWith('mb') or lNumber.EndsWith('gb') then
+    SetLength(lNumber, Length(lNumber) - 2);
+  if not TryStrToInt64(lNumber, Result) or (Result < 0) then
+    raise EInvalidArguments.Create('Invalid split size ' + aText);
+  Result := Min(Result, 8 * (GB div lUnit)) * lUnit;
+end;
+
+//======================================================================
+procedure DoPack;
 var
   bsa: TwbMultiSourcePacker;
   atype: TwbBSArchiveType;
@@ -172,11 +190,9 @@ begin
       bsa.Compress := True;
     end;
 
-    if wbFindCmdLineParam('split', s) and (s <> '') then begin
-      var split := StrToIntDef(s, 0);
-      if split > 8 then split := 8;
-      bsa.SplitSize := Int64(split) * GB;
-    end else
+    if wbFindCmdLineParam('split', s) and (s <> '') then
+      bsa.SplitSize := SplitSizeFromText(s)
+    else
       if atype < baFO4 then bsa.SplitSize := bsa.BSA_MAX_OFFSET;
 
     if wbFindCmdLineParam('f', s) and (s <> '') then
@@ -203,8 +219,10 @@ begin
       sources := [ParamStr(2)];
     for var f in sources do begin
       Write('Adding source: ' + f);
-      var i := bsa.AddSource(f);
-      WriteLn('  ' + i.ToString + ' file(s)');
+      if DirectoryExists(f) or FileExists(f) then
+        WriteLn('  ' + bsa.AddSource(f).ToString + ' file(s)')
+      else
+        WriteLn('  not found');
     end;
 
     if bsa.SourceFilesCount = 0 then
@@ -403,7 +421,8 @@ begin
                  Always compress using -z parameter, game crashes otherwise
     -sf1         Starfield General archive format
     -sf1dds      Starfield DDS archive format (streamed DDS textures mipmaps)
-    -split:N     Split archives by N GB, 0 disables splitting
+    -split:N     Split archives by N GB (-split:2 or -split:2gb) or N MB (-split:1536mb)
+                 8 GB at most, 0 or "no" disables splitting
                  Don't use values larger than available free memory
                  When not set BSA archives are split by 2 GB, BA2 aren't split
                  Games before Fallout 4 have hardcoded 2 GB limit!
