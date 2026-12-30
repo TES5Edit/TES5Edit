@@ -9079,7 +9079,8 @@ begin
       if ShowModal <> mrOk then
         Exit;
 
-      Settings.WriteBool(Section, 'ObjectsLOD', cbObjectsLOD.Checked);
+      if cbObjectsLOD.Enabled then
+        Settings.WriteBool(Section, 'ObjectsLOD', cbObjectsLOD.Checked);
       Settings.WriteBool(Section, 'BuildAtlas', cbBuildAtlas.Checked);
       Settings.WriteString(Section, 'AtlasWidth', cmbAtlasWidth.Text);
       Settings.WriteString(Section, 'AtlasHeight', cmbAtlasHeight.Text);

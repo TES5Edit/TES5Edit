@@ -2899,7 +2899,7 @@ begin
 
     // gather large references if LOD level 4 is generated
     if gcLargeReferenceLOD in lGameDef.Capabilities then
-      if (Settings.ReadString(Section, 'LODLevel', '') = '') or (Settings.ReadString(Section, 'LODLevel', '') = '4') then
+      if not bChunk or (Settings.ReadString(Section, 'LODLevel', '') = '') or (Settings.ReadString(Section, 'LODLevel', '') = '4') then
         GetLargeReferences(Master, slLargeReferences, ChunkSW, ChunkNE);
 
     try
