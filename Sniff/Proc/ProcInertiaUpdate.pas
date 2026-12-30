@@ -322,8 +322,14 @@ begin
         v2 := v2 * lTransform;
 
         var lAxis := v2 - v1;
-        var lAlong := m * r*r / 2;
-        var lAcross := m * r*r / 4 + m * Sqr(lAxis.Length + 2*r) / 12;
+        var lLength := lAxis.Length;
+        var lCylinderMass := m;
+        if r > 0 then
+          lCylinderMass := m * lLength / (lLength + 4*r / 3);
+        var lEndsMass := m - lCylinderMass;
+
+        var lAlong := lCylinderMass * r*r / 2 + lEndsMass * 2*r*r / 5;
+        var lAcross := lCylinderMass * (r*r / 4 + Sqr(lLength) / 12) + lEndsMass * (2*r*r / 5 + 3*r*lLength / 8 + Sqr(lLength) / 4);
         lAxis.Normalize;
         m11 := lAcross + (lAlong - lAcross) * Sqr(lAxis.x);
         m22 := lAcross + (lAlong - lAcross) * Sqr(lAxis.y);

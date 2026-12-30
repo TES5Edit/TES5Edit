@@ -501,6 +501,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Log Analyzer: a double click on an entry does nothing while an operation or a script is running. It moved the selection in the navigation tree and opened the record in the middle of it (contributed by robertgk2017)
 * Scripts: AddElement and InsertElement refuse an entry when the list is full: one more in a list with a fixed size, such as the Skill Values of an NPC, moved all values behind it, and a leveled list with 256 entries was saved with a count of 0 (contributed by robertgk2017)
 * Fallout 76: the quest alias flag "Unknown 26" is named "Matching Ref - Players Only" (contributed by robertgk2017)
+* Sniff: "Update Havok inertia" calculated capsules as cylinders, so their inertia came out too high, the most for short and thick ones (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
