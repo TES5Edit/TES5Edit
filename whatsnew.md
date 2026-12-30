@@ -66,6 +66,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Check for errors" is a lot faster on Skyrim SE and Fallout 4 meshes with many vertices (contributed by robertgk2017)
 * Sniff: vertices and UVs of Skyrim SE and Fallout 4 meshes are processed faster and without rounding (contributed by robertgk2017)
 * Sniff: checks for block types are faster in all operations (contributed by robertgk2017)
+* Sniff: "Find unwelded vertices" is faster and uses exact distances (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

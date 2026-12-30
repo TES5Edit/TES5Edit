@@ -41,7 +41,7 @@ type
   TProcUnweldedVertices = class(TProcBase)
   private
     Frame: TFrameUnweldedVertices;
-    fInvDistance: Single;
+    fDistance: Single;
     fSkipSame: Boolean;
     fReportVertices: Boolean;
 
@@ -100,45 +100,29 @@ begin
   fSkipSame := Frame.chkSkipSame.Checked;
   fReportVertices := Frame.chkReportVertices.Checked;
 
-  try
-    fInvDistance := 1 / StrToFloat(Frame.edDistance.Text);
-  except
+  fDistance := StrToFloatDef(Frame.edDistance.Text, 0);
+  if fDistance <= 0 then
     raise Exception.Create('Distance is not a float value or zero');
-  end;
 end;
 
 function TProcUnweldedVertices.UnweldedVerticesCount(const aVertices: TVertices; Log: TStrings): Integer;
-
-  function FastInvSqrt(const Value: Single): Single; inline;
-  var
-    IntCst: Cardinal absolute Result;
-  begin
-    Result := Value;
-    IntCst := ($BE6EB50C - IntCst) shr 1;
-    Result := 0.5 * Result * (3 - Value * Result * Result);
-  end;
-
-  function InvDistance(const v1, v2: PVertex): Single; inline;
-  begin
-    Result := FastInvSqrt(
-      (v2.X - v1.X) * (v2.X - v1.X) +
-      (v2.Y - v1.Y) * (v2.Y - v1.Y) +
-      (v2.Z - v1.Z) * (v2.Z - v1.Z)
-    )
-  end;
-
 var
   i, j: Integer;
-  bSame: Boolean;
 begin
   Result := 0;
+  var lMaxSquared := fDistance * fDistance;
   for i := Low(aVertices) to Pred(High(aVertices)) do
     for j := Succ(i) to High(aVertices) do begin
-      bSame := CompareMem(@aVertices[i], @aVertices[j], SizeOf(TVertex));
-      if fSkipSame and bSame then
+      var lX := aVertices[j].X - aVertices[i].X;
+      if Abs(lX) > fDistance then
         Continue;
 
-      if bSame or (InvDistance(@aVertices[i], @aVertices[j]) >= fInvDistance) then begin
+      var lY := aVertices[j].Y - aVertices[i].Y;
+      var lZ := aVertices[j].Z - aVertices[i].Z;
+      if lX * lX + lY * lY + lZ * lZ > lMaxSquared then
+        Continue;
+
+      if not (fSkipSame and CompareMem(@aVertices[i], @aVertices[j], SizeOf(TVertex))) then begin
 
         if fReportVertices then
           Log.Add(Format(#9'[%d] (%s, %s, %s) <-> [%d] (%s, %s, %s)', [
@@ -194,11 +178,12 @@ begin
         if not Assigned(entries) then
           Continue;
 
+        if (entries.Count = 0) or not Assigned(entries[0].Elements['Vertex']) then
+          Continue;
+
         SetLength(verts, entries.Count);
         for j := Low(verts) to High(verts) do begin
           entry := entries[j].Elements['Vertex'];
-          if not Assigned(entry) then
-            Break;
           verts[j].X := entry.NativeValues['X'];
           verts[j].Y := entry.NativeValues['Y'];
           verts[j].Z := entry.NativeValues['Z'];
