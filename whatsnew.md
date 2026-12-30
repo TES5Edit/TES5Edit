@@ -454,6 +454,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The bundled script "Update records form version" gives a record the newer number only where its data says the same with it, or where an error is gone with it, and names the records it leaves. Raising the number of a Skyrim record of version 39 left it with model information that does not fit its version.
 * A script that sets the form version of a record (SetFormVersion) sees at once what the record says with it; what was edited before stays.
 * Oblivion, Fallout 3 and New Vegas: the first animation or model that is dragged or added into the list of a creature, or an actor, that had no such list is no longer lost, and a script that copies one no longer stops with "Assertion failure".
+* Fallout 3 and New Vegas: read fixups (Quick Auto Clean, Apply Fixups, -fixup) no longer multiply an effect shader's particle birth ratio by 78 when a plugin made with today's GECK sets it to 1 or less. Records of the first form versions, which stored it that way, are converted as before.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

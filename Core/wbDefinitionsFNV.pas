@@ -2728,6 +2728,9 @@ begin
     if not Container.ElementExists['DATA'] then
       Exit;
 
+    if MainRecord.Version > 14 then
+      Exit;
+
     FullParticleBirthRatio := Container.ElementNativeValues['DATA\Particle Shader - Full Particle Birth Ratio'];
     PersistantParticleBirthRatio := Container.ElementNativeValues['DATA\Particle Shader - Persistant Particle Birth Ratio'];
 
