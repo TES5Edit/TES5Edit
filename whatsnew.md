@@ -62,6 +62,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: xEdit starts faster and takes about 480 MB less memory at the start: the layouts of Reflection data are made when a record that has such data is looked at, no longer at every start.
 * Scripts: ConvertBlock of a .nif file moves the vertices and triangles too when it turns a NiTriShape or NiTriStrips into a BSTriShape, which was left empty before. A skin is not converted (contributed by robertgk2017)
 * Sniff: the Universal fixer converts old NiTriShape and NiTriStrips blocks that are left in Skyrim SE meshes to BSTriShape. Skinned meshes, meshes with a NiGeomMorpherController and Skyrim LE files are left alone (contributed by robertgk2017)
+* Sniff: "Unsupported mesh formats" in Check for errors also reports NiTriShape blocks in Skyrim SE meshes, which should be converted to BSTriShape (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

@@ -80,6 +80,7 @@ implementation
 uses
   System.IOUtils,
   System.Math,
+  System.StrUtils,
 
   wbDataFormat,
   wbDataFormatNif,
@@ -2114,22 +2115,26 @@ begin
   for var i: Integer := 0 to Pred(nif.BlocksCount) do begin
     var block: TwbNifBlock := nif.Blocks[i];
 
-    if block.BlockType = 'NiTriStrips' then
-      Log.Add(#9 + block.Name + ': NiTriStrips block crashes Skyrim SE')
+    var lBlockName := block.Name;
 
-    else if block.BlockType = 'bhkMultiSphereShape' then
-      Log.Add(#9 + block.Name + ': bhkMultiSphereShape block crashes Skyrim SE')
+    case IndexText(block.BlockType, ['NiTriStrips', 'NiTriShape', 'bhkMultiSphereShape', 'NiSkinPartition']) of
+      0: Log.Add(#9 + lBlockName + ': NiTriStrips block crashes Skyrim SE');
 
-    else if block.BlockType = 'NiSkinPartition' then begin
-      var Parts := block.Elements['Partitions'];
-      if Assigned(Parts) then
-        for var p := 0 to Pred(Parts.Count) do
-          if Parts[p].NativeValues['Num Strips'] <> 0 then begin
-            Log.Add(#9 + block.Name + ': NiSkinPartition block with triangle strips crashes Skyrim SE');
-            Break;
-          end;
+      1: if nif.NifVersion = nfSSE then
+        Log.Add(#9 + lBlockName + ': NiTriShape block in a Skyrim SE mesh should be converted to BSTriShape');
+
+      2: Log.Add(#9 + lBlockName + ': bhkMultiSphereShape block crashes Skyrim SE');
+
+      3: begin
+        var Parts := block.Elements['Partitions'];
+        if Assigned(Parts) then
+          for var p := 0 to Pred(Parts.Count) do
+            if Parts[p].NativeValues['Num Strips'] <> 0 then begin
+              Log.Add(#9 + lBlockName + ': NiSkinPartition block with triangle strips crashes Skyrim SE');
+              Break;
+            end;
+      end;
     end;
-
   end;
 end;
 
@@ -2271,7 +2276,7 @@ begin
     CheckDDS);
 
   AddCheck('Unsupported mesh formats', 'Skyrim SE', ['.nif'],
-    'Unsupported nif blocks which crash Skyrim SE: NiTriStrips, stripified NiSkipPartition and bhkMultiSphereShape',
+    'Unsupported nif blocks which crash Skyrim SE: NiTriStrips, stripified NiSkipPartition and bhkMultiSphereShape. Also NiTriShape in Skyrim SE meshes, which should be BSTriShape',
     CheckSSENifFormat, False);
 
   AddCheck('Unsupported texture formats', 'Skyrim SE', ['.dds'],
