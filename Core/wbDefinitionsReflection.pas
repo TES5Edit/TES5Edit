@@ -6290,7 +6290,7 @@ function TwbGameDefReflection.wbREFLString(const aName     : string;
                                            const aFormater : IwbStringDefFormater = nil)
                                                            : IwbValueDef;
 begin
-  Result := wbLenString(aName, 2).SetFormater(aFormater).IncludeFlag(dfHasZeroTerminator);
+  Result := wbLenString(aName, 2).SetFormater(aFormater).IncludeFlag(dfHasZeroTerminator).IncludeFlag(dfHasZeroTerminatorWhenEmpty);
 
   if Assigned(aFormater) then
     Result := Result.SetToStr(

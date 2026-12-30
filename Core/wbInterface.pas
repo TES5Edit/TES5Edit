@@ -565,6 +565,7 @@ type
 
     dfTerminator,
     dfHasZeroTerminator,
+    dfHasZeroTerminatorWhenEmpty,
     dfNoZeroTerminator,
 
     dfCanContainFormID,
@@ -27358,7 +27359,10 @@ begin
     lValue := bsdFormater.FromEditValue(lValue, aElement);
 
   b := bsdGetBytes(aElement, lValue);
-  if (dfHasZeroTerminator in defFlags) and ((Length(b) < 1) or (b[High(b)] <> 0)) then
+  if Length(b) < 1 then begin
+    if dfHasZeroTerminatorWhenEmpty in defFlags then
+      SetLength(b, 1);
+  end else if (dfHasZeroTerminator in defFlags) and (b[High(b)] <> 0) then
     SetLength(b, Succ(Length(b))); //new byte automatically 0
 
   Len := Length(b);
@@ -27496,7 +27500,7 @@ begin
   end else begin
     Result := not Assigned(aBasePtr) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue);
 
-    if not Result and (dfHasZeroTerminator in defFlags) then
+    if not Result and (dfHasZeroTerminatorWhenEmpty in defFlags) then
       Result := NativeUInt(aEndPtr) - NativeUInt(aBasePtr) <= NativeUInt(GetPrefixOffset);
 
     if Result then
