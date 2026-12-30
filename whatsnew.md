@@ -417,6 +417,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Module Selection has a column "Version": the version in the file header of each plugin, 0.95 or 1.00 for example (requested on GitHub).
 * Save changed files: where "Backup plugins" is off, the box says so in words: "NOT made". The choice is kept from one time to the next, which was easy to miss (requested on GitHub).
 * Navigation tree: F4 and Shift+F4 go to the next and the previous record with changes that are not saved yet. The context menu has both while there are some (requested on GitHub).
+* Scripts: copying a single flag into another record with wbCopyElementToRecord or wbCopyElementToFile no longer stops with "TwbValue.AddIfMissingInternal is not implemented" when the flags of that record have not been read yet (contributed by robertgk2017)
+* Scripts: wbCopyElementToRecord and wbCopyElementToFile no longer empty the rest of a struct when only one part of it is copied into a record that already has it. Copying Male Head Data removed the female head data of a race, copying one keyword removed the others, and copying the textures of a model replaced its file name (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
