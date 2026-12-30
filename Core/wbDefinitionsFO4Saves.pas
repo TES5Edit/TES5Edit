@@ -1387,13 +1387,10 @@ end;
 
 function VMIsWideDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
-  Result := 0;
-  var lContainer: IwbContainer;
-  if Assigned(aElement) and Supports(wbFindSaveElement('Papyrus Struct', aElement), IwbContainer, lContainer) then begin
-    var lVersion := lContainer.ElementByName['VM_version'];
-    if Assigned(lVersion) and (lVersion.NativeValue > 2) then
-      Result := 1;
-  end;
+  if wbSaveVMVersion(aElement, 'VM_version') > 2 then
+    Result := 1
+  else
+    Result := 0;
 end;
 
 function wbFallout4VMString(const aName: string): IwbValueDef;

@@ -4160,6 +4160,8 @@ type
     procedure SetVMArrayTableCount(aValue: Integer);
     function GetStackTableCount: Integer;
     procedure SetStackTableCount(aValue: Integer);
+    function GetVMVersion: Integer;
+    procedure SetVMVersion(aValue: Integer);
     function GetPlayerRefIndex: Cardinal;
     procedure SetPlayerRefIndex(aValue: Cardinal);
     property RefIDArray: TwbRefIDArray
@@ -4179,6 +4181,9 @@ type
     property StackTableCount: Integer
       read GetStackTableCount
       write SetStackTableCount;
+    property VMVersion: Integer
+      read GetVMVersion
+      write SetVMVersion;
     property PlayerRefIndex: Cardinal
       read GetPlayerRefIndex
       write SetPlayerRefIndex;

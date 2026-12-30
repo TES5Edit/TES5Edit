@@ -3392,7 +3392,7 @@ var
   Container                   : IwbContainerElementRef;
   i                           : Integer;
 begin
-  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
+  KeepAlive := wbCreateWalkKeepAliveRoot(aElement);
   Error := aElement.CheckIn(aRun);
   var lNotice := aRun.NoticeFor(aElement);
   if lNotice <> '' then

@@ -109,6 +109,7 @@ function wbFormListToArray(const aFormList: IwbMainRecord; const aSignatures: st
 
 function wbCreateKeepAliveRoot: IwbKeepAliveRoot;
 function wbCreateMainRecordKeepAliveRoot(const aElement: IwbElement): IwbKeepAliveRoot;
+function wbCreateWalkKeepAliveRoot(const aElement: IwbElement): IwbKeepAliveRoot;
 
 function wbBeginKeepAlive: Integer;
 function wbEndKeepAlive: Integer;
@@ -42119,6 +42120,20 @@ begin
   if aElement.ElementType = etMainRecord then
     if TwbMainRecord((aElement as IwbElementInternal).ElementObj).GetUncompressedDataSize <= MainRecordKeepAliveMaxDataSize then
       Result := TwbKeepAliveRoot.Create;
+end;
+
+const
+  SavePartKeepAliveMaxDataSize = 256 * 1024;
+
+function wbCreateWalkKeepAliveRoot(const aElement: IwbElement): IwbKeepAliveRoot;
+begin
+  Result := wbCreateMainRecordKeepAliveRoot(aElement);
+  if Assigned(Result) or Assigned(wbKeepAliveContext) or (aElement.ElementType = etFile) then
+    Exit;
+
+  var lFile := aElement._File;
+  if Assigned(lFile) and Assigned(lFile.SaveContextObj) and (aElement.DataSize <= SavePartKeepAliveMaxDataSize) then
+    Result := TwbKeepAliveRoot.Create;
 end;
 
 { TwbSubRecordHeaderStruct }

@@ -1137,13 +1137,10 @@ end;
 
 function VMIsWideDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
-  Result := 0;
-  var lContainer: IwbContainer;
-  if Assigned(aElement) and Supports(wbFindSaveElement('Papyrus Struct', aElement), IwbContainer, lContainer) then begin
-    var lVersion := lContainer.ElementByName['SkyrimVM_version'];
-    if Assigned(lVersion) and (lVersion.NativeValue > 4) then
-      Result := 1;
-  end;
+  if wbSaveVMVersion(aElement, 'SkyrimVM_version') > 4 then
+    Result := 1
+  else
+    Result := 0;
 end;
 
 function wbSkyrimVMString(const aName: string): IwbValueDef;

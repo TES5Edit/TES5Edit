@@ -674,7 +674,7 @@ var
   i            : Integer;
   GroupRecord  : IwbGroupRecord;
 begin
-  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
+  KeepAlive := wbCreateWalkKeepAliveRoot(aElement);
   if aElement.ElementType = etGroupRecord then
     if Supports(aElement, IwbGroupRecord, GroupRecord) then
       if GroupRecord.GroupType = 0 then begin
@@ -762,7 +762,7 @@ var
   i                           : Integer;
   GroupRecord                 : IwbGroupRecord;
 begin
-  KeepAlive := wbCreateMainRecordKeepAliveRoot(aElement);
+  KeepAlive := wbCreateWalkKeepAliveRoot(aElement);
   Error := aElement.CheckIn(aRun);
   Result := Error <> '';
   if Result then

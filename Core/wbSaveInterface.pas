@@ -27,6 +27,7 @@ function wbSaveWorldspaceIndex : IwbIntegerDefFormater;
 
 function wbCreateSaveTables: IwbSaveTables;
 function wbSaveTablesOf(const aElement: IwbElement): IwbSaveTables;
+function wbSaveVMVersion(const aElement: IwbElement; const aFieldName: string): Integer;
 
 function wbFindSaveElement(const aName: String; aElement: IwbElement): IwbElement;
 function wbDontShowBranch(const aElement: IwbElement): Boolean;
@@ -55,25 +56,16 @@ function ToBeDeterminedCountCallback(aBasePtr: Pointer; aEndPtr: Pointer; const 
 implementation
 
 uses
+  System.Generics.Collections,
   System.SysUtils;
 
 type
-  ohfVMObjectHandleRecord = record
-    Handle: Int64;
-    VMType: Integer;
-  end;
-
-  ahfVMArrayHandleRecord = record
-    Handle : Int64;
-    Count  : Int64;
-  end;
-
   TwbSaveTables = class(TInterfacedObject, IwbSaveTables)
   protected
     stVMTypes         : array of String;
-    stObjectHandles   : array of ohfVMObjectHandleRecord;
-    stDetachedHandles : array of ohfVMObjectHandleRecord;
-    stArrayHandles    : array of ahfVMArrayHandleRecord;
+    stObjectTypes     : TDictionary<Int64, Integer>;
+    stDetachedTypes   : TDictionary<Int64, Integer>;
+    stArrayCounts     : TDictionary<Int64, Int64>;
     stWorldspaces     : array of IwbElement;
     stRefIDs          : TwbRefIDArray;
     stVMObjectArrayCount           : Integer;
@@ -81,6 +73,7 @@ type
     stVMObjectDetachedArrayCount   : Integer;
     stVMArrayTableCount            : Integer;
     stStackTableCount              : Integer;
+    stVMVersion                    : Integer;
     stPlayerRefIndex               : Cardinal;
 
     function GetVMObjectArrayCount: Integer;
@@ -93,6 +86,8 @@ type
     procedure SetVMArrayTableCount(aValue: Integer);
     function GetStackTableCount: Integer;
     procedure SetStackTableCount(aValue: Integer);
+    function GetVMVersion: Integer;
+    procedure SetVMVersion(aValue: Integer);
     function GetPlayerRefIndex: Cardinal;
     procedure SetPlayerRefIndex(aValue: Cardinal);
 
@@ -112,16 +107,29 @@ type
     function GetRefIDArray: TwbRefIDArray;
   public
     constructor Create;
+    destructor Destroy; override;
   end;
 
 constructor TwbSaveTables.Create;
 begin
   inherited Create;
+  stObjectTypes := TDictionary<Int64, Integer>.Create;
+  stDetachedTypes := TDictionary<Int64, Integer>.Create;
+  stArrayCounts := TDictionary<Int64, Int64>.Create;
   stVMObjectArrayCount := -1;
   stVMSupplementObjectArrayCount := -1;
   stVMObjectDetachedArrayCount := -1;
   stVMArrayTableCount := -1;
   stStackTableCount := -1;
+  stVMVersion := -1;
+end;
+
+destructor TwbSaveTables.Destroy;
+begin
+  stArrayCounts.Free;
+  stDetachedTypes.Free;
+  stObjectTypes.Free;
+  inherited;
 end;
 
 function TwbSaveTables.GetVMObjectArrayCount: Integer;
@@ -174,6 +182,16 @@ begin
   stStackTableCount := aValue;
 end;
 
+function TwbSaveTables.GetVMVersion: Integer;
+begin
+  Result := stVMVersion;
+end;
+
+procedure TwbSaveTables.SetVMVersion(aValue: Integer);
+begin
+  stVMVersion := aValue;
+end;
+
 function TwbSaveTables.GetPlayerRefIndex: Cardinal;
 begin
   Result := stPlayerRefIndex;
@@ -203,6 +221,26 @@ begin
   if not Assigned(Result) then begin
     Result := wbCreateSaveTables;
     lFile.SaveTables := Result;
+  end;
+end;
+
+function wbSaveVMVersion(const aElement: IwbElement; const aFieldName: string): Integer;
+begin
+  Result := -1;
+  var lTables := wbSaveTablesOf(aElement);
+  if Assigned(lTables) then
+    Result := lTables.VMVersion;
+  if (Result >= 0) or not Assigned(aElement) then
+    Exit;
+
+  var lContainer: IwbContainer;
+  if Supports(wbFindSaveElement('Papyrus Struct', aElement), IwbContainer, lContainer) then begin
+    var lVersion := lContainer.ElementByName[aFieldName];
+    if Assigned(lVersion) then begin
+      Result := lVersion.NativeValue;
+      if Assigned(lTables) then
+        lTables.VMVersion := Result;
+    end;
   end;
 end;
 
@@ -244,72 +282,40 @@ end;
 
 { wbVMObjectHandle }
 
-procedure TwbSaveTables.InitializeVMObjectArray(const aContainer: IwbContainer);
-var
-  i         : Integer;
-  Container : IwbContainer;
+procedure AddHandles(aTypes: TDictionary<Int64, Integer>; const aContainer: IwbContainer);
 begin
-  if Assigned(aContainer) and not Assigned(stObjectHandles) then begin
-    SetLength(stObjectHandles, aContainer.ElementCount);
-    for i := 0 to Pred(aContainer.ElementCount) do begin
-      Container := (aContainer.Elements[i] as IwbContainer);
-      stObjectHandles[i].Handle := Container.ElementByName['Object Handle'].NativeValue;
-      stObjectHandles[i].VMType := Container.ElementByName['Name'].NativeValue;
-    end;
+  for var i := 0 to Pred(aContainer.ElementCount) do begin
+    var lEntry := aContainer.Elements[i] as IwbContainer;
+    aTypes.TryAdd(lEntry.ElementByName['Object Handle'].NativeValue, lEntry.ElementByName['Name'].NativeValue);
   end;
+end;
+
+procedure TwbSaveTables.InitializeVMObjectArray(const aContainer: IwbContainer);
+begin
+  if Assigned(aContainer) and (stObjectTypes.Count = 0) then
+    AddHandles(stObjectTypes, aContainer);
 end;
 
 procedure TwbSaveTables.AppendVMObjectArray(const aContainer: IwbContainer);
-var
-  i, lBase  : Integer;
-  Container : IwbContainer;
 begin
-  if Assigned(aContainer) and (aContainer.ElementCount > 0) then begin
-    lBase := Length(stObjectHandles);
-    SetLength(stObjectHandles, lBase + aContainer.ElementCount);
-    for i := 0 to Pred(aContainer.ElementCount) do begin
-      Container := (aContainer.Elements[i] as IwbContainer);
-      stObjectHandles[lBase + i].Handle := Container.ElementByName['Object Handle'].NativeValue;
-      stObjectHandles[lBase + i].VMType := Container.ElementByName['Name'].NativeValue;
-    end;
-  end;
+  if Assigned(aContainer) then
+    AddHandles(stObjectTypes, aContainer);
 end;
 
 procedure TwbSaveTables.InitializeVMObjectDetachedArray(const aContainer: IwbContainer);
-var
-  i         : Integer;
-  Container : IwbContainer;
 begin
-  if Assigned(aContainer) and not Assigned(stDetachedHandles) and (aContainer.ElementCount>0) then begin
-    SetLength(stDetachedHandles, aContainer.ElementCount);
-    for i := 0 to Pred(aContainer.ElementCount) do begin
-      Container := (aContainer.Elements[i] as IwbContainer);
-      stDetachedHandles[i].Handle := Container.ElementByName['Object Handle'].NativeValue;
-      stDetachedHandles[i].VMType := Container.ElementByName['Name'].NativeValue;
-    end;
-  end;
+  if Assigned(aContainer) and (stDetachedTypes.Count = 0) then
+    AddHandles(stDetachedTypes, aContainer);
 end;
 
 function TwbSaveTables.ObjectName(aHandle: Int64): string;
 var
   VMType : Integer;
-  i      : Integer;
 begin
   Result := '';
-  VMType := -1;
-  for i := 0 to High(stObjectHandles) do
-    if stObjectHandles[i].Handle=aHandle then begin
-      VMType := stObjectHandles[i].VMType;
-      Break;
-    end;
-  if VMType<0 then
-    for i := 0 to High(stDetachedHandles) do
-      if stDetachedHandles[i].Handle=aHandle then begin
-        VMType := stDetachedHandles[i].VMType;
-        Break;
-      end;
-  if VMType < 0 then
-    Exit;
+  if not stObjectTypes.TryGetValue(aHandle, VMType) or (VMType < 0) then
+    if not stDetachedTypes.TryGetValue(aHandle, VMType) or (VMType < 0) then
+      Exit;
   if VMType < Length(stVMTypes) then
     Result := '[' + IntToHex64(aHandle, 8) + '] '+ stVMTypes[VMType]
   else
@@ -343,32 +349,18 @@ end;
 { wbVMArrayHandle }
 
 procedure TwbSaveTables.InitializeVMArrayTable(const aContainer: IwbContainer);
-var
-  i         : Integer;
-  Container : IwbContainer;
 begin
-  if Assigned(aContainer) and not Assigned(stArrayHandles) then begin
-    SetLength(stArrayHandles, aContainer.ElementCount);
-    for i := 0 to Pred(aContainer.ElementCount) do begin
-      Container := (aContainer.Elements[i] as IwbContainer);
-      stArrayHandles[i].Handle := Container.ElementByName['Array Handle'].NativeValue;
-      stArrayHandles[i].Count := Container.ElementByName['Count'].NativeValue;
+  if Assigned(aContainer) and (stArrayCounts.Count = 0) then
+    for var i := 0 to Pred(aContainer.ElementCount) do begin
+      var lEntry := aContainer.Elements[i] as IwbContainer;
+      stArrayCounts.TryAdd(lEntry.ElementByName['Array Handle'].NativeValue, lEntry.ElementByName['Count'].NativeValue);
     end;
-  end;
 end;
 
 function TwbSaveTables.VMArrayCount(aHandle: Int64): Int64;
-var
-  i : Integer;
 begin
-  Result := -1;
-  for i := 0 to High(stArrayHandles) do
-    if stArrayHandles[i].Handle = aHandle then begin
-      Result := stArrayHandles[i].Count;
-      Break;
-    end;
-  if result < 0 then
-    result := 0;
+  if not stArrayCounts.TryGetValue(aHandle, Result) or (Result < 0) then
+    Result := 0;
 end;
 
 function TwbVMArrayHandleFormaterToString(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
