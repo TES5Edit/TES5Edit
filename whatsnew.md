@@ -505,6 +505,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * FO76 \ RACE \ Commands - The commands of a camp pet have their type, name and emote. The emote was not read as a FormID, so it did not follow when masters changed (contributed by robertgk2017)
 * FO76 \ RACE \ PGTF - Progression Track, a link to the PGTR of a camp pet (contributed by robertgk2017)
 * SF1 \ INFO \ Responses \ Response Data \ WEM File - Shows the name of the voice file: 0060F139 instead of FE60F139. The first two digits are the plugin's place in the load order. They are kept as stored, but no longer make a line differ from its master (contributed by robertgk2017)
+* FO76 \ PGTR \ Tiers \ Entries - Name, Category and Description are shown as texts. The name was called Entry ID and shown as a number, the other two were unknown (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 
