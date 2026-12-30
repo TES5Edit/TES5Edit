@@ -199,7 +199,7 @@ begin
       Continue;
 
     var lBlock := nifblk(links);
-    if lBlock.IsNiObject('NiSkinInstance') or lBlock.IsNiObject('NiFlipController') then
+    if lBlock.IsNiObject('NiSkinInstance') or lBlock.IsNiObject('BSSkin::Instance') or lBlock.IsNiObject('NiFlipController') then
       Continue;
 
     for var i := Pred(links.Count) downto 0 do begin
@@ -896,7 +896,7 @@ begin
       Result := UpdateElement(rigid,
         'Solver Deactivation',
         'SOLVER_DEACTIVATION_LOW',
-        'SOLVER_DEACTIVATION_MEDIUM, SOLVER_DEACTIVATION_HIGH, SOLVER_DEACTIVATION_MAX'
+        'SOLVER_DEACTIVATION_MEDIUM,SOLVER_DEACTIVATION_HIGH,SOLVER_DEACTIVATION_MAX'
       ) or Result;
 
       if SameValue(rigid.NativeValues['Mass'], 0.0) then begin

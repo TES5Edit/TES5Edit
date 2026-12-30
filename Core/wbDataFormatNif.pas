@@ -1763,7 +1763,7 @@ procedure TwbNifBlock.AssignGeometry(const aData: TwbNifBlock);
     if IsNan(aValue) then
       Exit(ToByte(0.0, aMin));
 
-    Result := Round((EnsureRange(aValue, aMin, 1.0) - aMin) / (1.0 - aMin) * 255.0);
+    Result := Trunc((EnsureRange(aValue, aMin, 1.0) - aMin) / (1.0 - aMin) * 255.0);
   end;
 
   procedure SetByteVector3(const aVector: TVector3; const aElement: TdfElement);

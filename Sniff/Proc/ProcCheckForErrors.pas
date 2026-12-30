@@ -261,6 +261,8 @@ begin
   var nif: TwbNifFile := aObj;
 
   for var links in nif.GetLinkArrays do begin
+    var lBlock := nifblk(links);
+    var lCanRepeat := lBlock.IsNiObject('NiSkinInstance') or lBlock.IsNiObject('BSSkin::Instance') or lBlock.IsNiObject('NiFlipController');
     SetLength(idx, links.Count);
     for var i := 0 to Pred(links.Count) do begin
       var n := links[i].NativeValue;
@@ -272,7 +274,7 @@ begin
       else if n >= nif.BlocksCount then
         Log.Add(#9 + links[i].Path + ' is a broken link')
 
-      else
+      else if not lCanRepeat then
         for var j := 0 to i - 1 do
           if idx[j] = n then begin
             Log.Add(#9 + links[i].Path + ' is a repeated link');
@@ -716,10 +718,8 @@ begin
         sl0.Free; sl1.Free;
       end;
 
-      m0 := r0.ChildrenByType('BSTriShape');
-      m1 := r1.ChildrenByType('BSTriShape');
-      if Length(m0) = 0 then m0 := r0.ChildrenByType('NiTriBasedGeom', True);
-      if Length(m1) = 0 then m1 := r1.ChildrenByType('NiTriBasedGeom', True);
+      m0 := r0.ChildrenByType('BSTriShape', True) + r0.ChildrenByType('NiTriBasedGeom', True);
+      m1 := r1.ChildrenByType('BSTriShape', True) + r1.ChildrenByType('NiTriBasedGeom', True);
       if Length(m0) <> Length(m1) then begin
         Log.Add(#9 + nif.RootNode.Name + ': Shape counts between morph models don''t match in _0.nif and _1.nif');
         Break;
