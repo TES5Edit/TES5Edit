@@ -346,12 +346,6 @@ begin
     bsx.EditValues['Name'] := 'BSX';
     Log.Add(#9 + bsx.Name + ': Added missing BSXFlags');
     Result := True;
-  end else begin
-    if flags = 0 then begin
-      Log.Add(#9 + bsx.Name + ': Removed emtpy BSXFlags');
-      bsx.RemoveBranch(True);
-      Result := True;
-    end;
   end;
 
   var oldflags := bsx.NativeValues['Flags'];
@@ -362,6 +356,13 @@ begin
   end;
   // Articulated affects grabbing only and is unknown when to set or not, so just copy it
   if oldflags and (1 shl 7) <> 0 then flags := flags or (1 shl 7);
+
+  if flags = 0 then
+  begin
+    Log.Add(#9 + bsx.Name + ': Removed empty BSXFlags');
+    bsx.RemoveBranch(True);
+    Exit(True);
+  end;
 
   if oldflags <> flags then begin
     bsx.NativeValues['Flags'] := flags;
