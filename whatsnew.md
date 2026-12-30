@@ -481,6 +481,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4, Starfield: a dialog topic, dialog branch or scene that is moved by the "Quest" at the top of the record names its new quest in its own field too, where that named the old one
 * Script "List records referencing specific plugin": links to a part of a record, like the alias of a quest, are not listed as references any more
 * Script "BASH tags autodetection": no Relev for a leveled list of Fallout 4 that differs from its master only in the older form of its entries
+* Fallout 4, Starfield: "Build Reachable" takes the sound keyword mappings for used, and with them the sounds they name
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

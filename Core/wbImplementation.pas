@@ -9511,6 +9511,11 @@ begin
 end;
 
 procedure TwbFile.BuildReachable;
+const
+  cAlwaysReached : array[0..16] of TwbSignature = (
+    'ADDN', 'ANIO', 'AVIF', 'BSGN', 'CAMS', 'COBJ', 'CPTH', 'DFOB', 'DLVW',
+    'DOBJ', 'GMST', 'IDLE', 'KSSM', 'LSCR', 'NAVI', 'RADS', 'SKIL'
+  );
 var
   Group    : IwbGroupRecord;
   i        : Integer;
@@ -9533,70 +9538,12 @@ begin
       if flRecords[i].IsWinningOverride then
         (flRecords[i] as IwbElementInternal).Reached;
 
-  Group := GetGroupBySignature('ADDN');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('ANIO');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('AVIF');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('BSGN');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('CAMS');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('COBJ');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('CPTH');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('DFOB');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('DLVW');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('DOBJ');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('GMST');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('IDLE');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('LSCR');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('NAVI');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('RADS');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
-  Group := GetGroupBySignature('SKIL');
-  if Assigned(Group) then
-    for i := 0 to Pred(Group.ElementCount) do
-      (Group.Elements[i] as IwbElementInternal).Reached;
+  for var lKind := Low(cAlwaysReached) to High(cAlwaysReached) do begin
+    Group := GetGroupBySignature(cAlwaysReached[lKind]);
+    if Assigned(Group) then
+      for i := 0 to Pred(Group.ElementCount) do
+        (Group.Elements[i] as IwbElementInternal).Reached;
+  end;
 
 
   if lGameDef.IsOblivion or lGameDef.IsFallout3 then begin
