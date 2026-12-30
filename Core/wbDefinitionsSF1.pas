@@ -7966,10 +7966,10 @@ begin
     ;
 
   var wbEffects :=
-    wbRArrayS('Effects', wbEffect);
+    wbRArray('Effects', wbEffect);
 
   var wbEffectsReq :=
-    wbRArrayS('Effects', wbEffect, cpNormal, True);
+    wbRArray('Effects', wbEffect, cpNormal, True);
 
   var wbMOLM :=
     function(const aSignature: TwbSignature): IwbSubRecordDef

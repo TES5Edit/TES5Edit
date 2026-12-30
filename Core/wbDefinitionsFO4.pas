@@ -6044,7 +6044,7 @@ begin
       .IncludeFlag(dfCollapsed, clpEffects in DefineOptions.Collapse);
 
   wbEffectsReq :=
-    wbRArrayS('Effects', wbEffect, cpNormal, True);
+    wbRArray('Effects', wbEffect, cpNormal, True);
 
   RegisterRecordDef(ACTI, 'Activator',
     wbFlags(wbFlagsList([
