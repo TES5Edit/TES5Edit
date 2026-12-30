@@ -433,23 +433,36 @@ begin
 end;
 
 function FixAnim(const nif: TwbNifFile; const Log: TStrings): Boolean;
+var
+  slNodes: TStringList;
 
   function GetControlledBlockTarget(b: TdfElement): TwbNifBlock;
   begin
     Result := nil;
-    if nif.NifVersion >= nfFO3 then begin
-      if b.EditValues['Node Name'] <> '' then
-        Result := nif.BlockByName(b.EditValues['Node Name']);
-    end
+
+    var lName := '';
+    if nif.NifVersion >= nfFO3 then
+      lName := b.EditValues['Node Name']
     // Oblivion meshes store Node Name in string palette
     else if Assigned(b.Elements['String Palette']) then begin
       var p := TwbNifBlock(b.Elements['String Palette'].LinksTo);
-      if Assigned(p) then begin
-        var nn := p.GetStringPaletteString(b.NativeValues['Node Name Offset']);
-        if nn <> '' then
-          Result := nif.BlockByName(nn);
-      end;
+      if Assigned(p) then
+        lName := p.GetStringPaletteString(b.NativeValues['Node Name Offset']);
     end;
+
+    if lName = '' then
+      Exit;
+
+    var lIndex := slNodes.IndexOf(lName);
+    if lIndex <> -1 then
+      Result := TwbNifBlock(slNodes.Objects[lIndex]);
+  end;
+
+  procedure ListNodes;
+  begin
+    slNodes.Clear;
+    for var lNode in nif.BlocksByType('NiAVObject', True) do
+      slNodes.AddObject(lNode.EditValues['Name'], lNode);
   end;
 
 begin
@@ -488,7 +501,12 @@ begin
   // old and new lists of extra targets
   var slNew := TStringList.Create;
   var slOld := TStringList.Create;
+  slNodes := TStringList.Create;
   try
+    slNodes.CaseSensitive := nif.NifVersion < nfTES5;
+    slNodes.Sorted := True;
+    slNodes.Duplicates := dupIgnore;
+    ListNodes;
 
     // going over sequences
     for var i := 0 to Pred(seqs.Count) do begin
@@ -497,10 +515,9 @@ begin
         Continue;
 
       var TargetElement := Manager.Elements['Target'].LinksTo;
-      var TargetName := TargetElement.NativeValues['Name'];
-      if seq.NativeValues['Accum Root Name'] <> TargetName then
+      if Assigned(TargetElement) and (seq.NativeValues['Accum Root Name'] <> TargetElement.NativeValues['Name']) then
       begin
-        seq.NativeValues['Accum Root Name'] := TargetName;
+        seq.NativeValues['Accum Root Name'] := TargetElement.NativeValues['Name'];
         Log.Add(#9 + seq.Name + ': Set Accum Root to ' + TargetElement.Name);
         Result := True;
       end;
@@ -512,7 +529,7 @@ begin
         var target := GetControlledBlockTarget(blocks[j]);
 
         // storing target node index for sorting
-        if Assigned(target) and target.IsNiObject('NiAVObject') {and not target.Hidden} then begin
+        if Assigned(target) {and not target.Hidden} then begin
           blocks[j].UserData := target.Index;
           Continue;
         end;
@@ -534,6 +551,7 @@ begin
 
         Log.Add(#9 + seq.Name + ': Removed Controlled block #' + IntToStr(j) + ' because Target is missing or not a visible NiAVObject');
         blocks.Delete(j);
+        ListNodes;
         Result := True;
       end;
 
@@ -563,9 +581,15 @@ begin
       for var j := 0 to Pred(blocks.Count) do begin
         var target := GetControlledBlockTarget(blocks[j]);
         // adding to the list of targets to later update NiMultiTargetTransformController
-        if slNew.IndexOf(target.Name + target.EditValues['Name']) = -1 then
-          slNew.AddObject(target.Name + target.EditValues['Name'], target);
+        if slNew.IndexOfObject(target) = -1 then
+          slNew.AddObject('', target);
       end;
+    end;
+
+    for var i := 0 to Pred(slNew.Count) do
+    begin
+      var lTarget := TwbNifBlock(slNew.Objects[i]);
+      slNew[i] := lTarget.Name + lTarget.EditValues['Name'];
     end;
 
     // update object palette
@@ -605,11 +629,15 @@ begin
     for var i := 0 to Pred(extratargets.Count) do begin
       var target := TwbNifBlock(extratargets[i].LinksTo);
       if Assigned(target) then
-        slOld.Add(target.Name + target.EditValues['Name']);
+        slOld.AddObject('', target);
     end;
 
+    var lSame := extratargets.Count = slNew.Count;
+    for var i := 0 to Pred(slNew.Count) do
+      lSame := lSame and (slOld.IndexOfObject(slNew.Objects[i]) <> -1);
+
     // update extra targets if different
-    if (extratargets.Count <> slNew.Count) or (slOld.Text <> slNew.Text) then begin
+    if not lSame then begin
       extratargets.Count := slNew.Count;
       for var i := 0 to Pred(slNew.Count) do begin
         extratargets[i].NativeValue := TwbNifBlock(slNew.Objects[i]).Index;
@@ -621,6 +649,7 @@ begin
     end;
 
   finally
+    slNodes.Free;
     slOld.Free;
     slNew.Free;
   end;

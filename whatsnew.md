@@ -361,6 +361,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Optimize Animations" deleted quadratic and TBC keys with different values if their tangents were the same (contributed by robertgk2017)
 * Sniff: replacing a color with "Vertex color painting" changed all colors but the searched one in Skyrim SE and Fallout 4 meshes (contributed by robertgk2017)
 * Sniff: "Optimize mesh" could run options that weren't ticked (contributed by robertgk2017)
+* Sniff: the Universal fixer deleted animations whose node name only differs in case or is also the name of another block, and could list a node twice in the object palette and the Extra Targets (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
