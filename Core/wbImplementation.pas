@@ -13020,13 +13020,6 @@ begin
     if Length(cntElements) > 1 then
       wbMergeSortPtr(@cntElements[1],  High(cntElements), CompareSortOrder);
 
-    RecordCount := GetCountedRecordCount;
-    if RecordCount < 1 then
-      raise Exception.Create('File ' + GetFileName + ' has an invalid record count');
-
-    if not (gcFormIDInRecordHeader in lGameDef.Capabilities) and (fsHasDeletionList in flStates) then
-      Inc(RecordCount);
-    HEDR.ElementEditValues['Number of Records'] := IntToStr(Pred(RecordCount));
     j := 0;
     ONAMs := nil;
     if lGameDef.IsSkyrim or lGameDef.IsFallout3 or lGameDef.IsFallout4 or lGameDef.IsFallout76 or lGameDef.IsStarfield then begin
@@ -13162,6 +13155,14 @@ begin
         FileHeader.UpdateRefs;
       end;
     end;
+
+    RecordCount := GetCountedRecordCount;
+    if RecordCount < 1 then
+      raise Exception.Create('File ' + GetFileName + ' has an invalid record count');
+
+    if not (gcFormIDInRecordHeader in lGameDef.Capabilities) and (fsHasDeletionList in flStates) then
+      Inc(RecordCount);
+    HEDR.ElementEditValues['Number of Records'] := IntToStr(Pred(RecordCount));
 
     if flContextObj.Settings.ClampFormID or (fsIsDeltaPatch in flStates) then begin
       if Supports(FileHeader.ElementByName['Master Files'], IwbContainerElementRef, MasterFiles) then
