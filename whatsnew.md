@@ -71,6 +71,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: checks for block types are faster in all operations (contributed by robertgk2017)
 * Sniff: "Find unwelded vertices" is faster and uses exact distances (contributed by robertgk2017)
 * xDump takes less time for a save: the ones tried took 56% of the time with Skyrim, 60% with Skyrim Special Edition and 67% with Fallout 4.
+* "Check for Errors" names two exterior cells of a plugin that have the same "Grid", as earlier versions could leave them behind, and a cell of the plugin's own at the place of a cell that one of its masters has
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

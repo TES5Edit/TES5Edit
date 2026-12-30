@@ -1637,6 +1637,8 @@ type
     procedure UpdateInteriorCellGroup;
     function StandsAtGrid(out aSubBlockGroup, aBlockGroup: IwbGroupRecord; out aSubBlockLabel, aBlockLabel: Cardinal): Boolean;
     function CheckCellPlace: string;
+    function OtherCellAt(const aSubBlockGroup: IwbGroupRecord; const aGridCell: TwbGridCell): IwbMainRecord;
+    function MasterCellAt(const aBlockGroup: IwbGroupRecord; const aGridCell: TwbGridCell): IwbMainRecord;
     procedure UpdateExteriorCellGroup;
     procedure UpdateEnded; override; final;
     procedure MoveWithChildren(const aGroup: IwbGroupRecord);
@@ -27077,16 +27079,76 @@ begin
   Result := (aSubBlockGroup.GroupLabel = aSubBlockLabel) and (aBlockGroup.GroupLabel = aBlockLabel);
 end;
 
+function TwbMainRecord.OtherCellAt(const aSubBlockGroup: IwbGroupRecord; const aGridCell: TwbGridCell): IwbMainRecord;
+var
+  GridCell : TwbGridCell;
+begin
+  for var i := 0 to Pred(aSubBlockGroup.ElementCount) do
+    if Supports(aSubBlockGroup.Elements[i], IwbMainRecord, Result) and not Result.Equals(Self) and not Result.IsDeleted and Result.GetGridCell(GridCell) and (GridCell = aGridCell) then
+      Exit;
+  Result := nil;
+end;
+
+function TwbMainRecord.MasterCellAt(const aBlockGroup: IwbGroupRecord; const aGridCell: TwbGridCell): IwbMainRecord;
+var
+  WorldGroup : IwbGroupRecord;
+  _File      : IwbFile;
+
+  // the cell another module has there, as this one sees it
+  function CellIn(const aWorldspace: IwbMainRecord): IwbMainRecord;
+  var
+    GridCell   : TwbGridCell;
+    Worldspace : IwbMainRecord;
+  begin
+    Result := nil;
+    if not _File.HasMaster(aWorldspace._File.FileName) then
+      Exit;
+    Result := aWorldspace.ChildByGridCell[aGridCell];
+    if not Assigned(Result) then
+      Exit;
+    var lSeen := Result.HighestOverrideVisibleForFile[_File];
+    if Result.MasterOrSelf.Equals(GetMasterOrSelf) or lSeen.IsDeleted or not lSeen.GetGridCell(GridCell) or not (GridCell = aGridCell) or
+       not Supports(lSeen.ElementLinksTo['Worldspace'], IwbMainRecord, Worldspace) or not Worldspace.MasterOrSelf.Equals(aWorldspace.MasterOrSelf)
+    then
+      Result := nil;
+  end;
+
+begin
+  Result := nil;
+  if not Supports(aBlockGroup.Container, IwbGroupRecord, WorldGroup) then
+    Exit;
+  var lWorldspace := WorldGroup.ChildrenOf;
+  if not Assigned(lWorldspace) or lWorldspace.IsMaster then
+    Exit;
+  _File := GetFile;
+  lWorldspace := lWorldspace.MasterOrSelf;
+  Result := CellIn(lWorldspace);
+  for var i := 0 to Pred(lWorldspace.OverrideCount) do begin
+    if Assigned(Result) then
+      Exit;
+    Result := CellIn(lWorldspace.Overrides[i]);
+  end;
+end;
+
 function TwbMainRecord.CheckCellPlace: string;
 var
   SubBlockGroup : IwbGroupRecord;
   BlockGroup    : IwbGroupRecord;
   SubBlockLabel : Cardinal;
   BlockLabel    : Cardinal;
+  GridCell      : TwbGridCell;
 begin
   Result := '';
   if not StandsAtGrid(SubBlockGroup, BlockGroup, SubBlockLabel, BlockLabel) then
-    Result := 'Stands in another block of the worldspace than its "Grid" belongs to, where it may not be found. Changing the "Grid" moves it to its place';
+    Exit('Stands in another block of the worldspace than its "Grid" belongs to, where it may not be found. Changing the "Grid" moves it to its place');
+  if not Assigned(SubBlockGroup) or not Assigned(BlockGroup) or GetIsDeleted or not GetGridCell(GridCell) then
+    Exit;
+  var lOther := OtherCellAt(SubBlockGroup, GridCell);
+  if Assigned(lOther) then
+    Exit(Format('Has the same "Grid" as %s: two cells at one place of the worldspace', [lOther.Name]));
+  lOther := MasterCellAt(BlockGroup, GridCell);
+  if Assigned(lOther) then
+    Result := Format('Stands at the place of %s from "%s": two cells at one place of the worldspace, where an override of that cell belongs', [lOther.Name, lOther._File.FileName]);
 end;
 
 procedure TwbMainRecord.UpdateExteriorCellGroup;
