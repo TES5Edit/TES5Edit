@@ -2193,8 +2193,9 @@ begin
   GatherBranchBlocks(Branch, Self);
 
   // remove the whole branch
+  var lFile := NifFile;
   for var b in Branch do
-    NifFile.Delete(b.Index);
+    lFile.Delete(b.Index);
 end;
 
 
