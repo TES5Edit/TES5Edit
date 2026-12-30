@@ -95,7 +95,7 @@ begin
   if not (fTranslation or fRotation or fScale) then
     raise Exception.Create('Select options to report');
 
-  fScale := Frame.chkSkipEmpty.Checked;
+  fSkipEmpty := Frame.chkSkipEmpty.Checked;
   wbRotationEuler := True;
 end;
 

@@ -785,7 +785,10 @@ begin
       ModalResult := mrOk;
 
       if not Execute or (ModalResult in [mrNo, mrCancel]) then
+      begin
+        SetLength(ProcessedFiles, 0);
         Exit;
+      end;
 
       if ModalResult = mrOk then
         Settings.WriteBool('Main', 'PopupWarning', False);
@@ -865,6 +868,7 @@ begin
       end;
 
     var sw := TStopwatch.StartNew;
+    var lAborted := False;
 
     // single main thread when debugging
     if DebugHook <> 0 then begin
@@ -880,8 +884,8 @@ begin
       Threads := UseThreads;
       ProcessProc := SniffProcess;
       if Execute = mrAbort then begin
-        Manager.AddMessage(#13#10'Error: "' + objs[ErrorIndex].FileName + ': ' + ErrorMessage);
-        Exit;
+        Manager.AddMessage(#13#10'Error: "' + objs[ErrorIndex].FileName + '": ' + ErrorMessage);
+        lAborted := True;
       end;
     finally
       Free;
@@ -893,11 +897,12 @@ begin
       // suppress OnStop exceptions, doesn't matter
     end;
 
-    Manager.AddMessage(Format('Done. Updated %d files out of %d, elapsed time %s.', [
-      Manager.ModifiedCount,
-      Manager.ProcessedCount,
-      sw.Elapsed.ToString
-    ]));
+    if not lAborted then
+      Manager.AddMessage(Format('Done. Updated %d files out of %d, elapsed time %s.', [
+        Manager.ModifiedCount,
+        Manager.ProcessedCount,
+        sw.Elapsed.ToString
+      ]));
 
     // close the app after processing if automated
     if bAutoMode then begin
@@ -908,7 +913,7 @@ begin
         try Manager.Messages.SaveToFile(s); except end;
       end;
 
-      Close;
+      PostMessage(Handle, WM_CLOSE, 0, 0);
     end;
 
   finally

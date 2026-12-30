@@ -66,6 +66,8 @@ implementation
 {$R *.dfm}
 
 uses
+  System.StrUtils,
+
   Vcl.Dialogs,
 
   wbDataFormat;
@@ -150,10 +152,10 @@ begin
   if Frame.rbSingleFile.Checked and ( (fSourceDirectory = '') or not FileExists(fSourceDirectory) ) then
     raise Exception.Create('Source file not found');
 
+  FreeAndNil(fSourceFile);
   if Frame.rbMatchingFiles.Checked then
     fSourceDirectory := IncludeTrailingPathDelimiter(fSourceDirectory)
   else begin
-    FreeAndNil(fSourceFile);
     fSourceFile := TwbNifFile.Create;
     fSourceFile.LoadFromFile(fSourceDirectory);
   end;
@@ -162,10 +164,8 @@ end;
 function TProcCopyGeometryBlocks.ProcessFile(aFile: TProcFileObject): TBytes;
 var
   Nif, SrcNif: TwbNifFile;
-  j: Integer;
   Block, SrcBlock: TwbNifBlock;
   bChanged: Boolean;
-  links, extras: array of Integer;
 begin
   if not Assigned(fSourceFile) and not FileExists(fSourceDirectory + aFile.FileName) then
     Exit;
@@ -204,7 +204,7 @@ begin
       end;
 
       // copy Shader and Texture Set
-      if fCopyShader and Block.IsNiObject('NiGeometry', True) then begin
+      if fCopyShader and (Block.IsNiObject('NiGeometry', True) or Block.IsNiObject('BSTriShape')) then begin
         var SrcShader := SrcBlock.PropertyByType('BSShaderProperty', True);
         var DstShader := Block.PropertyByType('BSShaderProperty', True);
         if Assigned(SrcShader) and Assigned(DstShader) and (SrcShader.BlockType = DstShader.BlockType) then begin
@@ -238,10 +238,9 @@ begin
         if not Assigned(SrcData) or not Assigned(DstData) then
           Continue;
 
-        SetLength(links, 1);
-        links[0] := DstData.NativeValues['Additional Data'];
+        var lAdditionalData: Integer := DstData.NativeValues['Additional Data'];
         DstData.Assign(SrcData);
-        DstData.NativeValues['Additional Data'] := links[0];
+        DstData.NativeValues['Additional Data'] := lAdditionalData;
 
         // copy Oblivion tangents in extra data block
         if Nif.NifVersion = nfTES4 then begin
@@ -265,26 +264,10 @@ begin
       end
 
       else if Block.IsNiObject('BSTriShape') then begin
-        SetLength(links, 5);
-        links[0] := Block.NativeValues['Controller'];
-        links[1] := Block.NativeValues['Collision Object'];
-        links[2] := Block.NativeValues['Skin'];
-        links[3] := Block.NativeValues['Shader Property'];
-        links[4] := Block.NativeValues['Alpha Property'];
-        SetLength(extras, Block.Elements['Extra Data List'].Count);
-        for j := Low(extras) to High(extras) do
-          extras[j] := Block.Elements['Extra Data List'][j].NativeValue;
-
-        Block.Assign(SrcBlock);
-
-        Block.NativeValues['Controller'] := links[0];
-        Block.NativeValues['Collision Object'] := links[1];
-        Block.NativeValues['Skin'] := links[2];
-        Block.NativeValues['Shader Property'] := links[3];
-        Block.NativeValues['Alpha Property'] := links[4];
-        Block.Elements['Extra Data List'].Count := Length(extras);
-        for j := Low(extras) to High(extras) do
-          Block.Elements['Extra Data List'][j].NativeValue := extras[j];
+        for var el in Block do
+          if IndexText(el.Name, ['Name', 'Extra Data List', 'Controller', 'Flags', 'Transform',
+                                 'Collision Object', 'Skin', 'Shader Property', 'Alpha Property']) = -1 then
+            el.Assign(SrcBlock.Elements[el.Name]);
 
         bChanged := True;
       end;

@@ -170,7 +170,7 @@ function TProcMergeShapes.ProcessFile(aFile: TProcFileObject): TBytes;
 
 var
   nif: TwbNifFile;
-  n, shape, merged, toremove: TwbNifBlock;
+  n, shape, merged, mergedshape, toremove: TwbNifBlock;
   children, shape_uv, merged_uv: TdfElement;
   i, j, v, verts, tris: Integer;
   bChanged, bMatched: Boolean;
@@ -214,6 +214,7 @@ begin
         Continue;
 
       merged := nil;
+      mergedshape := nil;
 
       // merging BSTriShape
       if nif.NifVersion in [nfSSE, nfFO4] then
@@ -276,6 +277,7 @@ begin
 
           if not Assigned(merged) then begin
             merged := shape;
+            mergedshape := toremove;
             Continue;
           end;
 
@@ -307,7 +309,7 @@ begin
       if Assigned(merged) then begin
         merged.UpdateBounds;
         if nif.NifVersion = nfTES4 then
-          merged.UpdateTangents(False);
+          mergedshape.UpdateTangents(False);
       end;
     end;
 

@@ -66,6 +66,10 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Scripts: ConvertBlock of a .nif file moves the vertices and triangles too when it turns a NiTriShape or NiTriStrips into a BSTriShape, which was left empty before. A skin is not converted (contributed by robertgk2017)
 * Sniff: the Universal fixer converts old NiTriShape and NiTriStrips blocks that are left in Skyrim SE meshes to BSTriShape. Skinned meshes, meshes with a NiGeomMorpherController and Skyrim LE files are left alone (contributed by robertgk2017)
 * Sniff: "Unsupported mesh formats" in Check for errors also reports NiTriShape blocks in Skyrim SE meshes, which should be converted to BSTriShape (contributed by robertgk2017)
+* Sniff: "Check for errors" is a lot faster on Skyrim SE and Fallout 4 meshes with many vertices (contributed by robertgk2017)
+* Sniff: vertices and UVs of Skyrim SE and Fallout 4 meshes are processed faster and without rounding (contributed by robertgk2017)
+* Sniff: checks for block types are faster in all operations (contributed by robertgk2017)
+* Sniff: "Find unwelded vertices" is faster and uses exact distances (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -455,6 +459,17 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A script that sets the form version of a record (SetFormVersion) sees at once what the record says with it; what was edited before stays.
 * Oblivion, Fallout 3 and New Vegas: the first animation or model that is dragged or added into the list of a creature, or an actor, that had no such list is no longer lost, and a script that copies one no longer stops with "Assertion failure".
 * Fallout 3 and New Vegas: read fixups (Quick Auto Clean, Apply Fixups, -fixup) no longer multiply an effect shader's particle birth ratio by 78 when a plugin made with today's GECK sets it to 1 or less. Records of the first form versions, which stored it that way, are converted as before.
+* Sniff: a check that fails no longer stops "Check for errors" or hides the other errors of that file (contributed by robertgk2017)
+* Sniff: "Update bounds" set the bounds of skinned Skyrim SE shapes to 0 (contributed by robertgk2017)
+* Sniff: "Copy geometry blocks" copies the shaders of BSTriShape, and its transform only when that option is ticked (contributed by robertgk2017)
+* Sniff: "Remove nodes" could remove the root node, and all unnamed blocks if the list of names had an empty entry (contributed by robertgk2017)
+* Sniff: "Update Havok settings" changes the materials of packed strips in Oblivion and Fallout 3 meshes, and "Search for Havok material" no longer crashes on ragdolls (contributed by robertgk2017)
+* Sniff: "Unskin mesh" lost shapes and nodes that are attached to a bone (contributed by robertgk2017)
+* Sniff: "Merge shapes" didn't update the tangents of merged Oblivion shapes (contributed by robertgk2017)
+* Sniff: the automation mode also saves the log and closes after an error (contributed by robertgk2017)
+* Sniff: "Transform information" mixed up its Scale and Skip empty options (contributed by robertgk2017)
+* Sniff: "Search and replace assets" lost the replacements in absolute Morrowind paths (contributed by robertgk2017)
+* Sniff: "Group shapes" failed on shapes with a None link in Properties (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

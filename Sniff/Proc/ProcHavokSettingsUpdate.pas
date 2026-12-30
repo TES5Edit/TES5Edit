@@ -76,6 +76,8 @@ implementation
 {$R *.dfm}
 
 uses
+  System.StrUtils,
+
   wbDataFormat,
   wbDataFormatNif,
   wbDataFormatNifTypes;
@@ -281,6 +283,19 @@ begin
     for i := 0 to Pred(nif.BlocksCount) do begin
       block := nif.Blocks[i];
 
+      var lSubShapes: TdfElement := nil;
+      case IndexText(block.BlockType, ['hkPackedNiTriStripsData', 'bhkPackedNiTriStripsShape', 'bhkCompressedMeshShapeData']) of
+        0, 1: lSubShapes := block.Elements['Sub Shapes'];
+        2: lSubShapes := block.Elements['Chunk Materials'];
+      end;
+
+      if Assigned(lSubShapes) then
+        for var lSubShape in lSubShapes do
+        begin
+          UpdateField(lSubShape.Elements['Material'], fMaterial, bChanged);
+          UpdateField(lSubShape.Elements['Havok Filter\Layer'], fLayer, bChanged);
+        end;
+
       if block.IsNiObject('bhkShape', True) then begin
         UpdateField(block.Elements['Material'], fMaterial, bChanged);
         UpdateField(block.Elements['Radius'], fRadius, bChanged);
@@ -289,17 +304,6 @@ begin
         if Assigned(filters) then
           for var f in filters do
             UpdateField(f.Elements['Layer'], fLayer, bChanged);
-      end
-
-      else if (block.BlockType = 'hkPackedNiTriStripsData') or (block.BlockType = 'bhkCompressedMeshShapeData') then begin
-        var subshapes := block.Elements['Sub Shapes'];
-        if not Assigned(subshapes) then
-          subshapes := block.Elements['Chunk Materials'];
-        if not Assigned(subshapes) then
-          Continue;
-
-        for var j := 0 to Pred(subshapes.Count) do
-          UpdateField(subshapes[j].Elements['Material'], fMaterial, bChanged);
       end
 
       else if block.IsNiObject('bhkRigidBody', True) then begin

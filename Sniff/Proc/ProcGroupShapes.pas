@@ -144,6 +144,8 @@ var
 
       for i := 0 to Pred(props.Count) do begin
         prop := TwbNifBlock(props[i].LinksTo);
+        if not Assigned(prop) then
+          Continue;
 
         if prop.BlockType = 'NiTexturingProperty' then begin
           el := prop.Elements['Base Texture\Source'];
