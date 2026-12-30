@@ -2414,7 +2414,12 @@ begin
     if Assigned(Obj) then
       for var i: Integer := Low(Checks) to High(Checks) do
         if Checks[i].Active and Checks[i].DoesExtension(ext) then
+        try
           Checks[i].Proc(aFile, obj, Log);
+        except
+          on E: Exception do
+            Log.Add(#9'"' + Checks[i].Name + '" check failed: ' + E.Message);
+        end;
 
     if Log.Count > 0 then begin
       Log.Insert(0, aFile.FileName);
