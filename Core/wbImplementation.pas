@@ -1282,6 +1282,8 @@ type
     procedure SetToDefaultInternal; override;
     function GetDataBytes: TBytes;
     procedure NotifyIfDataChanged(const aOldData: TBytes);
+    function AddPartIfMissing(const aElement: IwbElement; aFlags: TwbCopyFlags): IwbElement;
+    function TakeMissingMembers(aSortOrder: Integer): Boolean; virtual;
     function IsFlags: Boolean; virtual;
     procedure RecreateFlags;
 
@@ -2016,6 +2018,7 @@ type
     function CanAssignInternal(aIndex: Integer; const aElement: IwbElement; aCheckDontShow: Boolean): Boolean; override; final;
     function AssignInternal(aIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
     function AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement; override; final;
+    function TakeMissingMembers(aSortOrder: Integer): Boolean; override; final;
     function GetIsInSK(aIndex: Integer): Boolean; override; final;
     function CanAssignAligned(aIndex: Integer; aCheckDontShow: Boolean): Boolean; override; final;
     function AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement; override; final;
@@ -2070,6 +2073,7 @@ type
     vbValueDef   : IwbValueDef;
   protected
     procedure InitDataPtr; override; final;
+    function AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement; override;
 
     function GetDef: IwbNamedDef; override; final;
     function GetValueDef: IwbValueDef; override; final;
@@ -2298,7 +2302,6 @@ type
     function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override;
     function MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean; override; final;
     procedure FindUsedMasters(aMasters: PwbUsedMasters); override; final;
-    function AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement; override; final;
 
     function IsFlags: Boolean; override; final;
 
@@ -16330,7 +16333,7 @@ begin
 
   DoInit(False);
   if Length(cntElements) > 0 then
-    Result := cntElements[0]
+    Result := ElementAt(0)
   else
     Result := nil;
 end;
@@ -27529,9 +27532,6 @@ var
   i          : Integer;
   s          : string;
   ArrayDef   : IwbArrayDef;
-  StructDef  : IwbStructDef;
-  IntegerDef : IwbIntegerDef;
-  FlagsDef   : IwbFlagsDef;
   ValueDef   : IwbValueDef;
 begin
   if not wbIsInternalEdit then begin
@@ -27554,7 +27554,7 @@ begin
         if srsSorted in srStates  then begin
           Assert(not (srsSortInvalid in srStates));
           if FindBySortKey(aElement.SortKey[False], False, i) then begin
-            Result := cntElements[i];
+            Result := ElementAt(i);
             if cfDeepCopy in aFlags then
               Result.Assign(wbAssignThis, aElement, False);
             Exit;
@@ -27570,7 +27570,7 @@ begin
           if (csAsCreatedEmpty in cntStates) then begin
             SetModified(True);
             Assert(Length(cntElements)=1);
-            Result := cntElements[0];
+            Result := ElementAt(0);
             Exclude(cntStates, csAsCreatedEmpty);
             try
               Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
@@ -27599,34 +27599,48 @@ begin
         CheckCount;
         CheckTerminator;
       end;
-      dtStruct, dtStructChapter: begin
-        StructDef := srValueDef as IwbStructDef;
-
-        Assert(aElement.SortOrder >= 0);
-        Assert(aElement.SortOrder < StructDef.MemberCount );
-        Assert(Assigned(aElement.ValueDef));
-
-        Result := GetElementBySortOrder(aElement.SortOrder);
-        Assert(Assigned(Result));
-
-        Assert(StructDef.Members[aElement.SortOrder].CanAssign(Result, wbAssignThis, aElement.ValueDef));
-
-        if not (cfDeepCopy in aFlags) then
-          if Supports(Result.ValueDef, IwbIntegerDef, IntegerDef) then
-            if Supports(IntegerDef.Formater[Result], IwbFlagsDef, FlagsDef) then
-              Exit(Result);
-
-        Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
-      end;
-      dtUnion: begin
-        inherited AddIfMissingInternal(aElement, aFlags, aRules);
-      end;
     else
-      inherited AddIfMissingInternal(aElement, aFlags, aRules);
+      Result := AddPartIfMissing(aElement, aFlags);
     end;
 
   end else
-    inherited AddIfMissingInternal(aElement, aFlags, aRules);
+    Result := AddPartIfMissing(aElement, aFlags);
+end;
+
+// the members a short form lacks, with their defaults behind the ones it has; False, and nothing changed, where the wanted one has no default to stand there
+function TwbSubRecord.TakeMissingMembers(aSortOrder: Integer): Boolean;
+begin
+  if (Length(cntElementsMap) > 0) or (GetDataPrefixSize > 0) then
+    Exit(False);
+  for var lIndex := Low(cntElements) to High(cntElements) do
+    if (cntElements[lIndex] as TObject as TwbDataContainer).GetDataPrefixSize > 0 then
+      Exit(False);
+
+  var lSelfRef := IwbContainerElementRef(Self);
+
+  var lSize := 0;
+  var lFirst := Low(cntElements);
+  while (lFirst <= High(cntElements)) and not (esOptionalAndMissing in cntElements[lFirst].ElementStates) do begin
+    Inc(lSize, cntElements[lFirst].DataSize);
+    Inc(lFirst);
+  end;
+
+  var lOldBytes := GetDataBytes;
+  var lBytes := Copy(lOldBytes, 0, lSize);
+  SetToDefault;
+  DoInit(True);
+  for var lIndex := lFirst to High(cntElements) do
+    lBytes := lBytes + (cntElements[lIndex] as TObject as TwbDataContainer).GetDataBytes;
+  ReplaceData(lBytes);
+  DoInit(True);
+
+  var lMember := GetElementBySortOrder(aSortOrder);
+  Result := Assigned(lMember) and not (esOptionalAndMissing in lMember.ElementStates);
+  if not Result then begin
+    lMember := nil;
+    ReplaceData(lOldBytes);
+    DoInit(True);
+  end;
 end;
 
 function TwbSubRecord.AssignAligned(aIndex, aMemoryIndex: Integer; const aElement: IwbElement; aOnlySK: Boolean): IwbElement;
@@ -28060,7 +28074,7 @@ begin
               if (csAsCreatedEmpty in cntStates) then begin
                 SetModified(True);
                 Assert(Length(cntElements)=1);
-                Result := cntElements[0];
+                Result := ElementAt(0);
                 Exclude(cntStates, csAsCreatedEmpty);
                 try
                   Result.Assign(wbAssignThis, aElement, aOnlySK);
@@ -28851,18 +28865,32 @@ begin
     srValueDef.IsEditable[GetDataBasePtr, dcDataEndPtr, Self];
 end;
 
+// the members an entry of a list is told apart by
+function IsInKeyOf(const aValueDef: IwbValueDef; aIndex: Integer): Boolean;
+var
+  lStructDef: IwbStructDef;
+begin
+  if not Supports(aValueDef, IwbStructDef, lStructDef) then
+    Exit(False);
+
+  Result := False;
+  for var lKey := 0 to Pred(lStructDef.SortKeyCount[True]) do
+    Result := Result or (lStructDef.SortKeys[lKey, True] = aIndex);
+end;
+
 function TwbSubRecord.GetIsInSK(aIndex: Integer): Boolean;
 var
   SelfRef    : IwbContainerElementRef;
   HasSortKey : IwbHasSortKeyDef;
 begin
-  Result := False;
-
   SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
+  if not Assigned(srValueDef) then
+    Exit(True);
+
   if not Supports(srValueDef, IwbHasSortKeyDef, HasSortKey) then
-    Exit;
+    Exit(IsInKeyOf(srValueDef, aIndex));
 
   Result := HasSortKey.IsInSK(aIndex);
 end;
@@ -34376,7 +34404,7 @@ begin
         end;
       end;
       if i >= 0 then begin
-        Result := cntElements[i];
+        Result := ElementAt(i);
         if cfDeepCopy in aFlags then
           Result.Assign(wbAssignThis, aElement, False);
         Exit;
@@ -34394,7 +34422,7 @@ begin
     if lIsAlternative and not lElementDef.Equals(cntElements[0].Def) then
       lPlaceholder := cntElements[0]
     else
-      Result := cntElements[0];
+      Result := ElementAt(0);
     Exclude(cntStates, csAsCreatedEmpty);
   end else
     RefuseEntryAtMaxCount;
@@ -34507,7 +34535,7 @@ begin
       if Assigned(lIncoming) and not lIncoming.Equals(cntElements[0].Def) then
         lPlaceholder := cntElements[0]
       else
-        Element := cntElements[0];
+        Element := ElementAt(0);
       Exclude(cntStates, csAsCreatedEmpty);
     end else begin
       var lWasCreatedEmpty := csAsCreatedEmpty in cntStates;
@@ -35241,7 +35269,7 @@ begin
       wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSubRecords);
   end else begin
     Result := lHeld;
-    if (cfDeepCopy in aFlags) or (Result.ElementType <> etSubRecordStruct) then
+    if (cfDeepCopy in aFlags) or ((lHeld as IwbContainerElementRef).ElementCount = 0) then
       Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
   end;
 end;
@@ -36414,7 +36442,7 @@ begin
   if arrSorted then begin
     Assert(not arrSortInvalid);
     if FindBySortKey(aElement.SortKey[False], False, i) then begin
-      Result := cntElements[i];
+      Result := ElementAt(i);
       if cfDeepCopy in aFlags then
         Result.Assign(wbAssignThis, aElement, False);
       Exit;
@@ -37134,6 +37162,21 @@ begin
   end;
 end;
 
+{ TwbValueBase }
+
+function TwbValueBase.AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
+begin
+  if not wbIsInternalEdit then begin
+    if not ContextObj.Settings.EditAllowed then
+      raise Exception.Create(GetName + ' can not be modified.');
+  end;
+
+  var lSelfRef := IwbContainerElementRef(Self);
+  DoInit(True);
+
+  Result := AddPartIfMissing(aElement, aFlags);
+end;
+
 { TwbStruct }
 
 procedure StructDoInit(const aValueDef: IwbValueDef; const aContainer: IwbContainer; var aBasePtr: Pointer; aEndPtr: Pointer);
@@ -37676,37 +37719,6 @@ begin
 end;
 
 { TwbValue }
-
-function TwbValue.AddIfMissingInternal(const aElement : IwbElement;
-                                             aFlags   : TwbCopyFlags;
-                                       const aRules   : TwbCopyRules)
-                                                      : IwbElement;
-var
-  SelfRef    : IwbContainerElementRef;
-  Flag       : IwbFlag;
-  IntegerDef : IwbIntegerDef;
-  FlagsDef   : IwbFlagsDef;
-  s          : string;
-begin
-  SelfRef := IwbContainerElementRef(Self);
-
-  DoInit(False);
-
-  if vIsFlags and Supports(aElement, IwbFlag, Flag) then
-    if Supports(vbValueDef, IwbIntegerDef, IntegerDef) then
-      if Supports(IntegerDef.Formater[Self], IwbFlagsDef, FlagsDef) then
-        if FlagsDef.CanAssign(Self, wbAssignThis, Flag.FlagsDef) then begin
-          s := GetEditValue;
-          s := s + StringOfChar('0', 64 - Length(s));
-          if (Flag.FlagIndex >= 0) and (Flag.FlagIndex < Length(s)) then begin
-            s[Succ(Flag.FlagIndex)] := '1';
-            SetEditValue(s);
-            Exit(GetElementBySortOrder(Flag.FlagIndex));
-          end;
-        end;
-
-  Result := inherited AddIfMissingInternal(aElement, aFlags, aRules)
-end;
 
 function TwbValue.ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean;
 var
@@ -40340,6 +40352,57 @@ begin
   end;
 end;
 
+// a flag, or a member of a struct or a union, taken from another version; on the way to a part nothing is copied yet
+function TwbDataContainer.AddPartIfMissing(const aElement: IwbElement; aFlags: TwbCopyFlags): IwbElement;
+var
+  lFlag      : IwbFlag;
+  lStructDef : IwbStructDef;
+  lWanted    : IwbValueDef;
+begin
+  Result := nil;
+
+  if esOptionalAndMissing in aElement.ElementStates then
+    Exit(GetElementBySortOrder(aElement.SortOrder));
+
+  if Supports(aElement, IwbFlag, lFlag) then begin
+    if CanAssign(wbAssignThis, aElement, False) then begin
+      var lFlags := GetEditValue;
+      lFlags := lFlags + StringOfChar('0', 64 - Length(lFlags));
+      if lFlags[Succ(lFlag.FlagIndex)] <> '1' then begin
+        lFlags[Succ(lFlag.FlagIndex)] := '1';
+        SetEditValue(lFlags);
+      end;
+      Exit(GetElementBySortOrder(lFlag.FlagIndex));
+    end;
+  end else begin
+    Result := GetElementBySortOrder(aElement.SortOrder);
+    if Assigned(Result) then begin
+      if Supports(GetValueDef, IwbStructDef, lStructDef) and (aElement.SortOrder < lStructDef.MemberCount) then
+        lWanted := lStructDef.Members[aElement.SortOrder]
+      else
+        lWanted := Result.ValueDef;
+      if Assigned(lWanted) and lWanted.CanAssign(Result, wbAssignThis, aElement.ValueDef) then begin
+        if esOptionalAndMissing in Result.ElementStates then begin
+          Result := nil;
+          if not TakeMissingMembers(aElement.SortOrder) then
+            raise Exception.CreateFmt('%s can not be copied into %s: its form has no place for it', [aElement.Path, GetFullPath]);
+          Result := GetElementBySortOrder(aElement.SortOrder);
+        end;
+        if cfDeepCopy in aFlags then
+          Result.Assign(wbAssignThis, aElement, False);
+        Exit;
+      end;
+    end;
+  end;
+
+  raise Exception.CreateFmt('%s can not be copied into %s: the two hold data of another kind', [aElement.Path, GetFullPath]);
+end;
+
+function TwbDataContainer.TakeMissingMembers(aSortOrder: Integer): Boolean;
+begin
+  Result := False;
+end;
+
 procedure TwbDataContainer.NotifyIfDataChanged(const aOldData: TBytes);
 begin
   if Length(aOldData) < 1 then
@@ -40662,13 +40725,14 @@ var
   SelfRef    : IwbContainerElementRef;
   HasSortKey : IwbHasSortKeyDef;
 begin
-  Result := False;
-
   SelfRef := IwbContainerElementRef(Self);
   DoInit(False);
 
+  if GetElementType = etUnion then
+    Exit(True);
+
   if not Supports(vbValueDef, IwbHasSortKeyDef, HasSortKey) then
-    Exit;
+    Exit(IsInKeyOf(vbValueDef, aIndex));
 
   Result := HasSortKey.IsInSK(aIndex);
 end;
