@@ -369,6 +369,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Check for errors" reports all white vertex colors in Skyrim LE and older meshes, differences between _0 and _1 weight models, and Parallax Occ shaders without the Parallax_Occlusion flag (contributed by robertgk2017)
 * Sniff: a check that fails no longer stops "Check for errors" or hides the other errors of that file (contributed by robertgk2017)
 * Sniff: "Update bounds" set the bounds of skinned Skyrim SE shapes to 0 (contributed by robertgk2017)
+* Sniff: "Copy geometry blocks" copies the shaders of BSTriShape, and its transform only when that option is ticked (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
