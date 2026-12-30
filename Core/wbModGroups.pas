@@ -128,6 +128,9 @@ type
     mgfFileName  : string;
     mgfModules   : TwbModuleInfos;
     mgfModGroups : TwbModGroups;
+
+    class function HoldsModGroup(const aFileName, aName: string): Boolean; static;
+    class procedure StoreModGroup(const aFileName, aName: string; const aModGroup: TArray<string>); static;
   end;
 
   TwbModGroupsFiles = array of TwbModGroupsFile;
@@ -245,6 +248,112 @@ end;
 
 
 { TwbModGroupsFile }
+
+function IsModGroupHead(const aLine: string; out aName: string): Boolean;
+begin
+  var lLine := aLine.Trim;
+  Result := lLine.StartsWith('[') and lLine.EndsWith(']');
+  if Result then
+    aName := lLine.Substring(1, lLine.Length - 2).Trim;
+end;
+
+function IndexOfModGroup(aLines: TStrings; const aName: string): Integer;
+begin
+  var lName: string;
+  for Result := 0 to Pred(aLines.Count) do
+    if IsModGroupHead(aLines[Result], lName) and AnsiSameText(lName, aName) then
+      Exit;
+  Result := -1;
+end;
+
+function ModGroupItemName(const aLine: string): string;
+var
+  lItem : TwbModGroupItem;
+begin
+  if not lItem.mgiLoad(nil, aLine) then
+    Exit('');
+  Result := lItem.mgiFileName;
+end;
+
+class function TwbModGroupsFile.HoldsModGroup(const aFileName, aName: string): Boolean;
+begin
+  if not FileExists(aFileName) then
+    Exit(False);
+  var lFile := TStringList.Create;
+  try
+    lFile.LoadFromFile(aFileName);
+    Result := IndexOfModGroup(lFile, aName) >= 0;
+  finally
+    lFile.Free;
+  end;
+end;
+
+class procedure TwbModGroupsFile.StoreModGroup(const aFileName, aName: string; const aModGroup: TArray<string>);
+begin
+  var lFile := TStringList.Create;
+  try
+    if FileExists(aFileName) then
+      lFile.LoadFromFile(aFileName);
+
+    var lHead := IndexOfModGroup(lFile, aName);
+    if lHead < 0 then begin
+      if (lFile.Count > 0) and (lFile[Pred(lFile.Count)] <> '') then
+        lFile.Add('');
+      lFile.AddStrings(aModGroup);
+    end else begin
+      var lEnd := Succ(lHead);
+      var lName: string;
+      for var i := lEnd to Pred(lFile.Count) do
+        if IsModGroupHead(lFile[i], lName) then
+          Break
+        else if ModGroupItemName(lFile[i]) <> '' then
+          lEnd := Succ(i);
+
+      if Length(aModGroup) < 1 then
+        for var i := Pred(lEnd) downto lHead do
+          lFile.Delete(i)
+      else begin
+        lFile[lHead] := aModGroup[0];
+        var lLine := Succ(lHead);
+        for var i := 1 to High(aModGroup) do begin
+          lName := ModGroupItemName(aModGroup[i]);
+          var lSame := lLine;
+          while (lSame < lEnd) and not SameText(ModGroupItemName(lFile[lSame]), lName) do
+            Inc(lSame);
+          if lSame < lEnd then begin
+            // what the file has in front of it is gone or comes later
+            for var j := Pred(lSame) downto lLine do
+              if ModGroupItemName(lFile[j]) <> '' then begin
+                lFile.Delete(j);
+                Dec(lSame);
+                Dec(lEnd);
+              end;
+            lFile[lSame] := aModGroup[i];
+            lLine := lSame;
+          end else begin
+            lFile.Insert(lLine, aModGroup[i]);
+            Inc(lEnd);
+          end;
+          Inc(lLine);
+        end;
+        for var i := Pred(lEnd) downto lLine do
+          if ModGroupItemName(lFile[i]) <> '' then
+            lFile.Delete(i);
+      end;
+    end;
+
+    var lEncoding := lFile.Encoding;
+    if not Assigned(lEncoding) then
+      lEncoding := lFile.DefaultEncoding;
+    if (lEncoding.GetString(lEncoding.GetBytes(lFile.Text)) <> lFile.Text) then begin
+      lEncoding := TEncoding.UTF8;
+      lFile.WriteBOM := True;
+    end;
+    lFile.SaveToFile(aFileName, lEncoding);
+  finally
+    lFile.Free;
+  end;
+end;
 
 procedure TwbModGroupsFile.mgfAddModGroupsTo(var aList: TwbModGroupPtrs; aValidOnly: Boolean);
 var
@@ -454,25 +563,9 @@ begin
 end;
 
 procedure TwbModGroup.mgSaveToFile;
-var
-  sl: TStringList;
 begin
-  if not Assigned(mgModGroupsFile) then
-    Exit;
-
-  sl := TStringList.Create;
-  try
-    with TMemIniFile.Create(mgModGroupsFile.mgfFileName) do try
-      EraseSection(mgName);
-      GetStrings(sl);
-    finally
-      Free;
-    end;
-    sl.AddStrings(ToStrings);
-    sl.SaveToFile(mgModGroupsFile.mgfFileName);
-  finally
-    sl.Free;
-  end;
+  if Assigned(mgModGroupsFile) then
+    TwbModGroupsFile.StoreModGroup(mgModGroupsFile.mgfFileName, mgName, ToStrings);
 end;
 
 procedure TwbModGroup.mgTagTargetFiles(aSource: PwbModuleInfo; var aTargets: TwbModuleInfos);
@@ -643,7 +736,8 @@ begin
   if mgiFileName.IsEmpty then
     Exit(False);
 
-  mgiModule := aContext.ModuleList.ModuleByName(mgiFileName);
+  if Assigned(aContext) then
+    mgiModule := aContext.ModuleList.ModuleByName(mgiFileName);
 
   if Length(Fragments) > 1 then begin
     Fragments := Fragments[1].Split([',']).ForEach(Trim).RemoveEmpty;

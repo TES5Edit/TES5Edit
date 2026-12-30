@@ -3987,6 +3987,13 @@ begin
     end);
 end;
 
+function ModGroupNameTaken(const aFileName, aName: string): Boolean;
+begin
+  Result := TwbModGroupsFile.HoldsModGroup(aFileName, aName);
+  if Result then
+    ShowMessage('"' + ExtractFileName(aFileName) + '" already has a ModGroup named "' + aName + '". Please choose another name.');
+end;
+
 procedure TfrmMain.mniNavCreateModGroupClick(Sender: TObject);
 var
   SelectedNodes  : TNodeArray;
@@ -4072,54 +4079,45 @@ begin
         mgiCRC32s := [CRC32];
     end;
 
-  with TfrmModGroupEdit.Create(Self) do try
-    ModGroup := @lModGroup;
-    AllowCancel;
-    Caption := 'Create ModGroup...';
-    if ShowModal <> mrOk then
-      Exit;
-  finally
-    Free;
-  end;
-
-  with TfrmModuleSelect.Create(Self) do try
-    AllModules := Modules;
-    SelectFlag := mfTagged;
-    FilterFlag := mfHasFile;
-    AllowCancel;
-    Caption := 'In which module''s .modgroups file should the new ModGroup be stored?';
-    MaxSelect := 1;
-    MinSelect := 1;
-    repeat
-      AllModules.ExcludeAll(mfTagged);
-
-      if ShowModal <> mrOK then
+  repeat
+    with TfrmModGroupEdit.Create(Self) do try
+      ModGroup := @lModGroup;
+      AllowCancel;
+      Caption := 'Create ModGroup...';
+      if ShowModal <> mrOk then
         Exit;
-
-      if Length(SelectedModules) = 1 then
-        Break;
-
-      ShowMessage('Please select exactly 1 module');
-    until False;
-
-    FileName := xeContext.Settings.DataPath + ChangeFileExt(SelectedModules[0].miName, '.modgroups');
-    with TStringList.Create do try
-      if FileExists(FileName) then
-        LoadFromFile(FileName);
-
-      if (Count > 0) and (Strings[Pred(Count)] <> '') then
-        Add('');
-
-      AddStrings(lModGroup.ToStrings);
-
-      SaveToFile(FileName);
     finally
       Free;
     end;
 
-  finally
-    Free;
-  end;
+    with TfrmModuleSelect.Create(Self) do try
+      AllModules := Modules;
+      SelectFlag := mfTagged;
+      FilterFlag := mfHasFile;
+      AllowCancel;
+      Caption := 'In which module''s .modgroups file should the new ModGroup be stored?';
+      MaxSelect := 1;
+      MinSelect := 1;
+      repeat
+        AllModules.ExcludeAll(mfTagged);
+
+        if ShowModal <> mrOK then
+          Exit;
+
+        if Length(SelectedModules) = 1 then
+          Break;
+
+        ShowMessage('Please select exactly 1 module');
+      until False;
+
+      FileName := xeContext.Settings.DataPath + ChangeFileExt(SelectedModules[0].miName, '.modgroups');
+    finally
+      Free;
+    end;
+  until not ModGroupNameTaken(FileName, lModGroup.mgName);
+
+  TwbModGroupsFile.StoreModGroup(FileName, lModGroup.mgName, lModGroup.ToStrings);
+
   NewModGroupName := lModGroup.mgName;
   try
     mniViewModGroupsReloadClick(Self);
@@ -4262,12 +4260,7 @@ begin
 
     for i := Low(SelectedModGroups) to High(SelectedModGroups) do
       with SelectedModGroups[i]^ do
-        with TMemIniFile.Create(mgModGroupsFile.mgfFileName) do try
-          EraseSection(mgName);
-          UpdateFile;
-        finally
-          Free;
-        end;
+        TwbModGroupsFile.StoreModGroup(mgModGroupsFile.mgfFileName, mgName, nil);
   finally
     Free;
   end;
@@ -4279,7 +4272,6 @@ procedure TfrmMain.mniNavEditModGroupClick(Sender: TObject);
 var
   pModGroup    : PwbModGroup;
   lModGroup    : TwbModGroup;
-  sl           : TStringList;
 begin
   var lModGroups := xeContext.ModGroupList;
   lModGroups.Reload;
@@ -4301,29 +4293,20 @@ begin
   end;
 
   lModGroup := pModGroup^;
-  with TfrmModGroupEdit.Create(Self) do try
-    ModGroup := @lModGroup;
-    AllowCancel;
-    Caption := 'Editing ModGroup "'+ModGroup.mgName+'" from "'+ModGroup.mgModGroupsFile.mgfFileName+'"...';
-    if ShowModal <> mrOk then
-      Exit;
-  finally
-    Free;
-  end;
-
-  sl := TStringList.Create;
-  try
-    with TMemIniFile.Create(pModGroup.mgModGroupsFile.mgfFileName) do try
-      EraseSection(pModGroup.mgName);
-      GetStrings(sl);
+  var lFileName := pModGroup.mgModGroupsFile.mgfFileName;
+  repeat
+    with TfrmModGroupEdit.Create(Self) do try
+      ModGroup := @lModGroup;
+      AllowCancel;
+      Caption := 'Editing ModGroup "'+pModGroup.mgName+'" from "'+lFileName+'"...';
+      if ShowModal <> mrOk then
+        Exit;
     finally
       Free;
     end;
-    sl.AddStrings(lModGroup.ToStrings);
-    sl.SaveToFile(pModGroup.mgModGroupsFile.mgfFileName);
-  finally
-    sl.Free;
-  end;
+  until AnsiSameText(lModGroup.mgName, pModGroup.mgName) or not ModGroupNameTaken(lFileName, lModGroup.mgName);
+
+  TwbModGroupsFile.StoreModGroup(lFileName, pModGroup.mgName, lModGroup.ToStrings);
 
   mniViewModGroupsReloadClick(Self);
 end;

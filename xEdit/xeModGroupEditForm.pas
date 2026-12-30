@@ -215,7 +215,7 @@ begin
   if Result = mrOk then begin
     CheckState;
     if btnOK.Enabled then begin
-      ModGroup.mgName := edName.Text;
+      ModGroup.mgName := Trim(edName.Text);
       SetLength(ModGroup.mgItems, vstModGroupItems.ChildCount[nil]);
       i := 0;
       Node := vstModGroupItems.GetFirst;
@@ -266,7 +266,7 @@ var
 begin
   Error := '';
   try
-    if edName.Text = '' then
+    if Trim(edName.Text) = '' then
       Error := 'Name is empty'
     else
       if vstModGroupItems.ChildCount[nil] < 2 then
