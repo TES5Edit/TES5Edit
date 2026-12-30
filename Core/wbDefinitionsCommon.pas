@@ -6377,7 +6377,8 @@ begin
     Exit;
 
   if lAlias.Name = 'Reference Alias' then begin
-    if Assigned(lAlias.ElementByName['Specific Reference']) or
+    if Assigned(lAlias.ElementBySignature[ALFF]) or
+       Assigned(lAlias.ElementByName['Specific Reference']) or
        Assigned(lAlias.ElementByName['Unique Actor']) or
        Assigned(lAlias.ElementByName['Unique Reference']) or
        Assigned(lAlias.ElementByName['Location Alias Reference']) or
