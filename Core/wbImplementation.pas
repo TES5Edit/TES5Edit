@@ -2592,7 +2592,15 @@ type
 
   TwbMarkerCheck = (mcPlaced, mcMarksNothing, mcUnknown);
 
-  TwbSubRecordStruct = class(TwbContainer, IwbSubRecordStruct, IwbHasSignature)
+  IwbSubRecordStructInternal = interface(IwbSubRecordStruct)
+    ['{6B0C1B0E-6F0D-4C0B-9C5E-2B3C0F3E7A41}']
+
+    function TakeMembers(const aContainer : IwbContainer;
+                               aPos       : Integer)
+                                          : Boolean;
+  end;
+
+  TwbSubRecordStruct = class(TwbContainer, IwbSubRecordStruct, IwbSubRecordStructInternal, IwbHasSignature)
   protected {private}
     srcDef          : IwbRecordDef;
     srcContextObj   : TwbGameContext;
@@ -2612,6 +2620,10 @@ type
       const aFoundMembers : IwbElements;
         var aDefPos       : Integer
     ): TwbMarkerCheck;
+
+    function TakeMembers(const aContainer : IwbContainer;
+                               aPos       : Integer)
+                                          : Boolean;
 
     function GameDefObj: TwbGameDef; override; final;
     function ContextObj: TwbGameContext; override; final;
@@ -20263,6 +20275,7 @@ var
   CurrentRec           : IwbSubRecord;
   CurrentDef           : IwbRecordMemberDef;
   SubRecordArray       : IwbSubRecordArrayInternal;
+  SubRecordStruct      : IwbSubRecordStructInternal;
   Dummy                : Integer;
   LastElementForMember : array of IwbElement;
   GroupRecord          : IwbGroupRecord;
@@ -20511,8 +20524,13 @@ begin
         end else
           InsertElement(CurrentRecPos, TwbSubRecordArray.Create(nil, Self, CurrentRecPos, CurrentDef as IwbSubRecordArrayDef));
       end;
-      dtSubRecordStruct :
+      dtSubRecordStruct : begin
+        if Supports(LastElementForMember[CurrentDefPos], IwbSubRecordStructInternal, SubRecordStruct) and
+           SubRecordStruct.TakeMembers(Self, CurrentRecPos)
+        then
+          Continue;
         InsertElement(CurrentRecPos, TwbSubRecordStruct.Create(nil, Self, CurrentRecPos, CurrentDef as IwbSubRecordStructDef));
+      end;
     else
       raise Exception.CreateFmt('Unexpected def type for SubRecord %s in %s', [String(CurrentRec.Signature), String(GetSignature)]);
     end;
@@ -35776,17 +35794,7 @@ constructor TwbSubRecordStruct.Create(const aOwner        : IwbContainer;
                                             aPos          : Integer;
                                       const aDef          : IwbSubRecordStructDef;
                                       const aNameOverride : string = '');
-var
-  CurrentDefPos : Integer;
-  CurrentRec    : IwbSubRecordInternal;
-  CurrentDef    : IwbRecordMemberDef;
-  LastDef       : IwbRecordMemberDef;
-  Element       : IwbElementInternal;
-  LastElement   : IwbElementInternal;
-  FoundMembers  : IwbElements;
 begin
-  var lMarkerRemoved := False;
-
   srcNameOverride := aNameOverride;
 
   srcDef := aDef as IwbRecordDef;
@@ -35794,158 +35802,14 @@ begin
     srcContextObj := aContainer.ContextObj;
     srcPendingFor := Pointer(aContainer);
   end;
-  LastDef := nil;
-  LastElement := nil;
 
   try
     inherited Create(aOwner);
 
-    if aPos = Low(Integer) then begin
-      AddRequiredElements;
-    end else begin
-      SetLength(FoundMembers, srcDef.MemberCount);
-      CurrentDefPos := 0;
-
-      var lHasMarkers := srcDef.AllowUnordered and (dfMarkerOfNextMember in srcDef.Members[0].DefFlags);
-
-      while (aPos < aContainer.ElementCount) and (CurrentDefPos < srcDef.MemberCount) do begin
-
-        if aContainer[aPos].ElementType <> etSubRecord then
-          Break;
-
-        CurrentRec := aContainer[aPos] as IwbSubRecordInternal;
-
-        if CurrentRec.Skipped then begin
-          Inc(aPos);
-          Continue;
-        end;
-
-        if not srcDef.ContainsMemberFor(Self, CurrentRec.Signature, CurrentRec) then begin
-          if srcDef.SkipSignature[CurrentRec.Signature] then begin
-            Inc(aPos);
-            Continue;
-          end;
-          Break;
-        end;
-
-        if srcDef.AllowUnordered then begin
-
-          CurrentDefPos := srcDef.GetMemberIndexFor(Self, CurrentRec.Signature, CurrentRec);
-          if CurrentDefPos < 0 then begin
-            if wbHasProgressCallback then
-              wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.Signature) + ' ' + IntToHex(Int64(Cardinal(CurrentRec.Signature)), 8) );
-            //FoundError := True;
-            Inc(aPos);
-            Continue;
-          end;
-          CurrentDef := srcDef.Members[CurrentDefPos];
-
-        end;
-
-        CurrentDef := srcDef.Members[CurrentDefPos];
-        if not CurrentDef.CanHandle(Self, CurrentRec.Signature, CurrentRec) then begin
-          if Assigned(LastDef)
-             and
-             (dfMergeIfMultiple in LastDef.DefFlags)
-             and
-             LastDef.CanHandle(Self, CurrentRec.Signature, CurrentRec)
-          then begin
-            if LastElement.MergeMultiple(CurrentRec) then begin
-              aContainer.RemoveElement(aPos);
-              Continue;
-            end;
-          end;
-          Inc(CurrentDefPos);
-          Continue;
-        end;
-
-        if lHasMarkers then
-        begin
-          case CheckMarker(aContainer, aPos, FoundMembers, CurrentDefPos) of
-            mcMarksNothing: begin
-              if wbHasProgressCallback then
-                wbProgressCallback('[' + GetContainingMainRecord.Name + '] Ignoring ' + String(CurrentRec.Signature) + ' without data after it');
-
-              aContainer.RemoveElement(aPos);
-              lMarkerRemoved := True;
-
-              Continue;
-            end;
-            mcUnknown: begin
-              if dfMarkerOfNextMember in CurrentDef.DefFlags then
-                CurrentRec.Skipped := True;
-
-              Break;
-            end;
-          end;
-
-          CurrentDef := srcDef.Members[CurrentDefPos];
-        end;
-
-        var lNameOverride := '';
-        while CurrentDef.DefType in [dtSubRecordUnion, dtSubRecordRecursive] do begin
-          if CurrentDef.DefType = dtSubRecordUnion then
-            CurrentDef := (CurrentDef as IwbRecordDef).GetMemberFor(Self, CurrentRec.Signature, CurrentRec)
-          else begin
-            lNameOverride := CurrentDef.Name;
-            CurrentDef := (CurrentDef as IwbSubRecordRecursiveDef).Target;
-          end;
-          Assert(Assigned(CurrentDef));
-        end;
-
-        if Assigned(FoundMembers[CurrentDefPos]) then begin
-          if dfMergeIfMultiple in CurrentDef.DefFlags then
-            if FoundMembers[CurrentDefPos].MergeMultiple(CurrentRec) then
-              Continue;
-          Break; // don't allow duplicate members
-        end;
-
-        case CurrentDef.DefType of
-          dtSubRecord : begin
-            aContainer.RemoveElement(aPos);
-            CurrentRec.SetDef(CurrentDef as IwbSubRecordDef);
-            AddElement(CurrentRec);
-            Element := CurrentRec as IwbElementInternal;
-          end;
-          dtSubRecordArray  : Element := TwbSubRecordArray.Create(Self, aContainer, aPos, CurrentDef as IwbSubRecordArrayDef, lNameOverride);
-          dtSubRecordStruct : Element := TwbSubRecordStruct.Create(Self, aContainer, aPos, CurrentDef as IwbSubRecordStructDef, lNameOverride);
-        else
-          raise Exception.CreateFmt('Unexpected def type for SubRecord %s', [String(CurrentRec.Signature)]);
-        end;
-
-        Element.SetSortOrder(CurrentDefPos);
-        Element.SetMemoryOrder(CurrentDefPos);
-        FoundMembers[CurrentDefPos] := Element;
-        LastDef := CurrentDef;
-        LastElement := Element;
-
-        if dfTerminator in CurrentDef.DefFlags then
-          Break;
-
-        if srcDef.AllowUnordered then
-          CurrentDefPos := 0
-        else
-          Inc(CurrentDefPos);
-      end;
-    end;
-
-    FoundMembers := nil;
-
-    if lMarkerRemoved then
-    begin
-      var lSuspended := wbSuspendForcedInternalEditsFor(Self);
-      try
-        if ContextObj.BeginInternalEdit then
-        try
-          SetModified(True);
-          InvalidateStorage;
-        finally
-          wbEndInternalEdit;
-        end;
-      finally
-        wbResumeForcedInternalEdits(lSuspended);
-      end;
-    end;
+    if aPos = Low(Integer) then
+      AddRequiredElements
+    else
+      TakeMembers(aContainer, aPos);
 
     srcDef.AfterLoad(Self);
     srcPendingFor := nil;
@@ -35957,6 +35821,175 @@ begin
   except
     Remove;
     raise;
+  end;
+end;
+
+function TwbSubRecordStruct.TakeMembers(const aContainer : IwbContainer;
+                                              aPos       : Integer)
+                                                         : Boolean;
+var
+  CurrentDefPos : Integer;
+  CurrentRec    : IwbSubRecordInternal;
+  CurrentDef    : IwbRecordMemberDef;
+  LastDef       : IwbRecordMemberDef;
+  Element       : IwbElementInternal;
+  LastElement   : IwbElementInternal;
+  FoundMembers  : IwbElements;
+begin
+  Result := False;
+  var lMarkerRemoved := False;
+  LastDef := nil;
+  LastElement := nil;
+
+  SetLength(FoundMembers, srcDef.MemberCount);
+  for var i := Low(cntElements) to High(cntElements) do
+    FoundMembers[cntElements[i].SortOrder] := cntElements[i];
+  CurrentDefPos := 0;
+
+  var lHasMarkers := srcDef.AllowUnordered and (dfMarkerOfNextMember in srcDef.Members[0].DefFlags);
+
+  while (aPos < aContainer.ElementCount) and (CurrentDefPos < srcDef.MemberCount) do begin
+
+    if aContainer[aPos].ElementType <> etSubRecord then
+      Break;
+
+    CurrentRec := aContainer[aPos] as IwbSubRecordInternal;
+
+    if CurrentRec.Skipped then begin
+      Inc(aPos);
+      Continue;
+    end;
+
+    if not srcDef.ContainsMemberFor(Self, CurrentRec.Signature, CurrentRec) then begin
+      if srcDef.SkipSignature[CurrentRec.Signature] then begin
+        Inc(aPos);
+        Continue;
+      end;
+      Break;
+    end;
+
+    if srcDef.AllowUnordered then begin
+
+      CurrentDefPos := srcDef.GetMemberIndexFor(Self, CurrentRec.Signature, CurrentRec);
+      if CurrentDefPos < 0 then begin
+        if wbHasProgressCallback then
+          wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.Signature) + ' ' + IntToHex(Int64(Cardinal(CurrentRec.Signature)), 8) );
+        //FoundError := True;
+        Inc(aPos);
+        Continue;
+      end;
+      CurrentDef := srcDef.Members[CurrentDefPos];
+
+    end;
+
+    CurrentDef := srcDef.Members[CurrentDefPos];
+    if not CurrentDef.CanHandle(Self, CurrentRec.Signature, CurrentRec) then begin
+      if Assigned(LastDef)
+         and
+         (dfMergeIfMultiple in LastDef.DefFlags)
+         and
+         LastDef.CanHandle(Self, CurrentRec.Signature, CurrentRec)
+      then begin
+        if LastElement.MergeMultiple(CurrentRec) then begin
+          aContainer.RemoveElement(aPos);
+          Result := True;
+          Continue;
+        end;
+      end;
+      Inc(CurrentDefPos);
+      Continue;
+    end;
+
+    if lHasMarkers then
+    begin
+      case CheckMarker(aContainer, aPos, FoundMembers, CurrentDefPos) of
+        mcMarksNothing: begin
+          if wbHasProgressCallback then
+            wbProgressCallback('[' + GetContainingMainRecord.Name + '] Ignoring ' + String(CurrentRec.Signature) + ' without data after it');
+
+          aContainer.RemoveElement(aPos);
+          lMarkerRemoved := True;
+          Result := True;
+
+          Continue;
+        end;
+        mcUnknown: begin
+          if dfMarkerOfNextMember in CurrentDef.DefFlags then
+            CurrentRec.Skipped := True;
+
+          Break;
+        end;
+      end;
+
+      CurrentDef := srcDef.Members[CurrentDefPos];
+    end;
+
+    var lNameOverride := '';
+    while CurrentDef.DefType in [dtSubRecordUnion, dtSubRecordRecursive] do begin
+      if CurrentDef.DefType = dtSubRecordUnion then
+        CurrentDef := (CurrentDef as IwbRecordDef).GetMemberFor(Self, CurrentRec.Signature, CurrentRec)
+      else begin
+        lNameOverride := CurrentDef.Name;
+        CurrentDef := (CurrentDef as IwbSubRecordRecursiveDef).Target;
+      end;
+      Assert(Assigned(CurrentDef));
+    end;
+
+    if Assigned(FoundMembers[CurrentDefPos]) then begin
+      if dfMergeIfMultiple in CurrentDef.DefFlags then
+        if FoundMembers[CurrentDefPos].MergeMultiple(CurrentRec) then begin
+          aContainer.RemoveElement(aPos);
+          Result := True;
+          Continue;
+        end;
+      Break; // don't allow duplicate members
+    end;
+
+    case CurrentDef.DefType of
+      dtSubRecord : begin
+        aContainer.RemoveElement(aPos);
+        CurrentRec.SetDef(CurrentDef as IwbSubRecordDef);
+        AddElement(CurrentRec);
+        Element := CurrentRec as IwbElementInternal;
+      end;
+      dtSubRecordArray  : Element := TwbSubRecordArray.Create(Self, aContainer, aPos, CurrentDef as IwbSubRecordArrayDef, lNameOverride);
+      dtSubRecordStruct : Element := TwbSubRecordStruct.Create(Self, aContainer, aPos, CurrentDef as IwbSubRecordStructDef, lNameOverride);
+    else
+      raise Exception.CreateFmt('Unexpected def type for SubRecord %s', [String(CurrentRec.Signature)]);
+    end;
+
+    Element.SetSortOrder(CurrentDefPos);
+    Element.SetMemoryOrder(CurrentDefPos);
+    FoundMembers[CurrentDefPos] := Element;
+    Result := True;
+    LastDef := CurrentDef;
+    LastElement := Element;
+
+    if dfTerminator in CurrentDef.DefFlags then
+      Break;
+
+    if srcDef.AllowUnordered then
+      CurrentDefPos := 0
+    else
+      Inc(CurrentDefPos);
+  end;
+
+  FoundMembers := nil;
+
+  if lMarkerRemoved then
+  begin
+    var lSuspended := wbSuspendForcedInternalEditsFor(Self);
+    try
+      if ContextObj.BeginInternalEdit then
+      try
+        SetModified(True);
+        InvalidateStorage;
+      finally
+        wbEndInternalEdit;
+      end;
+    finally
+      wbResumeForcedInternalEdits(lSuspended);
+    end;
   end;
 end;
 

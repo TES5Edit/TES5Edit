@@ -429,6 +429,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4 saves: the script data is read, with the scripts that wait for an event. xEdit knew the format of the game's first months only: in later saves the names of scripts and variables were wrong, and most values with them.
 * Skyrim saves: more of the changes the game stored is read: factions' reactions to each other, what was added to leveled lists and form lists, keyword data of locations, books read, encounter zones, relationships and story manager nodes. These were bytes without a meaning ("Undecoded Data").
 * Fallout 4 saves: factions' reactions to each other, what was added to leveled lists, encounter zones, story manager nodes and merged instance naming rules are read.
+* A cell or reference whose owner and owner's rank stand apart, as the Creation Kit writes some cells of Fallout 4 with their lock list between the two, showed "Ownership" twice, and a copy as override lost the owner. They are one again in every game from Oblivion on.
+* Starfield: xEdit hung on an armor addon that lists the material swaps of one model twice.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
