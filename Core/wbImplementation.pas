@@ -1942,6 +1942,7 @@ type
     srArraySizePrefix    : Integer;
     function AtMaxCount: Boolean;
     procedure RefuseEntryAtMaxCount;
+    function TakePlaceholder: IwbElement;
     procedure UpdateSorted;
   protected
     constructor Create(const aContainer : IwbContainer;
@@ -27580,6 +27581,14 @@ begin
     raise Exception.Create(GetName + ' already holds its maximum of ' + UIntToStr((srValueDef as IwbArrayDef).MaxCount) + ' entries');
 end;
 
+function TwbSubRecord.TakePlaceholder: IwbElement;
+begin
+  SetModified(True);
+  Assert((Length(cntElements) = 1) or (Length(cntElements) = 2) and Supports(cntElements[1], IwbStringListTerminator));
+  Result := ElementAt(0);
+  Exclude(cntStates, csAsCreatedEmpty);
+end;
+
 function TwbSubRecord.AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
 var
   SelfRef    : IwbContainerElementRef;
@@ -27622,10 +27631,7 @@ begin
 
         if not Supports(aElement, IwbStringListTerminator) then
           if (csAsCreatedEmpty in cntStates) then begin
-            SetModified(True);
-            Assert(Length(cntElements)=1);
-            Result := ElementAt(0);
-            Exclude(cntStates, csAsCreatedEmpty);
+            Result := TakePlaceholder;
             try
               Result.Assign(wbAssignThis, aElement, not (cfDeepCopy in aFlags));
             except
@@ -28181,10 +28187,7 @@ begin
                 s := '#' + IntToStr(Length(cntElements));
 
               if (csAsCreatedEmpty in cntStates) then begin
-                SetModified(True);
-                Assert(Length(cntElements)=1);
-                Result := ElementAt(0);
-                Exclude(cntStates, csAsCreatedEmpty);
+                Result := TakePlaceholder;
                 try
                   Result.Assign(wbAssignThis, aElement, aOnlySK);
                 except
