@@ -464,6 +464,8 @@ type
     function GetDontShow: Boolean; virtual;
     procedure SetToDefault;
     procedure SetToDefaultInternal; virtual;
+    procedure SetToDefaultRepaired; virtual;
+    procedure SetToDefaultAsMember;
     procedure SetToDefaultIfAsCreatedEmpty; virtual;
     function ContentIsAllZero: Boolean; virtual;
 
@@ -1234,7 +1236,8 @@ type
     dcfDontSave,
     dcfStorageInvalid,
     dcfBasePtrInvalid,
-    dcfUpdatingStorage
+    dcfUpdatingStorage,
+    dcfRepairedAfterReset
   );
 
   TwbDataContainerFlags = set of TwbDataContainerFlag;
@@ -1281,6 +1284,8 @@ type
     function DoCheckSizeAfterWrite: Boolean; virtual;
     procedure SetToDefaultInternal; override;
     function GetDataBytes: TBytes;
+    procedure SetToDefaultRepaired; override; final;
+    function DataChangedFrom(const aOldData: TBytes): Boolean;
     procedure NotifyIfDataChanged(const aOldData: TBytes);
     function AddPartIfMissing(const aElement: IwbElement; aFlags: TwbCopyFlags): IwbElement;
     function TakeMissingMembers(aSortOrder: Integer): Boolean; virtual;
@@ -17797,7 +17802,7 @@ begin
   inherited;
 
   for i := Low(cntElements) to High(cntElements) do
-    cntElements[i].SetToDefault;
+    (cntElements[i] as TObject as TwbElement).SetToDefaultAsMember;
 
   Exclude(cntStates, csAsCreatedEmpty);
 end;
@@ -34232,7 +34237,7 @@ begin
   {$ENDIF}
   BeginUpdate;
   try
-    SetToDefaultInternal;
+    SetToDefaultRepaired;
   finally
     EndUpdate;
   {$IFDEF USE_CODESITE}
@@ -34253,6 +34258,21 @@ end;
 procedure TwbElement.SetToDefaultInternal;
 begin
   { can be overriden }
+end;
+
+procedure TwbElement.SetToDefaultRepaired;
+begin
+  SetToDefaultInternal;
+end;
+
+procedure TwbElement.SetToDefaultAsMember;
+begin
+  BeginUpdate;
+  try
+    SetToDefaultInternal;
+  finally
+    EndUpdate;
+  end;
 end;
 
 function TwbElement.ShouldReportError(aErrorType: TwbElementErrorType): Boolean;
@@ -40428,7 +40448,8 @@ begin
     if ValueDef.SetToDefault(GetDataBasePtr, GetDataEndPtr, Self) then begin
       SetModified(True);
       NewValue := GetNativeValue;
-      DoAfterSet(OldValue, NewValue);
+      if not (dcfRepairedAfterReset in dcFlags) then
+        DoAfterSet(OldValue, NewValue);
       NotifyChanged(eContainer);
 
       if IsFlags and (csInit in cntStates) then
@@ -40501,12 +40522,41 @@ begin
   Result := False;
 end;
 
+// a field that held a value and gets its default repairs what depends on it, as an edit does
+procedure TwbDataContainer.SetToDefaultRepaired;
+begin
+  var lSelfRef := IwbContainerElementRef(Self);
+  DoInit(True);
+  var lOldValue: Variant := Unassigned;
+  var lOldData := GetDataBytes;
+  var lValueDef := GetValueDef;
+  if (Length(lOldData) > 0) and Assigned(lValueDef) then
+    lOldValue := GetNativeValue;
+  if VarIsClear(lOldValue) or VarIsNull(lOldValue) then begin
+    inherited;
+    Exit;
+  end;
+  Include(dcFlags, dcfRepairedAfterReset);
+  try
+    inherited;
+  finally
+    Exclude(dcFlags, dcfRepairedAfterReset);
+  end;
+  if DataChangedFrom(lOldData) then
+    DoAfterSet(lOldValue, GetNativeValue);
+end;
+
+function TwbDataContainer.DataChangedFrom(const aOldData: TBytes): Boolean;
+begin
+  var lNewData := GetDataBytes;
+  Result := (Length(lNewData) <> Length(aOldData)) or not CompareMem(@lNewData[0], @aOldData[0], Length(aOldData));
+end;
+
 procedure TwbDataContainer.NotifyIfDataChanged(const aOldData: TBytes);
 begin
   if Length(aOldData) < 1 then
     Exit;
-  var lNewData := GetDataBytes;
-  if (Length(lNewData) = Length(aOldData)) and CompareMem(@lNewData[0], @aOldData[0], Length(aOldData)) then
+  if not DataChangedFrom(aOldData) then
     Exit;
   SetModified(True);
   NotifyChanged(eContainer);

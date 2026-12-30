@@ -1405,7 +1405,7 @@ begin
   OldValue := aOldValue;
   NewValue := aNewValue;
 
-  if (Length(OldValue) < 1) or (Length(OldValue) < 1) or (OldValue[1] <> NewValue[1]) then begin
+  if (Length(OldValue) < 1) or (Length(NewValue) < 1) or (OldValue[1] <> NewValue[1]) then begin
     Container.RemoveElement('DATA');
     Container.Add('DATA', True);
   end;

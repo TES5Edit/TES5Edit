@@ -431,6 +431,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4 saves: factions' reactions to each other, what was added to leveled lists, encounter zones, story manager nodes and merged instance naming rules are read.
 * A cell or reference whose owner and owner's rank stand apart, as the Creation Kit writes some cells of Fallout 4 with their lock list between the two, showed "Ownership" twice, and a copy as override lost the owner. They are one again in every game from Oblivion on.
 * Starfield: xEdit hung on an armor addon that lists the material swaps of one model twice.
+* View tab, "Set to default", and SetToDefault in scripts: what depends on the field is brought up to date as when the same value is typed. The type of a condition taken back from "Use Global" this way kept the FormID of the global as the number it compares with.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
