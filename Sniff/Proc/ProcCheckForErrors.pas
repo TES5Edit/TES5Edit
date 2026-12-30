@@ -78,6 +78,7 @@ implementation
 {$R *.dfm}
 
 uses
+  System.Hash,
   System.IOUtils,
   System.Math,
   System.StrUtils,
@@ -1733,17 +1734,27 @@ begin
       var verts: TBytes;
       SetLength(verts, block.Elements['Vertex Data'][0].DataSize * numverts);
       block.Elements['Vertex Data'].Serialize(@verts[0], @verts[Pred(Length(verts))]);
-      var dups: array of Boolean;
-      SetLength(dups, numverts);
       var vsize := Length(verts) div numverts;
       var numdups := 0;
-      for var v1 := 0 to numverts - 2 do
-        if not dups[v1] then
-        for var v2 := v1 + 1 to numverts - 1 do
-          if not dups[v2] and CompareMem(@verts[v1 * vsize], @verts[v2 * vsize], vsize) then begin
-            Inc(numdups);
-            dups[v2] := True;
-          end;
+      var lFirst: TArray<Integer> := nil;
+      var lNext: TArray<Integer> := nil;
+      SetLength(lFirst, numverts);
+      SetLength(lNext, numverts);
+      for var v1 := 0 to Pred(numverts) do
+      begin
+        var lHash := Cardinal(THashBobJenkins.GetHashValue(verts[v1 * vsize], vsize)) mod Cardinal(numverts);
+        var v2 := Pred(lFirst[lHash]);
+        while (v2 >= 0) and not CompareMem(@verts[v1 * vsize], @verts[v2 * vsize], vsize) do
+          v2 := Pred(lNext[v2]);
+
+        if v2 >= 0 then
+          Inc(numdups)
+        else
+        begin
+          lNext[v1] := lFirst[lHash];
+          lFirst[lHash] := Succ(v1);
+        end;
+      end;
 
       if numdups > 0 then
         Log.Add(#9 + block.Name + ': ' + Format('Duplicate vertices (Num Vertices: %d, Dup Vertices: %d)', [numverts, numdups]));
