@@ -65,6 +65,8 @@ type
   TwbNifFile = class;
 
   TwbNifBlockDef = class(TdfStructDef)
+  public
+    InfoIndex: Integer;
     function CreateElement(const aParent: TdfElement): TdfElement; override; final;
   end;
 
@@ -447,6 +449,9 @@ begin
     InheritIndex := i;
     IsAbstract := aIsAbstract;
   end;
+
+  if aDef is TwbNifBlockDef then
+    TwbNifBlockDef(aDef).InfoIndex := Pred(Length(NiObjects));
 end;
 
 function TNiObjectInfos.IndexOf(const aName: string): Integer;
@@ -562,23 +567,22 @@ begin
   Result := NiObjectInfos.NiObjects[i].Def;
 end;
 
-function wbIsNiObject(const aNiObject, aTemplate: string): Boolean; overload;
-var
-  i: Integer;
-  h: Cardinal;
+function InheritsFromNiObject(aInfoIndex: Integer; aHash: Cardinal): Boolean;
 begin
-  h := dfCalcHash(aTemplate);
-  i := NiObjectInfos.IndexOf(aNiObject);
+  while aInfoIndex <> -1 do
+  begin
+    if NiObjectInfos.NiObjects[aInfoIndex].NameHash = aHash then
+      Exit(True);
+
+    aInfoIndex := NiObjectInfos.NiObjects[aInfoIndex].InheritIndex;
+  end;
+
   Result := False;
-  if i < 0 then
-    Exit;
-  repeat
-    if NiObjectInfos.NiObjects[i].NameHash = h then begin
-      Result := True;
-      Exit;
-    end;
-    i := NiObjectInfos.NiObjects[i].InheritIndex;
-  until i = -1;
+end;
+
+function wbIsNiObject(const aNiObject, aTemplate: string): Boolean; overload;
+begin
+  Result := InheritsFromNiObject(NiObjectInfos.IndexOf(aNiObject), dfCalcHash(aTemplate));
 end;
 
 function wbIsNiObject(aElement: TdfElement; const aTemplate: string): Boolean; overload;
@@ -588,7 +592,7 @@ begin
     aElement := aElement.Parent;
 
   if Assigned(aElement) then
-    Result := wbIsNiObject(aElement.Def.Name, aTemplate)
+    Result := InheritsFromNiObject(TwbNifBlockDef(aElement.Def).InfoIndex, dfCalcHash(aTemplate))
   else
     Result := False;
 end;
@@ -705,7 +709,7 @@ end;
 
 function TwbNifBlock.IsNiObject(const aTemplate: string; aInherited: Boolean = True): Boolean;
 begin
-  Result := (not aInherited and (BlockType = aTemplate)) or (aInherited and wbIsNiObject(BlockType, aTemplate));
+  Result := if aInherited then InheritsFromNiObject(TwbNifBlockDef(Def).InfoIndex, dfCalcHash(aTemplate)) else BlockType = aTemplate;
 end;
 
 function TwbNifBlock.ReferencedBy: TdfElements;
@@ -730,7 +734,18 @@ end;
 
 function TwbNifBlock.IsReferenced: Boolean;
 begin
-  Result := Length(ReferencedBy) <> 0;
+  Result := False;
+  var lFile := NifFile;
+  for var i := 0 to Pred(lFile.BlocksCount) do
+  begin
+    var lBlock := lFile.Blocks[i];
+    if lBlock = Self then
+      Continue;
+
+    for var j := 0 to Pred(lBlock.RefsCount) do
+      if lBlock.Refs[j].LinksTo = Self then
+        Exit(True);
+  end;
 end;
 
 function TwbNifBlock.GetIsHidden: Boolean;
@@ -2589,9 +2604,10 @@ var
   i, cnt: Integer;
 begin
   cnt := Pred(BlocksCount);
+  var lHash := dfCalcHash(aBlockType);
   for i := 0 to cnt do
     if (not aInherited and (Blocks[i].BlockType = aBlockType)) or
-       (aInherited and wbIsNiObject(Blocks[i].BlockType, aBlockType))
+       (aInherited and InheritsFromNiObject(TwbNifBlockDef(Blocks[i].Def).InfoIndex, lHash))
     then begin
       Result := Blocks[i];
       Exit;
@@ -2605,9 +2621,10 @@ var
 begin
   Result := nil;
   cnt := Pred(BlocksCount);
+  var lHash := dfCalcHash(aBlockType);
   for i := 0 to cnt do
     if (not aInherited and (Blocks[i].BlockType = aBlockType)) or
-       (aInherited and wbIsNiObject(Blocks[i].BlockType, aBlockType))
+       (aInherited and InheritsFromNiObject(TwbNifBlockDef(Blocks[i].Def).InfoIndex, lHash))
     then begin
       SetLength(Result, Succ(Length(Result)));
       Result[Pred(Length(Result))] := Blocks[i];
