@@ -61,6 +61,8 @@ implementation
 {$R *.dfm}
 
 uses
+  System.StrUtils,
+
   wbDataFormat,
   wbDataFormatNif,
   wbDataFormatNifTypes;
@@ -220,6 +222,9 @@ function TProcHavokSearchMaterial.ProcessFile(aFile: TProcFileObject): TBytes;
       Result := TwbNifBlock(aBlock.Elements['Target'].LinksTo)
     else
     for var ref in aBlock.ReferencedBy do begin
+      if TwbNiRef(ref).Ptr then
+        Continue;
+
       var refblock := ref;
       while not (refblock is TwbNifBlock) do refblock := refblock.Parent;
       Result := GetTarget(TwbNifBlock(refblock));
@@ -244,7 +249,7 @@ begin
     for i := 0 to Pred(nif.BlocksCount) do begin
       block := nif.Blocks[i];
 
-      if (block.BlockType = 'hkPackedNiTriStripsData') or (block.BlockType = 'bhkCompressedMeshShapeData') then begin
+      if IndexText(block.BlockType, ['hkPackedNiTriStripsData', 'bhkPackedNiTriStripsShape', 'bhkCompressedMeshShapeData']) <> -1 then begin
         if fSkipRoot and (GetTarget(block) = root) then
           Continue;
 
