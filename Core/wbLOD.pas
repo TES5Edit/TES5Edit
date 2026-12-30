@@ -218,7 +218,8 @@ function wbDefaultNormalTexture(const aGameDef: TwbGameDef): string;
 function wbDefaultSpecularTexture(const aGameDef: TwbGameDef): string;
 procedure wbPrepareImageAlpha(const img: TImageData; fmt: TImageFormat; threshold: Integer = 0);
 
-procedure wbGetUVRangeTexturesList(const aContext: TwbGameContext; slMeshes, slTextures: TStrings; UVRange: Single = 1.2);
+procedure wbGetUVRangeTexturesList(const aContext: TwbGameContext; slMeshes, slTextures: TStrings; UVRange: Single = 1.2;
+  slNormals: TStrings = nil);
 
 procedure wbBuildAtlas(
   const aGameDef: TwbGameDef;
@@ -236,7 +237,8 @@ procedure wbBuildAtlasFromTexturesList(
   aMaxTileSize,
   aWidth, aHeight: integer;
   const aName, aMapName: string;
-  const Settings: TCustomIniFile
+  const Settings: TCustomIniFile;
+  slNormals: TStrings = nil
 );
 
 procedure wbBuildAtlasFromAtlasMap(const aContext: TwbGameContext; slMap: TStrings; aBrightness: integer;
@@ -1101,12 +1103,13 @@ begin
     end;
 end;
 
-procedure wbGetUVRangeTexturesList(const aContext: TwbGameContext; slMeshes, slTextures: TStrings; UVRange: Single = 1.2);
+procedure wbGetUVRangeTexturesList(const aContext: TwbGameContext; slMeshes, slTextures: TStrings; UVRange: Single = 1.2;
+  slNormals: TStrings = nil);
 const
   // UV values outside of this +/- range will be considered an error and ignored
   fCheckRange = 100.0;
 
-  procedure AddTexture(const s: string);
+  procedure AddTexture(const s, aNormal: string);
   var
     t: string;
   begin
@@ -1114,7 +1117,20 @@ const
       t := TwbAsset.GetAssetName(s, '', atTexture);
       if slTextures.IndexOf(t) = -1 then
         slTextures.Add(t);
+      if Assigned(slNormals) and (slNormals.IndexOfName(t) = -1) then begin
+        var lNormal := TwbAsset.GetAssetName(aNormal, '', atTexture);
+        if SameText(ExtractFileExt(lNormal), '.dds') and aContext.ContainerHandler.ResourceExists(lNormal) then
+          slNormals.AddPair(t, lNormal);
+      end;
     end;
+  end;
+
+  procedure AddTextures(const aTextures: TdfElement);
+  begin
+    if aTextures.Count > 1 then
+      AddTexture(aTextures[0].EditValue, aTextures[1].EditValue)
+    else if aTextures.Count = 1 then
+      AddTexture(aTextures[0].EditValue, '');
   end;
 
   function Tiled(u, v: single): Boolean;
@@ -1152,7 +1168,7 @@ begin
       end;
 
       nifname := TwbAsset.GetAssetName(slMeshes[i], '', atMesh);
-      if ExtractFileExt(nifname) <> '.nif' then
+      if not SameText(ExtractFileExt(nifname), '.nif') then
         Continue;
 
       //WriteLn(nifname);
@@ -1191,7 +1207,7 @@ begin
             Continue;
 
           bTiled := Entries.Count = 0;
-          if Pos(nifname, sMeshForceUntiled) = 0 then
+          if Pos(LowerCase(nifname), sMeshForceUntiled) = 0 then
             for j := 0 to Pred(Entries.Count) do begin
               Entry := Entries[j].Elements['UV'];
               u := Entry.NativeValues['U'];
@@ -1204,10 +1220,10 @@ begin
           if not bTiled then begin
             s := TwbAsset.GetAssetName(Shader.EditValues['Name'], '', atMaterial);
             // getting textures from material first, it has priority over textureset
-            if (ExtractFileExt(s) = '.bgsm') and aContext.ContainerHandler.ResourceExists(s) then begin
+            if SameText(ExtractFileExt(s), '.bgsm') and aContext.ContainerHandler.ResourceExists(s) then begin
               try
                 bgsm.LoadFromResource(s);
-                AddTexture(bgsm.EditValues['Textures\Diffuse']);
+                AddTexture(bgsm.EditValues['Textures\Diffuse'], bgsm.EditValues['Textures\Normal']);
               except
                 on E: Exception do
                   wbProgressCallback('<Warning: Error when loading "' + s + '": ' + E.Message + '>');
@@ -1218,9 +1234,7 @@ begin
               TextureSet := TwbNifBlock(Shader.Elements['Texture Set'].LinksTo);
               if not Assigned(TextureSet) then
                 Continue;
-              Entries := TextureSet.Elements['Textures'];
-              if Entries.Count <> 0 then
-                AddTexture(Entries[0].EditValue);
+              AddTextures(TextureSet.Elements['Textures']);
             end;
           end;// else WriteLn('Tiled: ' + nifname);
         end
@@ -1253,7 +1267,7 @@ begin
           Entries := Entries[0];
           bTiled := Entries.Count = 0;
 
-          if Pos(nifname, sMeshForceUntiled) = 0 then
+          if Pos(LowerCase(nifname), sMeshForceUntiled) = 0 then
             for j := 0 to Pred(Entries.Count) do begin
               u := Entries[j].NativeValues['U'];
               v := Entries[j].NativeValues['V'];
@@ -1263,9 +1277,7 @@ begin
             end;
 
           if not bTiled then begin
-            Entries := TextureSet.Elements['Textures'];
-            if Entries.Count <> 0 then
-              AddTexture(Entries[0].EditValue);
+            AddTextures(TextureSet.Elements['Textures']);
           end;// else WriteLn('Tiled: ' + nifname);
         end;
 
@@ -1485,7 +1497,8 @@ procedure wbBuildAtlasFromTexturesList(
   aMaxTileSize,
   aWidth, aHeight: integer;
   const aName, aMapName: string;
-  const Settings: TCustomIniFile
+  const Settings: TCustomIniFile;
+  slNormals: TStrings
 );
 var
   i, j: integer;
@@ -1500,6 +1513,30 @@ var
   Canvas: TImagingCanvas;
   lGameDef: TwbGameDef;
   lContainerHandler: IwbContainerHandler;
+
+  // the first of the maps that can be read, else the flat one
+  function LoadMap(const aNames: array of string; const aKind, aFlat: string; var aImage: TImageData): string;
+
+    function Loaded(const aFileName: string): Boolean;
+    begin
+      var lResources := lContainerHandler.OpenResource(aFileName);
+      if Length(lResources) = 0 then
+        Exit(False);
+      var lData := lResources[High(lResources)].GetData;
+      Result := (Length(lData) > 0) and wbLoadImageFromMemory(aContext, @lData[0], Length(lData), aImage);
+    end;
+
+  begin
+    for var lFileName in aNames do
+      if (lFileName <> '') and Loaded(lFileName) then
+        Exit(lFileName);
+    wbProgressCallback('<Note: ' + aNames[0] + ' ' + aKind + ' not found, using flat replacement>');
+    if Loaded(aFlat) then
+      Result := aFlat
+    else
+      Result := '';
+  end;
+
 begin
   lGameDef := aContext.GameDefObj;
   lContainerHandler := aContext.ContainerHandler;
@@ -1559,16 +1596,11 @@ begin
 
     // load normal
     InitImage(Images[Pred(Length(Images))].Image_n);
-    s := wbNormalTextureOf(aContext, slTextures[i]);
-    if not lContainerHandler.ResourceExists(s) then begin
-      wbProgressCallback('<Note: ' + s + ' normal map not found, using flat replacement>');
-      // default normals texture to use
-      s := wbDefaultNormalTexture(lGameDef);
-    end;
-    res := lContainerHandler.OpenResource(s);
-    if Length(res) <> 0 then
-      data := res[High(res)].GetData;
-    if (Length(res) <> 0) and wbLoadImageFromMemory(aContext, @data[0], Length(data),Images[Pred(Length(Images))].Image_n) then begin
+    var lMeshNormal := '';
+    if Assigned(slNormals) and lContainerHandler.ResourceExists(slTextures[i]) then
+      lMeshNormal := slNormals.Values[slTextures[i]];
+    s := LoadMap([wbNormalTextureOf(aContext, slTextures[i]), lMeshNormal], 'normal map', wbDefaultNormalTexture(lGameDef), Images[Pred(Length(Images))].Image_n);
+    if s <> '' then begin
       // resize normals to match diffuse
       if ((Images[Pred(Length(Images))].Image.Width <> Images[Pred(Length(Images))].Image_n.Width) or (Images[Pred(Length(Images))].Image.Height <> Images[Pred(Length(Images))].Image_n.Height)) then
         ResizeImage(
@@ -1588,20 +1620,12 @@ begin
     // load specular
     if lGameDef.IsFallout4 then begin
       InitImage(Images[Pred(Length(Images))].Image_s);
-      s := slTextures[i];
-      if Pos('_d.dds', s) <> 0 then
-        s := StringReplace(s, '_d.dds', '_s.dds', [rfIgnoreCase])
-      else
-        s := ChangeFileExt(slTextures[i], '') + '_s.dds';
-
-      if not lContainerHandler.ResourceExists(s) then begin
-        wbProgressCallback('<Note: ' + s + ' specular map not found, using flat replacement>');
-        s := wbDefaultSpecularTexture(lGameDef);
-      end;
-      res := lContainerHandler.OpenResource(s);
-      if Length(res) <> 0 then
-        data := res[High(res)].GetData;
-      if (Length(res) <> 0) and wbLoadImageFromMemory(aContext, @data[0], Length(data),Images[Pred(Length(Images))].Image_s) then begin
+      var lStem := ChangeFileExt(slTextures[i], '');
+      s := lStem + '_s.dds';
+      if lStem.EndsWith('_d', True) then
+        SetLength(lStem, Length(lStem) - Length('_d'));
+      s := LoadMap([lStem + '_s.dds', s], 'specular map', wbDefaultSpecularTexture(lGameDef), Images[Pred(Length(Images))].Image_s);
+      if s <> '' then begin
         if ((Images[Pred(Length(Images))].Image.Width <> Images[Pred(Length(Images))].Image_s.Width) or (Images[Pred(Length(Images))].Image.Height <> Images[Pred(Length(Images))].Image_s.Height)) then
           ResizeImage(
             Images[Pred(Length(Images))].Image_s,
@@ -1629,7 +1653,9 @@ begin
       for i := Low(Images) to High(Images) do
         if Images[i].AtlasName <> '' then begin
           // atlas name in map file must be relative to data folder
-          Delete(Images[i].AtlasName, 1, Pred(Pos('textures\', LowerCase(Images[i].AtlasName))));
+          if Images[i].AtlasName.StartsWith(aContext.Settings.OutputPath, True) then
+            Delete(Images[i].AtlasName, 1, Length(aContext.Settings.OutputPath));
+          Delete(Images[i].AtlasName, 1, Pred(Pos('\textures\', '\' + LowerCase(Images[i].AtlasName).Replace('/', '\'))));
           slMap.Add(
             Images[i].Name + #9 +
             IntToStr(Images[i].Image.Width)  + #9 +
@@ -2604,7 +2630,7 @@ var
   Res                 : TDynResources;
   PTree               : PwbLodTES5Tree;
   slLog, slCache, slCacheHPLod, slRefs, slExport, sl, slLargeReferences: TStringList;
-  slLODMeshes, slLODTextures: TStringList;
+  slLODMeshes, slLODTextures, slLODNormals: TStringList;
   RefPos, RefRot      : TwbVector;
   RefCell, RefBlock, ChunkSW, ChunkNE: TwbGridCell;
   Scale, UVRange: Single;
@@ -2868,6 +2894,8 @@ begin
     slLODTextures := TStringList.Create;
     slLODTextures.Sorted := True;
     slLODTextures.Duplicates := dupIgnore;
+    slLODNormals := TStringList.Create;
+    slLODNormals.NameValueSeparator := '|';
     slLargeReferences := TStringList.Create;
     slLargeReferences.Sorted := True;
     slLargeReferences.Duplicates := dupIgnore;
@@ -3118,6 +3146,7 @@ begin
             AtlasName := aWorldspace.ContextObj.Settings.OutputPath + 'textures\landscape\lod\' + aWorldspace.EditorID  + '\Blocks\' + aWorldspace.EditorID + '.Buildings.dds';
           // atlas map name
           AtlasMapName := aWorldspace.ContextObj.Settings.ScriptsPath + 'LODGenAtlasMap.txt';
+          System.SysUtils.DeleteFile(AtlasMapName);
           // textures list file name
           //if wbGameMode in [ gmSSE ] then
           //  TexturesListFile := wbScriptsPath + 'LODGenTexturesList.txt';
@@ -3268,7 +3297,7 @@ begin
           if lGameDef.IsFallout3 then
             UVRange := 10000;
 
-          wbGetUVRangeTexturesList(aWorldspace.ContextObj, slLODMeshes, slLODTextures, UVRange);
+          wbGetUVRangeTexturesList(aWorldspace.ContextObj, slLODMeshes, slLODTextures, UVRange, slLODNormals);
 
           if slLODTextures.Count > 1 then begin
             // remove HD LOD texture if there
@@ -3289,7 +3318,8 @@ begin
               Settings.ReadInteger(Section, 'AtlasHeight', 2048),
               AtlasName,
               AtlasMapName,
-              Settings
+              Settings,
+              slLODNormals
             );
           end;
         end;
@@ -3356,6 +3386,7 @@ begin
       slRefs.Free;
       slLODMeshes.Free;
       slLODTextures.Free;
+      slLODNormals.Free;
       slLargeReferences.Free;
       slExport.Free;
       Lst.Free;
@@ -3578,7 +3609,9 @@ var
       // build a list of base and swap materials for export file for LODGen
       if Assigned(MSWP) and Supports(MSWP.WinningOverride.ElementByName['Material Substitutions'], IwbContainer, Entries) then begin
         slBaseMat := TStringList.Create;
+        slBaseMat.StrictDelimiter := True;
         slSwapMat := TStringList.Create;
+        slSwapMat.StrictDelimiter := True;
         try
           for n := 0 to Pred(Entries.ElementCount) do begin
             Entry := Entries.Elements[n] as IwbContainer;
@@ -3708,6 +3741,7 @@ begin
         AtlasName := aWorldspace.ContextObj.Settings.OutputPath + 'textures\terrain\' + aWorldspace.EditorID  + '\Objects\' + aWorldspace.EditorID + 'Objects.dds';
         // atlas map name
         AtlasMapName := aWorldspace.ContextObj.Settings.ScriptsPath + 'LODGenAtlasMap.txt';
+        System.SysUtils.DeleteFile(AtlasMapName);
         // make sure atlas folder exists
         if not DirectoryExists(ExtractFilePath(AtlasName)) then
           if not ForceDirectories(ExtractFilePath(AtlasName)) then
