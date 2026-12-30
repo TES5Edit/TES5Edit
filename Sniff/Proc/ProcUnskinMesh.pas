@@ -60,6 +60,17 @@ var
   nif: TwbNifFile;
   bChanged: Boolean;
 
+  function HasOnlyBones(const aNode: TwbNifBlock): Boolean;
+  begin
+    Result := (aNode.BlockType = 'NiNode') and aNode.IsBone;
+    if not Result then
+      Exit;
+
+    for var lChild in aNode.ChildrenByType('NiAVObject', True) do
+      if not HasOnlyBones(lChild) then
+        Exit(False);
+  end;
+
   procedure UnSkin(const shape: TwbNifBlock);
   begin
     var skin := shape.GetSkin;
@@ -75,7 +86,9 @@ var
       bChanged := True;
     end;
 
-    shape.UpdateBounds;
+    var lData := TwbNifBlock(shape.Elements['Data'].LinksTo);
+    if Assigned(lData) then
+      lData.UpdateBounds;
   end;
 
 begin
@@ -90,7 +103,7 @@ begin
       Exit;
 
     for var b in nif.BlocksByType('NiNode') do
-      if b.IsBone then begin
+      if HasOnlyBones(b) then begin
         nif.Delete(b.Index);
         bChanged := True;
       end;

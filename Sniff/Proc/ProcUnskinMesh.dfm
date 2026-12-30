@@ -16,6 +16,5 @@ object FrameUnskinMesh: TFrameUnskinMesh
       'd Skinned flag in shaders. Convert BSSubIndexTriShape to BSTriSh' +
       'ape.'
     TabOrder = 0
-    ExplicitWidth = 457
   end
 end
