@@ -38,7 +38,7 @@ begin
   
   ref := LinksTo(e);
   if Assigned(ref) then
-    if SameText(GetLoadOrderFileID(GetFile(ref)), ModLoadOrder) then
+    if (ElementType(ref) = etMainRecord) and SameText(GetLoadOrderFileID(GetFile(ref)), ModLoadOrder) then
       AddMessage(FullPath(e) + ' = ' + Name(ref));
   
   if CanContainFormIDs(e) then

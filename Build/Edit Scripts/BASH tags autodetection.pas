@@ -75,7 +75,12 @@ begin
       s := IntToHex(GetLoadOrderFormID(o), 8)
     else
       s := StringReplace(GetElementEditValues(ent, base + objectname), '=', '-', [rfReplaceAll]);
-    s := s + '=' + GetElementEditValues(ent, base + 'Level') + ' ' + GetElementEditValues(ent, base + 'Count') + ' ' + GetElementEditValues(ent, base + 'Chance None');
+    s := s + '=' + GetElementEditValues(ent, base + 'Level') + ' ' + GetElementEditValues(ent, base + 'Count') + ' ';
+    // an older entry has none
+    if GetElementEditValues(ent, base + 'Chance None') = '' then
+      s := s + '0'
+    else
+      s := s + GetElementEditValues(ent, base + 'Chance None');
     coed := ElementByName(ent, 'COED - Extra Data');
     // sortkey is a compact text representation of element's values
     if Assigned(coed) then
