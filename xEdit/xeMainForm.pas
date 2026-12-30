@@ -10291,7 +10291,7 @@ end;
 
 procedure TfrmMain.mniMainLocalizationEditorClick(Sender: TObject);
 begin
-  if xeContext.LocalizationHandler = nil then
+  if (xeContext.LocalizationHandler = nil) or not FrontView.EndEdit then
     Exit;
 
   with TfrmLocalization.Create(Self) do try
@@ -10300,8 +10300,7 @@ begin
     Free;
   end;
   FrontNav.vstNav.Invalidate;
-  for var lView in AllViews do
-    lView.vstView.Invalidate;
+  RebuildViews(nil);
 end;
 
 procedure TfrmMain.mniMainLocalizationLanguageClick(Sender: TObject);
@@ -10314,13 +10313,12 @@ begin
 
   s := StringReplace(TMenuItem(Sender).Caption, '&', '', []);
 
-  if xeContext.Settings.Language = s then
+  if (xeContext.Settings.Language = s) or not FrontView.EndEdit then
     Exit;
 
   xeContext.LocalizationHandler.ChangeLanguage(s);
   FrontNav.vstNav.Invalidate;
-  for var lView in AllViews do
-    lView.vstView.Invalidate;
+  RebuildViews(nil);
 
   for i := Low(Files) to High(Files) do
     if Files[i].IsLocalized then

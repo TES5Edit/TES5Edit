@@ -39,7 +39,6 @@ type
     btnSave: TButton;
     pmuStrings: TPopupMenu;
     mniFileExport: TMenuItem;
-    mniFileImport: TMenuItem;
     dlgExport: TSaveTextFileDialog;
     procedure vetStringsInitNode(Sender: TBaseVirtualTree; ParentNode,
       Node: PVirtualNode; var InitialStates: TVirtualNodeInitStates);
@@ -56,8 +55,11 @@ type
     procedure memoTextChange(Sender: TObject);
     procedure pmuStringsPopup(Sender: TObject);
     procedure mniFileExportClick(Sender: TObject);
+    procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
   private
-    { Private declarations }
+    TextNode: PVirtualNode;
+    procedure StoreText;
+    function LeaveText: Boolean;
   public
     Settings: TMemIniFile;
     { Public declarations }
@@ -73,6 +75,7 @@ implementation
 
 uses
   System.SysUtils,
+  System.UITypes,
 
   Vcl.Graphics,
 
@@ -103,7 +106,7 @@ end;
 
 procedure TfrmLocalization.memoTextChange(Sender: TObject);
 begin
-  if memoText.Modified and Assigned(vetStrings.FocusedNode) and (vetStrings.FocusedNode.Parent <> vetStrings.RootNode) then
+  if memoText.Modified and Assigned(TextNode) then
     pnlControls.Visible := true;
 end;
 
@@ -135,11 +138,19 @@ var
   Data: PTreeData;
 begin
   Data := Sender.GetNodeData(Node);
-  if not Assigned(Data) then Exit;
-  if Data.ID = 0 then
-    memoText.Lines.Clear
-  else
+  if not Assigned(Data) or (Node = TextNode) then
+    Exit;
+  if not LeaveText then begin
+    vetStrings.FocusedNode := TextNode;
+    vetStrings.Selected[TextNode] := True;
+    Exit;
+  end;
+
+  memoText.Lines.Clear;
+  if Data.ID <> 0 then
     memoText.Lines.Text := Data.lFile[Data.ID];
+  TextNode := Node;
+  memoText.ReadOnly := (Data.ID = 0) or not xeContext.Settings.EditAllowed or xeContext.Settings.DontSave;
   pnlControls.Visible := false;
 end;
 
@@ -212,15 +223,41 @@ begin
 end;
 
 procedure TfrmLocalization.btnSaveClick(Sender: TObject);
+begin
+  StoreText;
+end;
+
+procedure TfrmLocalization.StoreText;
 var
   Data: PTreeData;
 begin
-  Data := vetStrings.GetNodeData(vetStrings.FocusedNode);
+  Data := vetStrings.GetNodeData(TextNode);
   Data.lFile[Data.ID] := memoText.Lines.Text;
-  Inc(xeContext.LocalizationHandler.Generation);
+  xeContext.LocalizationHandler.TextsChanged;
   memoText.Modified := false;
   pnlControls.Visible := false;
   vetStrings.Invalidate;
+end;
+
+function TfrmLocalization.LeaveText: Boolean;
+var
+  Data: PTreeData;
+begin
+  Result := True;
+  if not Assigned(TextNode) or not memoText.Modified then
+    Exit;
+  Data := vetStrings.GetNodeData(TextNode);
+  if memoText.Lines.Text = AdjustLineBreaks(Data.lFile[Data.ID]) then
+    Exit;
+  case MessageDlg(Format('The text of %s in %s was changed. Save it?', [IntToHex(Data.ID, 8), Data.lFile.Name]), mtConfirmation, [mbYes, mbNo, mbCancel], 0) of
+    mrYes: StoreText;
+    mrCancel: Result := False;
+  end;
+end;
+
+procedure TfrmLocalization.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  CanClose := LeaveText;
 end;
 
 procedure TfrmLocalization.EditValue(const aStringsFileName: string; aID: Cardinal);

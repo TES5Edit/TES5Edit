@@ -12,6 +12,7 @@ object frmLocalization: TfrmLocalization
   Font.Style = []
   OldCreateOrder = False
   Position = poMainFormCenter
+  OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
   PixelsPerInch = 96
   TextHeight = 13
@@ -46,6 +47,7 @@ object frmLocalization: TfrmLocalization
       Header.Height = 21
       Header.Options = [hoAutoResize, hoColumnResize, hoDrag, hoShowSortGlyphs, hoVisible]
       NodeDataSize = 8
+      PopupMenu = pmuStrings
       SelectionBlendFactor = 32
       SelectionCurveRadius = 3
       TabOrder = 0
@@ -86,6 +88,7 @@ object frmLocalization: TfrmLocalization
       Width = 506
       Height = 488
       Align = alClient
+      ReadOnly = True
       ScrollBars = ssVertical
       TabOrder = 0
       OnChange = memoTextChange
@@ -117,13 +120,11 @@ object frmLocalization: TfrmLocalization
       Caption = 'Export to file'
       OnClick = mniFileExportClick
     end
-    object mniFileImport: TMenuItem
-      Caption = 'Import from file'
-    end
   end
   object dlgExport: TSaveTextFileDialog
     Filter = 'Text file (*.txt)|*.txt'
     Options = [ofOverwritePrompt, ofHideReadOnly, ofEnableSizing]
+    ShowEncodingList = False
     Left = 200
     Top = 200
   end

@@ -5184,6 +5184,7 @@ type
     destructor Destroy; override; final;
     procedure Clear;
     procedure ChangeLanguage(const aLanguage: string);
+    procedure TextsChanged;
     function Count: Integer;
     function LocalizedValueDecider(aElement: IwbElement): TwbLStringType;
     procedure AvailableLanguages(aLanguages : TStringList);
@@ -32958,10 +32959,16 @@ begin
       end;
     lhMissing.Clear;
     lhHighestIDs.Clear;
-    Inc(Generation);
+    TextsChanged;
   finally
     TMonitor.Exit(Self);
   end;
+end;
+
+procedure TwbLocalizationHandler.TextsChanged;
+begin
+  Inc(Generation);
+  lhContext.ConflictRulesChanged;
 end;
 
 function TwbLocalizationHandler.Get(Index: Integer): TwbLocalizationFile;
