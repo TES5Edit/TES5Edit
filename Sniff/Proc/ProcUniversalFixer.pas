@@ -198,6 +198,10 @@ begin
     if links.Def.Size > 0 then
       Continue;
 
+    var lBlock := nifblk(links);
+    if lBlock.IsNiObject('NiSkinInstance') or lBlock.IsNiObject('NiFlipController') then
+      Continue;
+
     for var i := Pred(links.Count) downto 0 do begin
       var n := links[i].NativeValue;
       if n < 0 then begin

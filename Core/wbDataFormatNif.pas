@@ -6623,7 +6623,7 @@ begin
     wbNiRef('Data', 'NiSkinData'),
     wbNiRef('Skin Partition', 'NiSkinPartition', [DF_OnGetEnabled, @EnSince1010101]),
     wbNiPtr('Skeleton Root', 'NiNode'),
-    dfArray('Bones', wbNiPtr('Bones', 'NiNode'), -4, '', [DF_OnBeforeSave, @RemoveNoneLinks])
+    dfArray('Bones', wbNiPtr('Bones', 'NiNode'), -4)
   ]), 'NiObject', False);
 end;
 
@@ -9652,7 +9652,7 @@ begin
   wbNiObject(wbNifBlock('BSSkin::Instance', [
     wbNiPtr('Skeleton Root', 'NiAVObject'),
     wbNiRef('Data', 'BSSkin::BoneData'),
-    dfArray('Bones', wbNiPtr('Bones', 'NiObject'), -4, '', [DF_OnBeforeSave, @RemoveNoneLinks]),
+    dfArray('Bones', wbNiPtr('Bones', 'NiObject'), -4),
     dfArray('Unknown', wbVector3('Unknown'), -4)
   ]), 'NiObject', False);
 end;
