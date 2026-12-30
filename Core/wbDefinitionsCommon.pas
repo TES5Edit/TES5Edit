@@ -6372,6 +6372,10 @@ begin
   if (lFlagsValue and $800) <> 0 then
     Exit;
 
+  // Matching Ref - Players Only
+  if aElement.ContextObj.GameDefObj.IsFallout76 and ((lFlagsValue and $4000000) <> 0) then
+    Exit;
+
   if lAlias.Name = 'Reference Alias' then begin
     if Assigned(lAlias.ElementByName['Specific Reference']) or
        Assigned(lAlias.ElementByName['Unique Actor']) or
