@@ -18221,7 +18221,8 @@ begin
     Assert(Assigned(aElement.Def));
     if aElement.SortOrder < 0 then begin
       Result := GetElementBySortOrder(aElement.SortOrder + GetAdditionalElementCount);
-      Assert(Assigned(Result));
+      if not Assigned(Result) then
+        raise Exception.CreateFmt('"%s" can not be copied into %s, which has none', [aElement.Name, GetName]);
       Assert(Assigned(Result.Def));
       Assert(aElement.Def.Equals(Result.Def));
     end else begin
