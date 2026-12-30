@@ -758,10 +758,24 @@ begin
     aFlow.Add(['editing', BoolToStr(FrontView.vstView.EditNode(FrontView.vstViewFocusedNode, FrontView.vstView.FocusedColumn), True)]);
     if lVerb = 'edit' then begin
       var lLink := TBaseVirtualTree(FrontView.vstView).EditLink;
-      if not Assigned(lLink) or not ((lLink as TObject) is TStringEditLink) then
-        raise Exception.Create('no text editor');
-      TStringEditLink(lLink as TObject).Edit.Text := aStep[1];
-      TStringEditLink(lLink as TObject).Edit.Modified := True;
+      if Assigned(lLink) and ((lLink as TObject) is TStringEditLink) then begin
+        TStringEditLink(lLink as TObject).Edit.Text := aStep[1];
+        TStringEditLink(lLink as TObject).Edit.Modified := True;
+      end else begin
+        var lEdit: TCustomEdit := nil;
+        for var i := 0 to Pred(FrontView.vstView.ControlCount) do
+          if FrontView.vstView.Controls[i] is TWinControl then begin
+            var lOuter := TWinControl(FrontView.vstView.Controls[i]);
+            for var j := 0 to Pred(lOuter.ControlCount) do
+              if lOuter.Controls[j] is TCustomEdit then
+                lEdit := TCustomEdit(lOuter.Controls[j]);
+          end;
+        if not Assigned(lEdit) then
+          raise Exception.Create('no text editor');
+        lEdit.SelectAll;
+        for var lChar in aStep[1] do
+          lEdit.Perform(WM_CHAR, Ord(lChar), 0);
+      end;
       FrontView.vstView.EndEditNode;
     end;
   end else if lVerb = 'editend' then
