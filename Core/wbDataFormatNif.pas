@@ -713,6 +713,7 @@ var
   i, j: Integer;
   b: TwbNifBlock;
 begin
+  Result := nil;
   for i := 0 to Pred(Self.NifFile.BlocksCount) do begin
     b := Self.NifFile.Blocks[i];
     // skip checking for self referencing
@@ -2602,6 +2603,7 @@ function TwbNifFile.BlocksByType(const aBlockType: string; aInherited: Boolean =
 var
   i, cnt: Integer;
 begin
+  Result := nil;
   cnt := Pred(BlocksCount);
   for i := 0 to cnt do
     if (not aInherited and (Blocks[i].BlockType = aBlockType)) or
@@ -2696,6 +2698,7 @@ var
   el: TdfElement;
   Block: TwbNifBlock;
 begin
+  Result := nil;
   for i := 0 to Pred(BlocksCount) do begin
     Block := Blocks[i];
 
@@ -2795,6 +2798,7 @@ function TwbNifFile.GetLinkArrays: TdfElements;
   end;
 
 begin
+  Result := nil;
   AddArray(Self.Footer.Elements['Roots']);
   for var i := 0 to Pred(Self.BlocksCount) do begin
     var block := Self.Blocks[i];
@@ -3348,6 +3352,7 @@ end;
 
 function TwbNifFile.GetRootNodes: TwbNifBlocks;
 begin
+  Result := nil;
   var roots := Footer.Elements['Roots'];
   for var i := 0 to Pred(roots.Count) do begin
     var r := TwbNifBlock(roots[i].LinksTo);
