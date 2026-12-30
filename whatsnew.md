@@ -363,6 +363,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Optimize mesh" could run options that weren't ticked (contributed by robertgk2017)
 * Sniff: the Universal fixer deleted animations whose node name only differs in case or is also the name of another block, and could list a node twice in the object palette and the Extra Targets (contributed by robertgk2017)
 * Sniff: null and repeated bones of skinned meshes are no longer removed, which moved the vertex weights to other bones (contributed by robertgk2017)
+* Sniff: the Universal fixer skipped the rest of the collision after an object without a body (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

@@ -734,7 +734,7 @@ var
       Exit;
 
     if aOkValues = '' then aOkValues := aValue else aOkValues := aOkValues + ',' + aValue;
-    if Pos(el.EditValue, aOkValues) = 0 then begin
+    if Pos(',' + el.EditValue + ',', ',' + aOkValues + ',') = 0 then begin
       Log.Add(#9 + aBlock.Name + ': ' + aPath + ' changed from ' + el.EditValue + ' to ' + aValue);
       el.EditValue := aValue;
       Result := True;
@@ -767,7 +767,7 @@ begin
     end;
 
     // Target in bhkCompressedMeshShape
-    if nif.NifVersion in [nfTES4, nfSSE] then begin
+    if nif.NifVersion in [nfTES5, nfSSE] then begin
       var Body := TwbNifBlock(col.Elements['Body'].LinksTo);
       if not Assigned(Body) or not Body.IsNiObject('bhkWorldObject') then
         Continue;
@@ -782,7 +782,7 @@ begin
 
       Target := TwbNifBlock(MeshShape.Elements['Target'].LinksTo);
 
-      if Target <> Parent then begin
+      if (Target <> Parent) and (Target <> nif.RootNode) then begin
         MeshShape.NativeValues['Target'] := Parent.Index;
         Log.Add(#9 + MeshShape.Name + ': Target set to ' + Parent.Name);
         Result := True;
@@ -802,7 +802,7 @@ begin
 
     var Rigid := Collision.ElementByName('Body').LinksTo;
     if not Assigned(Rigid) then
-      Exit;
+      Continue;
 
     if Integer(Rigid.NativeValues['Havok Filter\Layer']) in [2, 28] then begin
       if Collision.NativeValues['Flags\SET_LOCAL'] = False then
