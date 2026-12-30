@@ -502,6 +502,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * TES5, SSE, FO4 \ PERK \ Effects \ Perk Conditions \ Run On (Tab Index) - Shows the tab's name after its number, by the entry point of the effect: 1 (Weapon). It is edited as the number, and scripts get the number with GetEditValue and GetNativeValue as before (#602)
 * FO4 \ OMOD, ARMO, NPC_, WEAP \ Properties \ Value 1 - Check for Errors names a record of a kind the property can not take, such as a material swap in Keywords. BodyPart, Type and ZoomDataOverlay are shown and edited by name (#955)
 * FO76 \ CSTY \ CSGD, CSTD - Equipment Switch Score Falloff, a curve, and Tunnel Chance are read. Combat styles since form version 208 can hold them; a copy left them out
+* FO76 \ RACE \ Commands - The commands of a camp pet have their type, name and emote. The emote was not read as a FormID, so it did not follow when masters changed (contributed by robertgk2017)
 
 # What's New in xEdit 4.1.5t?
 

@@ -15600,13 +15600,22 @@ begin
     wbBSMPSequence,
     wbLString(SNAM, 'Comments'),
     wbUnknown(TSLT),
-    wbRArray('Unknown',
-      wbRStruct('Unknown', [
-        wbUnknown(CMDT),
-        wbUnknown(CMDN),
-        wbUnknown(CMDE),
+    wbRArray('Commands',
+      wbRStruct('Command', [
+        wbInteger(CMDT, 'Type', itU8,
+          wbEnum([
+          {0} 'Stay',
+          {1} 'Follow',
+          {2} 'Defend',
+          {3} 'Attack'
+          ])),
+        wbLString(CMDN, 'Name', 0, cpTranslate),
+        wbFormIDCk(CMDE, 'Emote', [EMOT]),
         wbUnknown(CMDI)
-      ])),
+      ]).SetSummaryKey([0, 1, 2])
+        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+    ),
     wbUnknown(PGTF)
   ]);
 
