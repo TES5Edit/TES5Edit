@@ -1654,6 +1654,7 @@ type
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
     procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
+    procedure TakePartialFormAsNew(const aSource: IwbMainRecord);
     function KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
     function IsSurplus(const aElement: IwbElement; var aTaken: TwbMemberIndices): Boolean;
     function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TwbMemberIndices): string;
@@ -18401,6 +18402,16 @@ begin
   end;
 end;
 
+procedure TwbMainRecord.TakePartialFormAsNew(const aSource: IwbMainRecord);
+begin
+  TakePartialForm(aSource, True);
+
+  var lFlags := aSource.Flags;
+  lFlags.SetPartialForm(False);
+  MakeHeaderWriteable;
+  GetFlagsPtr^ := lFlags;
+end;
+
 // a field that was just made for a dropped record and did not take it
 function wbRecordNotTaken(const aSource, aCreated: IwbElement): Boolean;
 begin
@@ -30224,14 +30235,13 @@ var
 
         if lKeepsData then
           (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, True)
+        else if (cfAsNew in aFlags) and aSource.IsPartialForm then
+          (lResult as TObject as TwbMainRecord).TakePartialFormAsNew(aSource)
         else if lOntoTombstone or not (lResult.IsPartialForm or lResult.IsDeleted) then
           if not (cfAsNew in aFlags) and (lResult as TObject as TwbMainRecord).IsEmbeddedReference then
             (lResult as TObject as TwbMainRecord).AssignReference(aElement, lFormID)
-          else begin
-            Result.Assign(wbAssignThis, aElement, False);
-            if (cfAsNew in aFlags) and lResult.IsPartialForm then
-              lResult.IsPartialForm := False;
-          end
+          else
+            Result.Assign(wbAssignThis, aElement, False)
         else if lResult.IsPartialForm then
           (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm);
 
