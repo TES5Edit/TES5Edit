@@ -460,6 +460,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: null and repeated bones of skinned meshes are no longer removed, which moved the vertex weights to other bones (contributed by robertgk2017)
 * Sniff: the Universal fixer skipped the rest of the collision after an object without a body (contributed by robertgk2017)
 * Sniff: the Universal fixer removed BSXFlags that only have Articulated, Complex or Dynamic set (contributed by robertgk2017)
+* Sniff: the Universal fixer and "Check for errors" count a BSBehaviorGraphExtraData block as an animation, so meshes such as bows keep the Animated flag in BSXFlags (contributed by robertgk2017)
 * Sniff: the Universal fixer set animated shapes to CT_STATIC if their NiGeomMorpherController or NiUVController came after another controller (contributed by robertgk2017)
 * Sniff: "Check for errors" reports all white vertex colors in Skyrim LE and older meshes, differences between _0 and _1 weight models, and Parallax Occ shaders without the Parallax_Occlusion flag (contributed by robertgk2017)
 * Fallout 4 saves: what changed on quests, NPCs, cells, scenes, hazards, references and actors is read: stages, objectives and aliases, positions, inventories, locks, owners and much more, where there were only undecoded bytes.
