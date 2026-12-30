@@ -5670,37 +5670,94 @@ begin
   wbUnionCHANGE_TALKING_ACTIVATOR_SPEAKER := wbUnion('Speaker', ChangedFlag23Decider, [wbNull, wbNull]);
 
   wbUnionCHANGE_BOOK_TEACHES := wbUnion('Teaches Skill', ChangedFlag05Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_BOOK_READ := wbUnion('Read', ChangedFlag06Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_BOOK_READ := wbUnion('Read', ChangedFlag06Decider, [wbNull, wbInteger('Read', itU8, wbDumpInteger)]);
 
   wbUnionCHANGE_INGREDIENT_USE := wbUnion('Ingredient Use', ChangedFlag31Decider, [wbNull, wbNull]);
 
   wbUnionCHANGE_NOTE_READ := wbUnion('Note Read', ChangedFlag31Decider, [wbNull, wbNull]);
 
   wbUnionCHANGE_ENCOUNTER_ZONE_FLAGS := wbUnion('Zone Flags', ChangedFlag01Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_ENCOUNTER_ZONE_GAME_DATA := wbUnion('Game Data', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_ENCOUNTER_ZONE_GAME_DATA := wbUnion('Game Data', ChangedFlag31Decider, [wbNull,
+    wbStruct('Change Encounter Zone Game Data', [
+      wbInteger('Detach Time', itU32),
+      wbInteger('Attach Time', itU32),
+      wbInteger('Reset Time', itU32),
+      wbInteger('Level', itU32)
+    ])
+  ]);
 
   wbUnionCHANGE_CLASS_TAG_SKILLS := wbUnion('Tag Skills', ChangedFlag01Decider, [wbNull, wbNull]);
 
   wbUnionCHANGE_FACTION_FLAGS := wbUnion('Faction Flags', ChangedFlag01Decider, [wbNull, wbInteger('Change Flags', itU32)]);
 
-  wbUnionCHANGE_FACTION_REACTIONS := wbUnion('Faction Reactions', ChangedFlag02Decider, [wbNull, wbNull]);
-  wbUnionCHANGE_FACTION_CRIME_COUNTS := wbUnion('Faction Crime Counts', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_FACTION_REACTIONS := wbUnion('Faction Reactions', ChangedFlag02Decider, [wbNull,
+    wbArray('Change Faction Reactions', wbStruct('Reaction', [
+      wbRefID('Faction'),
+      wbInteger('Modifier', itS32),
+      wbInteger('Group Combat Reaction', itU32, wbEnum([
+        'Neutral',
+        'Enemy',
+        'Ally',
+        'Friend'
+      ]))
+    ]), -254)
+  ]);
+  wbUnionCHANGE_FACTION_CRIME_COUNTS := wbUnion('Faction Crime Counts', ChangedFlag31Decider, [wbNull,
+    wbStruct('Change Faction Crime Counts', [
+      wbInteger('Unknown', itU32),
+      wbInteger('Unknown', itU32),
+      wbFloat('Unknown'),
+      wbFloat('Unknown')
+    ])
+  ]);
 
   wbUnionCHANGE_PACKAGE_WAITING := wbUnion('Waiting Flag', ChangedFlag30Decider, [wbNull, wbNull]);
   wbUnionCHANGE_PACKAGE_NEVER_RUN := wbUnion('Never Run Flag', ChangedFlag31Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_QUEST_NODE_TIME_RUN := wbUnion('Time Last Run', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_QUEST_NODE_TIME_RUN := wbUnion('Time Last Run', ChangedFlag31Decider, [wbNull,
+    wbArray('Change Quest Node Times Run', wbFloat('Time'), -1)
+  ]);
 
   wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_LOCATION_KEYWORDDATA := wbUnion('KeywordData', ChangedFlag30Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_LOCATION_KEYWORDDATA := wbUnion('KeywordData', ChangedFlag30Decider, [wbNull,
+    wbArray('Change Location Keyword Data', wbStruct('Keyword', [
+      wbRefID('Keyword'),
+      wbFloat('Data')
+    ]), -254)
+  ]);
   wbUnionCHANGE_LOCATION_CLEARED := wbUnion('Cleared', ChangedFlag31Decider, [wbNull, wbNull]);
 
-  wbUnionCHANGE_RELATIONSHIP_DATA := wbUnion('Relationship Data', ChangedFlag01Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_RELATIONSHIP_DATA := wbUnion('Relationship Data', ChangedFlag01Decider, [wbNull,
+    wbStruct('Change Relationship Data', [
+      wbRefID('Parent'),
+      wbRefID('Child'),
+      wbRefID('Association Type'),
+      wbInteger('Rank', itU32, wbEnum([
+        'Lover',
+        'Ally',
+        'Confidant',
+        'Friend',
+        'Acquaintance',
+        'Rival',
+        'Foe',
+        'Enemy',
+        'Archnemesis'
+      ]))
+    ])
+  ]);
 
-  wbUnionCHANGE_FORM_LIST_ADDED_FORM := wbUnion('Added Form', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_FORM_LIST_ADDED_FORM := wbUnion('Added Form', ChangedFlag31Decider, [wbNull,
+    wbArray('Change Form List Added Forms', wbRefID('Form'), -1)
+  ]);
 
-  wbUnionCHANGE_LEVELED_LIST_ADDED_OBJECT := wbUnion('Added Object', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_LEVELED_LIST_ADDED_OBJECT := wbUnion('Added Object', ChangedFlag31Decider, [wbNull,
+    wbArray('Change Leveled List Added Objects', wbStruct('Object', [
+      wbRefID('Object'),
+      wbInteger('Level', itU16),
+      wbInteger('Count', itU16)
+    ]), -4)
+  ]);
 
   wbChangedActorBase := wbStruct('Changed Actor Base', [
     wbUnionCHANGE_FORM_FLAGS,

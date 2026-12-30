@@ -427,6 +427,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim saves: the scripts that were running when the game was saved are read. In most saves, what stands behind the objects of the script data was read from the wrong place.
 * Skyrim and Fallout 4 saves: a script's action that waits to be done, such as Disable or MoveTo, is read by its own layout. It was read by that of the next kind of action.
 * Fallout 4 saves: the script data is read, with the scripts that wait for an event. xEdit knew the format of the game's first months only: in later saves the names of scripts and variables were wrong, and most values with them.
+* Skyrim saves: more of the changes the game stored is read: factions' reactions to each other, what was added to leveled lists and form lists, keyword data of locations, books read, encounter zones, relationships and story manager nodes. These were bytes without a meaning ("Undecoded Data").
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
