@@ -18666,9 +18666,9 @@ begin
         wbUnknown(NAM2),
         wbRArray('Entries',
           wbRStruct('Entry', [
-            wbInteger(NAM1, 'Entry ID', itU32),
-            wbUnknown(NAM2),
-            wbUnknown(NAM3),
+            wbLString(NAM1, 'Name', 0, cpTranslate),
+            wbLString(NAM2, 'Category', 0, cpTranslate),
+            wbLString(NAM3, 'Description', 0, cpTranslate),
             wbFormIDCk(NAM4, 'Image Keyword', [KYWD]),
             wbFormIDCk(NAM5, 'Icon Keyword', [KYWD]),
             wbUnknown(NAM6),
@@ -18685,9 +18685,8 @@ begin
             wbUnknown(NAM7),
             wbEmpty(ITME, 'End Marker'),
             wbUnknown(NAM3)
-          ]).SetSummaryKey([0, 3, 4, 6])
-            .SetSummaryMemberPrefixSuffix(0, '[', ']')
-            .SetSummaryMemberPrefixSuffix(4, '(icon ', ')')
+          ]).SetSummaryKey([0, 1, 6])
+            .SetSummaryMemberPrefixSuffix(1, '(', ')')
             .SetSummaryDelimiter(' ')
             .IncludeFlag(dfSummaryMembersNoName)
         ).IncludeFlag(dfSummaryNoName),
