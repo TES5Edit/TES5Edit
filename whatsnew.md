@@ -478,6 +478,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4 saves: the kinds of extra data have their own names, as far as they are known. They had those of Skyrim's: the modifications of a weapon or armor stood under "Unknown53", keywords under "Unknown12".
 * Fallout 4, Starfield: the magic effects of a record can be moved up and down, as in the other games
 * Scripts: a magic effect of Fallout 4 or Starfield copied into a record is added to the effects there, as in the other games, also where the record has the same effect already; it replaced the first one
+* Fallout 4, Starfield: a dialog topic, dialog branch or scene that is moved by the "Quest" at the top of the record names its new quest in its own field too, where that named the old one
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

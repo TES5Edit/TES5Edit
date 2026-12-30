@@ -41661,6 +41661,16 @@ begin
                  GroupRecord.AddElement(Children);
                (GroupRecord as IwbGroupRecordInternal).SetModified(True);
                (GroupRecord as IwbGroupRecordInternal).Sort;
+
+               var lSignature: TwbSignature := 'QNAM';
+               if MainRecord.Signature = 'SCEN' then
+                 lSignature := 'PNAM';
+               var lQuest := MainRecord.ElementBySignature[lSignature];
+               if Assigned(lQuest) then begin
+                 var lNamed := lQuest.NativeValue;
+                 if VarIsOrdinal(lNamed) and (TwbFormID.FromVar(lNamed) = OldFormID) then
+                   lQuest.NativeValue := NewFormID.ToCardinal;
+               end;
              end;
         end;
       else
