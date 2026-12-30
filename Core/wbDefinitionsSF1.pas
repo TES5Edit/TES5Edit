@@ -17594,7 +17594,7 @@ begin
         wbRUnion('Typed Input Value', [
           wbUnion(CNAM, 'Value', wbPubPackCNAMDecider, [
             {0} wbByteArray(''),
-            {1} wbInteger('', itU8, wbBoolEnum).SetAfterLoad(wbPACKDataBoolAfterLoad),
+            {1} wbInteger('', itU8, wbBoolEnum).AddOverlay(wbReadAs(wbReadAnyBit)).SetAfterLoad(wbPACKDataBoolAfterLoad),
             {2} wbInteger('', itS32),
             {3} wbFloat('')
           ]).IncludeFlag(dfUnionStaticResolve),

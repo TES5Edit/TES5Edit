@@ -14366,7 +14366,7 @@ begin
           .SetAfterSet(wbPACKDataInputTypeAfterSet),
         wbUnion(CNAM, 'Value', wbPubPackCNAMDecider, [
           {0} wbByteArray('Unknown'),
-          {1} wbInteger('Bool', itU8, wbBoolEnum).SetAfterLoad(wbPACKDataBoolAfterLoad),
+          {1} wbInteger('Bool', itU8, wbBoolEnum).AddOverlay(wbReadAs(wbReadAnyBit)).SetAfterLoad(wbPACKDataBoolAfterLoad),
           {2} wbInteger('Integer', itU32),
           {3} wbFloat('Float')
         ]).IncludeFlag(dfUnionStaticResolve),

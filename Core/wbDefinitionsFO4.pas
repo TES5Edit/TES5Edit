@@ -3221,6 +3221,14 @@ begin
 end;
 
 // Do this terribleness because fallout4.esm has some junk values
+function wbReadBehavior(aInt: Int64): Int64;
+begin
+  if aInt > 3 then
+    Result := 3
+  else
+    Result := aInt;
+end;
+
 procedure wbSCENBehaviorEnumAfterLoad(const aElement: IwbElement);
 begin
   if aElement.ContextObj.BeginInternalEdit then try
@@ -10046,8 +10054,10 @@ begin
         ])),
       wbInteger('Combat', itU32, wbActorBehaviorEnum),
       wbInteger('Player Dialogue', itU32, wbActorBehaviorEnum)
+        .AddOverlay(wbReadAs(wbReadBehavior))
         .SetAfterLoad(wbSCENBehaviorEnumAfterLoad),
       wbInteger('Observe Combat', itU32, wbActorBehaviorEnum)
+        .AddOverlay(wbReadAs(wbReadBehavior))
         .SetAfterLoad(wbSCENBehaviorEnumAfterLoad)
     ]).SetSummaryKeyOnValue([0, 1, 2, 3])
       .IncludeFlagOnValue(dfSummaryMembersAsList)
@@ -11754,7 +11764,7 @@ begin
             .SetAfterSet(wbPACKDataInputTypeAfterSet),
           wbUnion(CNAM, 'Value', wbPubPackCNAMDecider, [
           {0} wbByteArray('Unknown'),
-          {1} wbInteger('Bool', itU8, wbBoolEnum).SetAfterLoad(wbPACKDataBoolAfterLoad),
+          {1} wbInteger('Bool', itU8, wbBoolEnum).AddOverlay(wbReadAs(wbReadAnyBit)).SetAfterLoad(wbPACKDataBoolAfterLoad),
           {2} wbInteger('Integer', itU32),
           {3} wbFloat('Float')
           ]).IncludeFlag(dfUnionStaticResolve),

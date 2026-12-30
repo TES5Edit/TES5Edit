@@ -20,6 +20,8 @@ uses
 type
   TwbVarRecs = TArray<TVarRec>;
 
+  TwbReadAs = reference to function(aInt: Int64): Int64;
+
   TwbGameDefCommon = class(TwbGameDef)
   protected
     {>>> Vec3 Defs <<<} //12
@@ -722,6 +724,9 @@ function wbAxisEnum                      : IwbEnumDef;
 function wbBlendOpEnum                   : IwbEnumDef;
 function wbBodyLocationEnum              : IwbEnumDef;
 function wbBoolEnum                      : IwbEnumDef;
+function wbReadAs(const aRead: TwbReadAs): TwbIntOverlayCallback;
+function wbReadAnyBit(aInt: Int64): Int64;
+function wbReadLowestBit(aInt: Int64): Int64;
 function wbConfidenceEnum                : IwbEnumDef;
 function wbCRCValuesEnum                 : IwbEnumDef;
 function wbCreatureTypeEnum              : IwbEnumDef;
@@ -9061,6 +9066,28 @@ begin
       {0} 'False',
       {1} 'True'
     ]);
+end;
+
+function wbReadAs(const aRead: TwbReadAs): TwbIntOverlayCallback;
+begin
+  Result :=
+    function(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): Int64
+    begin
+      if aType in [ctToStr, ctToSummary, ctToSortKey, ctToEditValue, ctCheck] then
+        Result := aRead(aInt)
+      else
+        Result := aInt;
+    end;
+end;
+
+function wbReadAnyBit(aInt: Int64): Int64;
+begin
+  Result := Ord(aInt <> 0);
+end;
+
+function wbReadLowestBit(aInt: Int64): Int64;
+begin
+  Result := aInt and 1;
 end;
 
 function wbConfidenceEnum: IwbEnumDef;

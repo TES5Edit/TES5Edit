@@ -6550,12 +6550,19 @@ begin
     wbDESCReq,
     wbString(ICON, 'Image FileName'),
     wbString(ANAM, 'Abbreviation'),
-    wbInteger(CNAM, 'Skill Category', itU32, wbEnum([
+    wbSubRecord(CNAM, 'Skill Category', wbInteger('', itU32, wbEnum([
       'None',
       'Combat',
       'Magic',
       'Stealth'
-    ])).SetAfterLoad(wbAVIFSkillAfterLoad),
+    ])).AddOverlay(wbReadAs(
+      function(aInt: Int64): Int64
+      begin
+        if aInt > 3 then
+          Result := 0
+        else
+          Result := aInt;
+      end))).SetAfterLoad(wbAVIFSkillAfterLoad),
     wbStruct(AVSK, 'Skill', [
       wbFloat('Skill Use Mult'),
       wbFloat('Skill Offset Mult'),
@@ -9423,7 +9430,7 @@ begin
           wbRUnion('Data', wbPACKDataInputValueDecider, [
           {0} wbUnion(CNAM, 'Value', wbPubPackCNAMDecider, [
               {0} wbUnknown,
-              {1} wbInteger('Bool', itU8, wbBoolEnum).SetAfterLoad(wbPACKDataBoolAfterLoad),
+              {1} wbInteger('Bool', itU8, wbBoolEnum).AddOverlay(wbReadAs(wbReadAnyBit)).SetAfterLoad(wbPACKDataBoolAfterLoad),
               {2} wbInteger('Integer', itU32),
               {3} wbFloat('Float')
               ]).IncludeFlagOnValue(dfUnionStaticResolve),
@@ -11176,8 +11183,11 @@ begin
        .IncludeFlag(dfInternalEditOnly),
       wbFloat('Charge Time'),
       wbInteger('Cast Type', itU32,
-        wbEnum([], [
-        3, 'Scroll'
+        wbEnum([
+        {0} 'Constant Effect',
+        {1} 'Fire and Forget',
+        {2} 'Concentration',
+        {3} 'Scroll'
         ])
       ).IncludeFlag(dfSummaryNoName).SetAfterLoad(wbScrollCastAfterLoad)
        .SetDefaultNativeValue(3)

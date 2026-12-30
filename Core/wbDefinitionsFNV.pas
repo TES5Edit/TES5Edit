@@ -9503,7 +9503,7 @@ begin
   RegisterRecordDef(RCCT, 'Recipe Category', [
     wbEDIDReq,
     wbFULL,
-    wbInteger(DATA, 'Subcategory', itU8, wbBoolEnum).SetAfterLoad(wbRecipeCategoryDataAfterLoad)
+    wbSubRecord(DATA, 'Subcategory', wbInteger('', itU8, wbBoolEnum).AddOverlay(wbReadAs(wbReadLowestBit))).SetAfterLoad(wbRecipeCategoryDataAfterLoad)
   ]);
 
   wbIngredient :=
