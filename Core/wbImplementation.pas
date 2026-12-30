@@ -1481,7 +1481,8 @@ type
     mrsKeepKey,
     mrsRestoring,
     mrsDeletionKept,
-    mrsTakingDeletion
+    mrsTakingDeletion,
+    mrsGridCellChanged
   );
 
   TwbMainRecordStates = set of TwbMainRecordState;
@@ -1634,6 +1635,10 @@ type
     procedure PlaceIfPositionChanged(const aData: IwbDataContainer);
     procedure PlaceEmbeddedReference;
     procedure UpdateInteriorCellGroup;
+    function StandsAtGrid(out aSubBlockGroup, aBlockGroup: IwbGroupRecord; out aSubBlockLabel, aBlockLabel: Cardinal): Boolean;
+    function CheckCellPlace: string;
+    procedure UpdateExteriorCellGroup;
+    procedure UpdateEnded; override; final;
     procedure MoveWithChildren(const aGroup: IwbGroupRecord);
     procedure ReRegister(const aFile: IwbFileInternal; const aFileFormID: TwbFormID; const aMoveKey, aMoveBack: TProc);
     procedure RejoinAt(const aFile: IwbFileInternal; const aKey: TwbFormID; const aMoveBack: TProc; const aReferrers: TDynMainRecords);
@@ -18622,6 +18627,7 @@ begin
         end;
 
         RefreshKnownSubRecords;
+        UpdateExteriorCellGroup;
         CollapseStorage(nil, True);
         if lLeftOut <> '' then
           wbProgress('[%s]: not copied, unexpected in the record: %s', [aElement.FullPath, Copy(lLeftOut, 3)]);
@@ -19239,6 +19245,11 @@ begin
   UpdateKeys;
   if not (mrsNoUpdateRefs in mrStates) then
     UpdateRefs;
+  if Assigned(SubRecord) and not (mrsAssigningWhole in mrStates) and Assigned(mrDef) and (SubRecord.Signature = mrDef.KnownSubRecordSignatures[ksrGridCell]) and not wbIsInternalEdit then
+    if eUpdateCount > 0 then
+      Include(mrStates, mrsGridCellChanged)
+    else
+      UpdateExteriorCellGroup;
   if Assigned(SubRecord) and (SubRecord.Signature = 'DATA') and IsEmbeddedReference then begin
     wbCancelLock;
     wbProgressLock;
@@ -21070,7 +21081,7 @@ begin
   end;
   var lTable := '';
   if Assigned(mrDef) and not recSkipped then
-    lTable := CheckOffsetData;
+    lTable := CheckOffsetData + CheckCellPlace;
   if lTable <> '' then
     if Result = '' then
       Result := lTable
@@ -27047,6 +27058,88 @@ begin
   (aGroup as IwbGroupRecordInternal).SetModified(True);
   (aGroup as IwbGroupRecordInternal).Sort;
   (lOld as IwbGroupRecordInternal).SetModified(True);
+end;
+
+function TwbMainRecord.StandsAtGrid(out aSubBlockGroup, aBlockGroup: IwbGroupRecord; out aSubBlockLabel, aBlockLabel: Cardinal): Boolean;
+var
+  GridCell : TwbGridCell;
+begin
+  Result := True;
+  if (GetSignature <> 'CELL') or not GetGridCell(GridCell) then
+    Exit;
+  if not Supports(GetContainer, IwbGroupRecord, aSubBlockGroup) or (aSubBlockGroup.GroupType <> 5) or
+     not Supports(aSubBlockGroup.Container, IwbGroupRecord, aBlockGroup) or (aBlockGroup.GroupType <> 4)
+  then
+    Exit;
+  GridCell := wbSubBlockFromGridCell(GridCell);
+  aSubBlockLabel := wbGridCellToGroupLabel(GridCell);
+  aBlockLabel := wbGridCellToGroupLabel(wbBlockFromSubBlock(GridCell));
+  Result := (aSubBlockGroup.GroupLabel = aSubBlockLabel) and (aBlockGroup.GroupLabel = aBlockLabel);
+end;
+
+function TwbMainRecord.CheckCellPlace: string;
+var
+  SubBlockGroup : IwbGroupRecord;
+  BlockGroup    : IwbGroupRecord;
+  SubBlockLabel : Cardinal;
+  BlockLabel    : Cardinal;
+begin
+  Result := '';
+  if not StandsAtGrid(SubBlockGroup, BlockGroup, SubBlockLabel, BlockLabel) then
+    Result := 'Stands in another block of the worldspace than its "Grid" belongs to, where it may not be found. Changing the "Grid" moves it to its place';
+end;
+
+procedure TwbMainRecord.UpdateExteriorCellGroup;
+var
+  OldSubBlockGroup : IwbGroupRecord;
+  OldBlockGroup    : IwbGroupRecord;
+  WorldGroup       : IwbGroupRecord;
+  lSubBlockLabel   : Cardinal;
+  lBlockLabel      : Cardinal;
+begin
+  if wbIsInternalEdit or StandsAtGrid(OldSubBlockGroup, OldBlockGroup, lSubBlockLabel, lBlockLabel) then
+    Exit;
+  // a group that is just being filled, by a copy for one, is not left
+  if (OldSubBlockGroup as TObject as TwbGroupRecord).eUpdateCount > 0 then
+    Exit;
+  if not Supports(OldBlockGroup.Container, IwbGroupRecord, WorldGroup) then
+    Exit;
+
+  wbCancelLock;
+  wbProgressLock;
+  try
+    var lBlockGroup := WorldGroup.FindChildGroup(4, lBlockLabel);
+    if not Assigned(lBlockGroup) then begin
+      lBlockGroup := TwbGroupRecord.Create(WorldGroup, 4, lBlockLabel);
+      (WorldGroup as IwbGroupRecordInternal).SetModified(True);
+      (WorldGroup as IwbGroupRecordInternal).Sort;
+    end;
+    var lSubBlockGroup := lBlockGroup.FindChildGroup(5, lSubBlockLabel);
+    if not Assigned(lSubBlockGroup) then begin
+      lSubBlockGroup := TwbGroupRecord.Create(lBlockGroup, 5, lSubBlockLabel);
+      (lBlockGroup as IwbGroupRecordInternal).SetModified(True);
+      (lBlockGroup as IwbGroupRecordInternal).Sort;
+    end;
+
+    MoveWithChildren(lSubBlockGroup);
+    if OldSubBlockGroup.ElementCount = 0 then begin
+      OldSubBlockGroup.Remove;
+      if OldBlockGroup.ElementCount = 0 then
+        OldBlockGroup.Remove;
+    end;
+  finally
+    wbProgressUnlock;
+    wbCancelUnlock;
+  end;
+end;
+
+procedure TwbMainRecord.UpdateEnded;
+begin
+  inherited;
+  if mrsGridCellChanged in mrStates then begin
+    Exclude(mrStates, mrsGridCellChanged);
+    UpdateExteriorCellGroup;
+  end;
 end;
 
 procedure TwbMainRecord.UpdateInteriorCellGroup;

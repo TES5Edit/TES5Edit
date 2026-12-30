@@ -9,6 +9,9 @@ const
   ShiftX = 2;
   ShiftY = -3;
 
+var
+  slCells, slReferences: TStringList;
+
 // the size of a cell in the units of a position
 function CellSize: integer;
 begin
@@ -25,10 +28,31 @@ begin
     AddMessage('This script does not work for Morrowind: it reads a cell''s grid from XCLC and takes a cell to be 4096 units, and a Morrowind cell holds its grid in DATA and is 8192 units');
 end;
 
+// both coordinates in one step, so that a cell or reference moves once
+procedure Shift(e: IInterface; x, y: string; dx, dy: Integer);
+var
+  subrecord: IInterface;
+begin
+  subrecord := ElementByPath(e, Copy(x, 1, 4));
+  if not Assigned(subrecord) then
+    Exit;
+  BeginUpdate(subrecord);
+  try
+    SetElementNativeValues(e, x, GetElementNativeValues(e, x) + dx);
+    SetElementNativeValues(e, y, GetElementNativeValues(e, y) + dy);
+  finally
+    EndUpdate(subrecord);
+  end;
+end;
+
 function Initialize: integer;
 begin
   if RefusedForMorrowind then
-    Result := 1;
+    Result := 1
+  else begin
+    slCells := TStringList.Create;
+    slReferences := TStringList.Create;
+  end;
 end;
 
 function Process(e: IInterface): integer;
@@ -67,8 +91,7 @@ begin
 
   // update CELL grid coords except persistent cell
   if (Sig = 'CELL') and not GetIsPersistent(e) then begin
-    SetElementNativeValues(e, 'XCLC\X', GetElementNativeValues(e, 'XCLC\X') + ShiftX);
-    SetElementNativeValues(e, 'XCLC\Y', GetElementNativeValues(e, 'XCLC\Y') + ShiftY);
+    slCells.AddObject('', e);
   end else
 
   // delete pathgrids and navmeshes, must be recreated
@@ -76,16 +99,27 @@ begin
     RemoveNode(e);
   end else
 
-  // skip other records (should be the LAND only for worldspace group)
-  if (Sig <> 'REFR') and (Sig <> 'PGRE') and (Sig <> 'PMIS') and (Sig <> 'ACHR') and (Sig <> 'ACRE') and
-     (Sig <> 'PARW') and (Sig <> 'PBAR') and (Sig <> 'PBEA') and (Sig <> 'PCON') and (Sig <> 'PFLA') and
-     (Sig <> 'PHZD')
+  // update position of references; other records are skipped (should be the LAND only for worldspace group)
+  if (Sig = 'REFR') or (Sig = 'PGRE') or (Sig = 'PMIS') or (Sig = 'ACHR') or (Sig = 'ACRE') or
+     (Sig = 'PARW') or (Sig = 'PBAR') or (Sig = 'PBEA') or (Sig = 'PCON') or (Sig = 'PFLA') or
+     (Sig = 'PHZD')
   then
-    Exit;
+    slReferences.AddObject('', e);
+end;
 
-  // update position of references
-  SetElementNativeValues(e, 'DATA\Position\X', GetElementNativeValues(e, 'DATA\Position\X') + ShiftX*CellSize);
-  SetElementNativeValues(e, 'DATA\Position\Y', GetElementNativeValues(e, 'DATA\Position\Y') + ShiftY*CellSize);
+// a reference goes to the cell its position lies in, so the cells are moved first
+function Finalize: integer;
+var
+  i: integer;
+begin
+  if not Assigned(slCells) then
+    Exit;
+  for i := 0 to Pred(slCells.Count) do
+    Shift(ObjectToElement(slCells.Objects[i]), 'XCLC\X', 'XCLC\Y', ShiftX, ShiftY);
+  for i := 0 to Pred(slReferences.Count) do
+    Shift(ObjectToElement(slReferences.Objects[i]), 'DATA\Position\X', 'DATA\Position\Y', ShiftX*CellSize, ShiftY*CellSize);
+  slCells.Free;
+  slReferences.Free;
 end;
 
 end.
