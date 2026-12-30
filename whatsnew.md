@@ -488,6 +488,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 4, Fallout 76: the biped objects of a race's head and hair and its mount data have names
 * Saving a master file with worldspaces while read fixups are on (Quick Auto Clean, `-fixup`): where the fixups alone had changed the size of a cell or of something in it, the worldspace kept its old table of cell places (OFST), and the game can crash on a wrong one. It is worked out anew now.
 * Starfield: an empty text in a planet, a projectile or a bone modifier is written as the Creation Kit writes it; a copy differed from its original by one byte for each
+* FO76 \ Conditions - HasActivePet, GetPetLevel, PlayerHasQuestInList, HasPlayerClaimedProgressionEntry, LocationHasEventQuest and two more functions have their names, and the keyword or form list such a condition names is a link; they were shown as unknown numbers
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

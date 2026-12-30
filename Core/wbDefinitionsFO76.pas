@@ -373,7 +373,7 @@ type
   end;
 
 const
-  wbConditionFunctions : array[0..638] of TConditionFunction = (
+  wbConditionFunctions : array[0..645] of TConditionFunction = (
     (Index:   0; Name: 'GetWantBlocking'),
     (Index:   1; Name: 'GetDistance'; ParamType1: ptReference),
     (Index:   2; Name: 'AddItem'), { ObjID (Form ID), Count, Flag (Opt), Level (Opt), Equip (Opt) }
@@ -964,6 +964,10 @@ const
     (Index: 936; Name: 'GetCurrentCAMPWeatherHasKeyword'; ParamType1: ptKeyword),
     (Index: 937; Name: 'GetCurrentWeatherOverrideHasKeyword'; ParamType1: ptKeyword),
     (Index: 938; Name: 'HasActiveChallenge'; Desc: 'Does the subject player currently have the given challenge?'; ParamType1: ptChallenge),
+    (Index: 939; Name: 'PlayerHasQuestInList'; ParamType1: ptFormList),
+    (Index: 940; Name: 'HasActivePet'; Desc: 'Does the subject player currently have an active pet?'; ParamType1: ptKeyword),
+    (Index: 941; Name: 'GetPetLevel'; Desc: 'Gets the level of the defined pet'; ParamType1: ptKeyword),
+    (Index: 942; Name: 'HasPlayerClaimedProgressionEntry'; Desc: 'Has the player claimed a specific progression entry?'; ParamType1: ptString),
     (Index: 5000; Name: 'IsInAirOrFloating'; Desc: 'Is the Havok state InAir or IsFloating?'),
     (Index: 5001; Name: 'GetIsForm'; ParamType1: ptBaseObject),
     (Index: 5002; Name: 'GetIsInDailyOps'),
@@ -1008,6 +1012,9 @@ const
     (Index: 10018; Name: 'GetDistanceToClosestHostileActor'; Desc: 'Gets the distance to the nearest hostile actor in a player''s combat group or the current combat target for AI'),
     (Index: 10019; Name: 'GetRadshieldPercentage'; Desc: 'Gets the percentage of max the radshield is currently at'),
     (Index: 10020; Name: 'IsChallengeTypeMonthly'; Desc: 'Is the target challenge a Monthly challenge?'),
+    (Index: 10021; Name: 'IsTargetWorkshopItem'; ParamType1: ptBaseObject),
+    (Index: 11000; Name: 'HasPlayerCollectedMaximumFromDispenser'; ParamType1: ptReference),
+    (Index: 11001; Name: 'LocationHasEventQuest'),
     (Index: 12000; Name: 'IsFOWPersonalEWSEnabled'; Desc: 'Is the personal EWS enabled?'),
     (Index: 12001; Name: 'GetWeakPointDamageMultiplier'; Desc: 'Gets the highest body part damage multiplier for the actor (ie weak point)'),
     (Index: 12002; Name: 'GetEquippedItemHealthPercent'; ParamType1: ptEquipType),
