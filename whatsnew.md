@@ -370,6 +370,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: a check that fails no longer stops "Check for errors" or hides the other errors of that file (contributed by robertgk2017)
 * Sniff: "Update bounds" set the bounds of skinned Skyrim SE shapes to 0 (contributed by robertgk2017)
 * Sniff: "Copy geometry blocks" copies the shaders of BSTriShape, and its transform only when that option is ticked (contributed by robertgk2017)
+* Sniff: "Remove nodes" could remove the root node, and all unnamed blocks if the list of names had an empty entry (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

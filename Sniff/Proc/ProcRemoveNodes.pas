@@ -126,6 +126,10 @@ begin
       Delimiter := ',';
       StrictDelimiter := True;
       DelimitedText := Frame.edNames.Text;
+      for var i: Integer := Pred(Count) downto 0 do
+        if Trim(Strings[i]) = '' then
+          Delete(i);
+
       if Count = 0 then
         raise Exception.Create('Set the node name(s) to remove');
       SetLength(fNames, Count);
@@ -168,7 +172,7 @@ begin
       bFound := False;
 
       // loop from 1 to skip root node
-      for var i: Integer := 0 to Pred(nif.BlocksCount) do begin
+      for var i: Integer := 1 to Pred(nif.BlocksCount) do begin
         block := nif.Blocks[i];
         removeblock := nil;
 
