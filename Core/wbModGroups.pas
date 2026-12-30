@@ -778,20 +778,7 @@ function TwbModGroupItem.mgiUpdateCRC(aAdd, aUpdate: Boolean): Boolean;
 var
   CRC32: TwbCRC32;
 begin
-  Result := False;
-  if mgifForbidden in mgiFlags then
-    Exit;
-  if not Assigned(mgiModule) then
-    Exit;
-  if not mgiModule.GetCRC32(CRC32) then
-    Exit;
-
-  if Length(mgiCRC32s) > 0 then begin
-    if not mgiCRC32s.Contains(CRC32) then
-      Result := aUpdate
-  end else
-    Result := aAdd;
-
+  Result := mgiNeedsCRCUpdateForTaggedFiles(aAdd, aUpdate) and mgiModule.GetCRC32(CRC32);
   if Result then
     mgiCRC32s.Add(CRC32);
 end;
