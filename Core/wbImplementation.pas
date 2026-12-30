@@ -1678,6 +1678,10 @@ type
     procedure UpdateStorageFromElements; override; final;
 
     procedure PrepareOffsetData;
+    function HoldsOwnOffsetData: Boolean;
+    function OffsetDataFits: Boolean;
+    function GoesOutAsRead: Boolean;
+    function CheckOffsetData: string;
 
     function BuildIndexKeys(out aKeys: TwbIndexKeys): Boolean;
 
@@ -12902,6 +12906,7 @@ var
 
   FileHeader: IwbMainRecord;
   MainRecordInternal : IwbMainRecordInternal;
+  Worldspaces : TArray<IwbMainRecordInternal>;
   HEDR: IwbRecord;
   MasterFiles : IwbContainerElementRef;
   MasterFile : IwbContainerElementRef;
@@ -13010,9 +13015,8 @@ begin
         for j := 0 to Pred(GroupRecord.ElementCount) do
           if Supports(GroupRecord.Elements[j], IwbMainRecord, Current) then begin
             Current.ElementCount;
-            if flContextObj.Settings.WriteOffsetData then
-              if Supports(Current, IwbMainRecordInternal, MainRecordInternal) then
-                MainRecordInternal.PrepareOffsetData;
+            if Supports(Current, IwbMainRecordInternal, MainRecordInternal) then
+              Worldspaces := Worldspaces + [MainRecordInternal];
           end;
       end;
     end;
@@ -13242,6 +13246,9 @@ begin
         end;
       end;
     end;
+
+    for MainRecordInternal in Worldspaces do
+      MainRecordInternal.PrepareOffsetData;
   end else
     inherited;
 end;
@@ -21061,6 +21068,14 @@ begin
       else
         Result := lOwn + '; ' + Result;
   end;
+  var lTable := '';
+  if Assigned(mrDef) and not recSkipped then
+    lTable := CheckOffsetData;
+  if lTable <> '' then
+    if Result = '' then
+      Result := lTable
+    else
+      Result := lTable + '; ' + Result;
 end;
 
 function TwbMainRecord.CheckOwnKey: string;
@@ -24506,6 +24521,8 @@ function wbWorldOffsetDataGrid(const aWorldspace: IwbMainRecord; out aMinX, aMin
     Bound := Native;
     if (Bound = Single.MaxValue) or (Bound = Single.MinValue) then
       Bound := 0;
+    if not (Abs(Bound) < wbOffsetDataEntryLimit) then
+      Exit;
 
     aValue := Round(Bound);
     Result := True;
@@ -24543,6 +24560,15 @@ begin
     Result.x := 0;
     Result.y := 0;
   end;
+end;
+
+function wbCellSizeEntry(const aCell: IwbMainRecord): Int64;
+begin
+  var lSizeOfMainRecordStruct := aCell.GameDefObj.SizeOfMainRecordStruct;
+  Result := lSizeOfMainRecordStruct + Int64((aCell as IwbMainRecordInternal).mrStruct.mrsDataSize);
+  var lChildren := aCell.ChildGroup;
+  if Assigned(lChildren) then
+    Inc(Result, lSizeOfMainRecordStruct + Int64(lChildren.DataSize) + lSizeOfMainRecordStruct);
 end;
 
 function wbReserveWorldOffsetData(const aWorldspace: IwbMainRecord; out aReason: string;
@@ -24663,6 +24689,107 @@ begin
   Result := True;
 end;
 
+function TwbMainRecord.HoldsOwnOffsetData: Boolean;
+begin
+  Result := (gcOffsetDataPerFile in GameDefObj.Capabilities) or GetIsMaster;
+end;
+
+function TwbMainRecord.GoesOutAsRead: Boolean;
+begin
+  var lChildren := GetChildGroup;
+  Result := not ((esModified in eStates) or ContextObj.Settings.TestWrite or (Assigned(lChildren) and (esModified in lChildren.ElementStates)));
+end;
+
+function TwbMainRecord.OffsetDataFits: Boolean;
+type
+  TSlot = (slEmpty, slMisplaced, slPlaced);
+var
+  MinX    : Integer;
+  MinY    : Integer;
+  Columns : Integer;
+  Rows    : Integer;
+  Places  : TArray<Cardinal>;
+  Sizes   : TArray<Cardinal>;
+  Slots   : TArray<TSlot>;
+  Start   : Int64;
+
+  function Read(const aSignature: TwbSignature; out aEntries: TArray<Cardinal>): Boolean;
+  var
+    Data : IwbDataContainer;
+  begin
+    aEntries := nil;
+    if not Supports(GetRecordBySignature(aSignature), IwbDataContainer, Data) then
+      Exit(True);
+    Result := Data.DataSize = Length(Slots) * SizeOf(Cardinal);
+    if Result then begin
+      SetLength(aEntries, Length(Slots));
+      Move(Data.DataBasePtr^, aEntries[0], Data.DataSize);
+    end;
+  end;
+
+  procedure Place(const aGroup: IwbGroupRecord);
+  var
+    Group      : IwbGroupRecord;
+    MainRecord : IwbMainRecord;
+  begin
+    for var i := 0 to Pred(aGroup.ElementCount) do
+      if Supports(aGroup.Elements[i], IwbGroupRecord, Group) then begin
+        if Group.GroupType in [4, 5] then
+          Place(Group);
+      end else if (aGroup.GroupType = 5) and Supports(aGroup.Elements[i], IwbMainRecord, MainRecord) then begin
+        var lGridCell := wbOffsetDataGridCell(MainRecord);
+        var x := lGridCell.x - MinX;
+        var y := lGridCell.y - MinY;
+        if (x < 0) or (x >= Columns) or (y < 0) or (y >= Rows) then
+          Continue;
+        var lSlot := y * Columns + x;
+        if Slots[lSlot] = slPlaced then
+          Continue;
+        Slots[lSlot] := slMisplaced;
+        var lStruct := (MainRecord as IwbMainRecordInternal).mrStruct;
+        if Places[lSlot] <> Start + Int64(NativeUInt(lStruct)) then
+          Continue;
+        if Assigned(Sizes) and (Sizes[lSlot] <> wbCellSizeEntry(MainRecord)) then
+          Continue;
+        Slots[lSlot] := slPlaced;
+      end;
+  end;
+
+begin
+  if not Assigned(GetRecordBySignature('OFST')) then
+    Exit(True);
+  if not wbWorldOffsetDataGrid(Self, MinX, MinY, Columns, Rows) then
+    Exit(False);
+  SetLength(Slots, Columns * Rows);
+  if not Read('OFST', Places) or not Read('CLSZ', Sizes) then
+    Exit(False);
+
+  var lChildren := GetChildGroup;
+  if Assigned(lChildren) then begin
+    if NativeUInt((lChildren as IwbDataContainer).DataBasePtr) <> NativeUInt(dcEndPtr) + NativeUInt(GameDefObj.SizeOfMainRecordStruct) then
+      Exit(False);
+    Start := Int64(NativeUInt(dcEndPtr)) - Int64(NativeUInt(dcBasePtr)) + GameDefObj.SizeOfMainRecordStruct - Int64(NativeUInt((lChildren as IwbDataContainer).DataBasePtr));
+    Place(lChildren);
+  end;
+
+  for var i := Low(Slots) to High(Slots) do
+    if (Slots[i] = slMisplaced) or ((Slots[i] = slEmpty) and ((Places[i] <> 0) or (Assigned(Sizes) and (Sizes[i] <> 0)))) then
+      Exit(False);
+  Result := True;
+end;
+
+function TwbMainRecord.CheckOffsetData: string;
+begin
+  Result := '';
+  if (GetSignature <> 'WRLD') or not GoesOutAsRead then
+    Exit;
+  if not HoldsOwnOffsetData then begin
+    if Assigned(GetRecordBySignature('OFST')) then
+      Result := 'Holds a table of its cells'' places (OFST), which hides the cells that other modules have in this worldspace. It is taken out by a save once something in the worldspace was changed';
+  end else if not OffsetDataFits then
+    Result := 'The table of its cells'' places and sizes (OFST, CLSZ) is wrong, and the game can crash on that. It is put right, or taken out, by a save once something in the worldspace was changed';
+end;
+
 procedure TwbMainRecord.PrepareOffsetData;
 var
   GroupRecord : IwbGroupRecord;
@@ -24670,17 +24797,15 @@ var
 begin
   Exclude(mrStates, mrsOFSTReserved);
 
-  if not ContextObj.Settings.WriteOffsetData then
-    Exit;
   if GetSignature <> 'WRLD' then
     Exit;
 
   GroupRecord := GetChildGroup;
 
-  if not ((esModified in eStates) or ContextObj.Settings.TestWrite or (Assigned(GroupRecord) and (esModified in GroupRecord.ElementStates))) then
+  if ContextObj.Settings.WriteOffsetData and GoesOutAsRead and (Assigned(GroupRecord) or OffsetDataFits) then
     Exit;
 
-  if (gcOffsetDataPerFile in GameDefObj.Capabilities) or GetIsMaster then begin
+  if ContextObj.Settings.WriteOffsetData and HoldsOwnOffsetData then begin
     if wbReserveWorldOffsetData(Self, Reason, mrOFSTCells) then begin
       Include(mrStates, mrsOFSTReserved);
       Exit;
@@ -24839,8 +24964,6 @@ var
   Group      : IwbGroupRecord;
   MainRecord : IwbMainRecord;
   Internal   : IwbMainRecordInternal;
-  ChildGroup : IwbGroupRecord;
-  CellSize   : Int64;
   i          : Integer;
 begin
   if not Supports(aGroup, IwbContainerElementRef, Container) then
@@ -24856,12 +24979,7 @@ begin
           aStart + (NativeUInt(Internal.mrStruct) - NativeUInt(aBase)), True);
 
         if _OffsetData.odcCellSlot >= 0 then begin
-          var lSizeOfMainRecordStruct := MainRecord.GameDefObj.SizeOfMainRecordStruct;
-          CellSize := lSizeOfMainRecordStruct + Int64(Internal.mrStruct.mrsDataSize);
-          ChildGroup := MainRecord.ChildGroup;
-          if Assigned(ChildGroup) then
-            Inc(CellSize, lSizeOfMainRecordStruct + Int64(ChildGroup.DataSize) + lSizeOfMainRecordStruct);
-          wbWriteCellSizeEntry(_OffsetData.odcCellSlot, CellSize, aStream);
+          wbWriteCellSizeEntry(_OffsetData.odcCellSlot, wbCellSizeEntry(MainRecord), aStream);
           _OffsetData.odcCellSlot := -1;
         end;
       end;

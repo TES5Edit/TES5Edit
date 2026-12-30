@@ -492,6 +492,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: an empty text in a planet, a projectile or a bone modifier is written as the Creation Kit writes it; a copy differed from its original by one byte for each
 * FO76 \ Conditions - HasActivePet, GetPetLevel, PlayerHasQuestInList, HasPlayerClaimedProgressionEntry, LocationHasEventQuest and two more functions have their names, and the keyword or form list such a condition names is a link; they were shown as unknown numbers
 * Fallout 4 and later: a partial form copied as new record keeps what it holds itself, such as a location's lists of references, and its other record flags
+* The tables of cell places in worldspaces (OFST, CLSZ; the game can crash on a wrong one) are worked out as the last step of a save: they could be wrong after a save that made a reference persistent or corrected a FormID in the plugin, after the last exterior cell was removed, and with "Write offset data" switched off while the worldspace was open. "Check for Errors" names a table that an earlier version left wrong; a save puts it right once something in the worldspace was changed
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
