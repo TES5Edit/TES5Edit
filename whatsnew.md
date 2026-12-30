@@ -491,6 +491,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Saving a master file with worldspaces while read fixups are on (Quick Auto Clean, `-fixup`): where the fixups alone had changed the size of a cell or of something in it, the worldspace kept its old table of cell places (OFST), and the game can crash on a wrong one. It is worked out anew now.
 * Sniff: "Update Havok inertia" took the half sizes of a box for its full size, so its inertia came out 4 times and its penetration depth 2 times too small (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" gave thin convex and mesh shapes a penetration depth far larger than their thickness (contributed by robertgk2017)
+* Fallout 76: the Specific Reference of a quest alias no longer has a space in front of its name. A script that reads it by the old name needs the new one (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
