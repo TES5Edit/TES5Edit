@@ -6391,6 +6391,7 @@ begin
   if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
     Exit;
 
+  jbhSave.CancelHint;
 {$IFDEF XE_TEST_CONTROL_POINTS}
   TestSaveCaller('balloon');
 {$ENDIF}
