@@ -358,6 +358,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Scripts: wbCopyElementToRecord and wbCopyElementToFile no longer empty the rest of a struct when only one part of it is copied into a record that already has it. Copying Male Head Data removed the female head data of a race, copying one keyword removed the others, and copying the textures of a model replaced its file name (contributed by robertgk2017)
 * SNIFF: the Universal Fixer no longer reports sorted Controlled Blocks, or saves the file for it, when they are already in order (contributed by robertgk2017)
 * Sniff: numbers that a mesh stores as half floats, such as the UVs of a BSTriShape, are rounded to the nearest value, as the Creation Kit does. They were always cut down toward zero, also when a mesh was converted to JSON and back. The same goes for the numbers of a Traversal in Starfield records in xEdit (contributed by robertgk2017)
+* Sniff: "Optimize Animations" deleted quadratic and TBC keys with different values if their tangents were the same (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

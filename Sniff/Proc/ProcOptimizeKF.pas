@@ -68,10 +68,10 @@ function TProcOptimizeKF.ProcessFile(aFile: TProcFileObject): TBytes;
     Result := aKey.EditValues['Value'];
 
     if Assigned(aKey.Elements['Forward']) then
-      Result := ' ' + aKey.EditValues['Forward'] + ' ' + aKey.EditValues['Backward'];
+      Result := Result + ' ' + aKey.EditValues['Forward'] + ' ' + aKey.EditValues['Backward'];
 
     if Assigned(aKey.Elements['TBC']) then
-      Result := ' ' + aKey.EditValues['TBC\T'] + ' ' + aKey.EditValues['TBC\B'] + ' ' + aKey.EditValues['TBC\C'];
+      Result := Result + ' ' + aKey.EditValues['TBC\T'] + ' ' + aKey.EditValues['TBC\B'] + ' ' + aKey.EditValues['TBC\C'];
 
     Result := StringReplace(Result, dfFloatToStr(-0.0), dfFloatToStr(0.0), [rfReplaceAll]);
   end;
