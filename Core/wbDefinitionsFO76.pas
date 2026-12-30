@@ -14871,7 +14871,7 @@ begin
             wbQUSTAliasFlags.IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
             wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt),
             wbRUnion('Fill Type', [
-            {0} wbRStruct(' Specific Reference', [
+            {0} wbRStruct('Specific Reference', [
                   wbFormIDCk(ALFR, 'Reference', [ACHR,PARW,PBAR,PBAR,PCON,PFLA,PGRE,PHZD,PLYR,PMIS,REFR], True)
                 ]).SetSummaryKey([0])
                   .SetSummaryDelimiter(' ')
