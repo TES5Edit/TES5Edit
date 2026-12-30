@@ -423,6 +423,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim: seven explosions from the first months of the Creation Kit, FXDragonFireExplosion and FireStormExplosion02 among them, are read by the layout they are stored in. Copied as override they had a force, damage and radius of zero.
 * The menu's "Undelete and Disable References" changes the Z of a reference alone. X and Y were written again too, rounded to six decimal places.
 * A text that is too long for its field is refused with a message: more than 255 bytes in an audio rule of a Starfield vehicle, more than 65,535 in a script's property. It was stored with a wrong length, and the rest of the data was read from the wrong place.
+* Skyrim Special Edition saves: the script data is read. Its numbers are wider than those of Skyrim's saves, which xEdit did not know, so the names of scripts and variables were wrong, and most values with them.
+* Skyrim saves: the scripts that were running when the game was saved are read. In most saves, what stands behind the objects of the script data was read from the wrong place.
+* Skyrim and Fallout 4 saves: a script's action that waits to be done, such as Disable or MoveTo, is read by its own layout. It was read by that of the next kind of action.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

@@ -800,7 +800,11 @@ begin
         Inc(Result, Container.ElementCount);
     end;
   end else
-    Result := lTables.VMObjectArrayCount+lTables.VMObjectDetachedArrayCount;
+  begin
+    Result := lTables.VMObjectArrayCount;
+    if lTables.VMObjectDetachedArrayCount > 0 then
+      Inc(Result, lTables.VMObjectDetachedArrayCount);
+  end;
 end;
 
 function ArrayContentTableCounter(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
@@ -857,7 +861,7 @@ var
   Element       : IwbElement;
   Container     : IwbDataContainer;
   DataContainer : IwbDataContainer;
-  Handle        : Cardinal;
+  Handle        : Int64;
   i             : Integer;
 begin
   Result := 0;
@@ -1069,6 +1073,17 @@ begin
   end;
 end;
 
+function StackTableDataEntryStackExtra2Decider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if wbTryGetContainerFromUnion(aElement, lContainer) then begin
+    var lFlag := lContainer.ElementByName['Extra Flag'];
+    if Assigned(lFlag) and (lFlag.NativeValue and $2 <> 0) then
+      Result := 1;
+  end;
+end;
+
 function StackTableDataEntryStackTypeDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
   aType     : Integer;
@@ -1111,15 +1126,42 @@ begin
     if Assigned(Element) then begin
       aVersion := Element.NativeValue;
       case aVersion of
-        1: Result := 1;
-        2: Result := 2;
-        3: Result := 3;
-        4: Result := 4;
+        1..4: Result := aVersion;
+        5..$FFFE: Result := 4;
       else
         Result := 0;
       end;
     end;
   end;
+end;
+
+function VMIsWideDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if Assigned(aElement) and Supports(wbFindSaveElement('Papyrus Struct', aElement), IwbContainer, lContainer) then begin
+    var lVersion := lContainer.ElementByName['SkyrimVM_version'];
+    if Assigned(lVersion) and (lVersion.NativeValue > 4) then
+      Result := 1;
+  end;
+end;
+
+function wbSkyrimVMString(const aName: string): IwbValueDef;
+begin
+  Result :=
+    wbUnion(aName, VMIsWideDecider, [
+      wbInteger(aName, itU16, wbVMType),
+      wbInteger(aName, itU32, wbVMType)
+    ]).IncludeFlag(dfUnionStaticResolve);
+end;
+
+function wbSkyrimVMHandle(const aName: string; const aFormater: IwbIntegerDefFormater = nil): IwbValueDef;
+begin
+  Result :=
+    wbUnion(aName, VMIsWideDecider, [
+      wbInteger(aName, itU32, aFormater),
+      wbInteger(aName, itU64, aFormater)
+    ]).IncludeFlag(dfUnionStaticResolve);
 end;
 
 function SaveIsValidDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
@@ -1305,8 +1347,8 @@ begin
     Element := Container.ElementByName['Type'];
     if Assigned(Element) then begin
       aValue := Element.NativeValue;
-      if (aValue >= 0) or (aValue<25) then
-        Result := aValue+1;
+      if (aValue >= 0) and (aValue < 25) then
+        Result := aValue;
     end;
   end;
 end;
@@ -2722,17 +2764,17 @@ var
 begin
   wbNull := wbByteArray('Unused', -255);
   wbTypeData := wbStruct('SkyrimVM Type Data', [      // UESP : scriptInstance
-    wbInteger('Script Name', itU16, wbVMType),
-    wbInteger('Script Type', itU16, wbVMType),
+    wbSkyrimVMString('Script Name'),
+    wbSkyrimVMString('Script Type'),
     wbArray('Script Variables', wbStruct('Variable', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbSkyrimVMString('Name'),
+      wbSkyrimVMString('Type')
     ]), -1)
   ]);
 
   wbObjectTableEntry := wbStruct('Object Table Entry', [  // UESP : reference
-    wbInteger('Object Handle', itU32),
-    wbInteger('Name', itU16, wbVMType),
+    wbSkyrimVMHandle('Object Handle'),
+    wbSkyrimVMString('Name'),
     wbStruct('Grouped', [
       wbInteger('Flag2bits', itU16, wbDumpInteger),
       wbInteger('Unknown', itS16, wbDumpInteger),   // returned as Dword = Word or (10000 * Flag2bits)
@@ -2742,8 +2784,8 @@ begin
   ]);
 
   wbObjectDetachedTableEntry := wbStruct('Object Table Entry', [   // UESP : detachedReference
-    wbInteger('Object Handle', itU32),
-    wbInteger('Name', itU16, wbVMType)
+    wbSkyrimVMHandle('Object Handle'),
+    wbSkyrimVMString('Name')
   ]);
 
   wbVariable := wbStruct('Variable', [
@@ -2751,21 +2793,21 @@ begin
     wbUnion('Value', VariableDecider, [
       wbInteger('Int32', itS32),
       wbStruct('Object', [
-        wbInteger('Object Type', itU16, wbVMType),
-        wbInteger('Object Handle', itU32, wbVMObjectHandle)
+        wbSkyrimVMString('Object Type'),
+        wbSkyrimVMHandle('Object Handle', wbVMObjectHandle)
       ]),
-      wbInteger('String', itU16, wbVMType),
+      wbSkyrimVMString('String'),
       wbInteger('Int32', itU32),
       wbFloat('Float'),
       wbInteger('Bool', itU32, wbBoolEnum),
       wbStruct('Object Array', [
-        wbInteger('Object Type', itU16, wbVMType),
-        wbInteger('Array Handle', itU32)
+        wbSkyrimVMString('Object Type'),
+        wbSkyrimVMHandle('Array Handle')
       ]),
-      wbInteger('String Array Handle', itU32),
-      wbInteger('Int32 Array Handle', itU32),
-      wbInteger('Float Array Handle', itU32),
-      wbInteger('Bool Array Handle', itU32)
+      wbSkyrimVMHandle('String Array Handle'),
+      wbSkyrimVMHandle('Int32 Array Handle'),
+      wbSkyrimVMHandle('Float Array Handle'),
+      wbSkyrimVMHandle('Bool Array Handle')
     ])
   ]);
 
@@ -2812,8 +2854,8 @@ begin
     wbInteger('Type', itU8, wbDumpInteger),  // Lower than 8 and lower than 5
     wbUnion('Value', CodeParameterTypeValueDecider, [
       wbNull,
-      wbInteger('Object Type', itU16, wbVMType),
-      wbInteger('String', itU16, wbVMType),
+      wbSkyrimVMString('Object Type'),
+      wbSkyrimVMString('String'),
       wbInteger('Unsigned Integer', itU32),
       wbFloat('Float'),
       wbInteger('Boolean', itU8, wbBoolEnum)
@@ -2833,26 +2875,26 @@ begin
   ]);
 
   wbFunction := wbStruct('Function', [
-    wbInteger('Return Type', itU16, wbVMType),
-    wbInteger('DocString', itU16, wbVMType),
+    wbSkyrimVMString('Return Type'),
+    wbSkyrimVMString('DocString'),
     wbInteger('User Flags', itU32, wbDumpInteger),
     wbInteger('Flags', itU8, wbDumpInteger),
     wbArray('Parameters', wbStruct('Parameter', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbSkyrimVMString('Name'),
+      wbSkyrimVMString('Type')
     ]), -2),
     wbArray('Locals', wbStruct('Local', [
-      wbInteger('Name', itU16, wbVMType),
-      wbInteger('Type', itU16, wbVMType)
+      wbSkyrimVMString('Name'),
+      wbSkyrimVMString('Type')
     ]), -2),
     wbArray('Codes', wbCode, -2)
   ]);
 
   wbObjectDataTableEntry := wbStruct('Object Data Table Entry', [  //  UESP: scriptData
-    wbInteger('Object Handle', itU32, wbVMObjectHandle),
+    wbSkyrimVMHandle('Object Handle', wbVMObjectHandle),
     wbStruct('Script', [
       wbInteger('Unknown Flags', itU8),
-      wbInteger('Type', itU16, wbVMType),
+      wbSkyrimVMString('Type'),
       wbInteger('Unknown', itU32, wbDumpInteger),
       wbUnion('Unknown', ObjectDataTableEntryExtraDecider, [
         wbNull,
@@ -2863,18 +2905,18 @@ begin
   ]);
 
   wbArrayTableEntry := wbStruct('Array Entry Data', [  // UESP: arrayInfo
-    wbInteger('Array Handle', itU32),
+    wbSkyrimVMHandle('Array Handle'),
     wbInteger('Array Type', itU8, sdPropTypeEnum),    // valid values : 0 to 5, 0B to 0F
     wbUnion('Data', ArrayTableEntryOptionalStringDecider, [
       wbNull,
       wbNull,
-      wbInteger('Name', itU16, wbVMType)
+      wbSkyrimVMString('Name')
     ]),
     wbInteger('Count', itU32)
   ]);
 
   wbArrayElementsTableEntry := wbStruct(ArrayContentEntryData, [   // UESP: arrayData
-    wbInteger('Array Handle', itU32),
+    wbSkyrimVMHandle('Array Handle'),
     wbArrayS('Elements', wbvariable, ArrayElementsTableElementCounter)
   ]);
 
@@ -2937,12 +2979,12 @@ begin
             wbInteger('Function Type', itU8),
             wbInteger('Function Type', itU8)
           ]),
-          wbInteger('Unknown', itU16, wbVMType),
-          wbInteger('Unknown', itU16, wbVMType),
-          wbInteger('Unknown', itU16, wbVMType),
+          wbSkyrimVMString('Unknown'),
+          wbSkyrimVMString('Unknown'),
+          wbSkyrimVMString('Unknown'),
           wbUnion('Unknown', FunctionTypeAndFlagsDecider, [ // (version < 2 or Function Type = 0) and not Flags bit 0
             wbNull,
-            wbInteger('Unknown', itU16, wbVMType)
+            wbSkyrimVMString('Unknown')
           ]),
           wbInteger('Unknown', itU8, wbDumpInteger),
           wbInteger('Unknown', itU8, wbDumpInteger),
@@ -2952,8 +2994,7 @@ begin
           wbArray('Variables', wbvariable, FrameExtraVariablesCounter)
         ])
       ]), -1),
-      wbUnion('Extra 2', StackTableDataEntryStackExtraDecider, [ // Extra Flag and $2 = $2
-        wbNull,
+      wbUnion('Extra 2', StackTableDataEntryStackExtra2Decider, [ // Extra Flag and $2 = $2
         wbNull,
         wbInteger('Unknown', itU8)  // Should be lower than 6
       ])
@@ -2962,8 +3003,8 @@ begin
 
   wbUnknownS1 := wbStruct('Unknown', [  // Shared between Function message and Suspended Stack
     wbInteger('Unknown', itU8, wbDumpInteger),  // lower than 4
-    wbInteger('Unknown', itU16, wbVMType),
-    wbInteger('Unknown', itU16, wbVMType),
+    wbSkyrimVMString('Unknown'),
+    wbSkyrimVMString('Unknown'),
     wbVariable,
     wbArray('Variables', wbVariable, -1)
   ]);
@@ -2990,7 +3031,7 @@ begin
   ]);
 
   wbQueuedUnbindDataEntry := wbStruct('Queued Unbind Data', [
-    wbInteger('Unknown', itU32),
+    wbSkyrimVMHandle('Object Handle', wbVMObjectHandle),
     wbInteger('Unknown', itU32)
   ]);
 
@@ -3322,8 +3363,11 @@ begin
         ]), -254)
       ]),
       wbStruct('Papyrus Struct', [
-        wbInteger('SkyrimVM_version', itU16)  // FFFF marks an invalid save, 4 seems current max     UESP: header
-        ,wbArray('String Table for Internal VM save data', wbLenString('String', 2), -2).SetAfterLoad(VMTypeAfterLoad)  // UESP strings
+        wbInteger('SkyrimVM_version', itU16)  // FFFF marks an invalid save, 4 in Skyrim, 6 in Skyrim SE     UESP: header
+        ,wbUnion('String Table for Internal VM save data', VMIsWideDecider, [  // UESP strings
+          wbArray('String Table for Internal VM save data', wbLenString('String', 2), -2).SetAfterLoad(VMTypeAfterLoad),
+          wbArray('String Table for Internal VM save data', wbLenString('String', 2), -1).SetAfterLoad(VMTypeAfterLoad)
+        ]).IncludeFlag(dfUnionStaticResolve)
         ,wbArray('Type table for internal VM save data', wbTypeData, -1)  // Type table for internal VM save data  USEP:script
         ,wbArray('Object Table', wbObjectTableEntry, -1).SetAfterLoad(ObjectTableAfterLoad)  // UESP: scriptInstance
         ,wbArray('Detached Object Table', wbObjectDetachedTableEntry, -1).SetAfterLoad(ObjectDetachedTableAfterLoad) // UESP: reference
