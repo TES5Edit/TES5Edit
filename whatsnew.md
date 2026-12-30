@@ -501,6 +501,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A reference whose X and Y are typed one after the other no longer leaves the cell of the place in between in the plugin (since 4.1.5r): a cell that was only made to take a reference goes again when the reference leaves it
 * The script "Worldspace region move" lost references that lie a little beside their cell (since 4.1.5r). It, "Worldspace move references into another worldspace" and "Worldspace scale refs position" left cells in the plugin at a place each reference passed on its way. "Put master references in the same cell as overriding references" could name another cell or none where the two plugins have different masters
 * Sniff: "Update Havok inertia" took the half sizes of a box for its full size, so its inertia came out 4 times and its penetration depth 2 times too small (contributed by robertgk2017)
+* Sniff: "Update Havok inertia" gave thin convex and mesh shapes a penetration depth far larger than their thickness (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
