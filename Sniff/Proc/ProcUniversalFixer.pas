@@ -1060,9 +1060,9 @@ begin
     if not Assigned(data.Elements['Consistency Flags']) then
       Continue;
 
-    var controller := shape.GetController;
     if shape.IsNiObject('NiParticles', True) or
-       ( Assigned(controller) and (controller.IsNiObject('NiGeomMorpherController', True) or controller.IsNiObject('NiUVController', True)) )
+       Assigned(shape.GetController('NiGeomMorpherController', True)) or
+       Assigned(shape.GetController('NiUVController', True))
     then
       f := 'CT_MUTABLE'
     else
@@ -1084,7 +1084,7 @@ begin
   // empty shapes
   for var i := Pred(nif.BlocksCount) downto 0 do begin
     // we could have removed several blocks on the first iteration, so check just in case
-    if i > nif.BlocksCount then
+    if i >= nif.BlocksCount then
       Continue;
 
     var shape := nif.Blocks[i];

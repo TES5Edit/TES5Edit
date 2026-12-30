@@ -365,6 +365,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: null and repeated bones of skinned meshes are no longer removed, which moved the vertex weights to other bones (contributed by robertgk2017)
 * Sniff: the Universal fixer skipped the rest of the collision after an object without a body (contributed by robertgk2017)
 * Sniff: the Universal fixer removed BSXFlags that only have Articulated, Complex or Dynamic set (contributed by robertgk2017)
+* Sniff: the Universal fixer set animated shapes to CT_STATIC if their NiGeomMorpherController or NiUVController came after another controller (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
