@@ -18671,7 +18671,7 @@ begin
             wbLString(NAM3, 'Description', 0, cpTranslate),
             wbFormIDCk(NAM4, 'Image Keyword', [KYWD]),
             wbFormIDCk(NAM5, 'Icon Keyword', [KYWD]),
-            wbUnknown(NAM6),
+            wbInteger(NAM6, 'Rank Count', itU32),
             wbRArray('Values',
               wbRStruct('Value', [
                 wbInteger(VPRI, 'Rank', itU32),
@@ -18681,7 +18681,7 @@ begin
               ]).SetSummaryKey([0, 2, 1])
                 .IncludeFlag(dfSummaryMembersAsList)
                 .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
-            ),
+            ).SetCountPath(NAM6),
             wbUnknown(NAM7),
             wbEmpty(ITME, 'End Marker'),
             wbUnknown(NAM3)
