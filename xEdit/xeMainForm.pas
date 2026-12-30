@@ -6388,6 +6388,9 @@ end;
 
 procedure TfrmMain.jbhSaveBalloonClick(Sender: TObject);
 begin
+  if ClosedDown or InNestedLoop or not IsFree or not xeContext.LoaderDone then
+    Exit;
+
 {$IFDEF XE_TEST_CONTROL_POINTS}
   TestSaveCaller('balloon');
 {$ENDIF}
