@@ -36716,7 +36716,18 @@ begin
     ArrSize := ArrayDef.PrefixCount[aBasePtr];
   end else
     if (ArrSize < 1) and Assigned(ArrayDef.CountCallback) then
-      ArrSize := ArrayDef.CountCallback(aBasePtr, aEndPtr, aContainer)
+    begin
+      var lDataContainer: IwbDataContainer;
+      var lIsOwnData := Supports(aContainer, IwbDataContainer, lDataContainer) and (lDataContainer.DataBasePtr = aBasePtr);
+
+      ArrSize := ArrayDef.CountCallback(aBasePtr, aEndPtr, aContainer);
+
+      if lIsOwnData then
+      begin
+        aBasePtr := lDataContainer.DataBasePtr;
+        aEndPtr := lDataContainer.DataEndPtr;
+      end;
+    end
     else if VarSize then begin
       if (ArrSize > 0) and not Assigned(aBasePtr) then
         VarSize := False //the array is static in size, even if the elements aren't...
