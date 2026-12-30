@@ -8006,7 +8006,8 @@ begin
         .SetSummaryMemberPrefixSuffix(5, '{', '}')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
-        .IncludeFlag(dfSummaryNoSortKey)),
+        .IncludeFlag(dfSummaryNoSortKey))
+     .SetAfterAdd(wbSCENActionAfterAdd),
     {>>> BEGIN leftover from earlier CK versions <<<}
     wbRStruct('Unused', [
       wbUnused(SCHR, 0),
@@ -9713,7 +9714,7 @@ begin
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpQuestObjective in DefineOptions.Collapse)),
-    wbInteger(ANAM, 'Next Alias ID', itU32).SetRequired,
+    wbInteger(ANAM, 'Next Alias ID', itU32).SetToStr(wbQUSTNextAliasIDToStr).SetRequired,
     wbRArray('Aliases',
       wbRUnion('', [
       {0} wbRStructSK([0], 'Reference Alias', [
@@ -9903,7 +9904,9 @@ begin
             .SetToStr(wbQUSTAliasToStr)
             .IncludeFlag(dfSummaryMembersNoName)
             .IncludeFlag(dfCollapsed, clpAliases in DefineOptions.Collapse)
-      ]).IncludeFlag(dfUnionStaticResolve)),
+      ]).IncludeFlag(dfUnionStaticResolve))
+     .SetAfterAdd(wbQUSTAliasAfterAdd)
+     .SetAfterSet(wbQUSTAliasesAfterSet),
     wbString(NNAM, 'Description'),
     wbRArray('Targets',
       wbRStruct('Target', [

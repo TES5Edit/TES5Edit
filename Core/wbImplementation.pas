@@ -34894,8 +34894,11 @@ begin
       Assert(Length(cntElements)=1);
       if Assigned(lIncoming) and not lIncoming.Equals(cntElements[0].Def) then
         lPlaceholder := cntElements[0]
-      else
+      else begin
         Element := ElementAt(0);
+        if Supports(lElement, IwbTemplateElement) then
+          lElement := nil;
+      end;
       Exclude(cntStates, csAsCreatedEmpty);
     end else begin
       var lWasCreatedEmpty := csAsCreatedEmpty in cntStates;
@@ -34909,6 +34912,7 @@ begin
       end;
     end;
 
+    var lIsAdded := not Assigned(Element) and (not Assigned(lElement) or Supports(lElement, IwbTemplateElement));
     if not Assigned(Element) then begin
       var lNameOverride := '';
       ElementDef := arcDef.Element;
@@ -34962,6 +34966,9 @@ begin
 
     if Assigned(lPlaceholder) and Assigned(Element) then
       RemoveElement(lPlaceholder);
+
+    if lIsAdded and Assigned(Element) then
+      arcDef.AfterAdd(Element);
 
     Result := Element;
   end;

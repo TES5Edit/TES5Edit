@@ -18582,7 +18582,7 @@ begin
       .IncludeFlag(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpQuestObjective in DefineOptions.Collapse)),
 
-    wbInteger(ANAM, 'Next Alias ID', itU32, nil, cpNormal, True),
+    wbInteger(ANAM, 'Next Alias ID', itU32, nil, cpNormal, True).SetToStr(wbQUSTNextAliasIDToStr),
 
     wbRArray('Aliases',
       wbRUnion('Alias', [
@@ -18590,7 +18590,8 @@ begin
         lLocationAlias,
         lRefCollectionAlias
       ])
-    ),
+    ).SetAfterAdd(wbQUSTAliasAfterAdd)
+     .SetAfterSet(wbQUSTAliasesAfterSet),
 
 //    wbString(NNAM, 'Description', 0, cpTranslate, False),
     wbFormIDCk(GNAM, 'Quest Group', [KYWD]),
@@ -19664,7 +19665,8 @@ begin
         .SetSummaryMemberPrefixSuffix(5, '{', '}')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
-        .IncludeFlag(dfSummaryNoSortKey)),
+        .IncludeFlag(dfSummaryNoSortKey))
+     .SetAfterAdd(wbSCENActionAfterAdd),
     wbFormIDCk(PNAM, 'Parent Quest', [QUST]).SetRequired,
     wbInteger(INAM, 'Last Action Index', itU32),
     wbUnknown(VNAM),

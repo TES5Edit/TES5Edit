@@ -10032,7 +10032,8 @@ begin
         .SetSummaryMemberPrefixSuffix(4, '{', '}')
         .SetSummaryDelimiter(' ')
         .IncludeFlag(dfSummaryMembersNoName)
-        .IncludeFlag(dfSummaryNoSortKey)),
+        .IncludeFlag(dfSummaryNoSortKey))
+     .SetAfterAdd(wbSCENActionAfterAdd),
     wbFormIDCk(PNAM, 'Parent Quest', [QUST]).SetRequired,
     wbInteger(INAM, 'Last Action Index', itU32),
     wbStruct(VNAM, 'Actor Behavior Settings', [
@@ -12023,7 +12024,7 @@ begin
       .SetSummaryDelimiter(' ')
       .IncludeFlag(dfSummaryMembersNoName)
       .IncludeFlag(dfCollapsed, clpQuestObjective in DefineOptions.Collapse)),
-    wbInteger(ANAM, 'Next Alias ID', itU32).SetRequired,
+    wbInteger(ANAM, 'Next Alias ID', itU32).SetToStr(wbQUSTNextAliasIDToStr).SetRequired,
     wbRArray('Aliases',
       wbRUnion('Alias', [
       {0} wbRStructSK([0], 'Reference Alias', [
@@ -12208,7 +12209,9 @@ begin
             .SetSummaryMemberPrefixSuffix(1, 'Max Init Fill [', ']')
             .IncludeFlag(dfSummaryMembersNoName)
             .IncludeFlag(dfCollapsed, clpAliases in DefineOptions.Collapse)
-      ])),
+      ]))
+     .SetAfterAdd(wbQUSTAliasAfterAdd)
+     .SetAfterSet(wbQUSTAliasesAfterSet),
     wbString(NNAM, 'Description', 0, cpTranslate, False),
     wbFormIDCk(GNAM, 'Quest Group', [KYWD]),
     wbString(SNAM, 'SWF File')

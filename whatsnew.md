@@ -72,6 +72,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Find unwelded vertices" is faster and uses exact distances (contributed by robertgk2017)
 * xDump takes less time for a save: the ones tried took 56% of the time with Skyrim, 60% with Skyrim Special Edition and 67% with Fallout 4.
 * "Check for Errors" names two exterior cells of a plugin that have the same "Grid", as earlier versions could leave them behind, and a cell of the plugin's own at the place of a cell that one of its masters has
+* Skyrim and later: an alias added to a quest gets the quest's "Next Alias ID", which goes up with it, as in the Creation Kit; it was 0 for each of them. The alias of a collection gets the collection's ID. "Check for Errors" names an alias ID that stands twice and a "Next Alias ID" that is taken. An action added to a scene gets the next "Index", where it had none, and "Last Action Index" goes up
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

@@ -2906,6 +2906,7 @@ type
   TwbAddInfoCallback                = reference to function(const aMainRecord: IwbMainRecord): string;
   TwbAfterLoadCallback              = reference to procedure(const aElement: IwbElement);
   TwbAfterSetCallback               = reference to procedure(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+  TwbAfterAddCallback               = reference to procedure(const aEntry: IwbElement);
   TwbBuildIndexKeysCallback         = reference to procedure(const aMainRecord: IwbMainRecord; var aIndexKeys: TwbIndexKeys);
   TwbCountCallback                  = reference to function(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
   TwbDontShowCallback               = reference to function(const aElement: IwbElement): Boolean;
@@ -3423,6 +3424,8 @@ type
 
     function SetIsSorted(const aIsSorted: TwbIsSortedCallback): IwbSubRecordArrayDef;
     function SetMaxCount(const aMaxCount: UInt64): IwbSubRecordArrayDef;
+    function SetAfterAdd(const aAfterAdd: TwbAfterAddCallback): IwbSubRecordArrayDef;
+    procedure AfterAdd(const aEntry: IwbElement);
 
     function SetDefaultEditValues(const aValues: array of string): IwbSubRecordArrayDef;
     function GetDefaultEditValues: TwbStringArray;
@@ -10413,6 +10416,7 @@ type
     sraCount             : Integer;
     sraSorted            : Boolean;
     sraIsSorted          : TwbIsSortedCallback;
+    sraAfterAdd          : TwbAfterAddCallback;
     sraDefaultEditValues : TwbStringArray;
     sraCountPaths        : TArray<string>;
     sraMaxCount          : UInt64;
@@ -10479,6 +10483,8 @@ type
 
     function SetIsSorted(const aIsSorted: TwbIsSortedCallback): IwbSubRecordArrayDef;
     function SetMaxCount(const aMaxCount: UInt64): IwbSubRecordArrayDef;
+    function SetAfterAdd(const aAfterAdd: TwbAfterAddCallback): IwbSubRecordArrayDef;
+    procedure AfterAdd(const aEntry: IwbElement);
   end;
 
   TwbSubRecordStructDef = class(TwbRecordMemberDef, IwbSubRecordStructDef, IwbRecordDef)
@@ -16788,6 +16794,7 @@ begin
     Self.sraDefaultEditValues := sraDefaultEditValues;
     Self.sraCountPaths := Copy(sraCountPaths);
     Self.sraIsSorted := sraIsSorted;
+    Self.sraAfterAdd := sraAfterAdd;
     Self.sraMaxCount := sraMaxCount;
     Self.sraCountLimitsLoad := sraCountLimitsLoad;
   end;
@@ -17034,6 +17041,21 @@ begin
 
   Result := Self;
   sraIsSorted := aIsSorted;
+end;
+
+procedure TwbSubRecordArrayDef.AfterAdd(const aEntry: IwbElement);
+begin
+  if Assigned(sraAfterAdd) then
+    sraAfterAdd(aEntry);
+end;
+
+function TwbSubRecordArrayDef.SetAfterAdd(const aAfterAdd: TwbAfterAddCallback): IwbSubRecordArrayDef;
+begin
+  if defIsLocked then
+    Exit(TwbSubRecordArrayDef(Duplicate).SetAfterAdd(aAfterAdd));
+
+  Result := Self;
+  sraAfterAdd := aAfterAdd;
 end;
 
 function TwbSubRecordArrayDef.SetMaxCount(const aMaxCount: UInt64): IwbSubRecordArrayDef;

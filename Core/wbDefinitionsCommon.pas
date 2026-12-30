@@ -407,9 +407,14 @@ procedure wbRACEHeadDataAfterSet                  (const aElement: IwbElement; c
 procedure wbSceneActionTypeAfterSet               (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbScriptFragmentsQuestScriptNameAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbScriptPropertyTypeAfterSet            (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbQUSTAliasesAfterSet                   (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbUpdateSameParentUnions                (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbWorldAfterSet                         (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbWwiseKeywordMappingTemplateAfterSet   (const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+
+{>>> After Add Callbacks <<<} //2
+procedure wbQUSTAliasAfterAdd (const aEntry: IwbElement);
+procedure wbSCENActionAfterAdd(const aEntry: IwbElement);
 
 {>>> Count Callbacks <<<} //8
 function wbMHDTColumnsCounter         (aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Cardinal;
@@ -621,6 +626,7 @@ procedure wbPERKRankToStr                    (var aValue: string; aBasePtr, aEnd
 procedure wbObjectPropertyToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTAliasToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTEventToStr                   (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+procedure wbQUSTNextAliasIDToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbQUSTUniqueActorToStr             (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbREFRPersistLocToStr              (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
 procedure wbREFRRadiusToStr                  (var aValue: string; aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -787,6 +793,7 @@ implementation
 
 uses
   System.Classes,
+  System.Generics.Collections,
   System.IniFiles,
   System.Math,
   System.StrUtils,
@@ -2149,6 +2156,140 @@ begin
     if Supports(aElement.Container, IwbContainerElementRef, lContainer) then
       lContainer.ElementByName['Value'].SetToDefault;
   end;
+end;
+
+function wbQUSTAliasIDElement(const aAlias: IwbElement; out aSignature: TwbSignature): IwbElement;
+var
+  lAlias        : IwbContainerElementRef;
+  lHasSignature : IwbHasSignature;
+begin
+  Result := nil;
+  FillChar(aSignature, SizeOf(aSignature), 0);
+  if not Supports(aAlias, IwbContainerElementRef, lAlias) or not Supports(lAlias.ElementBySortOrder[0], IwbHasSignature, lHasSignature) then
+    Exit;
+  aSignature := lHasSignature.Signature;
+  if (aSignature = ALST) or (aSignature = ALLS) or (aSignature = ALCS) then
+    Result := lHasSignature as IwbElement;
+end;
+
+// -1 for an element that is not there or holds no number
+function wbNumberOf(const aElement: IwbElement): Int64;
+begin
+  Result := -1;
+  if not Assigned(aElement) then
+    Exit;
+  var lValue := aElement.NativeValue;
+  if VarIsOrdinal(lValue) then
+    Result := lValue;
+  if Result >= High(Cardinal) then
+    Result := -1;
+end;
+
+function wbQUSTAliasID(const aAlias: IwbElement; out aSignature: TwbSignature): Int64;
+begin
+  Result := wbNumberOf(wbQUSTAliasIDElement(aAlias, aSignature));
+end;
+
+// a collection of Starfield holds its alias: -1 for every other entry
+function wbQUSTInnerAliasID(const aAlias: IwbElement): Int64;
+var
+  lCollection : IwbContainerElementRef;
+  lSignature  : TwbSignature;
+begin
+  Result := -1;
+  if Supports(aAlias, IwbContainerElementRef, lCollection) and Assigned(wbQUSTAliasIDElement(aAlias, lSignature)) and (lSignature = ALCS) then
+    Result := wbQUSTAliasID(lCollection.ElementBySignature[ALST], lSignature);
+end;
+
+// a collection's alias has the collection's ID: in Starfield it stands inside the collection, before that it is the entry behind it
+function wbQUSTAliasStandsBehindCollection(const aElement: IwbElement): Boolean;
+begin
+  Result := not aElement.GameDefObj.IsStarfield;
+end;
+
+procedure wbQUSTAliasAfterAdd(const aEntry: IwbElement);
+var
+  lAliases   : IwbContainerElementRef;
+  lQuest     : IwbContainerElementRef;
+  lSignature : TwbSignature;
+  lOther     : TwbSignature;
+begin
+  if wbCopyIsRunning > 0 then
+    Exit;
+  if not Supports(aEntry.Container, IwbContainerElementRef, lAliases) or not Supports(lAliases.Container, IwbContainerElementRef, lQuest) then
+    Exit;
+  var lID := wbQUSTAliasIDElement(aEntry, lSignature);
+  if not Assigned(lID) then
+    Exit;
+
+  var lNew := Max(0, wbNumberOf(lQuest.ElementBySignature[ANAM]));
+  for var i := 0 to Pred(lAliases.ElementCount) do begin
+    var lEntry := lAliases.Elements[i];
+    if lEntry.Equals(aEntry) then
+      Continue;
+    var lTaken := wbQUSTAliasID(lEntry, lOther);
+    if (lOther = ALCS) and (lSignature = ALST) and (i = lAliases.ElementCount - 2) and wbQUSTAliasStandsBehindCollection(aEntry) then
+      lNew := Max(0, lTaken)
+    else
+      lNew := Max(lNew, Succ(Max(lTaken, wbQUSTInnerAliasID(lEntry))));
+  end;
+  if (lNew > 0) and (lNew < High(Cardinal)) then
+    lID.NativeValue := lNew;
+end;
+
+procedure wbSCENActionAfterAdd(const aEntry: IwbElement);
+var
+  lAction  : IwbContainerElementRef;
+  lActions : IwbContainerElementRef;
+  lScene   : IwbContainerElementRef;
+  lOther   : IwbContainerElementRef;
+begin
+  if wbCopyIsRunning > 0 then
+    Exit;
+  if not Supports(aEntry, IwbContainerElementRef, lAction) or not Supports(lAction.Container, IwbContainerElementRef, lActions) or not Supports(lActions.Container, IwbContainerElementRef, lScene) then
+    Exit;
+
+  var lNew := Max(0, wbNumberOf(lScene.ElementBySignature[INAM]));
+  for var i := 0 to Pred(lActions.ElementCount) do
+    if Supports(lActions.Elements[i], IwbContainerElementRef, lOther) and not lOther.Equals(aEntry) then
+      lNew := Max(lNew, wbNumberOf(lOther.ElementBySignature[INAM]));
+  Inc(lNew);
+  if lNew >= High(Cardinal) then
+    Exit;
+
+  lScene.ElementNativeValues['INAM'] := lNew;
+  var lIndex := lAction.Add('INAM', True);
+  if Assigned(lIndex) then
+    lIndex.NativeValue := lNew;
+end;
+
+procedure wbQUSTAliasesAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+var
+  lAliases    : IwbContainerElementRef;
+  lCollection : IwbContainerElementRef;
+  lQuest      : IwbContainerElementRef;
+  lSignature  : TwbSignature;
+begin
+  if (wbCopyIsRunning > 0) or wbIsInternalEdit then
+    Exit;
+  if not Supports(aElement, IwbContainerElementRef, lAliases) or not Supports(lAliases.Container, IwbContainerElementRef, lQuest) then
+    Exit;
+
+  var lHighest: Int64 := -1;
+  for var i := 0 to Pred(lAliases.ElementCount) do begin
+    var lID := wbQUSTAliasID(lAliases.Elements[i], lSignature);
+    lHighest := Max(lHighest, Max(lID, wbQUSTInnerAliasID(lAliases.Elements[i])));
+    if (lID > 0) and (lSignature = ALCS) and Supports(lAliases.Elements[i], IwbContainerElementRef, lCollection) then begin
+      var lInner := wbQUSTAliasIDElement(lCollection.ElementBySignature[ALST], lSignature);
+      // a new one, which has no name yet
+      if (wbNumberOf(lInner) = 0) and ((lCollection.ElementBySignature[ALST] as IwbContainerElementRef).ElementEditValues['ALID'] = '') then
+        lInner.NativeValue := lID;
+    end;
+  end;
+
+  var lNext := lQuest.ElementBySignature[ANAM];
+  if Assigned(lNext) and (wbNumberOf(lNext) <= lHighest) then
+    lNext.NativeValue := Succ(lHighest);
 end;
 
 procedure wbUpdateSameParentUnions(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
@@ -6403,6 +6544,67 @@ begin
     ctCheck: aValue := '<Warning: ' + lAlias.Summary + ' is non-optional and Forced to NONE>';
     ctToStr: aValue := lAlias.Summary + ' <Warning: Alias is non-optional and Forced to NONE>';
   end;
+end;
+
+procedure wbQUSTNextAliasIDToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
+var
+  lAliases   : IwbContainerElementRef;
+  lSignature : TwbSignature;
+begin
+  if (aType <> ctCheck) or not Assigned(aElement) then
+    Exit;
+  var lQuest := aElement.ContainingMainRecord;
+  if not Assigned(lQuest) or not Supports(lQuest.ElementByName['Aliases'], IwbContainerElementRef, lAliases) then
+    Exit;
+
+  var lMessages := '';
+  var lHighest: Int64 := -1;
+  var lCollection: Int64 := -1;
+  var lIDs := TDictionary<Int64, Integer>.Create;
+  try
+    var lCount: TProc<Int64> := procedure(aID: Int64)
+      begin
+        if aID < 0 then
+          Exit;
+        lHighest := Max(lHighest, aID);
+        var lTimes := 0;
+        lIDs.TryGetValue(aID, lTimes);
+        lIDs.AddOrSetValue(aID, Succ(lTimes));
+        if lTimes = 1 then
+          lMessages := lMessages + Format(' <Warning: Alias ID %d belongs to more than one alias>', [aID]);
+      end;
+    // the alias of a collection has the collection's ID and counts with it
+    var lCountOfCollection: TProc<Int64, Int64> := procedure(aCollectionID, aID: Int64)
+      begin
+        if aID = aCollectionID then
+          Exit;
+        lMessages := lMessages + Format(' <Warning: The alias of collection %d has another Alias ID, %d>', [aCollectionID, aID]);
+        lCount(aID);
+      end;
+
+    for var i := 0 to Pred(lAliases.ElementCount) do begin
+      var lID := wbQUSTAliasID(lAliases.Elements[i], lSignature);
+      if (lSignature = ALST) and (lCollection >= 0) then
+        lCountOfCollection(lCollection, lID)
+      else
+        lCount(lID);
+      lCollection := -1;
+      if lSignature = ALCS then begin
+        var lInner := wbQUSTInnerAliasID(lAliases.Elements[i]);
+        if lInner >= 0 then
+          lCountOfCollection(lID, lInner);
+        if wbQUSTAliasStandsBehindCollection(aElement) then
+          lCollection := lID;
+      end;
+    end;
+  finally
+    lIDs.Free;
+  end;
+
+  if (lHighest >= 0) and (wbNumberOf(aElement) <= lHighest) then
+    lMessages := lMessages + Format(' <Warning: Is not above the highest Alias ID, %d, so an alias added in the Creation Kit can get an ID that is taken>', [lHighest]);
+  if lMessages <> '' then
+    aValue := Trim(lMessages);
 end;
 
 procedure wbQUSTEventToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
