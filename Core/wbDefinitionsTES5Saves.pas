@@ -1768,20 +1768,29 @@ begin
 end;
 
 function ChangedFlagXXDecider(aMask: Cardinal; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
-var
-  Element : IwbElement;
-  Container: IwbDataContainer;
 begin
   Result := 0;
-  if not Assigned(aElement) then Exit;
-  Element := wbFindSaveElement('Changed Form', aElement);
-  Assert(Element.BaseName='Changed Form');
+  if not Assigned(aElement) then
+    Exit;
 
-  if Supports(Element, IwbDataContainer, Container) then begin
-    Element := Container.ElementByName['Change Flags'];
-    if Assigned(Element) then
-      if (Element.NativeValue and aMask)<>0 then
-        Result := 1;
+  var lFlagsName := '';
+  var lElement := aElement;
+  while Assigned(lElement) do begin
+    if lElement.BaseName = 'Changed Form' then
+      lFlagsName := 'Change Flags'
+    else if lElement.BaseName = 'Leveled Creature' then
+      lFlagsName := 'Flags';
+    if lFlagsName <> '' then
+      Break;
+    lElement := lElement.Container;
+  end;
+  Assert(Assigned(lElement));
+
+  var lContainer: IwbContainer;
+  if Supports(lElement, IwbContainer, lContainer) then begin
+    var lFlags := lContainer.ElementByName[lFlagsName];
+    if Assigned(lFlags) and (lFlags.NativeValue and aMask <> 0) then
+      Result := 1;
   end;
 end;
 
@@ -5796,7 +5805,7 @@ begin
        wbRefID('Base'),
        wbRefID('Template'),
        wbInteger('Flags', itU32),
-       wbUnion('Changed Base', ChangedExtraLeveledCreatureDecider, [wbNull, lUnread])
+       wbUnion('Changed Base', ChangedExtraLeveledCreatureDecider, [wbNull, wbChangedNPC])
      ]),
      wbStruct('Leveled Item', [
        wbInteger('Unknown', itU32),
