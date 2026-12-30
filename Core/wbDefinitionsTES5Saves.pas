@@ -2151,6 +2151,20 @@ begin
   end;
 end;
 
+function ChangedSceneActionDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+begin
+  Result := 0;
+  var lContainer: IwbContainer;
+  if not wbTryGetContainerFromUnion(aElement, lContainer) then
+    Exit;
+  var lType := lContainer.ElementByName['Type'];
+  if Assigned(lType) then
+    case Integer(lType.NativeValue) of
+      0, 1: Result := 1;
+      2: Result := 2;
+    end;
+end;
+
 function ChangedExtraTextDisplayDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 begin
   Result := 0;
@@ -5718,7 +5732,35 @@ begin
     wbArray('Change Quest Node Times Run', wbFloat('Time'), -1)
   ]);
 
-  wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull, wbNull]);
+  wbUnionCHANGE_SCENE_ACTIVE := wbUnion('Active', ChangedFlag31Decider, [wbNull,
+    wbStruct('Change Scene Data', [
+      wbInteger('Flags', itU32),
+      wbInteger('Unknown', itU8),
+      wbInteger('Unknown', itU16),
+      wbArray('Actions', wbStruct('Action', [
+        wbInteger('Type', itU32, wbEnum(['Dialogue', 'Package', 'Timer'])),
+        wbUnion('Data', ChangedSceneActionDecider, [
+          wbByteArray('<ERROR BAD CODE ******************>'),
+          wbStruct('Action Data', [
+            wbInteger('Unknown', itU32),
+            wbInteger('Unknown', itU8),
+            wbInteger('Unknown', itU8)
+          ]),
+          wbStruct('Timer', [
+            wbFloat('Elapsed'),
+            wbUnknown(4)
+          ])
+        ])
+      ]), -1),
+      wbUnknown(6),
+      wbArray('Phases', wbStruct('Phase', [
+        wbInteger('Unknown', itU8),
+        wbInteger('Unknown', itU8),
+        wbInteger('Active', itU8, wbBoolEnum)
+      ]), -1),
+      wbInteger('Unknown', itU32)
+    ])
+  ]);
 
   wbUnionCHANGE_LOCATION_KEYWORDDATA := wbUnion('KeywordData', ChangedFlag30Decider, [wbNull,
     wbArray('Change Location Keyword Data', wbStruct('Keyword', [
@@ -6318,6 +6360,17 @@ begin
         ,wbUnionCHANGE_RELATIONSHIP_DATA
        ])
       ,wbStruct('Change PHZD Data', [ {046}
+         wbChangedREFR
+        ,wbStruct('Hazard Data', [
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbFloat('Unknown'),
+           wbInteger('Unknown', itU32),
+           wbInteger('Unknown', itU32),
+           wbRefID('Hazard'),
+           wbRefID('Unknown')
+         ])
        ])
       ,wbStruct('Change PBAR Data', [ {045}
        ])
