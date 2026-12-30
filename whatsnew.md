@@ -496,6 +496,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76: a quest alias that is neither optional nor filled is reported by Check for Errors and marked in the View tab, as in the other games. Its flags are shown directly in FNAM (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" treated a capsule at an angle as a shorter one along the nearest axis (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" ignored the rotation of transform shapes, so the inertia ended up on the wrong axes and the center could be off (contributed by robertgk2017)
+* The reminder about unsaved changes no longer opens the list of files to save while an operation or a script is running, or while "Compare to..." or "Create delta patch using..." loads a module. A click on it does nothing until that is done (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
