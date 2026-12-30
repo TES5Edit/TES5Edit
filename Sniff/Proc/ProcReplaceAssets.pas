@@ -221,7 +221,7 @@ begin
           if p = 0 then begin
             p := Pos('\data files\', LowerCase(s2));
             if p <> 0 then
-              s2 := Copy(s, p + 12, Length(s2));
+              s2 := Copy(s2, p + 12, Length(s2));
           end;
         end;
 

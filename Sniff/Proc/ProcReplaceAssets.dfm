@@ -19,7 +19,6 @@ object FrameReplaceAssets: TFrameReplaceAssets
       'n lines text to replace with. If odd line is empty then replacem' +
       'ent text is prepended.'
     WordWrap = True
-    ExplicitWidth = 449
   end
   object StaticText1: TStaticText
     Left = 0
