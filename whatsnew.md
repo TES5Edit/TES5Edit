@@ -64,6 +64,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: the Universal fixer converts old NiTriShape and NiTriStrips blocks that are left in Skyrim SE meshes to BSTriShape. Skinned meshes, meshes with a NiGeomMorpherController and Skyrim LE files are left alone (contributed by robertgk2017)
 * Sniff: "Unsupported mesh formats" in Check for errors also reports NiTriShape blocks in Skyrim SE meshes, which should be converted to BSTriShape (contributed by robertgk2017)
 * Sniff: "Check for errors" is a lot faster on Skyrim SE and Fallout 4 meshes with many vertices (contributed by robertgk2017)
+* Sniff: vertices and UVs of Skyrim SE and Fallout 4 meshes are processed faster and without rounding (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

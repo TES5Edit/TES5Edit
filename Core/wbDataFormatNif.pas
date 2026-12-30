@@ -1130,7 +1130,7 @@ begin
 
     SetLength(Result, Entries.Count);
     for i := 0 to Pred(Entries.Count) do
-      wbGetVector3(Result[i], Entries[i][0], True); // Elements['Vertex'];
+      wbGetVector3(Result[i], Entries[i][0]); // Elements['Vertex'];
   end
 
   else if IsNiObject('NiTriBasedGeomData') or
@@ -1201,7 +1201,7 @@ begin
 
     SetLength(Result, Entries.Count);
     for i := 0 to Pred(Entries.Count) do
-      wbGetVector2(Result[i], Entries[i].Elements['UV'], True);
+      wbGetVector2(Result[i], Entries[i].Elements['UV']);
   end
 
   else if IsNiObject('NiTriBasedGeomData') then begin
@@ -1658,9 +1658,9 @@ begin
     for var i := 0 to Pred(verts.Count) do begin
       var e := verts[i];
       if HasVertex then begin
-        wbGetVector3(v, e.Elements['Vertex'], True);
+        wbGetVector3(v, e.Elements['Vertex']);
         v := v * t;
-        wbSetVector3(v, e.Elements['Vertex'], True);
+        wbSetVector3(v, e.Elements['Vertex']);
       end;
 
       if HasNormal then begin
