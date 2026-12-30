@@ -27014,7 +27014,7 @@ begin
     Exit;
 
   OldTypeGroup.RemoveElement(SelfRef);
-  if OldTypeGroup.ElementCount = 0 then
+  if (OldTypeGroup.ElementCount = 0) and not ((OldTypeGroup as TObject as TwbGroupRecord).eUpdateCount > 0) then
     OldTypeGroup.Remove
   else
     (OldTypeGroup as IwbGroupRecordInternal).SetModified(True);
