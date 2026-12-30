@@ -3446,46 +3446,21 @@ begin
 end;
 
 procedure TfrmMain.mniNavCheckForCircularLeveledListsClick(Sender: TObject);
-
-  procedure CheckGroup(const aGroup: IwbGroupRecord);
-  var
-    i          : Integer;
-    MainRecord : IwbMainRecord;
-  begin
-    if not Assigned(aGroup) then
-      Exit;
-    for i := 0 to Pred(aGroup.ElementCount) do
-      if Supports(aGroup.Elements[i], IwbMainRecord, MainRecord) then try
-        wbLeveledListCheckCircular(MainRecord.WinningOverride, nil);
-      except
-        on e: Exception do
-          PostAddMessage(E.Message);
-      end;
-  end;
-
-var
-  i     : Integer;
-  _File : IwbFile;
 begin
-  if xeContext.GameDefObj.IsMorrowind then begin
-    if not xeContext.LoaderDone then begin
-      PostAddMessage('Circular leveled lists cannot be checked while the background loader is running');
-      Exit;
-    end;
-    PerformLongAction('Checking for Circular Leveled Lists', '', procedure
-    begin
-      xeContext.CheckLeveledCycles(procedure(aLine: string) begin PostAddMessage(aLine); end);
-    end, True);
+  if not xeContext.GameDefObj.IsMorrowind then
+    ResetAllTags
+  else if not xeContext.LoaderDone then begin
+    PostAddMessage('Circular leveled lists cannot be checked while the background loader is running');
     Exit;
   end;
-  ResetAllTags;
-  for i := Low(Files) to High(Files) do begin
-    _File := Files[i];
-    CheckGroup(_File.GroupBySignature['LVLI']);
-    CheckGroup(_File.GroupBySignature['LVLC']);
-    CheckGroup(_File.GroupBySignature['LVLN']);
-    CheckGroup(_File.GroupBySignature['LVSP']);
-  end;
+  PerformLongAction('Checking for Circular Leveled Lists', '', procedure
+  begin
+    var lReport: TProc<string> := procedure(aLine: string) begin PostAddMessage(aLine); end;
+    if xeContext.GameDefObj.IsMorrowind then
+      xeContext.CheckLeveledCycles(lReport)
+    else
+      wbCheckCircularLeveledLists(Files, lReport);
+  end, True);
 end;
 
 procedure TfrmMain.mniNavCheckForErrorsClick(Sender: TObject);

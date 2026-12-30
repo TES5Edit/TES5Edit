@@ -69,6 +69,7 @@ type
   end;
 
 procedure wbLeveledListCheckCircular(const aMainRecord: IwbMainRecord; aStack: PnxLeveledListCheckCircularStack);
+procedure wbCheckCircularLeveledLists(const aFiles: array of IwbFile; const aReport: TProc<string>);
 
 function wbExtractNameFromPath(const aPathName: String): String;
 
@@ -440,6 +441,30 @@ begin
         end;
     end;
   end;
+end;
+
+procedure wbCheckCircularLeveledLists(const aFiles: array of IwbFile; const aReport: TProc<string>);
+const
+  cLists : array[0..6] of TwbSignature = ('LVLI', 'LVLC', 'LVLN', 'LVSP', 'LVLB', 'LVLP', 'LVSC');
+begin
+  for var lFile in aFiles do
+    for var lList := Low(cLists) to High(cLists) do begin
+      var lGroup := lFile.GroupBySignature[cLists[lList]];
+      if not Assigned(lGroup) then
+        Continue;
+      for var i := 0 to Pred(lGroup.ElementCount) do begin
+        wbTick;
+        var lRecord: IwbMainRecord;
+        if Supports(lGroup.Elements[i], IwbMainRecord, lRecord) then try
+          wbLeveledListCheckCircular(lRecord.WinningOverride, nil);
+        except
+          on EAbort do
+            raise;
+          on E: Exception do
+            aReport(E.Message);
+        end;
+      end;
+    end;
 end;
 
 function Vec3Subtract(out vOut: TwbVector; const v1, v2: TwbVector): TwbVector;
