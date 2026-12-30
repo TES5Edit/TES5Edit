@@ -1891,6 +1891,8 @@ var
   r: Double;
 begin
   verts := GetVertices;
+  if Length(Verts) = 0 then
+    Exit(False);
 
   {
   if Length(verts) = 0 then
