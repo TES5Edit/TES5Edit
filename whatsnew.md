@@ -356,6 +356,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * TES5 \ RACE \ Head Data - The Male and Female Head Data Markers now always belong to the head data behind them, with fixups on or off. Markers without head data are left out, Apply Fixups adds missing ones (contributed by robertgk2017)
 * Scripts: copying a single flag into another record with wbCopyElementToRecord or wbCopyElementToFile no longer stops with "TwbValue.AddIfMissingInternal is not implemented" when the flags of that record have not been read yet (contributed by robertgk2017)
 * Scripts: wbCopyElementToRecord and wbCopyElementToFile no longer empty the rest of a struct when only one part of it is copied into a record that already has it. Copying Male Head Data removed the female head data of a race, copying one keyword removed the others, and copying the textures of a model replaced its file name (contributed by robertgk2017)
+* SNIFF: the Universal Fixer no longer reports sorted Controlled Blocks, or saves the file for it, when they are already in order (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

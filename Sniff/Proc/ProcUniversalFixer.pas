@@ -507,6 +507,7 @@ begin
 
       // going over contolled blocks (in reverse, we are going to delete some)
       var blocks := seq.Elements['Controlled Blocks'];
+      var lOldCount := blocks.Count;
       for var j := Pred(blocks.Count) downto 0 do begin
         var target := GetControlledBlockTarget(blocks[j]);
 
@@ -538,8 +539,22 @@ begin
 
       seq.NativeValues['Num Controlled Blocks'] := blocks.Count;
 
+      if blocks.Count <> lOldCount then
+        for var j := 0 to Pred(blocks.Count) do
+          blocks[j].UserData := GetControlledBlockTarget(blocks[j]).Index;
+
       // sorting controlled blocks by target block index
-      if blocks.Sort(SortByUserData) then begin
+      var lSorted := True;
+      for var j := 1 to Pred(blocks.Count) do
+        if blocks[j - 1].UserData > blocks[j].UserData then
+        begin
+          lSorted := False;
+          Break;
+        end;
+
+      if not lSorted then
+      begin
+        blocks.Sort(SortByUserData);
         Log.Add(#9 + seq.Name + ': Sorted Controlled Blocks by Target node index');
         Result := True;
       end;
