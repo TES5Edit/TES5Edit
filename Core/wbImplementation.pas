@@ -1482,7 +1482,8 @@ type
     mrsRestoring,
     mrsDeletionKept,
     mrsTakingDeletion,
-    mrsGridCellChanged
+    mrsGridCellChanged,
+    mrsMadeForReference
   );
 
   TwbMainRecordStates = set of TwbMainRecordState;
@@ -1629,6 +1630,7 @@ type
 
     function CheckChildOfCell: Boolean;
     procedure UpdateCellChildGroup(aPositionEdit: Boolean = False);
+    procedure RemoveIfMadeForReference;
     class function PositionHash(aBase: Pointer): Cardinal; static;
     function StoredPosition(out aPosition: TwbVector): Boolean;
     procedure TakePlacedPosition(aBase: Pointer; aSize: Integer; aReplace: Boolean);
@@ -18871,6 +18873,7 @@ procedure TwbMainRecord.DoAfterSet(const aOldValue, aNewValue: Variant);
 var
   SelfRef   : IwbContainerElementRef;
 begin
+  Exclude(mrStates, mrsMadeForReference);
   SelfRef := Self;
   DoInit(False);
   inherited;
@@ -26965,10 +26968,13 @@ begin
         Worldspace := OldCellOwnerGroup.ChildrenOf;
         if not Assigned(Worldspace) or (Worldspace.Signature <> 'WRLD') then
            Exit;//raise Exception.Create(OldCell.GetName + ' can not find its WRLD record');
+        var lRecords := GetFile.RecordCount;
         NewCell := WorldSpace.Add('CELL[P]') as IwbMainRecord;
 
         if not Assigned(NewCell) then
            Exit;//raise Exception.Create('Could not determine CELL for persistent exterior references');
+        if GetFile.RecordCount > lRecords then
+          Include((NewCell as TObject as TwbMainRecord).mrStates, mrsMadeForReference);
 
         NewChildGroup := NewCell.EnsureChildGroup;
       end else
@@ -27002,7 +27008,10 @@ begin
         Worldspace := OldCellOwnerGroup.ChildrenOf;
         if not Assigned(Worldspace) or (Worldspace.Signature <> 'WRLD') then
           Exit;//raise Exception.Create(OldCell.GetName + ' can not find its WRLD record');
+        var lRecords := GetFile.RecordCount;
         NewCell := WorldSpace.Add(Format('CELL[%d,%d]', [GridCell.x, GridCell.y])) as IwbMainRecord;
+        if Assigned(NewCell) and (GetFile.RecordCount > lRecords) then
+          Include((NewCell as TObject as TwbMainRecord).mrStates, mrsMadeForReference);
       end;
 
       if not Assigned(NewCell) then
@@ -27034,10 +27043,42 @@ begin
   NewTypeGroup.AddElement(SelfRef);
   (NewTypeGroup as IwbGroupRecordInternal).SetModified(True);
   (NewTypeGroup as IwbGroupRecordInternal).Sort;
-  if OldChildGroup.ElementCount = 0 then
-    OldChildGroup.Remove
-  else
+  if OldChildGroup.ElementCount = 0 then begin
+    OldChildGroup.Remove;
+    (OldCell as TObject as TwbMainRecord).RemoveIfMadeForReference;
+  end else
     (OldChildGroup as IwbGroupRecordInternal).SetModified(True);
+end;
+
+procedure TwbMainRecord.RemoveIfMadeForReference;
+var
+  SubBlockGroup : IwbGroupRecord;
+  BlockGroup    : IwbGroupRecord;
+begin
+  if not (mrsMadeForReference in mrStates) or not (esUnsaved in eStates) or (eUpdateCount > 0) or (GetIsMaster and (GetReferencedByCount + GetOverrideCount > 0)) then
+    Exit;
+  var lChildren := GetChildGroup;
+  if Assigned(lChildren) and (lChildren.ElementCount > 0) then
+    Exit;
+  if not Supports(GetContainer, IwbGroupRecord, SubBlockGroup) or ((SubBlockGroup as TObject as TwbGroupRecord).eUpdateCount > 0) then
+    Exit;
+
+  wbCancelLock;
+  wbProgressLock;
+  try
+    if Assigned(lChildren) then
+      lChildren.Remove;
+    Remove;
+    if (SubBlockGroup.GroupType = 5) and (SubBlockGroup.ElementCount = 0) then begin
+      Supports(SubBlockGroup.Container, IwbGroupRecord, BlockGroup);
+      SubBlockGroup.Remove;
+      if Assigned(BlockGroup) and (BlockGroup.GroupType = 4) and (BlockGroup.ElementCount = 0) then
+        BlockGroup.Remove;
+    end;
+  finally
+    wbProgressUnlock;
+    wbCancelUnlock;
+  end;
 end;
 
 procedure TwbMainRecord.MoveWithChildren(const aGroup: IwbGroupRecord);
@@ -41871,6 +41912,9 @@ begin
              if not Assigned(Group3) then
                Group3 := TwbGroupRecord.Create(GroupRecord, CorrectGroup, GroupRecord.ChildrenOf);
 
+             var lLeft: IwbMainRecord := nil;
+             if OldGroup.GroupType in [8, 9, 10] then
+               lLeft := OldGroup.ChildrenOf;
              OldGroup.RemoveElement(MainRecord);
              if OldGroup.ElementCount = 0 then
                OldGroup.Remove
@@ -41879,6 +41923,8 @@ begin
              Group3.AddElement(MainRecord);
              (Group3 as IwbGroupRecordInternal).SetModified(True);
              (Group3 as IwbGroupRecordInternal).Sort;
+             if Assigned(lLeft) then
+               (lLeft as TObject as TwbMainRecord).RemoveIfMadeForReference;
         end;
         7: begin
              OldGroup.RemoveElement(MainRecord);

@@ -498,6 +498,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Deep copies of cells and worldspaces: where the first reference of a cell lies in another cell by its position, the references behind it were left out of the copy
 * Scripts: setting the "Cell" of a reference to the cell it already stands in changes nothing. In a plugin whose load order index is not the number of its masters the reference was lost; so was a cell with its "Worldspace", or a topic or response with its "Quest" or "Topic"
 * An exterior cell whose "Grid" is changed goes to the block and sub-block of its new place, with everything below it. It stayed where it was, so that a reference moved there got a second, new cell. The script "Worldspace displacement" moves cells and their references that way; it left many new, nearly empty cells behind. "Check for Errors" names a cell that stands in another block than its "Grid" belongs to
+* A reference whose X and Y are typed one after the other no longer leaves the cell of the place in between in the plugin (since 4.1.5r): a cell that was only made to take a reference goes again when the reference leaves it
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
