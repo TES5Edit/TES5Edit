@@ -150,9 +150,40 @@ var
   bodypart: Integer;
   Inertia, Center, Depth: TdfElement;
   mult, m, x, y, z, r, m11, m22, m33: Single;
-  tx, ty, tz: Single;
   v1, v2, c: TVector3;
   bDynamic, bChanged: Boolean;
+
+  function GetShapeTransform(const aShape: TwbNifBlock): TTransform;
+  begin
+    Result.SetNone;
+
+    var lMatrix: TMatrix33;
+    for var lRow := 0 to 2 do
+      for var lColumn := 0 to 2 do
+        lMatrix[lRow, lColumn] := aShape.NativeValues['Transform\m' + IntToStr(lRow + 1) + IntToStr(lColumn + 1)];
+
+    M33ToQuaternion(lMatrix, Result.Rotation);
+    Result.Translation.x := aShape.NativeValues['Transform\m14'];
+    Result.Translation.y := aShape.NativeValues['Transform\m24'];
+    Result.Translation.z := aShape.NativeValues['Transform\m34'];
+  end;
+
+  procedure RotateInertia(const aRotation: TQuaternion; var m11, m22, m33: Single);
+  begin
+    if aRotation.IsIdentity then
+      Exit;
+
+    var lMatrix: TMatrix33;
+    QuaternionToM33(aRotation, lMatrix);
+
+    var lInertia: TVector3;
+    for var lRow := 0 to 2 do
+      lInertia.v[lRow] := Sqr(lMatrix[lRow, 0]) * m11 + Sqr(lMatrix[lRow, 1]) * m22 + Sqr(lMatrix[lRow, 2]) * m33;
+
+    m11 := lInertia.x;
+    m22 := lInertia.y;
+    m33 := lInertia.z;
+  end;
 
   function SetInertia(Inertia: TdfElement; m11, m22, m33: Single): Boolean;
   begin
@@ -220,11 +251,10 @@ begin
       bDynamic := rigid.IsDynamicRigidBody;
 
       // intermediate transform shapes
-      tx := 0; ty := 0; tz := 0;
+      var lTransform: TTransform;
+      lTransform.SetNone;
       while shape.IsNiObject('bhkTransformShape') do begin
-        tx := tx + shape.NativeValues['Transform\m14'];
-        ty := ty + shape.NativeValues['Transform\m24'];
-        tz := tz + shape.NativeValues['Transform\m34'];
+        lTransform := lTransform * GetShapeTransform(shape);
         shape := TwbNifBlock(shape.Elements['Shape'].LinksTo);
         if not Assigned(shape) then
           Break;
@@ -256,11 +286,12 @@ begin
         m11 := m * (y*y + z*z) / 12;
         m22 := m * (x*x + z*z) / 12;
         m33 := m * (x*x + y*y) / 12;
+        RotateInertia(lTransform.Rotation, m11, m22, m33);
         m11 := m11 * mult; m22 := m22 * mult; m33 := m33 * mult;
         if fInertia then
           bChanged := SetInertia(Inertia, m11, m22, m33) or bChanged;
         if fCenter then
-          bChanged := SetCenter(Center, tx, ty, tz) or bChanged;
+          bChanged := SetCenter(Center, lTransform.Translation.x, lTransform.Translation.y, lTransform.Translation.z) or bChanged;
         if fPenetration then
           bChanged := SetPenetration(Depth, Max(MinValue([x, y, z]) * fDepthMult, minpen)) or bChanged;
       end
@@ -273,7 +304,7 @@ begin
         if fInertia then
           bChanged := SetInertia(Inertia, m11, m11, m11) or bChanged;
         if fCenter then
-          bChanged := SetCenter(Center, tx, ty, tz) or bChanged;
+          bChanged := SetCenter(Center, lTransform.Translation.x, lTransform.Translation.y, lTransform.Translation.z) or bChanged;
         if fPenetration then
           bChanged := SetPenetration(Depth, Max(2*r * fDepthMult, minpen)) or bChanged;
       end
@@ -287,6 +318,8 @@ begin
         v2.x := shape.NativeValues['Second Point\X'];
         v2.y := shape.NativeValues['Second Point\Y'];
         v2.z := shape.NativeValues['Second Point\Z'];
+        v1 := v1 * lTransform;
+        v2 := v2 * lTransform;
 
         var lAxis := v2 - v1;
         var lAlong := m * r*r / 2;
@@ -300,7 +333,7 @@ begin
           bChanged := SetInertia(Inertia, m11, m22, m33) or bChanged;
         if fCenter then begin
           c := (v1 + v2) / 2;
-          bChanged := SetCenter(Center, tx + c.x, ty + c.y, tz + c.z) or bChanged;
+          bChanged := SetCenter(Center, c.x, c.y, c.z) or bChanged;
         end;
         if fPenetration then
           bChanged := SetPenetration(Depth, Max(2*r * fDepthMult, minpen)) or bChanged;
@@ -378,12 +411,14 @@ begin
         m11 := m * (y*y + z*z) / 12;
         m22 := m * (x*x + z*z) / 12;
         m33 := m * (x*x + y*y) / 12;
+        RotateInertia(lTransform.Rotation, m11, m22, m33);
         m11 := m11 * mult; m22 := m22 * mult; m33 := m33 * mult;
         c := (v1 + v2) / 2;
+        c := c * lTransform;
         if fInertia then
           bChanged := SetInertia(Inertia, m11, m22, m33) or bChanged;
         if fCenter then
-          bChanged := SetCenter(Center, tx + c.x, ty + c.y, tz + c.z) or bChanged;
+          bChanged := SetCenter(Center, c.x, c.y, c.z) or bChanged;
         if fPenetration then
           bChanged := SetPenetration(Depth, Max(MinValue([x, y, z]) * fDepthMult, minpen)) or bChanged;
       end;
