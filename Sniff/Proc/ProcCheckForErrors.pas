@@ -730,7 +730,7 @@ begin
         var b0 := m0[i];
         var b1 := m1[i];
         if b0.EditValues['Name'] <> b1.EditValues['Name'] then begin
-          Log.Add(#9 + b0.Name + ': Shapes names between morph models don''t match in _0.nif and _1.nif');
+          Log.Add(Format(#9'%s: Shape names between morph models don''t match, "%s" in _0.nif and "%s" in _1.nif', [b0.Name, b0.EditValues['Name'], b1.EditValues['Name']]));
           Continue;
         end;
         var p0 := GetSkinPartition(b0);
