@@ -9296,7 +9296,7 @@ begin
        .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
       wbInteger(ALFI, 'Force Into Alias When Filled', itS32, wbQuestAliasToStr, wbAliasToInt)
         .SetLinksToCallbackOnValue(wbSameQuestAliasLinksTo),
-      wbRUnion('Fill  Type', [
+      wbRUnion('Fill Type', [
       {0} wbRStruct('Specific Location', [
             wbFormIDCk(ALFL, 'Location', [LCTN])
           ]).SetSummaryKey([0])
