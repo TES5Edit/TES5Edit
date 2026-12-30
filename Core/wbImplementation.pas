@@ -24665,7 +24665,7 @@ begin
 
   GroupRecord := GetChildGroup;
 
-  if not ((esModified in eStates) or ContextObj.Settings.TestWrite or (Assigned(GroupRecord) and GroupRecord.Modified)) then
+  if not ((esModified in eStates) or ContextObj.Settings.TestWrite or (Assigned(GroupRecord) and (esModified in GroupRecord.ElementStates))) then
     Exit;
 
   if (gcOffsetDataPerFile in GameDefObj.Capabilities) or GetIsMaster then begin
