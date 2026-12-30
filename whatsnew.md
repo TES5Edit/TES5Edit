@@ -63,6 +63,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Apply Filter by element value is faster in most games, most of all in Oblivion, where it takes a third of the time. What it reads of a record is kept until it is done with that record, where parts of it were read again for each of its values.
 * Renumber FormIDs from..., Inject Forms into master... and the Compact FormIDs commands take well under a minute for a large plugin: all 48,701 records of Fallout 4's Automatron, where the first 600 of them alone took two minutes. A record that refers to renumbered ones was read and written again for each FormID that changed; it is read and written once for all of them now.
 * Starfield: xEdit starts faster and takes about 480 MB less memory at the start: the layouts of Reflection data are made when a record that has such data is looked at, no longer at every start.
+* Scripts: ConvertBlock of a .nif file moves the vertices and triangles too when it turns a NiTriShape or NiTriStrips into a BSTriShape, which was left empty before. A skin is not converted (contributed by robertgk2017)
+* Sniff: the Universal fixer converts old NiTriShape and NiTriStrips blocks that are left in Skyrim SE meshes to BSTriShape. Skinned meshes, meshes with a NiGeomMorpherController and Skyrim LE files are left alone (contributed by robertgk2017)
+* Sniff: "Unsupported mesh formats" in Check for errors also reports NiTriShape blocks in Skyrim SE meshes, which should be converted to BSTriShape (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -432,6 +435,17 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * A cell or reference whose owner and owner's rank stand apart, as the Creation Kit writes some cells of Fallout 4 with their lock list between the two, showed "Ownership" twice, and a copy as override lost the owner. They are one again in every game from Oblivion on.
 * Starfield: xEdit hung on an armor addon that lists the material swaps of one model twice.
 * View tab, "Set to default", and SetToDefault in scripts: what depends on the field is brought up to date as when the same value is typed. The type of a condition taken back from "Use Global" this way kept the FormID of the global as the number it compares with.
+* SNIFF: the Universal Fixer no longer reports sorted Controlled Blocks, or saves the file for it, when they are already in order (contributed by robertgk2017)
+* Sniff: numbers that a mesh stores as half floats, such as the UVs of a BSTriShape, are rounded to the nearest value, as the Creation Kit does. They were always cut down toward zero, also when a mesh was converted to JSON and back. The same goes for the numbers of a Traversal in Starfield records in xEdit (contributed by robertgk2017)
+* Sniff: "Optimize Animations" deleted quadratic and TBC keys with different values if their tangents were the same (contributed by robertgk2017)
+* Sniff: replacing a color with "Vertex color painting" changed all colors but the searched one in Skyrim SE and Fallout 4 meshes (contributed by robertgk2017)
+* Sniff: "Optimize mesh" could run options that weren't ticked (contributed by robertgk2017)
+* Sniff: the Universal fixer deleted animations whose node name only differs in case or is also the name of another block, and could list a node twice in the object palette and the Extra Targets (contributed by robertgk2017)
+* Sniff: null and repeated bones of skinned meshes are no longer removed, which moved the vertex weights to other bones (contributed by robertgk2017)
+* Sniff: the Universal fixer skipped the rest of the collision after an object without a body (contributed by robertgk2017)
+* Sniff: the Universal fixer removed BSXFlags that only have Articulated, Complex or Dynamic set (contributed by robertgk2017)
+* Sniff: the Universal fixer set animated shapes to CT_STATIC if their NiGeomMorpherController or NiUVController came after another controller (contributed by robertgk2017)
+* Sniff: "Check for errors" reports all white vertex colors in Skyrim LE and older meshes, differences between _0 and _1 weight models, and Parallax Occ shaders without the Parallax_Occlusion flag (contributed by robertgk2017)
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

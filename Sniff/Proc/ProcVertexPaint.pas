@@ -627,7 +627,7 @@ begin
           for j := 0 to Pred(entries.Count) do begin
             var clr := entries[j].EditValues['Vertex Colors'];
             if fSkip and (clr = cskip) then Continue;
-            if clr <> c then begin
+            if clr = c then begin
               entries[j].EditValues['Vertex Colors'] := c2;
               bChanged := True;
             end;

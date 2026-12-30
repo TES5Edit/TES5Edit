@@ -467,7 +467,18 @@ var
   ExpSign: UInt32;
 begin
   ExpSign := Bits shr 23;
-  Result := BASE_TABLE[ExpSign] + ((Bits and $007FFFFF) shr SHIFT_TABLE[ExpSign]);
+
+  var lMantissa: UInt32 := Bits and $007FFFFF;
+  var lShift := SHIFT_TABLE[ExpSign];
+  Result := BASE_TABLE[ExpSign] + (lMantissa shr lShift);
+
+  if (ExpSign and $FF) = $FF then
+    Exit;
+
+  var lHalfway: UInt32 := 1 shl (lShift - 1);
+  var lRemainder: UInt32 := lMantissa and ((lHalfway shl 1) - 1);
+  if (lRemainder > lHalfway) or ((lRemainder = lHalfway) and Odd(Result)) then
+    Inc(Result);
 end;
 
 function HalfToFloat(const AValue: THalfFloat): Single;

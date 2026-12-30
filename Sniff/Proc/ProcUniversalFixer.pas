@@ -122,6 +122,7 @@ begin
     Add('- Update collision rigid body settings depending on Havok layer');
     Add('- Update Havok Filters in bhkListShape');
     Add('- Update Consistency Flags value in shapes: CT_MUTABLE for geometries that use NiGeomMorpherController or NiUVController and CT_STATIC for the rest. CT_VOLATILE isn''t used by Bethesda');
+    Add('- [SSE] Convert NiTriShape and NiTriStrips to BSTriShape');
     Add('- [SSE] Add Particle Data to mesh emitters if missing');
     EndUpdate;
   end;
@@ -195,6 +196,10 @@ begin
   for var links in nif.GetLinkArrays do begin
     // skip fixed length arrays
     if links.Def.Size > 0 then
+      Continue;
+
+    var lBlock := nifblk(links);
+    if lBlock.IsNiObject('NiSkinInstance') or lBlock.IsNiObject('NiFlipController') then
       Continue;
 
     for var i := Pred(links.Count) downto 0 do begin
@@ -341,12 +346,6 @@ begin
     bsx.EditValues['Name'] := 'BSX';
     Log.Add(#9 + bsx.Name + ': Added missing BSXFlags');
     Result := True;
-  end else begin
-    if flags = 0 then begin
-      Log.Add(#9 + bsx.Name + ': Removed emtpy BSXFlags');
-      bsx.RemoveBranch(True);
-      Result := True;
-    end;
   end;
 
   var oldflags := bsx.NativeValues['Flags'];
@@ -357,6 +356,13 @@ begin
   end;
   // Articulated affects grabbing only and is unknown when to set or not, so just copy it
   if oldflags and (1 shl 7) <> 0 then flags := flags or (1 shl 7);
+
+  if flags = 0 then
+  begin
+    Log.Add(#9 + bsx.Name + ': Removed empty BSXFlags');
+    bsx.RemoveBranch(True);
+    Exit(True);
+  end;
 
   if oldflags <> flags then begin
     bsx.NativeValues['Flags'] := flags;
@@ -432,23 +438,36 @@ begin
 end;
 
 function FixAnim(const nif: TwbNifFile; const Log: TStrings): Boolean;
+var
+  slNodes: TStringList;
 
   function GetControlledBlockTarget(b: TdfElement): TwbNifBlock;
   begin
     Result := nil;
-    if nif.NifVersion >= nfFO3 then begin
-      if b.EditValues['Node Name'] <> '' then
-        Result := nif.BlockByName(b.EditValues['Node Name']);
-    end
+
+    var lName := '';
+    if nif.NifVersion >= nfFO3 then
+      lName := b.EditValues['Node Name']
     // Oblivion meshes store Node Name in string palette
     else if Assigned(b.Elements['String Palette']) then begin
       var p := TwbNifBlock(b.Elements['String Palette'].LinksTo);
-      if Assigned(p) then begin
-        var nn := p.GetStringPaletteString(b.NativeValues['Node Name Offset']);
-        if nn <> '' then
-          Result := nif.BlockByName(nn);
-      end;
+      if Assigned(p) then
+        lName := p.GetStringPaletteString(b.NativeValues['Node Name Offset']);
     end;
+
+    if lName = '' then
+      Exit;
+
+    var lIndex := slNodes.IndexOf(lName);
+    if lIndex <> -1 then
+      Result := TwbNifBlock(slNodes.Objects[lIndex]);
+  end;
+
+  procedure ListNodes;
+  begin
+    slNodes.Clear;
+    for var lNode in nif.BlocksByType('NiAVObject', True) do
+      slNodes.AddObject(lNode.EditValues['Name'], lNode);
   end;
 
 begin
@@ -487,7 +506,12 @@ begin
   // old and new lists of extra targets
   var slNew := TStringList.Create;
   var slOld := TStringList.Create;
+  slNodes := TStringList.Create;
   try
+    slNodes.CaseSensitive := nif.NifVersion < nfTES5;
+    slNodes.Sorted := True;
+    slNodes.Duplicates := dupIgnore;
+    ListNodes;
 
     // going over sequences
     for var i := 0 to Pred(seqs.Count) do begin
@@ -496,21 +520,21 @@ begin
         Continue;
 
       var TargetElement := Manager.Elements['Target'].LinksTo;
-      var TargetName := TargetElement.NativeValues['Name'];
-      if seq.NativeValues['Accum Root Name'] <> TargetName then
+      if Assigned(TargetElement) and (seq.NativeValues['Accum Root Name'] <> TargetElement.NativeValues['Name']) then
       begin
-        seq.NativeValues['Accum Root Name'] := TargetName;
+        seq.NativeValues['Accum Root Name'] := TargetElement.NativeValues['Name'];
         Log.Add(#9 + seq.Name + ': Set Accum Root to ' + TargetElement.Name);
         Result := True;
       end;
 
       // going over contolled blocks (in reverse, we are going to delete some)
       var blocks := seq.Elements['Controlled Blocks'];
+      var lOldCount := blocks.Count;
       for var j := Pred(blocks.Count) downto 0 do begin
         var target := GetControlledBlockTarget(blocks[j]);
 
         // storing target node index for sorting
-        if Assigned(target) and target.IsNiObject('NiAVObject') {and not target.Hidden} then begin
+        if Assigned(target) {and not target.Hidden} then begin
           blocks[j].UserData := target.Index;
           Continue;
         end;
@@ -532,13 +556,28 @@ begin
 
         Log.Add(#9 + seq.Name + ': Removed Controlled block #' + IntToStr(j) + ' because Target is missing or not a visible NiAVObject');
         blocks.Delete(j);
+        ListNodes;
         Result := True;
       end;
 
       seq.NativeValues['Num Controlled Blocks'] := blocks.Count;
 
+      if blocks.Count <> lOldCount then
+        for var j := 0 to Pred(blocks.Count) do
+          blocks[j].UserData := GetControlledBlockTarget(blocks[j]).Index;
+
       // sorting controlled blocks by target block index
-      if blocks.Sort(SortByUserData) then begin
+      var lSorted := True;
+      for var j := 1 to Pred(blocks.Count) do
+        if blocks[j - 1].UserData > blocks[j].UserData then
+        begin
+          lSorted := False;
+          Break;
+        end;
+
+      if not lSorted then
+      begin
+        blocks.Sort(SortByUserData);
         Log.Add(#9 + seq.Name + ': Sorted Controlled Blocks by Target node index');
         Result := True;
       end;
@@ -547,9 +586,15 @@ begin
       for var j := 0 to Pred(blocks.Count) do begin
         var target := GetControlledBlockTarget(blocks[j]);
         // adding to the list of targets to later update NiMultiTargetTransformController
-        if slNew.IndexOf(target.Name + target.EditValues['Name']) = -1 then
-          slNew.AddObject(target.Name + target.EditValues['Name'], target);
+        if slNew.IndexOfObject(target) = -1 then
+          slNew.AddObject('', target);
       end;
+    end;
+
+    for var i := 0 to Pred(slNew.Count) do
+    begin
+      var lTarget := TwbNifBlock(slNew.Objects[i]);
+      slNew[i] := lTarget.Name + lTarget.EditValues['Name'];
     end;
 
     // update object palette
@@ -589,11 +634,15 @@ begin
     for var i := 0 to Pred(extratargets.Count) do begin
       var target := TwbNifBlock(extratargets[i].LinksTo);
       if Assigned(target) then
-        slOld.Add(target.Name + target.EditValues['Name']);
+        slOld.AddObject('', target);
     end;
 
+    var lSame := extratargets.Count = slNew.Count;
+    for var i := 0 to Pred(slNew.Count) do
+      lSame := lSame and (slOld.IndexOfObject(slNew.Objects[i]) <> -1);
+
     // update extra targets if different
-    if (extratargets.Count <> slNew.Count) or (slOld.Text <> slNew.Text) then begin
+    if not lSame then begin
       extratargets.Count := slNew.Count;
       for var i := 0 to Pred(slNew.Count) do begin
         extratargets[i].NativeValue := TwbNifBlock(slNew.Objects[i]).Index;
@@ -605,6 +654,7 @@ begin
     end;
 
   finally
+    slNodes.Free;
     slOld.Free;
     slNew.Free;
   end;
@@ -685,7 +735,7 @@ var
       Exit;
 
     if aOkValues = '' then aOkValues := aValue else aOkValues := aOkValues + ',' + aValue;
-    if Pos(el.EditValue, aOkValues) = 0 then begin
+    if Pos(',' + el.EditValue + ',', ',' + aOkValues + ',') = 0 then begin
       Log.Add(#9 + aBlock.Name + ': ' + aPath + ' changed from ' + el.EditValue + ' to ' + aValue);
       el.EditValue := aValue;
       Result := True;
@@ -718,7 +768,7 @@ begin
     end;
 
     // Target in bhkCompressedMeshShape
-    if nif.NifVersion in [nfTES4, nfSSE] then begin
+    if nif.NifVersion in [nfTES5, nfSSE] then begin
       var Body := TwbNifBlock(col.Elements['Body'].LinksTo);
       if not Assigned(Body) or not Body.IsNiObject('bhkWorldObject') then
         Continue;
@@ -733,7 +783,7 @@ begin
 
       Target := TwbNifBlock(MeshShape.Elements['Target'].LinksTo);
 
-      if Target <> Parent then begin
+      if (Target <> Parent) and (Target <> nif.RootNode) then begin
         MeshShape.NativeValues['Target'] := Parent.Index;
         Log.Add(#9 + MeshShape.Name + ': Target set to ' + Parent.Name);
         Result := True;
@@ -753,7 +803,7 @@ begin
 
     var Rigid := Collision.ElementByName('Body').LinksTo;
     if not Assigned(Rigid) then
-      Exit;
+      Continue;
 
     if Integer(Rigid.NativeValues['Havok Filter\Layer']) in [2, 28] then begin
       if Collision.NativeValues['Flags\SET_LOCAL'] = False then
@@ -1010,9 +1060,9 @@ begin
     if not Assigned(data.Elements['Consistency Flags']) then
       Continue;
 
-    var controller := shape.GetController;
     if shape.IsNiObject('NiParticles', True) or
-       ( Assigned(controller) and (controller.IsNiObject('NiGeomMorpherController', True) or controller.IsNiObject('NiUVController', True)) )
+       Assigned(shape.GetController('NiGeomMorpherController', True)) or
+       Assigned(shape.GetController('NiUVController', True))
     then
       f := 'CT_MUTABLE'
     else
@@ -1034,7 +1084,7 @@ begin
   // empty shapes
   for var i := Pred(nif.BlocksCount) downto 0 do begin
     // we could have removed several blocks on the first iteration, so check just in case
-    if i > nif.BlocksCount then
+    if i >= nif.BlocksCount then
       Continue;
 
     var shape := nif.Blocks[i];
@@ -1118,6 +1168,34 @@ begin
       end;
     end;
   }
+end;
+
+//===========================================================================
+function FixOldShapes(const nif: TwbNifFile; const Log: TStrings): Boolean;
+begin
+  Result := False;
+
+  if nif.NifVersion <> nfSSE then
+    Exit;
+
+  for var lShape in nif.BlocksByType('NiTriBasedGeom', True) do
+  begin
+    if (lShape.BlockType <> 'NiTriShape') and (lShape.BlockType <> 'NiTriStrips') then
+      Continue;
+
+    var lSkin := lShape.GetSkin;
+    if Assigned(lSkin) or Assigned(lShape.GetController('NiGeomMorpherController', True)) then
+      Continue;
+
+    var lShapeData := TwbNifBlock(lShape.Elements['Data'].LinksTo);
+    if not Assigned(lShapeData) or (lShapeData.NativeValues['Num Vertices'] = 0) then
+      Continue;
+
+    Log.Add(#9 + lShape.Name + ': Converted to BSTriShape');
+    nif.ConvertBlock(lShape.Index, 'BSTriShape');
+    lShapeData.RemoveBranch;
+    Result := True;
+  end;
 end;
 
 //===========================================================================
@@ -1551,6 +1629,7 @@ begin
     // remove empty geometry after fixing array links so it won't report empty links leaved by us
     // removed later by nfoCollapseLinkArrays on save
     bChanged := FixRedundantBlocks(nif, Log) or bChanged;
+    bChanged := FixOldShapes(nif, Log) or bChanged;
     bChanged := FixAbsolutePaths(nif, Log) or bChanged;
     // hiding markers before anims because they check hidden flag
     //bChanged := FixEditorMarker(nif, Log) or bChanged;

@@ -74,6 +74,7 @@ type
     FRefs: TList;
     // indexed string elements in this block
     FStrings: TList;
+    procedure AssignGeometry(const aData: TwbNifBlock);
     procedure UpdateBoundingBox;
     function HasShaderFlag(const aBit, aName: string): Boolean;
   protected
@@ -1755,6 +1756,105 @@ begin
 end;
 
 
+procedure TwbNifBlock.AssignGeometry(const aData: TwbNifBlock);
+
+  function ToByte(const aValue, aMin: Double): Byte;
+  begin
+    if IsNan(aValue) then
+      Exit(ToByte(0.0, aMin));
+
+    Result := Round((EnsureRange(aValue, aMin, 1.0) - aMin) / (1.0 - aMin) * 255.0);
+  end;
+
+  procedure SetByteVector3(const aVector: TVector3; const aElement: TdfElement);
+  begin
+    aElement.NativeValues['[0]'] := ToByte(aVector.x, -1.0);
+    aElement.NativeValues['[1]'] := ToByte(aVector.y, -1.0);
+    aElement.NativeValues['[2]'] := ToByte(aVector.z, -1.0);
+  end;
+
+  procedure SetByteColor4(const aColor, aElement: TdfElement);
+  begin
+    aElement.NativeValues['[0]'] := ToByte(aColor.NativeValues['[0]'], 0.0);
+    aElement.NativeValues['[1]'] := ToByte(aColor.NativeValues['[1]'], 0.0);
+    aElement.NativeValues['[2]'] := ToByte(aColor.NativeValues['[2]'], 0.0);
+    aElement.NativeValues['[3]'] := ToByte(aColor.NativeValues['[3]'], 0.0);
+  end;
+
+begin
+  if not Assigned(aData) then
+    Exit;
+
+  var lEntries := Elements['Vertex Data'];
+  if not Assigned(lEntries) then
+    Exit;
+
+  var lVertices := aData.GetVertices;
+  if Length(lVertices) = 0 then
+    Exit;
+
+  var lTexCoords := aData.GetTexCoord;
+  var lNormals := aData.GetNormals;
+  var lTangents := aData.Elements['Tangents'];
+  var lBitangents := aData.Elements['Bitangents'];
+  var lColors := aData.Elements['Vertex Colors'];
+
+  var lShader := PropertyByType('BSShaderProperty', True);
+  if Assigned(lShader) and lShader.HasShaderFlag('Model_Space_Normals', 'MODELSPACENORMALS') then
+    lNormals := nil;
+
+  var lHasTexCoords := Length(lTexCoords) > 0;
+  var lHasNormals := Length(lNormals) > 0;
+  var lHasTangents := lHasNormals and Assigned(lTangents) and Assigned(lBitangents);
+  var lHasColors := Assigned(lColors);
+
+  NativeValues['VertexDesc\VF\VF_UV'] := lHasTexCoords;
+  NativeValues['VertexDesc\VF\VF_NORMAL'] := lHasNormals;
+  NativeValues['VertexDesc\VF\VF_TANGENT'] := lHasTangents;
+  NativeValues['VertexDesc\VF\VF_COLORS'] := lHasColors;
+
+  lEntries.Count := Length(lVertices);
+  NativeValues['Num Vertices'] := lEntries.Count;
+
+  for var lIndex := 0 to Pred(lEntries.Count) do begin
+    var lEntry := lEntries[lIndex];
+    wbSetVector3(lVertices[lIndex], lEntry[0]);
+
+    if lHasTexCoords then
+      wbSetVector2(lTexCoords[lIndex], lEntry[3]);
+
+    if lHasNormals then
+      SetByteVector3(lNormals[lIndex], lEntry[4]);
+
+    if lHasTangents then begin
+      var lVector: TVector3;
+      wbGetVector3(lVector, lTangents[lIndex]);
+      SetByteVector3(lVector, lEntry[6]);
+
+      wbGetVector3(lVector, lBitangents[lIndex]);
+      lVector.ValidateNan;
+      lEntry[1].NativeValue := lVector.x;
+      lEntry[5].NativeValue := ToByte(lVector.y, -1.0);
+      lEntry[7].NativeValue := ToByte(lVector.z, -1.0);
+    end;
+
+    if lHasColors then
+      SetByteColor4(lColors[lIndex], lEntry[8]);
+  end;
+
+  SetTriangles(aData.GetTriangles);
+
+  var lSphere: TBoundSphere;
+  if aData.GetBoundSphere(lSphere) then
+    SetBoundSphere(lSphere);
+
+  if not lHasNormals then
+    UpdateNormals;
+
+  if not lHasTangents then
+    UpdateTangents;
+end;
+
 { the middle of the vertices and half their extent; a skinned shape has the largest number in all six }
 procedure TwbNifBlock.UpdateBoundingBox;
 begin
@@ -2439,6 +2539,9 @@ begin
 
   try
     NewBlock.Assign(Block);
+
+    if (NewBlock.BlockType = 'BSTriShape') and Block.IsNiObject('NiTriBasedGeom') then
+      NewBlock.AssignGeometry(TwbNifBlock(Block.Elements['Data'].LinksTo));
 
     if NewBlock.BlockType = 'bhkMalleableConstraint' then begin
       var tname := '';
@@ -6520,7 +6623,7 @@ begin
     wbNiRef('Data', 'NiSkinData'),
     wbNiRef('Skin Partition', 'NiSkinPartition', [DF_OnGetEnabled, @EnSince1010101]),
     wbNiPtr('Skeleton Root', 'NiNode'),
-    dfArray('Bones', wbNiPtr('Bones', 'NiNode'), -4, '', [DF_OnBeforeSave, @RemoveNoneLinks])
+    dfArray('Bones', wbNiPtr('Bones', 'NiNode'), -4)
   ]), 'NiObject', False);
 end;
 
@@ -9549,7 +9652,7 @@ begin
   wbNiObject(wbNifBlock('BSSkin::Instance', [
     wbNiPtr('Skeleton Root', 'NiAVObject'),
     wbNiRef('Data', 'BSSkin::BoneData'),
-    dfArray('Bones', wbNiPtr('Bones', 'NiObject'), -4, '', [DF_OnBeforeSave, @RemoveNoneLinks]),
+    dfArray('Bones', wbNiPtr('Bones', 'NiObject'), -4),
     dfArray('Unknown', wbVector3('Unknown'), -4)
   ]), 'NiObject', False);
 end;

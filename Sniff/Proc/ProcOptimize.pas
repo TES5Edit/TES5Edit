@@ -138,6 +138,7 @@ var
   nif: TwbNifFile;
   Options: TwbMeshOptimizeOptions;
 begin
+  Options := [];
   if fTriangulate then Options := Options + [moTriangulate];
   if fStripify then Options := Options + [moStripify];
   if fVertexCache then Options := Options + [moVertexCache];
