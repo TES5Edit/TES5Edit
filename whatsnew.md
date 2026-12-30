@@ -483,6 +483,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Script "BASH tags autodetection": no Relev for a leveled list of Fallout 4 that differs from its master only in the older form of its entries
 * Fallout 4, Starfield: "Build Reachable" takes the sound keyword mappings for used, and with them the sounds they name
 * "Copy multiple rows to selected records" from a cell in a worldspace to an interior cell says that the row "Worldspace" can not be copied; it ended with an assertion failure
+* Fallout 4, Fallout 76: the biped objects of a race's head and hair and its mount data have names
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

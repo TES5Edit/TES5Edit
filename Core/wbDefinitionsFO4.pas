@@ -12394,8 +12394,8 @@ begin
         'Large',
         'Extra Large'
       ])),
-      wbByteArray('Unknown Bytes1', 4),
-      wbByteArray('Unknown Bytes2', 4),
+      wbInteger('Head Biped Object', itS32, wbBipedObjectEnum),
+      wbInteger('Hair Biped Object', itS32, wbBipedObjectEnum),
       wbFloat('Injured Health Pct'),
       wbInteger('Shield Biped Object', itS32, wbBipedObjectEnum),
       wbFromVersion(124, wbInteger('Beard Biped Object', itS32, wbBipedObjectEnum)),
@@ -12429,15 +12429,25 @@ begin
         {0x00200000} 'Low Priority Pushable',
         {0x00400000} 'Cannot Use Playable Items'
       ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
-      wbFloat('Unknown Float1'),
-      wbFloat('Unknown Float2'),
-      wbByteArray('Unknown Bytes3',4),
-      wbByteArray('Unknown Bytes4',4),
-      wbByteArray('Unknown Bytes5',4),
-      wbByteArray('Unknown Bytes6',4),
-      wbByteArray('Unknown Bytes7',4),
-      wbFloat('Unknown Float3'),
-      wbByteArray('Unknown Bytes8',4),
+      wbStruct('Mount Data', [
+        wbFloat('Mount Offset X'),
+        wbFloat('Mount Offset Y').IncludeFlag(dfSummaryNoName),
+        wbFloat('Mount Offset Z'),
+        wbFloat('Dismount Offset X'),
+        wbFloat('Dismount Offset Y').IncludeFlag(dfSummaryNoName),
+        wbFloat('Dismount Offset Z'),
+        wbFloat('Mount Camera Offset X'),
+        wbFloat('Mount Camera Offset Y').IncludeFlag(dfSummaryNoName).SetDefaultNativeValue(-300.0),
+        wbFloat('Mount Camera Offset Z')
+      ]).SetSummaryKey([0, 1, 2, 3, 4, 5, 6, 7, 8])
+        .SetSummaryMemberPrefixSuffix(0, 'Mount Offset (', '')
+        .SetSummaryMemberPrefixSuffix(2, '', ')')
+        .SetSummaryMemberPrefixSuffix(3, 'Dismount Offset (', '')
+        .SetSummaryMemberPrefixSuffix(5, '', ')')
+        .SetSummaryMemberPrefixSuffix(6, 'Mount Camera Offset (', '')
+        .SetSummaryMemberPrefixSuffix(8, '', ')')
+        .IncludeFlag(dfSummaryMembersAsList)
+        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
       wbInteger('Pipboy Biped Object', itS32, wbBipedObjectEnum),
       wbInteger('XP Value', itS16),
       wbFloat('Severable - Debris Scale'),
