@@ -676,7 +676,7 @@ begin
       if shape.GetSkin = nil then
         Log.Add(#9 + shape.Name + ': Missing skin instance (acceptable only in headparts and facegen)');
 
-  if (nif.NifVersion in [nfTES5, nfSSE]) and nif.FileName.EndsWith('_0.nif', True) and Assigned(nif.BlockByType('NiSkinInstance', True)) then repeat
+  if (nif.NifVersion in [nfTES5, nfSSE]) and aFile.FileName.EndsWith('_0.nif', True) and Assigned(nif.BlockByType('NiSkinInstance', True)) then repeat
     var f := aFile.FileName.Replace('_0.nif', '_1.nif', [rfIgnoreCase]);
     var nif1 := TwbNifFile.Create;
     try
@@ -687,6 +687,7 @@ begin
           nif1.LoadFromData(aFile.FileEntry.Archive.Unpack(f));
         end
         else begin
+          f := aFile.Manager.InputDirectory + f;
           if not FileExists(f) then Break;
           nif1.LoadFromFile(f);
         end;
@@ -717,8 +718,8 @@ begin
 
       m0 := r0.ChildrenByType('BSTriShape');
       m1 := r1.ChildrenByType('BSTriShape');
-      if Length(m0) = 0 then m0 := r0.ChildrenByType('NiTriBasedGeom');
-      if Length(m1) = 0 then m1 := r1.ChildrenByType('NiTriBasedGeom');
+      if Length(m0) = 0 then m0 := r0.ChildrenByType('NiTriBasedGeom', True);
+      if Length(m1) = 0 then m1 := r1.ChildrenByType('NiTriBasedGeom', True);
       if Length(m0) <> Length(m1) then begin
         Log.Add(#9 + nif.RootNode.Name + ': Shape counts between morph models don''t match in _0.nif and _1.nif');
         Break;
@@ -1128,9 +1129,9 @@ begin
     if not Assigned(data.Elements['Consistency Flags']) then
       Continue;
 
-    var controller := shape.GetController;
     if shape.IsNiObject('NiParticles', True) or
-       ( Assigned(controller) and (controller.IsNiObject('NiGeomMorpherController', True) or controller.IsNiObject('NiUVController', True)) )
+       Assigned(shape.GetController('NiGeomMorpherController', True)) or
+       Assigned(shape.GetController('NiUVController', True))
     then
       f := 'CT_MUTABLE'
     else
@@ -1177,7 +1178,7 @@ begin
         Log.Add(#9 + textures[i].Path + ': Absolute path ' + textures[i].EditValue);
 
     if nif.NifVersion = nfFO3 then begin
-      if (textures[4].EditValue <> '') and not (
+      if (textures.Count > 4) and (textures[4].EditValue <> '') and not (
          shader.NativeValues['Shader Flags 1\Environment_Mapping'] or
          shader.NativeValues['Shader Flags 1\Eye_Environment_Mapping'] or
          shader.NativeValues['Shader Flags 1\Window_Environment_Mapping']
@@ -1499,7 +1500,7 @@ begin
         if ShaderType = 'Parallax Occ' then
         begin
           if not Shader.NativeValues['Shader Flags 1\Parallax_Occlusion'] then
-
+            Log.Add(#9 + Shader.Name + ': Parallax Occ shader type is used but missing Parallax_Occlusion shader flag');
         end;
 
         // multi layer parallax shader
@@ -1782,8 +1783,7 @@ type
   TByte4 = array [0..3] of Byte;
   PByte4 = ^TByte4;
 const
-  fSingle1 = $3F800000;
-  fColor4White: TFloat4 = (fSingle1, fSingle1, fSingle1, fSingle1);
+  fColor4White: TFloat4 = (1.0, 1.0, 1.0, 1.0);
   bColor4White: Cardinal = $FFFFFFFF;
 var
   bAllWhite, bAlpha, bHDR: Boolean;
@@ -1928,16 +1928,23 @@ begin
       Log.Add(#9 + spec.Name + ': Not supported, does nothing');
 
   //Effect/LightingShaderProperties can't have the other type of Controllers attached, causes crashes
-  for var Shader in nif.BlocksByType('BSEffectShaderProperty') do begin
-    var Controller := Shader.GetController;
-    if Assigned(Controller) and Controller.BlockType.StartsWith('BSLighting') then
-      Log.Add(#9 + Shader.Name + ': Attached controller ' + Controller.BlockType + ' is invalid for this shader property');
-  end;
+  for var Shader in nif.BlocksByType('BSShaderProperty', True) do begin
+    var lWrongType: string;
+    case IndexText(Shader.BlockType, ['BSEffectShaderProperty', 'BSLightingShaderProperty']) of
+      0: lWrongType := 'BSLighting';
+      1: lWrongType := 'BSEffect';
+    else
+      Continue;
+    end;
 
-  for var Shader in nif.BlocksByType('BSLightingShaderProperty') do begin
     var Controller := Shader.GetController;
-    if Assigned(Controller) and Controller.BlockType.StartsWith('BSEffect') then
-      Log.Add(#9 + Shader.Name + ': Attached controller ' + Controller.BlockType + ' is invalid for this shader property');
+    while Assigned(Controller) and Controller.IsNiObject('NiTimeController') do
+    begin
+      if Controller.BlockType.StartsWith(lWrongType) then
+        Log.Add(#9 + Shader.Name + ': Attached controller ' + Controller.BlockType + ' is invalid for this shader property');
+
+      Controller := TwbNifBlock(Controller.Elements['Next Controller'].LinksTo);
+    end;
   end;
 end;
 
