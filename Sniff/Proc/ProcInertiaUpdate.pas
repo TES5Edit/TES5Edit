@@ -251,9 +251,9 @@ begin
 
       // box
       if shape.BlockType = 'bhkBoxShape' then begin
-        x := shape.NativeValues['Dimensions\X'];
-        y := shape.NativeValues['Dimensions\Y'];
-        z := shape.NativeValues['Dimensions\Z'];
+        x := 2 * shape.NativeValues['Dimensions\X'];
+        y := 2 * shape.NativeValues['Dimensions\Y'];
+        z := 2 * shape.NativeValues['Dimensions\Z'];
         m11 := m * (y*y + z*z) / 12;
         m22 := m * (x*x + z*z) / 12;
         m33 := m * (x*x + y*y) / 12;
