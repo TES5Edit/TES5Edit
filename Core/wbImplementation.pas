@@ -21745,11 +21745,35 @@ begin
 end;
 
 procedure TwbMainRecord.SetFormVersion(aFormVersion: Cardinal);
+
+  procedure ForSubRecords(aContainer: TwbContainer; const aStep: TProc<TwbSubRecord>);
+  begin
+    if aContainer is TwbSubRecord then
+      aStep(TwbSubRecord(aContainer))
+    else if not (aContainer is TwbDataContainer) or (aContainer = Self) then
+      for var lElement in aContainer.cntElements do
+        if lElement as TObject is TwbContainer then
+          ForSubRecords(lElement as TObject as TwbContainer, aStep);
+  end;
+
+var
+  SelfRef : IwbContainerElementRef;
 begin
   var lCapabilities := GameDefObj.Capabilities;
-  if gcFormVersionInRecordHeader in lCapabilities then begin
+  if not (gcFormVersionInRecordHeader in lCapabilities) or (aFormVersion = GetFormVersion) then
+    Exit;
+
+  SelfRef := IwbContainerElementRef(Self);
+  BeginUpdate;
+  try
     MakeHeaderWriteable;
+    ForSubRecords(Self, procedure(aSubRecord: TwbSubRecord) begin aSubRecord.UpdateStorageFromElements; end);
     mrStruct.mrsVersion(gcFormIDInRecordHeader in lCapabilities)^ := aFormVersion;
+    ForSubRecords(Self, procedure(aSubRecord: TwbSubRecord) begin aSubRecord.DoReset(True); end);
+    ForSubRecords(Self, procedure(aSubRecord: TwbSubRecord) begin aSubRecord.DoInit(True); end);
+    ResetConflict;
+  finally
+    EndUpdate;
   end;
 end;
 

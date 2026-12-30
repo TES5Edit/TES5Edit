@@ -448,6 +448,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Check for errors" reports all white vertex colors in Skyrim LE and older meshes, differences between _0 and _1 weight models, and Parallax Occ shaders without the Parallax_Occlusion flag (contributed by robertgk2017)
 * Fallout 4 saves: what changed on quests, NPCs, cells, scenes, hazards, references and actors is read: stages, objectives and aliases, positions, inventories, locks, owners and much more, where there were only undecoded bytes.
 * Skyrim saves: changed scenes and hazards are read.
+* The bundled script "Update records form version" gives a record the newer number only where its data says the same with it, or where an error is gone with it, and names the records it leaves. Raising the number of a Skyrim record of version 39 left it with model information that does not fit its version.
+* A script that sets the form version of a record (SetFormVersion) sees at once what the record says with it; what was edited before stays.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
