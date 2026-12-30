@@ -15626,9 +15626,8 @@ begin
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
     ),
-    wbUnknown(PGTF)
+    wbFormIDCk(PGTF, 'Progression Track', [PGTR])
   ]);
-
 
   RegisterRefRecordDef(REFR, 'Placed Object', wbFormaterUnion(wbREFRRecordFlagsDecider, [
     wbFlags(wbFlagsList([
