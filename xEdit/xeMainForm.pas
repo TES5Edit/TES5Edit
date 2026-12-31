@@ -751,7 +751,8 @@ type
 
 
     procedure DoCompareTo(const aFile: IwbFile; const aSelected: string);
-    procedure LoadForDeltaPatch(const aFileName: string; const aMaster: IwbFile);
+    procedure TakeTextTables(const aChosen, aCopy: string; aSave: Boolean);
+    procedure LoadForDeltaPatch(const aChosen, aFileName: string; const aMaster: IwbFile);
   protected
 
 
@@ -3614,11 +3615,13 @@ var
   s            : String;
   i            : Integer;
   States       : TwbFileStates;
+  lLocalized   : Boolean;
 
   function IsLoaded(const aFileName: string): Boolean;
   begin
     Result := (mfHasFile in xeContext.ModuleList.ModuleByName(ExtractFileName(aFileName)).miFlags) or
-      Assigned(xeContext.FileByName(fPath + ExtractFileName(aFileName)));
+      Assigned(xeContext.FileByName(fPath + ExtractFileName(aFileName))) or
+      (lLocalized and xeContext.LocalizationHandler.NameIsTaken(ExtractFileName(aFileName), True));
   end;
 
 begin
@@ -3637,6 +3640,7 @@ begin
     fPath := xeContext.Settings.DataPath
   else
     fPath := xeContext.Settings.SavePath;
+  lLocalized := wbIsModule(lModule, xeContext.GameDefObj.GameExeName) and wbIsLocalizedModule(xeContext, aSelected);
 
   // copy selected file to Data directory without overwriting an existing file
   if not SameText(CompareFile, fPath + lModule) or IsLoaded(CompareFile) then begin
@@ -3659,6 +3663,8 @@ begin
     // We need to propagate a flag to mark the copy temporary, so it can be deleted on close
     Include(States, fsIsTemporary);
   end;
+  if wbIsModule(lModule, xeContext.GameDefObj.GameExeName) then
+    TakeTextTables(aSelected, CompareFile, False);
 
   for var lNav in Navs do
     lNav.vstNav.PopupMenu := nil;
@@ -3717,6 +3723,9 @@ begin
     end;
 
     s := ChangeFileExt(s, '');
+    var lHasTables := not wbIsModule(FileName, xeContext.GameDefObj.GameExeName) or wbIsLocalizedModule(xeContext, FileName); // a backup is not asked
+    if lHasTables and xeContext.LocalizationHandler.NameIsTaken(s + '.esu') then
+      s := s + ' Delta';
 
     repeat
       if not InputQuery('Delta Patch Filename', 'Please specify the name of the delta patch (without extension)', s) then
@@ -3726,6 +3735,8 @@ begin
         ShowMessage('"' + s + '" can not be used as a file name.')
       else if FileExists(CompareFile) then
         ShowMessage('A module called "' + s + '.esu" already exists.')
+      else if lHasTables and xeContext.LocalizationHandler.NameIsTaken(s + '.esu') then
+        ShowMessage('There are string tables of the name "' + s + '" already. The delta patch needs a name of its own for its texts.')
       else
         Break;
     until False;
@@ -3736,11 +3747,20 @@ begin
     end;
   end;
 
-  LoadForDeltaPatch(CompareFile, _File);
+  LoadForDeltaPatch(odModule.FileName, CompareFile, _File);
 end;
 
-procedure TfrmMain.LoadForDeltaPatch(const aFileName: string; const aMaster: IwbFile);
+procedure TfrmMain.TakeTextTables(const aChosen, aCopy: string; aSave: Boolean);
 begin
+  var lModule := ModuleNameOf(aChosen);
+  if lModule.EndsWith(csDotGhost, True) then
+    SetLength(lModule, Length(lModule) - Length(csDotGhost));
+  wbTakeTextTables(xeContext, lModule, ExtractFilePath(aChosen), aCopy, aSave);
+end;
+
+procedure TfrmMain.LoadForDeltaPatch(const aChosen, aFileName: string; const aMaster: IwbFile);
+begin
+  TakeTextTables(aChosen, aFileName, True);
   for var lNav in Navs do
     lNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;

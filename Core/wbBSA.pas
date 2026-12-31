@@ -18,6 +18,9 @@ uses
 function wbCreateContainerHandler(aGameDef: TwbGameDef): IwbContainerHandler;
 function wbCreateFolderContainer(const aPath: string): IwbResourceContainer;
 
+function wbIsLocalizedModule(aContext: TwbGameContext; const aFileName: string): Boolean;
+procedure wbTakeTextTables(aContext: TwbGameContext; const aModule, aFolder, aCopy: string; aSave: Boolean);
+
 implementation
 
 uses
@@ -216,6 +219,91 @@ end;
 function wbCreateFolderContainer(const aPath: string): IwbResourceContainer;
 begin
   Result := TwbFolder.Create(aPath);
+end;
+
+function wbIsLocalizedModule(aContext: TwbGameContext; const aFileName: string): Boolean;
+begin
+  Result := False;
+  try
+    aContext.MastersForFile(aFileName, TStrings(nil), nil, nil, @Result);
+  except
+    Result := False; // the loader says what is wrong with the file
+  end;
+end;
+
+procedure wbTakeTextTables(aContext: TwbGameContext; const aModule, aFolder, aCopy: string; aSave: Boolean);
+var
+  lFrom     : TArray<IwbResourceContainer>;
+  lLacking  : set of TwbLStringType;
+  lArchives : TStringList;
+  lMissing  : TStringList;
+  lArchive  : IwbResourceContainer;
+  lHandler  : TwbLocalizationHandler;
+
+  procedure Look(const aContainer: IwbResourceContainer);
+  begin
+    var lWas := lLacking;
+    for var lType in lWas do
+      if aContainer.ResourceExists(lHandler.GetLocalizationFileNameByType(aModule, lType)) then
+        Exclude(lLacking, lType);
+    if lLacking <> lWas then
+      lFrom := lFrom + [aContainer];
+  end;
+
+begin
+  if not Assigned(aContext.ContainerHandler) or not wbIsLocalizedModule(aContext, aCopy) then
+    Exit;
+
+  lHandler := aContext.LocalizationHandler;
+  var lGameDef := aContext.GameDefObj;
+  var lFolder := IncludeTrailingPathDelimiter(aFolder);
+  if lHandler.NameIsTaken(ExtractFileName(aCopy), not aSave) then begin
+    wbProgress('[%s] The string tables of this name are those of another module, so those of "%s" are not read.', [ExtractFileName(aCopy), aModule]);
+    Exit;
+  end;
+  lLacking := [Low(TwbLStringType)..High(TwbLStringType)];
+  lMissing := nil;
+  lArchives := TStringList.Create;
+  try
+    lMissing := TStringList.Create;
+    lArchive := wbCreateFolderContainer(lFolder);
+    Look(lArchive);
+    lFrom := [lArchive]; // for another language as well
+    if aContext.Settings.LoadBSAs and (lLacking <> []) then begin
+      if FileExists(aContext.Settings.TheGameIniFileName) then
+        if FileExists(aContext.Settings.CustomIniFileName) then
+          aContext.FindBSAs(aContext.Settings.TheGameIniFileName, aContext.Settings.CustomIniFileName, lFolder, lArchives, lMissing)
+        else
+          aContext.FindBSAs(aContext.Settings.TheGameIniFileName, lFolder, lArchives, lMissing);
+      aContext.HasBSAs(ChangeFileExt(aModule, ''), lFolder, gcArchiveExactNameMatch in lGameDef.Capabilities, gcArchivePrivateIni in lGameDef.Capabilities, lArchives, lMissing);
+      for var i := Pred(lArchives.Count) downto 0 do
+        if (lLacking <> []) and FileExists(lFolder + ExtractFileName(lArchives[i])) then try
+          if lGameDef.ArchiveExtension = '.ba2' then
+            lArchive := TwbBA2File.Create(lFolder + ExtractFileName(lArchives[i]))
+          else
+            lArchive := TwbBSAFile.Create(lFolder + ExtractFileName(lArchives[i]));
+          Look(lArchive);
+        except
+          on E: Exception do
+            wbProgress('[%s] Could not be loaded. <Error: [%s] %s>', [lArchives[i], E.ClassName, E.Message]);
+        end;
+    end;
+    lArchives.Clear;
+    aContext.ContainerHandler.ContainerList(lArchives); // those that are open were left out above
+    for var i := Pred(lArchives.Count) downto 0 do
+      if (lLacking <> []) and SameText(ExtractFilePath(lArchives[i]), lFolder) and aContext.ContainerHandler.ContainerExists(lArchives[i], lArchive) then
+        Look(lArchive);
+  finally
+    lMissing.Free;
+    lArchives.Free;
+  end;
+
+  lHandler.ReadTablesOf(ExtractFileName(aCopy), aModule, lFrom, aSave);
+  for var lType in lLacking do
+    if not aContext.ContainerHandler.ResourceExists(lHandler.GetLocalizationFileNameByType(ExtractFileName(aCopy), lType)) then
+      wbProgress('[%s] "%s" is not beside "%s": texts that stand there can not be read.', [ExtractFileName(aCopy), ExtractFileName(lHandler.GetLocalizationFileNameByType(aModule, lType)), aModule]);
+  if aSave and (lLacking <> []) then
+    wbProgress('[%s] Merging this delta patch would leave such texts empty.', [ExtractFileName(aCopy)]);
 end;
 
 function CompareNames(const aLeft, aRight: string): Integer;

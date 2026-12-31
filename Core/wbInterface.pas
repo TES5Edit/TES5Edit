@@ -5165,7 +5165,20 @@ type
     function Find(ID: Cardinal; out s: string): Boolean;
     procedure WriteToStream(const aStream: TStream);
     procedure ExportToFile(const aFileName: string);
+    procedure Drop(aIDs: THashSet<Cardinal>);
     class function HighestID(const aData: TBytes): Cardinal;
+  end;
+
+  TwbTextsOfCopy = class // a module that was copied to be compared: where the tables of the original are
+  private
+    tcModule : string;
+    tcFrom   : TArray<IwbResourceContainer>;
+    tcSave   : Boolean;
+    tcTaken  : THashSet<string>;   // the tables that were read once; from then on a copy that is saved has its own
+    tcUnused : THashSet<Cardinal>; // texts it does not use, once that is known
+  public
+    constructor Create(const aModule: string; const aFrom: TArray<IwbResourceContainer>; aSave: Boolean);
+    destructor Destroy; override; final;
   end;
 
   TwbLocalizationHandler = class
@@ -5174,11 +5187,13 @@ type
     lFiles       : TStringList;
     lhMissing    : TDictionary<string, Integer>;  // the number of containers the file was not found in
     lhHighestIDs : TDictionary<string, Cardinal>; // of a module's strings, in any language
+    lhCopies     : TObjectDictionary<string, TwbTextsOfCopy>;
     fReuseDup    : Boolean;
 
     function HighestIDOf(const aPluginFile: string): Cardinal;
     function TableOf(const aFile: IwbFile; aType: TwbLStringType): TwbLocalizationFile;
     function HoldsUnsaved(aTable: TwbLocalizationFile): Boolean;
+    function LoadForCopy(const aFileName, aTable: string; aType: TwbLStringType): Boolean;
   protected
     function Get(Index: Integer): TwbLocalizationFile;
     function GetStringsPath: string;
@@ -5206,6 +5221,11 @@ type
     function GetLocalizationFileNameByType(const aPluginFile: string; ls: TwbLStringType): string;
     procedure GetStringsFromFile(const aFileName: string; const aList: TStrings);
     function OpenStringsFile(const aFileName: string): TwbLocalizationFile;
+    function NameIsTaken(const aFileName: string; aByLoadedModule: Boolean = False): Boolean;
+    procedure ReadTablesOf(const aCopy, aModule: string; const aFrom: TArray<IwbResourceContainer>; aSave: Boolean);
+    function TextsOf(const aPluginFile: string): THashSet<Cardinal>;
+    function ChangedTexts(const aOlder, aNewer: string): THashSet<Cardinal>;
+    procedure DropTexts(const aPluginFile: string; aIDs: THashSet<Cardinal>);
   end;
 
   TwbLocalizationVocabulary = class
@@ -32834,6 +32854,26 @@ begin
   end;
 end;
 
+procedure TwbLocalizationFile.Drop(aIDs: THashSet<Cardinal>);
+begin
+  var lIDs: TArray<Cardinal>;
+  var lTexts: TArray<string>;
+  var lCount := 0;
+  SetLength(lIDs, fStrings.Count);
+  SetLength(lTexts, fStrings.Count);
+  for var i := 0 to Pred(fStrings.Count) do
+    if not aIDs.Contains(IndexToID(i)) then begin
+      lIDs[lCount] := IndexToID(i);
+      lTexts[lCount] := fStrings[i];
+      Inc(lCount);
+    end;
+  fIndexes.Clear;
+  fStrings.Clear;
+  for var i := 0 to Pred(lCount) do
+    AppendString(lIDs[i], lTexts[i]);
+  fModified := fStrings.Count > 0;
+end;
+
 class function TwbLocalizationFile.HighestID(const aData: TBytes): Cardinal;
 begin
   Result := 0;
@@ -32926,8 +32966,24 @@ begin
       Result := Result + [lFile];
 end;
 
+constructor TwbTextsOfCopy.Create(const aModule: string; const aFrom: TArray<IwbResourceContainer>; aSave: Boolean);
+begin
+  tcModule := aModule;
+  tcFrom := aFrom;
+  tcSave := aSave;
+  tcTaken := THashSet<string>.Create(TIStringComparer.Ordinal);
+end;
+
+destructor TwbTextsOfCopy.Destroy;
+begin
+  tcTaken.Free;
+  tcUnused.Free;
+  inherited;
+end;
+
 constructor TwbLocalizationHandler.Create(aContext: TwbGameContext);
 begin
+  lhCopies := TObjectDictionary<string, TwbTextsOfCopy>.Create([doOwnsValues], TIStringComparer.Ordinal);
   lhContext := aContext;
   lFiles := TwbFastStringListIC.CreateSorted;
   lhMissing := TDictionary<string, Integer>.Create;
@@ -32941,6 +32997,7 @@ begin
   FreeAndNil(lFiles);
   FreeAndNil(lhMissing);
   FreeAndNil(lhHighestIDs);
+  FreeAndNil(lhCopies);
 end;
 
 function TwbLocalizationHandler.Count: Integer;
@@ -33194,6 +33251,8 @@ begin
     for ls := Low(TwbLStringType) to High(TwbLStringType) do begin
       s := GetLocalizationFileNameByType(aFileName, ls);
       if not lFiles.Find(ExtractFileName(s), i) then begin
+        if LoadForCopy(aFileName, s, ls) then
+          Continue;
         if lhMissing.TryGetValue(s, i) and (i = lContainers.Count) and not FileExists(lhContext.Settings.DataPath + s) then
           Continue;
         res := lhContext.ContainerHandler.OpenResource(s);
@@ -33400,6 +33459,131 @@ begin
     Result := TwbLocalizationFile.Create(lhContext, StringsPath + aFileName, lResources[High(lResources)].GetData)
   else
     Result := TwbLocalizationFile.Create(lhContext, StringsPath + aFileName);
+end;
+
+// tables go by a module's name without its extension: whether a loaded module has this one, or there are tables of it, in any language
+function TwbLocalizationHandler.NameIsTaken(const aFileName: string; aByLoadedModule: Boolean): Boolean;
+begin
+  Result := False;
+  for var lFile in lhContext.Files do
+    Result := Result or lFile.IsLocalized and SameText(ChangeFileExt(lFile.FileName, ''), ChangeFileExt(aFileName, ''));
+  if Result or aByLoadedModule then
+    Exit;
+  var lNames := TwbFastStringListIC.CreateSorted(dupIgnore);
+  try
+    lNames.AddStrings(lFiles);
+    if Assigned(lhContext.ContainerHandler) then
+      AvailableLocalizationFiles(lNames);
+    for var lName in lNames do
+      Result := Result or SameText(Copy(lName, 1, Pred(LastDelimiter('_', lName))), ChangeFileExt(aFileName, ''));
+  finally
+    lNames.Free;
+  end;
+end;
+
+// the numbers of all texts of a module
+function TwbLocalizationHandler.TextsOf(const aPluginFile: string): THashSet<Cardinal>;
+var
+  i : Integer;
+begin
+  LoadForFile(aPluginFile);
+  Result := THashSet<Cardinal>.Create;
+  TMonitor.Enter(Self);
+  try
+    for var lType := Low(TwbLStringType) to High(TwbLStringType) do
+      if lFiles.Find(ExtractFileName(GetLocalizationFileNameByType(aPluginFile, lType)), i) then
+        for var j := 0 to Pred(_Files[i].Count) do
+          Result.Add(_Files[i].IndexToID(j));
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+procedure TwbLocalizationHandler.ReadTablesOf(const aCopy, aModule: string; const aFrom: TArray<IwbResourceContainer>; aSave: Boolean);
+begin
+  TMonitor.Enter(Self);
+  try
+    lhCopies.AddOrSetValue(aCopy, TwbTextsOfCopy.Create(aModule, aFrom, aSave));
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+function TwbLocalizationHandler.LoadForCopy(const aFileName, aTable: string; aType: TwbLStringType): Boolean;
+var
+  lCopy : TwbTextsOfCopy;
+begin
+  Result := False;
+  if not lhCopies.TryGetValue(aFileName, lCopy) or lCopy.tcTaken.Contains(aTable) then
+    Exit;
+  for var lFrom in lCopy.tcFrom do begin
+    var lData := lFrom.OpenResource(GetLocalizationFileNameByType(lCopy.tcModule, aType));
+    if Assigned(lData) then begin
+      var lTable := AddLocalization(lhContext.Settings.DataPath + aTable, lData.GetData);
+      if lCopy.tcSave then begin
+        lCopy.tcTaken.Add(aTable);
+        lTable.Modified := True;
+        if Assigned(lCopy.tcUnused) then
+          lTable.Drop(lCopy.tcUnused);
+      end;
+      Exit(True);
+    end;
+  end;
+end;
+
+// the numbers of the texts that the tables of two modules do not hold alike; nil where there are none
+function TwbLocalizationHandler.ChangedTexts(const aOlder, aNewer: string): THashSet<Cardinal>;
+var
+  lOlder, lNewer : Integer;
+  lText          : string;
+begin
+  Result := nil;
+  LoadForFile(aOlder);
+  LoadForFile(aNewer);
+  TMonitor.Enter(Self);
+  try
+    for var lType := Low(TwbLStringType) to High(TwbLStringType) do
+      if lFiles.Find(ExtractFileName(GetLocalizationFileNameByType(aOlder, lType)), lOlder) and
+         lFiles.Find(ExtractFileName(GetLocalizationFileNameByType(aNewer, lType)), lNewer) then begin
+        var lWas := _Files[lOlder];
+        var lIs := _Files[lNewer];
+        for var i := 0 to Pred(lIs.Count) do begin
+          var lID := lIs.IndexToID(i);
+          if not lWas.Find(lID, lText) or (lText <> lIs.Items[i]) then begin
+            if not Assigned(Result) then
+              Result := THashSet<Cardinal>.Create;
+            Result.Add(lID);
+          end;
+        end;
+        for var i := 0 to Pred(lWas.Count) do
+          if not lIs.IDExists(lWas.IndexToID(i)) then begin
+            if not Assigned(Result) then
+              Result := THashSet<Cardinal>.Create;
+            Result.Add(lWas.IndexToID(i));
+          end;
+      end;
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+procedure TwbLocalizationHandler.DropTexts(const aPluginFile: string; aIDs: THashSet<Cardinal>);
+var
+  i     : Integer;
+  lCopy : TwbTextsOfCopy;
+begin
+  TMonitor.Enter(Self);
+  try
+    if not lhCopies.TryGetValue(aPluginFile, lCopy) or not lCopy.tcSave then
+      Exit;
+    lCopy.tcUnused.Free;
+    lCopy.tcUnused := THashSet<Cardinal>.Create(aIDs);
+    for var lType := Low(TwbLStringType) to High(TwbLStringType) do
+      if lFiles.Find(ExtractFileName(GetLocalizationFileNameByType(aPluginFile, lType)), i) and _Files[i].Modified then
+        _Files[i].Drop(aIDs);
+  finally
+    TMonitor.Exit(Self);
+  end;
 end;
 
 { TwbLocalizationVocabulary }

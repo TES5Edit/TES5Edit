@@ -226,6 +226,7 @@ type
     procedure TestSaveStep(const aStep: TArray<string>);
     procedure TestSaveViewEdit(const aRecord: IwbMainRecord; const aField, aText: string);
     procedure TestSaveGesture(const aGesture: string);
+    procedure TestSaveChoose(const aStep: TArray<string>);
     procedure TestSaveEndSession;
     procedure TestSaveMisplace(const aModule: string);
     procedure TestSaveRestore;
@@ -8306,6 +8307,7 @@ begin
   if not CopyFile(PChar(xeTestSwitches.DeltaPatchNewer), PChar(lTarget), True) then
     RaiseLastOSError;
   TestHost.TestDeltaPatchLines.Add('# delta patch file = ' + lTarget);
+  TakeTextTables(xeTestSwitches.DeltaPatchNewer, lTarget, True);
 
   FrontNav.vstNav.PopupMenu := nil;
   bnMainMenu.Enabled := False;
@@ -8602,12 +8604,20 @@ type
     Lost         : Integer;
     AnsweredForm : TCustomForm;
     EditText     : string;
+    Chosen       : string;
+    Names        : TArray<string>;
+    Quiet        : Integer;
     AtCommit     : TArray<TArray<string>>;
     Handles      : TArray<THandle>;
     Denied       : TArray<TArray<string>>;
     MovedGroup   : IwbGroupRecord;
     MovedFrom    : IwbGroupRecord;
     MovedTo      : IwbGroupRecord;
+  end;
+
+  TTestSaveOpen = class(TOpenDialog)
+  public
+    function Execute(aParent: HWND): Boolean; override;
   end;
 
 var
@@ -8629,6 +8639,13 @@ begin
   finally
     System.TMonitor.Exit(_TestSave.Lock);
   end;
+end;
+
+function TTestSaveOpen.Execute(aParent: HWND): Boolean;
+begin
+  TestSaveAdd('open' + #9 + Title);
+  FileName := _TestSave.Chosen;
+  Result := True;
 end;
 
 function TestSaveNames(aList: Vcl.CheckLst.TCheckListBox; aChecked: Boolean): string;
@@ -8778,7 +8795,9 @@ end;
 
 procedure TxeTestFormHelper.TestSaveStart;
 const
-  cFields: array[0..19] of record Verb: string; Least, Most: Integer end = (
+  cFields: array[0..21] of record Verb: string; Least, Most: Integer end = (
+    (Verb: 'choose';      Least: 3; Most: 4),
+    (Verb: 'quiet';       Least: 0; Most: 0),
     (Verb: 'loaded';      Least: 0; Most: 0),
     (Verb: 'filespublished'; Least: 0; Most: 0),
     (Verb: 'loadstate';   Least: 0; Most: 0),
@@ -8879,6 +8898,14 @@ begin
     Exit;
   if SameText(lStep[0], 'filespublished') and (Length(Files) = 0) and not _TestSave.Loaded then
     Exit;
+  if SameText(lStep[0], 'quiet') then begin
+    Inc(_TestSave.Quiet);
+    if InNestedLoop or not Enabled or not pnlClient.Enabled or not bnMainMenu.Enabled or (LoadersRunning > 0) or not xeContext.LoaderDone then
+      _TestSave.Quiet := 0;
+    if _TestSave.Quiet < 10 then
+      Exit;
+    _TestSave.Quiet := 0;
+  end;
   Inc(_TestSave.Next);
   TestSaveAdd('step' + #9 + IntToStr(_TestSave.Next) + #9 + string.Join(' ', lStep));
   _TestSave.Running := True;
@@ -8974,7 +9001,9 @@ begin
       end;
     if lHeld = 0 then
       raise Exception.Create('no pending entry of ' + aStep[1]);
-  end else if lVerb = 'release' then
+  end else if lVerb = 'choose' then
+    TestSaveChoose(aStep)
+  else if lVerb = 'release' then
     TestSaveRelease
   else if lVerb = 'misplace' then
     TestSaveMisplace(aStep[1])
@@ -9016,6 +9045,31 @@ begin
     mniViewEditClick(nil);
   finally
     _TestSave.EditText := '';
+  end;
+end;
+
+// menu item, module, the file chosen, the names given one after the other, with a semicolon between them ("-" takes the one suggested)
+procedure TxeTestFormHelper.TestSaveChoose(const aStep: TArray<string>);
+begin
+  var lItem := FindComponent(aStep[1]) as TMenuItem;
+  var lNode := FrontNav.FindNodeForElement(TestEndSessionFindFile(Files, aStep[2]));
+  FrontNav.vstNav.ClearSelection;
+  FrontNav.vstNav.FullyVisible[lNode] := True;
+  FrontNav.vstNav.FocusedNode := lNode;
+  FrontNav.vstNav.Selected[lNode] := True;
+  pmuNavPopup(nil);
+  TestSaveAdd('offered' + #9 + lItem.Name + #9 + BoolToStr(lItem.Visible and lItem.Enabled, True));
+  _TestSave.Chosen := aStep[3];
+  _TestSave.Names := nil;
+  if Length(aStep) > 4 then
+    _TestSave.Names := aStep[4].Split([';']);
+  var lReal := odModule;
+  odModule := TTestSaveOpen.Create(nil);
+  try
+    lItem.Click;
+  finally
+    odModule.Free;
+    odModule := lReal;
   end;
 end;
 
@@ -9134,6 +9188,15 @@ begin
             lMemo.Modified := True;
           end;
         end;
+      lForm.ModalResult := mrOk;
+    end else if (Length(_TestSave.Names) > 0) and lForm.ClassNameIs('TInputQueryForm') then begin
+      for var c := 0 to Pred(lForm.ControlCount) do
+        if lForm.Controls[c] is TCustomEdit then begin
+          TestSaveAdd('asked' + #9 + lForm.Caption + #9 + TCustomEdit(lForm.Controls[c]).Text + #9 + _TestSave.Names[0]);
+          if _TestSave.Names[0] <> '-' then
+            TCustomEdit(lForm.Controls[c]).Text := _TestSave.Names[0];
+        end;
+      Delete(_TestSave.Names, 0, 1);
       lForm.ModalResult := mrOk;
     end else begin
       TestSaveAdd('modal' + #9 + lForm.ClassName + #9 + lForm.Caption);

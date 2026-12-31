@@ -982,7 +982,7 @@ begin
       RaiseLastOSError;
     for var lFile in Files do
       if SameText(lFile.FileName, aStep[1]) then
-        LoadForDeltaPatch(lTarget, lFile);
+        LoadForDeltaPatch(xeContext.Settings.DataPath + aStep[2], lTarget, lFile);
   end
   else if lVerb = 'renumber' then begin
     aFlow.flInput := aStep[1];

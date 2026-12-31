@@ -824,6 +824,9 @@ type
     flLoadOrderFileID        : TwbFileID;
     flCompareTo              : string;
     flCompareToFile          : IwbFile;
+    flChangedTexts           : THashSet<Cardinal>;
+    flChangedTextsAt         : Integer;
+    flChangedLow             : TArray<Boolean>; // by the lower half of the numbers in flChangedTexts
     flStates                 : TwbFileStates;
     flUnsavedSince           : TDateTime;
 
@@ -1128,6 +1131,7 @@ type
 
     function GetCompareToFile: IwbFile;
     procedure RemoveIdenticalDeltaFast;
+    function ChangedTexts: THashSet<Cardinal>;
     procedure FinishDeltaPatch(const aRemovals: TDynElements);
     function CanBeSaved(out aWhat: string): Boolean;
     function LandTextures(aInUseOnly: Boolean): TDynElements;
@@ -1845,6 +1849,8 @@ type
     procedure ClampFormID(aAbove, aTo: Byte);
 
     function ContentEquals(const aMainRecord: IwbMainRecord): Boolean;
+    function FindNumbers(aNumbers: THashSet<Cardinal>; const aLow: TArray<Boolean>; aFound: THashSet<Cardinal>): Boolean;
+    function MayHoldChangedText(const aMainRecord: IwbMainRecord): Boolean;
     function GetSurplusElements: TDynElements;
 
     procedure Delete;
@@ -10313,6 +10319,7 @@ begin
   end;
   var lElements := ReleaseElements;
   lElements := nil;
+  flChangedTexts.Free;
   flCloseFile;
   inherited;
 end;
@@ -13356,6 +13363,21 @@ const
 
 procedure TwbFile.FinishDeltaPatch(const aRemovals: TDynElements);
 begin
+  if GetIsLocalized then begin
+    var lTexts := flContextObj.LocalizationHandler.TextsOf(GetFileName);
+    var lUsed := THashSet<Cardinal>.Create;
+    try
+      for var lRecord in flRecords do
+        (lRecord as TObject as TwbMainRecord).FindNumbers(lTexts, nil, lUsed);
+      for var lNumber in lUsed do
+        lTexts.Remove(lNumber);
+      flContextObj.LocalizationHandler.DropTexts(GetFileName, lTexts);
+    finally
+      lTexts.Free;
+      lUsed.Free;
+    end;
+  end;
+
   for var lRecord in flRecords do
     lRecord.IsDeletionKept := lRecord.IsDeleted;
   for var lRemoval in aRemovals do
@@ -13592,6 +13614,25 @@ begin
   finally
     wbEndInternalEdit;
   end;
+end;
+
+// of a file loaded to be compared: the numbers of the texts that its tables and those of the other file do not hold alike
+function TwbFile.ChangedTexts: THashSet<Cardinal>;
+begin
+  var lHandler := flContextObj.LocalizationHandler;
+  if flChangedTextsAt <> Succ(lHandler.Generation) then begin
+    FreeAndNil(flChangedTexts);
+    if GetIsLocalized and Assigned(flCompareToFile) and flCompareToFile.IsLocalized then
+      flChangedTexts := lHandler.ChangedTexts(flCompareToFile.FileName, GetFileName);
+    flChangedLow := nil;
+    if Assigned(flChangedTexts) then begin
+      SetLength(flChangedLow, Succ(High(Word)));
+      for var lNumber in flChangedTexts do
+        flChangedLow[Word(lNumber)] := True;
+    end;
+    flChangedTextsAt := Succ(lHandler.Generation);
+  end;
+  Result := flChangedTexts;
 end;
 
 procedure TwbFile.RemoveIdenticalDeltaFast;
@@ -19786,7 +19827,51 @@ begin
   if esModified in eStates then
     Exit;
   if Supports(aMainRecord, IwbMainRecordInternal, MRI) then
-    Result := MRI.IsSameData(dcBasePtr, dcEndPtr);
+    Result := MRI.IsSameData(dcBasePtr, dcEndPtr) and not MayHoldChangedText(aMainRecord);
+end;
+
+// whether four bytes of the record are the number of a text that has changed: that number, or anything else that has the same value
+function TwbMainRecord.MayHoldChangedText(const aMainRecord: IwbMainRecord): Boolean;
+begin
+  Result := False;
+  var lFile := aMainRecord._File;
+  if not Assigned(lFile) or not (fsIsCompareLoad in lFile.FileStates) then
+    lFile := GetFile;
+  if not Assigned(lFile) or not (fsIsCompareLoad in lFile.FileStates) then
+    Exit;
+  var lFileObj := lFile as TObject as TwbFile;
+  var lTexts := lFileObj.ChangedTexts;
+  if Assigned(lTexts) then
+    Result := FindNumbers(lTexts, lFileObj.flChangedLow, nil);
+end;
+
+// whether any four bytes of the record are one of the numbers; with aFound all that are go there. aLow leaves most places out at once
+function TwbMainRecord.FindNumbers(aNumbers: THashSet<Cardinal>; const aLow: TArray<Boolean>; aFound: THashSet<Cardinal>): Boolean;
+begin
+  Result := False;
+  GetDataBasePtr;
+  var lPacked := GetIsCompressed and not (csInit in cntStates) and not Assigned(mrDataStorage);
+  if lPacked then
+    DecompressIfNeeded;
+  try
+    var lAt := PByte(dcDataBasePtr);
+    if not Assigned(lAt) then
+      Exit;
+    for var i := 1 to NativeInt(NativeUInt(dcDataEndPtr) - NativeUInt(lAt)) - 3 do begin
+      if ((aLow = nil) or aLow[PWord(lAt)^]) and (PCardinal(lAt)^ <> 0) and aNumbers.Contains(PCardinal(lAt)^) then begin
+        Result := True;
+        if not Assigned(aFound) then
+          Exit;
+        aFound.Add(PCardinal(lAt)^);
+      end;
+      Inc(lAt);
+    end;
+  finally
+    if lPacked then begin
+      mrDataStorage := nil;
+      InitDataPtr;
+    end;
+  end;
 end;
 
 constructor TwbMainRecord.Create(const aContainer: IwbContainer; const aSignature: TwbSignature; const aFormID: TwbFormID;
