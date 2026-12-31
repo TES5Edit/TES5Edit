@@ -117,6 +117,7 @@ end;
 //===========================================================================
 procedure MoveReference(aRef: IInterface);
 var
+  i: integer;
   cell: IInterface;
   c: TwbGridCell;
   NewPos: TwbVector;
@@ -130,9 +131,10 @@ begin
   NewPos.x := NewPos.x + fOffsetX;
   NewPos.y := NewPos.y + fOffsetY;
   c := wbPositionToGridCell(NewPos);
-  // get cell from the current plugin
-  cell := GetCellFromWorldspace(WinningOverride(DestWorld), c.X, c.Y);
-  // if not found, try to get from master file
+  // the last version of the worldspace that has the cell has its last version, too
+  for i := Pred(OverrideCount(DestWorld)) downto 0 do
+    if not Assigned(cell) then
+      cell := GetCellFromWorldspace(OverrideByIndex(DestWorld, i), c.X, c.Y);
   if not Assigned(cell) then
     cell := GetCellFromWorldspace(DestWorld, c.X, c.Y);
   if not Assigned(cell) then

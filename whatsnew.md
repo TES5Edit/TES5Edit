@@ -517,6 +517,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Scripts: AddElement and InsertElement refuse an entry when the list is full: one more in a list with a fixed size, such as the Skill Values of an NPC, moved all values behind it, and a leveled list with 256 entries was saved with a count of 0 (contributed by robertgk2017)
 * Fallout 76: the quest alias flag "Unknown 26" is named "Matching Ref - Players Only" (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" calculated capsules as cylinders, so their inertia came out too high, the most for short and thick ones (contributed by robertgk2017)
+* The script "Worldspace move references into another worldspace" finds a destination cell that only a plugin between the first and the last version of the worldspace has, and copies the last version of a cell. It stopped at the first, and copied a cell as the master has it, without what a plugin in between had changed.
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)
