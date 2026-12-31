@@ -5565,7 +5565,7 @@ procedure wbDefineBSConnectPoint__Children;
 begin
   wbNiObject(wbNifBlock('BSConnectPoint::Children', [
     wbBool('Skinned'),
-    dfArray('Name', wbSizedString('Name'), -4)
+    dfArray('Point Name', wbSizedString('Point Name'), -4)
   ]), 'NiExtraData', False);
 end;
 
