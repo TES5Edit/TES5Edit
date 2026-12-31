@@ -3853,46 +3853,70 @@ begin
     wbString(MNAM, 'Material ID').SetRequired,
     wbFormIDCk(SNAM, 'Sound', [SOUN]),
     wbStruct(DATA, 'Data', [
-      wbFloat('Wind Velocity').SetDefaultNativeValue(0.1),
-      wbFloat('Wind Direction').SetDefaultNativeValue(90),
-      wbFloat('Wave Amplitude').SetDefaultNativeValue(0.5),
-      wbFloat('Wave Frequency').SetDefaultNativeValue(1),
-      wbFloat('Sun Power').SetDefaultNativeValue(50),
-      wbFloat('Reflectivity Amount').SetDefaultNativeValue(0.5),
-      wbFloat('Fresnel Amount').SetDefaultNativeValue(0.025),
-      wbFloat('Scroll X Speed'),
-      wbFloat('Scroll Y Speed'),
-      wbStruct('Fog Distance', [
-        wbFloat('Near').SetDefaultNativeValue(27852.800782),
-        wbFloat('Far').SetDefaultNativeValue(163840)
-      ]).SetSummaryKey([0, 1])
-        .IncludeFlag(dfSummaryMembersAsList)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbByteColors('Shallow Color', 0, 128, 128),
-      wbByteColors('Deep Color', 0, 0, 25),
-      wbByteColors('Reflection Color', 255, 255, 255),
-      wbInteger('Texture Blend', itU8).SetDefaultNativeValue(50),
-      wbUnused(3),
-      wbStruct('Rain Simulator', [
-        wbFloat('Force').SetDefaultNativeValue(0.1),
-        wbFloat('Velocity').SetDefaultNativeValue(0.6),
-        wbFloat('Falloff').SetDefaultNativeValue(0.985),
-        wbFloat('Dampner').SetDefaultNativeValue(2),
-        wbFloat('Starting Size').SetDefaultNativeValue(0.01)
-      ]).SetOptionalFrom(0)
-        .SetSummaryKey([0, 1, 2, 3, 4])
-        .IncludeFlag(dfSummaryMembersAsList)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
-      wbStruct('Displacement Simulator', [
-        wbFloat('Force').SetDefaultNativeValue(0.4),
-        wbFloat('Velocity').SetDefaultNativeValue(0.6),
-        wbFloat('Falloff').SetDefaultNativeValue(0.985),
-        wbFloat('Dampner').SetDefaultNativeValue(10),
-        wbFloat('Starting Size').SetDefaultNativeValue(0.05)
-      ]).SetOptionalFrom(0)
-        .SetSummaryKey([0, 1, 2, 3, 4])
-        .IncludeFlag(dfSummaryMembersAsList)
-        .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+      wbFromSize(42, wbFloat('Wind Velocity').SetDefaultNativeValue(0.1), False),
+      wbFromSize(42, wbFloat('Wind Direction').SetDefaultNativeValue(90), False),
+      wbFromSize(42, wbFloat('Wave Amplitude').SetDefaultNativeValue(0.5), False),
+      wbFromSize(42, wbFloat('Wave Frequency').SetDefaultNativeValue(1), False),
+      wbFromSize(42, wbFloat('Sun Power').SetDefaultNativeValue(50), False),
+      wbFromSize(42, wbFloat('Reflectivity Amount').SetDefaultNativeValue(0.5), False),
+      wbFromSize(42, wbFloat('Fresnel Amount').SetDefaultNativeValue(0.025), False),
+      wbFromSize(62, wbFloat('Scroll X Speed'), False),
+      wbFromSize(62, wbFloat('Scroll Y Speed'), False),
+      wbFromSize(62,
+        wbStruct('Fog Distance', [
+          wbFloat('Near').SetDefaultNativeValue(27852.800782),
+          wbFloat('Far').SetDefaultNativeValue(163840)
+        ]).SetSummaryKey([0, 1])
+          .IncludeFlag(dfSummaryMembersAsList)
+          .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+        False),
+      wbFromSize(42, wbByteColors('Shallow Color', 0, 128, 128), False),
+      wbFromSize(42, wbByteColors('Deep Color', 0, 0, 25), False),
+      wbFromSize(42, wbByteColors('Reflection Color', 255, 255, 255), False),
+      wbFromSize(62, wbInteger('Texture Blend', itU8).SetDefaultNativeValue(50), False),
+      wbFromSize(62, wbUnused(3), False),
+      wbFromSize(86,
+        wbUnion('Rain Simulator', wbRecordSizeDecider(102), [
+          wbStruct('Rain Simulator', [
+            wbFloat('Force').SetDefaultNativeValue(0.1),
+            wbFloat('Velocity').SetDefaultNativeValue(0.6),
+            wbFloat('Falloff').SetDefaultNativeValue(0.985)
+          ]).SetSummaryKey([0, 1, 2])
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+          wbStruct('Rain Simulator', [
+            wbFloat('Force').SetDefaultNativeValue(0.1),
+            wbFloat('Velocity').SetDefaultNativeValue(0.6),
+            wbFloat('Falloff').SetDefaultNativeValue(0.985),
+            wbFloat('Dampner').SetDefaultNativeValue(2),
+            wbFloat('Starting Size').SetDefaultNativeValue(0.01)
+          ]).SetOptionalFrom(0)
+            .SetSummaryKey([0, 1, 2, 3, 4])
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+        ]),
+        False),
+      wbFromSize(86,
+        wbUnion('Displacement Simulator', wbRecordSizeDecider(102), [
+          wbStruct('Displacement Simulator', [
+            wbFloat('Force').SetDefaultNativeValue(0.4),
+            wbFloat('Velocity').SetDefaultNativeValue(0.6),
+            wbFloat('Falloff').SetDefaultNativeValue(0.985)
+          ]).SetSummaryKey([0, 1, 2])
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse),
+          wbStruct('Displacement Simulator', [
+            wbFloat('Force').SetDefaultNativeValue(0.4),
+            wbFloat('Velocity').SetDefaultNativeValue(0.6),
+            wbFloat('Falloff').SetDefaultNativeValue(0.985),
+            wbFloat('Dampner').SetDefaultNativeValue(10),
+            wbFloat('Starting Size').SetDefaultNativeValue(0.05)
+          ]).SetOptionalFrom(0)
+            .SetSummaryKey([0, 1, 2, 3, 4])
+            .IncludeFlag(dfSummaryMembersAsList)
+            .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+        ]),
+        False),
       wbInteger('Damage', itU16)
     ]).SetOptionalFrom(0)
       .SetSummaryKeyOnValue([0, 1, 2, 3, 17])
