@@ -964,7 +964,11 @@ begin
       ' + Name(e)); end; function Finalize: integer; begin AddMessage(''flow ends''); end; end.', False)
   else if lVerb = 'setscript' then
     ApplyScript('xEditFlowSet.pas', 'unit u; function Process(e: IInterface): integer; begin SetElementEditValues(e, ''' + aStep[1] + ''', ''' + aStep[2] + '''); end; end.', False)
-  else if lVerb = 'mayedit' then
+  else if lVerb = 'process' then begin
+    RedrawWindow(Handle, nil, 0, RDW_UPDATENOW or RDW_ALLCHILDREN);
+    ApplyScript('xEditFlowProcess.pas', 'unit u; function Process(e: IInterface): integer; begin ' + aStep[1] + ' end; end.', False);
+    aFlow.Add(['paint', 'due ' + BoolToStr(GetUpdateRect(FrontNav.vstNav.Handle, nil, False), True), 'nodes ' + IntToStr(FrontNav.vstNav.TotalCount)]);
+  end else if lVerb = 'mayedit' then
     aFlow.Add(['may edit', BoolToStr(EditWarn, True), 'load failed ' + BoolToStr(xeContext.LoaderError, True)])
   else if lVerb = 'treetabs' then begin
     var lTabs := '';
