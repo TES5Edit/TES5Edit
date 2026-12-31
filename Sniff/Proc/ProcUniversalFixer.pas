@@ -181,7 +181,7 @@ begin
   for var i := 0 to Pred(nif.BlocksCount) do begin
     var block: TwbNifBlock := nif.Blocks[i];
     for var j := 0 to Pred(block.StringsCount) do
-      if block.Strings[j].NativeValue >= n then begin
+      if (block.Strings[j].NativeValue >= n) or (block.Strings[j].NativeValue < -1) then begin
         Log.Add(#9 + block.Strings[j].Path + ': Invalid string index ' + IntToStr(block.Strings[j].NativeValue) + ' set to -1 (None)');
         block.Strings[j].NativeValue := -1;
         Result := True;

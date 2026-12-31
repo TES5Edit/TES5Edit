@@ -531,6 +531,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Referenced By offers "Remove" only where one of the selected records can be removed, and "Mark Modified" only where one can be edited
 * Morrowind: the fields of most records are read in whatever order they stand. Mods made with OpenMW-CS and other programs have another order than the Construction Set writes, such as the name of a path grid in front of its grid, or the sounds of a magic effect behind its description. xEdit left out what came too late, and so did a copy of the record
 * Sniff: Fallout 4 meshes that connect to others, such as the parts of weapons (BSConnectPoint::Children), can be converted to JSON and back. The JSON lacked the name of that block and could not be read: "Cannot cast Array into String". Convert such meshes anew, JSON files made before can not be read. The points are named "Point Name" now
+* Sniff: "Check for errors" and the Universal fixer find a string index below -1 in a damaged mesh and mend it, as they do with one that is too high
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

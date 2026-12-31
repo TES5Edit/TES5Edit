@@ -101,7 +101,7 @@ begin
   for var i := 0 to Pred(nif.BlocksCount) do begin
     var block := nif.Blocks[i];
     for var j := 0 to Pred(block.StringsCount) do
-      if block.Strings[j].NativeValue >= n then
+      if (block.Strings[j].NativeValue >= n) or (block.Strings[j].NativeValue < -1) then
         Log.Add(#9 + block.Strings[j].Path + ': Invalid string index');
   end;
 

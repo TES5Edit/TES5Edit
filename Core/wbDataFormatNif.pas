@@ -3713,7 +3713,7 @@ begin
     aText := ''
   else begin
     Strings := nif(aElement).Header.Elements['Strings'];
-    if Assigned(Strings) and (i < Strings.Count) then
+    if Assigned(Strings) and (i >= 0) and (i < Strings.Count) then
       aText := Strings[i].EditValue
     else
       aText := '<Error: Invalid string index ' + aText + '>';
