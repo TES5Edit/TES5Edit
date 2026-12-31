@@ -1662,8 +1662,9 @@ type
     function IdentityWriteRefusal(const aEditorID: string): string;
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
-    procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
+    procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean; aTakeHeader: Boolean = False);
     procedure TakePartialFormAsNew(const aSource: IwbMainRecord);
+    procedure TakePartialHeader(const aSource: IwbMainRecord);
     function KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
     function IsSurplus(const aElement: IwbElement; var aTaken: TwbMemberIndices): Boolean;
     function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TwbMemberIndices): string;
@@ -18393,7 +18394,7 @@ begin
     not (fsHasDeletionList in aSource._File.FileStates);
 end;
 
-procedure TwbMainRecord.TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean);
+procedure TwbMainRecord.TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean; aTakeHeader: Boolean);
 begin
   var lSource := aSource as IwbContainerElementRef;
   var lSelfRef := Self as IwbContainerElementRef;
@@ -18404,6 +18405,8 @@ begin
     if not aKeepData then
       for var i := High(cntElements) downto GetAdditionalElementCount do
         RemoveElement(i, True);
+    if aTakeHeader then
+      TakePartialHeader(aSource);
     for var i := 0 to Pred(lSource.ElementCount) do begin
       var lElement := lSource.Elements[i];
       if not PartialFormKeeps(lElement.SortOrder, lElement) or
@@ -18424,9 +18427,24 @@ begin
   TakePartialForm(aSource, True);
 
   var lFlags := aSource.Flags;
+  lFlags.SetDeleted(False);
   lFlags.SetPartialForm(False);
+  lFlags.SetCompressed(False);
   MakeHeaderWriteable;
   GetFlagsPtr^ := lFlags;
+end;
+
+procedure TwbMainRecord.TakePartialHeader(const aSource: IwbMainRecord);
+begin
+  var lFlags := aSource.Flags;
+  lFlags.SetDeleted(False);
+  lFlags.SetPartialForm(True);
+  lFlags.SetCompressed(False);
+  MakeHeaderWriteable;
+  GetFlagsPtr^ := lFlags;
+
+  if aSource.IsPartialForm then
+    SetFormVersion(aSource.Version);
 end;
 
 // a field that was just made for a dropped record and did not take it
@@ -30558,7 +30576,7 @@ var
           else
             Result.Assign(wbAssignThis, aElement, False)
         else if lResult.IsPartialForm then
-          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm);
+          (lResult as TObject as TwbMainRecord).TakePartialForm(aSource, not aSource.IsPartialForm, True);
 
         if not lResult.IsDeleted and ((aSource.EditorID <> '') or (aRules.EditorID <> '')) and not lByIdentity then begin
           if ContextObj.BeginInternalEdit(True) then try
