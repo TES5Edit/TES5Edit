@@ -1132,6 +1132,7 @@ type
     function GetCompareToFile: IwbFile;
     procedure RemoveIdenticalDeltaFast;
     function ChangedTexts: THashSet<Cardinal>;
+    procedure TakeOwnNumbers;
     procedure FinishDeltaPatch(const aRemovals: TDynElements);
     function CanBeSaved(out aWhat: string): Boolean;
     function LandTextures(aInUseOnly: Boolean): TDynElements;
@@ -13361,6 +13362,35 @@ const
   cDeletionListSignature : TwbSignature = 'XEKD';
   cDeletionListVersion   = 1;
 
+// a number over the masters means the module itself, in a delta patch the module it is made for: that is its number since it became a master
+procedure TwbFile.TakeOwnNumbers;
+begin
+  if not Assigned(flCompareToFile) or not (gcMasterSlotsInFormID in flContextObj.GameDefObj.Capabilities) then
+    Exit;
+
+  var lOwn := GetMasterCount(True);
+  if flComplexFileFileID then
+    lOwn := GetFullMasterCount(True);
+  var lOld, lNew: TwbFileIDs;
+  SetLength(lOld, Max(0, $FE - lOwn));
+  SetLength(lNew, Length(lOld));
+  for var i := Low(lOld) to High(lOld) do begin
+    lOld[i] := TwbFileID.CreateFull(lOwn + i);
+    lNew[i] := GetCompareSelfFileID(True);
+  end;
+
+  flOldMasters := Copy(flMasters);
+  wbCancelLock;
+  try
+    var lCount := TwbSlotCounts.Create(flMasters, flComplexFileFileID);
+    MastersUpdated(lOld, lNew, lCount, lCount);
+    SortRecords;
+  finally
+    wbCancelUnlock;
+    flOldMasters := nil;
+  end;
+end;
+
 procedure TwbFile.FinishDeltaPatch(const aRemovals: TDynElements);
 begin
   if GetIsLocalized then begin
@@ -13377,6 +13407,8 @@ begin
       lUsed.Free;
     end;
   end;
+
+  TakeOwnNumbers;
 
   for var lRecord in flRecords do
     lRecord.IsDeletionKept := lRecord.IsDeleted;
