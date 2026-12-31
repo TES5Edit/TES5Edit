@@ -1143,6 +1143,7 @@ type
 
     function AddCopy(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
     procedure AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);
+    procedure AddEachCopy(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions; aTopics: TObject);
     function AcceptsCopiesOf(const aElements: TDynElements; aAsNew, aAsWrapper: Boolean; aRequiredLoadOrder: Integer): Boolean;
     function MergeIntoMaster(const aTarget: IwbFile): TwbMergeIntoMasterResult;
     function BuildMergedPatch(const aFiles: TwbFiles; const aReport: TProc<string>): TwbMergedPatchResult;
@@ -5690,7 +5691,60 @@ begin
   end;
 end;
 
+type
+  TwbTopicGroups = class(TDictionary<Pointer, IwbGroupRecord>)
+    procedure Hold(const aCopy: IwbElement);
+    procedure Release;
+  end;
+
+procedure TwbTopicGroups.Hold(const aCopy: IwbElement);
+var
+  lRecord : IwbMainRecord;
+  lGroup  : IwbGroupRecord;
+begin
+  if Supports(aCopy, IwbMainRecord, lRecord) then begin
+    if (lRecord.Signature <> 'INFO') and (lRecord.Signature <> 'DIAL') then
+      Exit;
+  end else if not Supports(aCopy, IwbGroupRecord, lGroup) or (lGroup.GroupType <> 7) then
+    Exit;
+  var lContainer := aCopy.Container;
+  while Supports(lContainer, IwbGroupRecord, lGroup) do begin
+    if TryAdd(lGroup.ElementID, lGroup) then
+      lGroup.BeginUpdate;
+    lContainer := lGroup.Container;
+  end;
+end;
+
+procedure TwbTopicGroups.Release;
+
+  procedure EndUpdates(aOfResponses: Boolean);
+  begin
+    for var lGroup in Values do
+      if ((lGroup.GroupType = 7) = aOfResponses) and Assigned(lGroup.Container) then
+        lGroup.EndUpdate;
+  end;
+
+begin
+  EndUpdates(True);
+  EndUpdates(False);
+  Clear;
+end;
+
 procedure TwbFile.AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);
+begin
+  var lTopics := TwbTopicGroups.Create;
+  try
+    try
+      AddEachCopy(aElements, aResult, aOptions, lTopics);
+    finally
+      lTopics.Release;
+    end;
+  finally
+    lTopics.Free;
+  end;
+end;
+
+procedure TwbFile.AddEachCopy(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions; aTopics: TObject);
 var
   lFile                 : IwbFile;
   lMultiple             : Boolean;
@@ -5797,6 +5851,7 @@ begin
           aResult[j] := lCopiedElement;
           wbProgress('');
         end;
+        (aTopics as TwbTopicGroups).Hold(aResult[j]);
       except
         on E: EAbort do
           raise;
@@ -30738,6 +30793,8 @@ begin
                       Exit;
                     end;
     inherited;
+    if (eUpdateCount > 0) and (grStruct.grsGroupType = 7) and ContextObj.Settings.SortINFO then
+      Exclude(grStates, gsSorted);
 end;
 
 function TwbGroupRecord.AddIfMissingInternal(const aElement: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
