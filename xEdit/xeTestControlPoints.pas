@@ -12710,6 +12710,7 @@ begin
             var lListed := False;
             for var i := 0 to Pred(lList.Count) do
               if SameText(lList.Items[i], lFolder) then begin
+                lList.Checked[i] := True;
                 lList.Selected[i] := True;
                 lListed := True;
               end;
