@@ -374,18 +374,30 @@ begin
     SetLength(Result, Length(Result) - Length(csDotGhost));
 end;
 
+function wbRecordLinkedIn(const aElement: IwbElement): IwbMainRecord;
+var
+  lContainer : IwbContainerElementRef;
+begin
+  Result := nil;
+  if not Assigned(aElement) or Supports(aElement.LinksTo, IwbMainRecord, Result) then
+    Exit;
+  if Supports(aElement, IwbContainerElementRef, lContainer) then
+    for var i := 0 to Pred(lContainer.ElementCount) do begin
+      Result := wbRecordLinkedIn(lContainer.Elements[i]);
+      if Assigned(Result) then
+        Exit;
+    end;
+end;
+
 procedure wbLeveledListCheckCircular(const aMainRecord: IwbMainRecord; aStack: PnxLeveledListCheckCircularStack);
 var
   Stack      : TnxLeveledListCheckCircularStack;
-  s, s1      : string;
+  s          : string;
   CER        : IwbContainerElementRef;
   Entries    : IwbContainerElementRef;
   Entry      : IwbContainerElementRef;
   i          : Integer;
-  Sig        : TwbSignature;
-  Reference  : IwbElement;
   MainRecord : IwbMainRecord;
-  RefPath    : string;
 begin
   Stack.rllcLast := aStack;
   Stack.rllcMainRecord := aMainRecord;
@@ -411,32 +423,17 @@ begin
     Exit;
   aMainRecord.Tag;
 
-  Sig := aMainRecord.Signature;
-  if Sig = 'LVLB' then s1 := 'Base Form';
-  if Sig = 'LVLC' then s1 := 'Creature';
-  if Sig = 'LVLI' then s1 := 'Item';
-  if Sig = 'LVLN' then s1 := 'NPC';
-  if Sig = 'LVLP' then s1 := 'Pack In';
-  if Sig = 'LVPC' then s1 := 'Perk Card';
-  if Sig = 'LVSC' then s1 := 'Space Cell';
-  if Sig = 'LVSP' then s1 := 'Spell';
-
-  if aMainRecord.GameDefObj.IsOblivion then
-    RefPath := s1
-  else
-    RefPath := 'LVLO\' + s1;
-
   if Supports(aMainRecord, IwbContainerElementRef, CER) then begin
     if Supports(CER.ElementByName['Leveled List Entries'], IwbContainerElementRef, Entries) then begin
       for i := 0 to Pred(Entries.ElementCount) do
         if Supports(Entries.Elements[i], IwbContainerElementRef, Entry) then begin
-          if Supports(Entry.ElementByPath[RefPath], IwbElement, Reference) then begin
-            if Supports(Reference.LinksTo, IwbMainRecord, MainRecord) then begin
-              if (MainRecord.Signature = aMainRecord.Signature) then begin
-                MainRecord := MainRecord.WinningOverride;
-                wbLeveledListCheckCircular(MainRecord, @Stack);
-              end;
-            end;
+          if aMainRecord.GameDefObj.IsOblivion then
+            MainRecord := wbRecordLinkedIn(Entry)
+          else
+            MainRecord := wbRecordLinkedIn(Entry.ElementBySignature['LVLO']);
+          if Assigned(MainRecord) and (MainRecord.Signature = aMainRecord.Signature) then begin
+            MainRecord := MainRecord.WinningOverride;
+            wbLeveledListCheckCircular(MainRecord, @Stack);
           end;
         end;
     end;
@@ -445,7 +442,7 @@ end;
 
 procedure wbCheckCircularLeveledLists(const aFiles: array of IwbFile; const aReport: TProc<string>);
 const
-  cLists : array[0..6] of TwbSignature = ('LVLI', 'LVLC', 'LVLN', 'LVSP', 'LVLB', 'LVLP', 'LVSC');
+  cLists : array[0..7] of TwbSignature = ('LVLI', 'LVLC', 'LVLN', 'LVSP', 'LVLB', 'LVLP', 'LVSC', 'LVPC');
 begin
   for var lFile in aFiles do
     for var lList := Low(cLists) to High(cLists) do begin
