@@ -5950,7 +5950,7 @@ begin
       wbRStruct('Combination', [
         wbEmpty(OBTF, 'Editor Only'),
         wbFULL,
-        wbOBTSReq
+        wbOBTSReq.IncludeFlag(dfTerminator)
       ]).SetUnordered
         .SetSummaryKey([1, 2])
         .SetSummaryMemberPrefixSuffix(1, '"', '"')
