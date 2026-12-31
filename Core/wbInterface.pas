@@ -17986,7 +17986,8 @@ function TwbIntegerDef.Assign(const aTarget : IwbElement;
                                     aOnlySK : Boolean)
                                             : IwbElement;
 begin
-  if not aOnlySK and Assigned(inFormater) and ((inFormater as TObject is TwbDivDef) or (inFormater as TObject is TwbDivFDef)) and
+  if not aOnlySK and Assigned(inFormater) and
+     ((inFormater as TObject is TwbDivDef) or (inFormater as TObject is TwbDivFDef) or (inFormater as TObject is TwbEnumDef)) and
      Equals(aTarget.ValueDef) and Equals(aSource.ValueDef) then begin
     var lNative := aSource.NativeValue;
     if VarIsOrdinal(lNative) then begin
