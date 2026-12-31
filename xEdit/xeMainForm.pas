@@ -11708,8 +11708,18 @@ begin
   for var lRecord in Selected do
     if not (Assigned(lRecord.Def) and lRecord.Def.IsReference) then
       mniRefByCopyDisabledOverrideInto.Visible := False;
-  mniRefByRemove.Visible := mniRefByCopyOverrideInto.Visible;
-  mniRefByMarkModified.Visible := mniRefByCopyOverrideInto.Visible;
+
+  var lRemovable := False;
+  var lEditable := False;
+  if mniRefByCopyOverrideInto.Visible then
+    for var lRecord in Selected do begin
+      lRemovable := lRemovable or lRecord.IsRemovable;
+      lEditable := lEditable or lRecord.IsEditable;
+      if lRemovable and lEditable then
+        Break;
+    end;
+  mniRefByRemove.Visible := lRemovable;
+  mniRefByMarkModified.Visible := lEditable;
 
   if xeContext.GameDefObj.IsMorrowind and mniRefByCopyOverrideInto.Visible then begin
     mniRefByCopyOverrideInto.Visible := not ByRefSelectionCopyRefused(Selected, False, False);
