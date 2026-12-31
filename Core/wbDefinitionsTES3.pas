@@ -1117,7 +1117,8 @@ begin
     wbModel.IncludeFlag(dfInNewRecord),
     wbFullName.IncludeFlag(dfInNewRecord),
     wbScript //[SCPT]
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(ALCH, 'Alchemy',
     wbFlags(wbFlagsList([
@@ -1136,7 +1137,8 @@ begin
       wbInteger('Auto Calculate Value', itU32, wbBoolEnum).SetDefaultNativeValue(1)
     ]).SetRequired,
     wbEffects
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(APPA, 'Apparatus',
     wbFlags(wbFlagsList([
@@ -1161,7 +1163,8 @@ begin
       wbInteger('Value', itU32).SetDefaultNativeValue(1)
     ]).SetRequired,
     wbIcon
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(ARMO, 'Armor',
     wbFlags(wbFlagsList([
@@ -1197,7 +1200,8 @@ begin
     wbIcon,
     wbBipedObjects,
     wbEnchantment //[ENCH]
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(BODY, 'Body Part', @wbKnownSubRecordSignaturesNoFNAM,
     wbFlags(wbFlagsList([
@@ -1245,7 +1249,8 @@ begin
         {2} 'Armor'
         ]))
     ]).SetRequired
-  ]).SetFormIDBase($20)
+  ]).SetUnordered
+    .SetFormIDBase($20)
     .SetSummaryKey([2]);
 
   RegisterRecordDef(BOOK, 'Book',
@@ -1268,7 +1273,8 @@ begin
     wbIcon,
     wbLStringKC(TEXT, 'Book Text', 0, cpTranslate).IncludeFlagOnValue(dfNoZeroTerminator),
     wbEnchantment //[ENCH]
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(BSGN, 'Birthsign', [
     wbDeleted,
@@ -1277,7 +1283,8 @@ begin
     wbStringForward(TNAM, 'Constellation Filename'),
     wbString(DESC, 'Description', 0, cpTranslate),
     wbSpells
-  ]).SetFormIDBase($10);
+  ]).SetUnordered
+    .SetFormIDBase($10);
 
   RegisterRecordDef(CELL, 'Cell', [
     wbStringForward(NAME, 'Location').SetRequired,
@@ -1338,7 +1345,8 @@ begin
       wbInteger('Service Flags', itU32, wbServiceFlags).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
     ]).SetRequired,
     wbDescription
-  ]).SetFormIDBase($18);
+  ]).SetUnordered
+    .SetFormIDBase($18);
 
   RegisterRecordDef(CLOT, 'Clothing',
     wbFlags(wbFlagsList([
@@ -1370,7 +1378,8 @@ begin
     wbIcon,
     wbBipedObjects,
     wbEnchantment //[ENCH]
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(CONT, 'Container',
     wbFlags(wbFlagsList([
@@ -1393,7 +1402,8 @@ begin
      .IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
     wbScript, //[SCPT]
     wbInventory
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(CREA, 'Creature',
     wbFlags(wbFlagsList([
@@ -1464,7 +1474,8 @@ begin
     wbAIData,
     wbTravelServices,
     wbPackages
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(DIAL, 'Dialog Topic', [
     wbEditorID,
@@ -1488,7 +1499,8 @@ begin
     wbScript, //[SCPT]
     wbNameReference(SNAM, 'Open Sound', [SOUN]),
     wbNameReference(ANAM, 'Close Sound', [SOUN])
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(ENCH, 'Enchantment',
     wbFlags(wbFlagsList([
@@ -1513,7 +1525,8 @@ begin
       wbUnused(3)
     ]).SetRequired,
     wbEffects
-  ]).SetFormIDBase($04)
+  ]).SetUnordered
+    .SetFormIDBase($04)
     .SetSummaryKey([3]);
 
   RegisterRecordDef(FACT, 'Faction', [
@@ -1547,7 +1560,8 @@ begin
         wbNameReference(ANAM, 'Faction', [FACT]),
         wbInteger(INTV, 'Reaction', itS32).SetRequired
       ]).SetToStr(wbFactionReactionToStr))
-  ]).SetFormIDBase($1C);
+  ]).SetUnordered
+    .SetFormIDBase($1C);
 
   RegisterRecordDef(GLOB, 'Global', @wbKnownSubRecordSignaturesNoFNAM,  [
     wbEditorID,
@@ -1768,7 +1782,8 @@ begin
       wbInteger(QSTR, 'Quest Restarted', itU8, wbBoolEnum).SetDefaultNativeValue(1)
     ]).SetUnordered,
     wbString(BNAM, 'Result').IncludeFlagOnValue(dfNoZeroTerminator)
-  ]).SetFormIDBase($90)
+  ]).SetUnordered
+    .SetFormIDBase($90)
     .SetNewRecordCallback(wbInfoNewRecord)
     .IncludeFlag(dfIdentityQualifiedByTopic)
     .IncludeFlag(dfChildRecordOnly);
@@ -1799,7 +1814,8 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon
-  ]).SetFormIDBase($40)
+  ]).SetUnordered
+    .SetFormIDBase($40)
     .SetAfterLoad(wbIngredientAfterLoad);
 
   RegisterRecordDef(LAND, 'Landscape', @wbKnownSubRecordSignaturesLAND, [
@@ -1931,7 +1947,8 @@ begin
         .IncludeFlag(dfSummaryNoSortKey)
         .IncludeFlag(dfCollapsed, clpLeveledItems in DefineOptions.Collapse)
     ).SetCountPath(INDX)
-  ]).SetFormIDBase($40)
+  ]).SetUnordered
+    .SetFormIDBase($40)
     .SetSummaryKey([5]);
 
   RegisterRecordDef(LEVI, 'Leveled Item',
@@ -1956,7 +1973,8 @@ begin
         .IncludeFlag(dfSummaryNoSortKey)
         .IncludeFlag(dfCollapsed, clpLeveledItems in DefineOptions.Collapse)
     ).SetCountPath(INDX)
-  ]).SetFormIDBase($40)
+  ]).SetUnordered
+    .SetFormIDBase($40)
     .SetSummaryKey([5]);
 
   RegisterRecordDef(LIGH, 'Light',
@@ -1990,7 +2008,8 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbNameReference(SNAM, 'Looping Sound', [SOUN])
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(LOCK, 'Lockpick',
     wbFlags(wbFlagsList([
@@ -2009,14 +2028,16 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(LTEX, 'Landscape Texture', [
     wbDeleted,
     wbEditorID,
     wbInteger(INTV, 'Texture ID', itU32).SetRequired.IncludeFlag(dfUniqueInFile),
     wbStringForward(DATA, 'Texture Filename').IncludeFlag(dfInNewRecord)
-  ]).SetFormIDBase($60)
+  ]).SetUnordered
+    .SetFormIDBase($60)
     .SetSummaryKey([3]);
 
   RegisterRecordDef(MGEF, 'Magic Effect', @wbKnownSubRecordSignaturesINDX, [
@@ -2059,7 +2080,8 @@ begin
     wbNameReference(HVFX, 'Hit Visual', [STAT]),
     wbNameReference(AVFX, 'Area Visual', [STAT]),
     wbDescription
-  ]).SetFormIDBase($02);
+  ]).SetUnordered
+    .SetFormIDBase($02);
 
   RegisterRecordDef(MISC, 'Misc. Item',
     wbFlags(wbFlagsList([
@@ -2078,7 +2100,8 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(NPC_, 'Non-Player Character',
     wbFlags(wbFlagsList([
@@ -2184,7 +2207,8 @@ begin
     wbTravelServices,
     wbPackages.IncludeFlag(dfInNewRecord),
     wbFloat(XSCL, 'Scale', cpNormal, False, 1, 2).SetDefaultNativeValue(1)
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(PGRD, 'Path Grid', [
     wbStruct(DATA, 'Data', [
@@ -2228,7 +2252,8 @@ begin
           wbInteger('Point', itU32),
         wbCalcPGRCSize).IncludeFlag(dfElementsFixed).SetSummaryName('Connections')).IncludeFlagOnValue(dfElementsFixed).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse)),
     wbDeleted
-  ]).SetFormIDBase($F0)
+  ]).SetUnordered
+    .SetFormIDBase($F0)
     .SetFormIDNameBase($B0)
     .SetGridFormIDBase(wbPathgridGridFormIDBase)
     .SetGetGridCellCallback(function(const aSubRecord: IwbSubRecord; out aGridCell: TwbGridCell): Boolean begin
@@ -2272,7 +2297,8 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(RACE, 'Race', [
     wbEditorID,
@@ -2340,7 +2366,8 @@ begin
     ]).SetRequired,
     wbSpells,
     wbDescription
-  ]).SetFormIDBase($14);
+  ]).SetUnordered
+    .SetFormIDBase($14);
 
   RegisterRefRecordDef(REFR, 'Placed Object', @wbKnownSubRecordSignaturesREFR, [
     wbStruct(CNDT, 'New Cell Cell', [
@@ -2419,7 +2446,8 @@ begin
         .SetSummaryPrefixSuffixOnValue(0, 'Sound: ', ',')
         .SetSummaryPrefixSuffixOnValue(1, 'Chance: ', '')
         .IncludeFlag(dfCollapsed, clpSounds in DefineOptions.Collapse))
-  ]).SetFormIDBase($70);
+  ]).SetUnordered
+    .SetFormIDBase($70);
 
   RegisterRecordDef(REPA, 'Repair Item',
     wbFlags(wbFlagsList([
@@ -2438,7 +2466,8 @@ begin
     ]).SetRequired,
     wbScript, //[SCPT]
     wbIcon
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(SCPT, 'Script', @wbKnownSubRecordSignaturesSCPT, [
     wbStruct(SCHD, 'Script Header', [
@@ -2462,7 +2491,8 @@ begin
     wbArray(SCVR, 'Script Variables', wbString('Script Variable', 0, cpCritical).IncludeFlag(dfInternalEditOnly)).IncludeFlagOnValue(dfElementsFixed).IncludeFlagOnValue(dfNoStringListTerminator).IncludeFlagOnValue(dfNotAlignable).IncludeFlag(dfFastAssign),
     wbByteArray(SCDT, 'Compiled Script'),
     wbStringScript(SCTX, 'Script Source').IncludeFlagOnValue(dfNoZeroTerminator).IncludeFlag(dfInNewRecord)
-  ]).SetFormIDBase($30)
+  ]).SetUnordered
+    .SetFormIDBase($30)
     .SetGetEditorIDCallback(function (const aSubRecord: IwbSubRecord; out aEditorID: string): Boolean begin
       var lName := aSubRecord.ElementByName['Name'];
       Result := Assigned(lName);
@@ -2544,7 +2574,8 @@ begin
       ])
     ]).SetRequired,
     wbDescription
-  ]).SetFormIDBase($01)
+  ]).SetUnordered
+    .SetFormIDBase($01)
     .IncludeFlag(dfNoCopyAsNew);
 
   RegisterRecordDef(SNDG, 'Sound Generator', [
@@ -2566,7 +2597,8 @@ begin
       .SetDefaultNativeValue('Body Fall Medium')
       .IncludeFlag(dfInNewRecord), //[SOUN]
     wbDeleted
-  ]).SetFormIDBase($28)
+  ]).SetUnordered
+    .SetFormIDBase($28)
     .SetSummaryKey([3]);
 
   RegisterRecordDef(SOUN, 'Sound', @wbKnownSubRecordSignaturesNoFNAM, [
@@ -2578,7 +2610,8 @@ begin
       wbInteger('Minimum Range', itU8),
       wbInteger('Maximum Range', itU8)
     ]).SetRequired
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   RegisterRecordDef(SPEL, 'Spellmaking',
     wbFlags(wbFlagsList([
@@ -2606,13 +2639,15 @@ begin
         ])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse)
     ]).SetRequired,
     wbEffects
-  ]).SetFormIDBase($0A);
+  ]).SetUnordered
+    .SetFormIDBase($0A);
 
   RegisterRecordDef(SSCR, 'Start Script', @wbKnownSubRecordSignaturesSSCR, [
     wbDeleted,
     wbStringForward(DATA, 'Numerical ID').IncludeFlagOnValue(dfNoZeroTerminator).SetRequired,
     wbNameReference(NAME, 'Script', [SCPT], [], 0, True).SetRequired
-  ]).SetFormIDBase($3F)
+  ]).SetUnordered
+    .SetFormIDBase($3F)
     .IncludeFlag(dfNoCopyAsNew);
 
   RegisterRecordDef(STAT, 'Static',
@@ -2623,7 +2658,8 @@ begin
     wbEditorID,
     wbDeleted,
     wbModel.IncludeFlag(dfInNewRecord)
-  ]).SetFormIDBase($40)
+  ]).SetUnordered
+    .SetFormIDBase($40)
     .SetSummaryKey([2]);
 
   RegisterRecordDef(WEAP, 'Weapon',
@@ -2682,7 +2718,8 @@ begin
     wbScript, //[SCPT]
     wbIcon,
     wbEnchantment //[ENCH]
-  ]).SetFormIDBase($40);
+  ]).SetUnordered
+    .SetFormIDBase($40);
 
   AddGroupOrder(GMST);
   AddGroupOrder(GLOB);

@@ -20375,6 +20375,10 @@ begin
   SetLength(lSubRecords, 32);
   {$ENDIF}
 
+  var lNamedByField := not (gcFormIDInRecordHeader in lCapabilities);
+  var lSeeksNames := lNamedByField and Assigned(mrDef) and mrDef.AllowUnordered;
+  var lNames: TwbMemberIndices := [];
+
   CurrentPtr := GetDataBasePtr;
   while NativeUInt(CurrentPtr) < NativeUInt(dcDataEndPtr) do begin
     var lHasSignature := NativeUInt(dcDataEndPtr) - NativeUInt(CurrentPtr) >= SizeOf(TwbSignature);
@@ -20391,6 +20395,10 @@ begin
         var lSignature := CurrentRec.Signature;
         if lGameDef.IgnoreRecords.Find(lSignature, Dummy) or (Assigned(mrDef) and mrDef.ShouldIgnore(lSignature)) or lContext.SubRecordToSkip.Find(lSignature, Dummy) then
           CurrentRec.Skipped := True;
+        if lSeeksNames and not CurrentRec.Skipped then
+          for var lKnown in [ksrEditorID, ksrFullName, ksrGridCell] do
+            if (mrDef.KnownSubRecordMemberIndex[lKnown] >= 0) and (lSignature = mrDef.KnownSubRecordSignatures[lKnown]) then
+              Include(lNames, mrDef.KnownSubRecordMemberIndex[lKnown]);
         {$IFDEF DBGSUBREC}
         if lSubRecordCount >= Length(lSubRecords) then
           SetLength(lSubRecords, 2 * lSubRecordCount); 
@@ -20459,6 +20467,12 @@ begin
           Include(PresentRecords, lOverflow);
           LastElementForMember[lOverflow] := lEarlier;
           lOverflowBound := True;
+        end else if lNamedByField then begin
+          if wbHasProgressCallback then
+            wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature));
+          FoundError := True;
+          Inc(CurrentRecPos);
+          Continue;
         end;
       end;
     end else begin
@@ -20499,7 +20513,7 @@ begin
       end;
     end;
 
-    if CurrentDefPos > mrDef.QuickInitLimit then begin
+    if (CurrentDefPos > mrDef.QuickInitLimit) and (lNames <= PresentRecords) then begin
       Include(mrStates, mrsQuickInitDone);
       Include(mrStates, mrsGridCellChecked);
       if mrsQuickInit in mrStates then begin

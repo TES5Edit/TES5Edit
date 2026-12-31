@@ -12520,6 +12520,7 @@ begin
     lSourceObj.ndName, lSourceObj.recKnownSRs, lSourceObj.recRecordFlags, lMembers, rdfIsReference in lSourceObj.recDefFlags);
   var lDef: IwbMainRecordDef := lForm;
   lForm.AfterClone(lSourceObj);
+  Exclude(lForm.recDefFlags, rdfAllowUnordered);
   for var lEarlierIdx := 0 to High(lSlots) do
     lForm.SetOverflow(lSlots[lEarlierIdx], lOverflows[lEarlierIdx]);
   if aUnordered then
