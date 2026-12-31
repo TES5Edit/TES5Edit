@@ -5460,7 +5460,10 @@ begin
 {$IFDEF XE_TEST_CONTROL_POINTS}
     TestSaveCaller('close');
 {$ENDIF}
-    if not ModeSaveFailed and (SaveChanged >= srAbort) then
+    if ModeSaveFailed then begin
+      if not xeUnattended then
+        SaveChanged;
+    end else if SaveChanged >= srAbort then
       if xeUnattended then begin
         if CheckResult = 0 then
           CheckResult := xeFailureExitCode;
