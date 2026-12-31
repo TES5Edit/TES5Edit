@@ -78,6 +78,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim and later: an alias added to a quest gets the quest's "Next Alias ID", which goes up with it, as in the Creation Kit; it was 0 for each of them. The alias of a collection gets the collection's ID. "Check for Errors" names an alias ID that stands twice and a "Next Alias ID" that is taken. An action added to a scene gets the next "Index", where it had none, and "Last Action Index" goes up
 * The Information tab lists the command line switches -script, -autoload and -autoexit (contributed by robertgk2017)
 * Sniff: when the shape names of the _0 and _1 weight models differ, "Check for errors" shows both names (contributed by robertgk2017)
+* Sniff: "Check for errors" reports text keys without a valid text, which likely crash Skyrim SE when the animation plays (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
@@ -515,9 +516,12 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The reminder about unsaved changes no longer opens the list of files to save while an operation or a script is running, or while "Compare to..." or "Create delta patch using..." loads a module. A click on it does nothing until that is done (contributed by robertgk2017)
 * The reminder about unsaved changes closes when it is clicked. It stayed open during the save and could still be there after it (contributed by robertgk2017)
 * Log Analyzer: a double click on an entry does nothing while an operation or a script is running. It moved the selection in the navigation tree and opened the record in the middle of it (contributed by robertgk2017)
+* Navigation tree: with a filter applied, records that a script removed no longer stay on screen until the mouse moves over the tree (contributed by robertgk2017)
 * Scripts: AddElement and InsertElement refuse an entry when the list is full: one more in a list with a fixed size, such as the Skill Values of an NPC, moved all values behind it, and a leveled list with 256 entries was saved with a count of 0 (contributed by robertgk2017)
 * Fallout 76: the quest alias flag "Unknown 26" is named "Matching Ref - Players Only" (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" calculated capsules as cylinders, so their inertia came out too high, the most for short and thick ones (contributed by robertgk2017)
+* Sniff: a text key without text became an invalid one when a mesh was converted to JSON and back, which likely crashes Skyrim SE (contributed by robertgk2017)
+* Sniff: the Universal fixer repairs text keys without a valid text, which likely crash Skyrim SE when the animation plays (contributed by robertgk2017)
 * The script "Worldspace move references into another worldspace" finds a destination cell that only a plugin between the first and the last version of the worldspace has, and copies the last version of a cell. It stopped at the first, and copied a cell as the master has it, without what a plugin in between had changed.
 * Fallout 4, Fallout 76: in a condition with GetEventData, Check for Errors takes an empty Event Data. In Fallout 76 it takes a global there too, and a leveled list of perk cards inside another, and the challenge categories World Pets and Bounty Hunts have names
 * Oblivion: six waters of Oblivion.esm with shorter data than the others are read right: Blood, CamoranLava, CamoranLava02, OblivionOil01, SwampWater and MS31Water. Values stood under the wrong names, and the damage, such as the 50 of CamoranLava02, was not shown. A copy of such a water keeps its data as it is

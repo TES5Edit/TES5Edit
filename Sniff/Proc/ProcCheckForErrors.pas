@@ -108,6 +108,29 @@ begin
 end;
 
 //==============================================================================
+procedure CheckTextKeys(aFile: TProcFileObject; aObj: Pointer; Log: TStrings);
+begin
+  var nif: TwbNifFile := aObj;
+
+  if nif.NifVersion < nfFO3 then
+    Exit;
+
+  for var lBlock in nif.BlocksByType('NiTextKeyExtraData') do
+  begin
+    var lKeys := lBlock.Elements['Text Keys'];
+    if not Assigned(lKeys) then
+      Continue;
+
+    for var lIndex := 0 to Pred(lKeys.Count) do
+    begin
+      var lKey := lKeys[lIndex];
+      if lKey.NativeValues['Value'] = -1 then
+        Log.Add(#9 + lKey.Path + ': Text key at ' + lKey.EditValues['Float'] + ' has string index -1 (None) instead of an empty string' + wbMissingTextKeys(lKeys));
+    end;
+  end;
+end;
+
+//==============================================================================
 procedure CheckBlocksOrder(aFile: TProcFileObject; aObj: Pointer; Log: TStrings);
 
   procedure RecursiveIndexCheck(const aParent: TwbNifBlock);
@@ -2191,6 +2214,10 @@ begin
   AddCheck('Invalid string index', 'Meshes', ['.nif', '.kf'],
     'String index used in blocks for meshes with strings table (Fallout 3 and later games) is out of range, always crashes the game',
     CheckStringIndex);
+
+  AddCheck('Empty text keys', 'Meshes', ['.nif', '.kf'],
+    'Text keys in NiTextKeyExtraData with string index -1 (None) instead of an empty string (Fallout 3 and later games). Likely crashes Skyrim SE when a behavior graph plays the animation',
+    CheckTextKeys);
 
   AddCheck('Invalid blocks order', 'Meshes', ['.nif', '.kf'],
     'Wrong order of bhkCollisionObject children when child has larger index than its parent, always crashes the game',
