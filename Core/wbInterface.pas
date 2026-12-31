@@ -518,6 +518,7 @@ type
     dfElementsFixed,
     dfExcludeFromBuildRef,
     dfFastAssign,
+    dfFastCompare,
     dfFloatSometimesBroken,
     dfHideText,
     dfIdentityQualifiedByTopic,

@@ -80,6 +80,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The Information tab lists the command line switches -script, -autoload and -autoexit (contributed by robertgk2017)
 * Sniff: when the shape names of the _0 and _1 weight models differ, "Check for errors" shows both names (contributed by robertgk2017)
 * Sniff: "Check for errors" reports text keys without a valid text, which likely crash Skyrim SE when the animation plays (contributed by robertgk2017)
+* Quick Auto Clean is a lot faster for plugins that change many landscapes: cleaning Update.esm of Skyrim Special Edition takes a quarter of the time. Heights, normals, colors and texture layers are compared number by number only as far as the verdict on the record can still change. The same goes for every filter by conflict status with "Simple records" switched off.
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.

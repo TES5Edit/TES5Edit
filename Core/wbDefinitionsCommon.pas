@@ -10557,11 +10557,14 @@ begin
             wbInteger('Green', itU8),
             wbInteger('Blue', itU8)
           ]).SetToStr(wbRGBAToStr)
-            .IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse),
+            .IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse)
+            .IncludeFlag(dfFastCompare),
         33).SetSummaryName('Columns')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
       33).SetSummaryName('Rows')
+         .IncludeFlag(dfFastCompare)
          .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
          .IncludeFlag(dfNoMove));
 end;
@@ -10578,12 +10581,14 @@ begin
             wbInteger('Column', itS8),
           33).SetSummaryName('Columns')
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+             .IncludeFlag(dfFastCompare)
              .IncludeFlag(dfNoMove),
         33).SetSummaryName('Rows')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
         wbUnused(3)
-      ]));
+      ]).IncludeFlag(dfFastCompare));
 end;
 
 function TwbGameDefCommon.wbLandLayers: IwbRecordMemberDef;
@@ -10631,7 +10636,10 @@ begin
                 .IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
                 .IncludeFlag(dfSummaryMembersNoName)
                 .IncludeFlag(dfSummaryNoSortKey)
-            ).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse).SetSummaryName('Points'))
+                .IncludeFlag(dfFastCompare)
+            ).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
+             .IncludeFlag(dfFastCompare)
+             .SetSummaryName('Points'))
         ]).IncludeFlag(dfCollapsed, clpOther in DefineOptions.Collapse)
       ]));
 end;
@@ -10651,11 +10659,14 @@ begin
             .SetSummaryMemberPrefixSuffix(0, '' + '(', '')
             .SetSummaryMemberPrefixSuffix(2, '', ')')
             .IncludeFlag(dfSummaryMembersNoName)
-            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse),
+            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+            .IncludeFlag(dfFastCompare),
         33).SetSummaryName('Columns')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
       33).SetSummaryName('Rows')
+         .IncludeFlag(dfFastCompare)
          .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
          .IncludeFlag(dfNoMove));
 end;

@@ -252,7 +252,7 @@ function wbConflictAlignedGap(const aParentData: TwbConflictNodeData; aRow: Inte
 function wbRequiredMastersForAssign(const aTarget: IwbElement; aIndex: Integer; const aSource: IwbElement): TwbFiles;
 function wbConflictAssignAligned(const aContainer: IwbContainerElementRef; aIndex, aMemoryIndex: Integer; const aSource: IwbElement; aOnlySK: Boolean): IwbElement;
 
-function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc = nil): TConflictAll;
+function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc = nil; aDecided: Boolean = False): TConflictAll;
 
 function wbConflictNodeDatasForContainer(const aContainer: IwbDataContainer; const aFiles: TwbFiles): TwbDynConflictNodeDatas;
 
@@ -1602,7 +1602,56 @@ begin
   Result := wbConflictFlagsResidue(aNodeDatas, aSiblingCompare, aInjected);
 end;
 
-function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc): TConflictAll;
+function CanFastCompare(const aNodeDatas: TwbDynConflictNodeDatas): Boolean;
+begin
+  Result := False;
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do
+    if Assigned(aNodeDatas[i].Element) then begin
+      var lDef := aNodeDatas[i].Element.Def;
+      Exit(Assigned(lDef) and (dfFastCompare in lDef.DefFlags));
+    end;
+end;
+
+function HoldSameBytes(const aNodeDatas: TwbDynConflictNodeDatas): Boolean;
+var
+  lData  : IwbDataContainer;
+  lBytes : PByte;
+  lSize  : NativeInt;
+begin
+  Result := False;
+  lBytes := nil;
+  lSize := 0;
+  for var i := Low(aNodeDatas) to High(aNodeDatas) do begin
+    var lElement := aNodeDatas[i].Element;
+    if not Supports(lElement, IwbDataContainer, lData) or not lElement.Def.Equals(aNodeDatas[0].Element.Def) then
+      Exit;
+    var lThisBytes: PByte := lData.DataBasePtr;
+    var lThisSize := PByte(lData.DataEndPtr) - lThisBytes;
+    if i = Low(aNodeDatas) then begin
+      if not Assigned(lThisBytes) or (lThisSize < 1) then
+        Exit;
+      lBytes := lThisBytes;
+      lSize := lThisSize;
+    end else if (lThisSize <> lSize) or not CompareMem(lThisBytes, lBytes, lSize) then
+      Exit;
+  end;
+  Result := True;
+end;
+
+function EqualCells(const aNodeDatas: TwbDynConflictNodeDatas): TwbConflictCells;
+begin
+  SetLength(Result, Length(aNodeDatas));
+  for var i := Low(Result) to High(Result) do
+    Result[i].Priority := aNodeDatas[i].Element.ConflictPriority;
+end;
+
+function IsDecided(const aNodeDatas: TwbDynConflictNodeDatas; aConflictAll: TConflictAll): Boolean;
+begin
+  Result := (Length(aNodeDatas) = 2) and (aConflictAll >= caOverride) and
+    (aNodeDatas[0].ConflictThis >= ctMaster) and (aNodeDatas[1].ConflictThis >= ctOverride);
+end;
+
+function wbConflictLevelForChildNodeDatas(const aNodeDatas: TwbDynConflictNodeDatas; aSiblingCompare, aInjected: Boolean; aView: TwbConflictView; const aOnMessage: TwbConflictMessageProc; const aOnField: TwbFieldConflictProc; aDecided: Boolean): TConflictAll;
 var
   ChildCount       : Cardinal;
   i, j             : Integer;
@@ -1640,12 +1689,22 @@ begin
     for i := 0 to Pred(ChildCount) do begin
       NodeDatas := nil;
       SetLength(NodeDatas, Length(aNodeDatas));
+      for j := Low(NodeDatas) to High(NodeDatas) do
+        NodeDatas[j].Element := wbConflictCellElement(aNodeDatas[j], i);
+      var lFast := not TranslationMode and not Assigned(aOnField) and CanFastCompare(NodeDatas);
+      var lDecided := aDecided or not aInjected and IsDecided(aNodeDatas, Result);
+      if lFast and lDecided then
+        Continue;
       States := [];
-      wbConflictInitNodes(@NodeDatas[0], @aNodeDatas[0], Length(aNodeDatas), i, States, nil);
+      var lSameBytes := lFast and HoldSameBytes(NodeDatas);
+      if not lSameBytes then
+        wbConflictSettleNodes(@NodeDatas[0], @aNodeDatas[0], Length(aNodeDatas), States, nil);
       if not (cnsDisabled in States) then begin
 
-        if cnsHasChildren in States then
-          ConflictAll := wbConflictLevelForChildNodeDatas(NodeDatas, aSiblingCompare, aInjected, aView, aOnMessage, aOnField)
+        if lSameBytes then
+          ConflictAll := wbConflictLevelForNodeDatas(@NodeDatas[0], Length(NodeDatas), aSiblingCompare, aInjected, EqualCells(NodeDatas))
+        else if cnsHasChildren in States then
+          ConflictAll := wbConflictLevelForChildNodeDatas(NodeDatas, aSiblingCompare, aInjected, aView, aOnMessage, aOnField, lDecided)
         else begin
           ConflictAll := wbConflictLevelForNodeDatas(@NodeDatas[0], Length(NodeDatas), aSiblingCompare, aInjected);
           if Assigned(aOnField) then

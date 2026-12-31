@@ -1847,11 +1847,14 @@ begin
             .SetSummaryMemberPrefixSuffix(0, '(', '')
             .SetSummaryMemberPrefixSuffix(2, '', ')')
             .IncludeFlag(dfCollapsed, clpVec3 in DefineOptions.Collapse)
+            .IncludeFlag(dfFastCompare)
             .IncludeFlag(dfSummaryMembersNoName),
         65).SetSummaryName('Columns')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
       65).SetSummaryName('Rows')
+         .IncludeFlag(dfFastCompare)
          .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
          .IncludeFlag(dfNoMove)),
     IfThen(DefineOptions.SimpleRecords,
@@ -1864,12 +1867,14 @@ begin
             wbInteger('Column', itS8),
           65).SetSummaryName('Columns')
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+             .IncludeFlag(dfFastCompare)
              .IncludeFlag(dfNoMove),
         65).SetSummaryName('Rows')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
         wbUnused(2)
-      ])),
+      ]).IncludeFlag(dfFastCompare)),
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(WNAM, 'World Map Colors'),
       wbArray(WNAM, 'World Map Colors',
@@ -1890,11 +1895,14 @@ begin
             wbInteger('Green', itU8),
             wbInteger('Blue', itU8)
           ]).SetToStr(wbRGBAToStr)
-            .IncludeFlag(dfCollapsed, clpRGBA in DefineOptions.Collapse),
+            .IncludeFlag(dfCollapsed, clpRGBA in DefineOptions.Collapse)
+            .IncludeFlag(dfFastCompare),
         65).SetSummaryName('Columns')
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
+           .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
       65).SetSummaryName('Rows')
+         .IncludeFlag(dfFastCompare)
          .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
          .IncludeFlag(dfNoMove)),
     IfThen(DefineOptions.SimpleRecords,
