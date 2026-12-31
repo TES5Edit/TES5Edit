@@ -4093,7 +4093,7 @@ begin
   end;
 
   // ofst has the full vertex size at this point
-  e.NativeValues['..\VF1'] := ofst div 4;
+  e.NativeValues['..\VF1'] := (Integer(e.NativeValues['..\VF1']) and $F0) or (ofst div 4);
   // SSE has a separate Vertex Size field holding size in bytes
   e.NativeValues['..\..\Vertex Size'] := ofst;
   // update cached VF value on Vertex Data array
