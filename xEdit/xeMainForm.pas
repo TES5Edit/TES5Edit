@@ -11265,6 +11265,8 @@ begin
     wbCurrentProgress := PrevProgress;
     Dec(wbShowStartTime);
     Dec(wbShowCaption);
+    for var lNav in Navs do
+      lNav.PaintAnew;
     if HadTick then
       wbCurrentTick := GetTickCount64
     else

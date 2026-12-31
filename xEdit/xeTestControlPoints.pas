@@ -11891,7 +11891,7 @@ begin
     end;
     lFlags := '';
     for var lFlag := Low(TNavNodeFlag) to High(TNavNodeFlag) do
-      if lFlag in lNodeData.Flags then
+      if lFlag in lNodeData.Flags + FrontNav.MarksOf(lNodeData) then
         lFlags := lFlags + ' ' + GetEnumName(TypeInfo(TNavNodeFlag), Ord(lFlag));
     aLines.Add('node' + #9 + IntToStr(i) + #9 + GetEnumName(TypeInfo(TConflictAll), Ord(lNodeData.ConflictAll)) + #9 +
       GetEnumName(TypeInfo(TConflictThis), Ord(lNodeData.ConflictThis)) + #9 + 'flags' + lFlags + #9 +

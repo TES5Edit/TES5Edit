@@ -186,6 +186,8 @@ type
     procedure NavCleanupCollapsedNodeChildren;
     procedure NavUpdate(aForce: Boolean);
     procedure PaintWhenDue;
+    procedure PaintAnew;
+    function MarksOf(aNode: PNavNodeData): TNavNodeFlags;
     function NavPathText(aNode: PVirtualNode): string;
     function FindNodeForElement(const aElement: IwbElement): PVirtualNode;
     function FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
@@ -470,18 +472,6 @@ begin
         end;
         NodeData.ElementGen := MainRecord.ElementGeneration;
         NodeData.ViewEpoch := ConflictView.Epoch;
-        if MainRecord.IsInjected then
-          Include(NodeData.Flags, nnfInjected)
-        else
-          Exclude(NodeData.Flags, nnfInjected);
-        if MainRecord.IsNotReachable then
-          Include(NodeData.Flags, nnfNotReachable)
-        else
-          Exclude(NodeData.Flags, nnfNotReachable);
-        if MainRecord.ReferencesInjected then
-          Include(NodeData.Flags, nnfReferencesInjected)
-        else
-          Exclude(NodeData.Flags, nnfReferencesInjected);
       end;
       if Node = Sender.FocusedNode then
         ApplyPathColor;
@@ -1205,18 +1195,6 @@ begin
         ConflictLevelForMainRecord(MainRecord, ConflictAll, ConflictThis);
         OrgConflictAll  := ConflictAll;
         OrgConflictThis := ConflictThis;
-        if MainRecord.IsInjected then
-          Include(NodeData.Flags, nnfInjected)
-        else
-          Exclude(NodeData.Flags, nnfInjected);
-        if MainRecord.IsNotReachable then
-          Include(NodeData.Flags, nnfNotReachable)
-        else
-          Exclude(NodeData.Flags, nnfNotReachable);
-        if MainRecord.ReferencesInjected then
-          Include(NodeData.Flags, nnfReferencesInjected)
-        else
-          Exclude(NodeData.Flags, nnfReferencesInjected);
       end;
 
       if ConflictThis < ctIdenticalToMaster then
@@ -1331,18 +1309,6 @@ begin
           end;
           NodeData.ElementGen := MainRecord.ElementGeneration;
           NodeData.ViewEpoch := ConflictView.Epoch;
-          if MainRecord.IsInjected then
-            Include(NodeData.Flags, nnfInjected)
-          else
-            Exclude(NodeData.Flags, nnfInjected);
-          if MainRecord.IsNotReachable then
-            Include(NodeData.Flags, nnfNotReachable)
-          else
-            Exclude(NodeData.Flags, nnfNotReachable);
-          if MainRecord.ReferencesInjected then
-            Include(NodeData.Flags, nnfReferencesInjected)
-          else
-            Exclude(NodeData.Flags, nnfReferencesInjected);
         end;
 
       if Column = 0 then
@@ -1358,15 +1324,16 @@ begin
     if xeContext.LoaderDone then begin
       if NodeData.Element.Modified then
         TargetCanvas.Font.Style := [fsBold];
-      if nnfInjected in NodeData.Flags then
+      var lMarks := MarksOf(NodeData);
+      if nnfInjected in lMarks then
         TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsItalic]
       else
         TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsItalic];
-      if nnfNotReachable in NodeData.Flags then
+      if nnfNotReachable in lMarks then
         TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsStrikeOut]
       else
         TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsStrikeOut];
-      if nnfReferencesInjected in NodeData.Flags then
+      if nnfReferencesInjected in lMarks then
         TargetCanvas.Font.Style := TargetCanvas.Font.Style + [fsUnderline]
       else
         TargetCanvas.Font.Style := TargetCanvas.Font.Style - [fsUnderline];
@@ -1886,6 +1853,26 @@ begin
   end;
 end;
 
+function TxeNavFrame.MarksOf(aNode: PNavNodeData): TNavNodeFlags;
+var
+  lRecord : IwbMainRecord;
+begin
+  Result := aNode.Flags - [nnfFilterChecked];
+  if Supports(aNode.Element, IwbMainRecord, lRecord) and Assigned(lRecord._File) then begin
+    if lRecord.IsInjected then
+      Include(Result, nnfInjected);
+    if lRecord.IsNotReachable then
+      Include(Result, nnfNotReachable);
+    if lRecord.ReferencesInjected then
+      Include(Result, nnfReferencesInjected);
+  end;
+end;
+
+procedure TxeNavFrame.PaintAnew;
+begin
+  nfPaintedEpoch := 0;
+end;
+
 procedure TxeNavFrame.PaintWhenDue;
 begin
   if not xeContext.LoaderDone then begin
@@ -2067,12 +2054,7 @@ begin
     if ChildData.ConflictThis > NodeData.ConflictThis then
       NodeData.ConflictThis := ChildData.ConflictThis;
 
-    if (nnfInjected in ChildData.Flags) then
-      Include(NodeData.Flags, nnfInjected);
-    if (nnfNotReachable in ChildData.Flags) then
-      Include(NodeData.Flags, nnfNotReachable);
-    if (nnfReferencesInjected in ChildData.Flags) then
-      Include(NodeData.Flags, nnfReferencesInjected);
+    NodeData.Flags := NodeData.Flags + MarksOf(ChildData);
 
     ChildNode := vstNav.GetNextSibling(ChildNode);
   end;
@@ -2778,13 +2760,6 @@ begin
                   Node := NextNode;
                   Continue;
                 end;
-
-                if MainRecord.IsInjected then
-                  Include(NodeData.Flags, nnfInjected);
-                if MainRecord.IsNotReachable then
-                  Include(NodeData.Flags, nnfNotReachable);
-                if MainRecord.ReferencesInjected then
-                  Include(NodeData.Flags, nnfReferencesInjected);
 
                 Exclude(NodeData.Flags, nnfFilterChecked);
 
