@@ -17747,7 +17747,7 @@ begin
     then
       Exit(lDecidedMemberIdx);
 
-    if not Assigned(aDataContainer) then
+    if not Assigned(aDataContainer) or not (dfAllowAnyMember in defFlags) then
       Exit(-1);
   end;
 

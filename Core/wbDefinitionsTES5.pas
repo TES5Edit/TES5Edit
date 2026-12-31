@@ -9463,7 +9463,7 @@ begin
                 .IncludeFlagOnValue(dfSummaryMembersNoName)
                 .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse),
           {4} wbFormIDCK(TPIC, 'Dialogue Topic', [DIAL])
-          ]).SetRequired
+          ]).IncludeFlag(dfAllowAnyMember).SetRequired
         ]).SetSummaryKey([0, 1])
           .SetSummaryMemberPrefixSuffix(1, ': ', '')
           .SetSummaryDelimiter('')
@@ -9501,7 +9501,7 @@ begin
             wbRUnion('Flags Override', wbPACKProcedureTreePFODecider, [
             {0} wbPFOR.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable),
             {1} wbPFO2.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable)
-            ]).SetDontShow(wbPACKFlagOverridesDontShow)
+            ]).IncludeFlag(dfAllowAnyMember).SetDontShow(wbPACKFlagOverridesDontShow)
           ]).SetSummaryKey([0, 2])
             .SetSummaryMemberPrefixSuffix(2, 'Override (', ')')
             .SetSummaryDelimiter(' ')
@@ -9516,7 +9516,7 @@ begin
             wbRUnion('Flags Override', wbPACKProcedureTreePFODecider, [
             {0} wbPFOR.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable),
             {1} wbPFO2.SetIsRemovable(wbPACKProcedureTreePFOIsRemovable)
-            ])
+            ]).IncludeFlag(dfAllowAnyMember)
           ]).SetSummaryKey([0, 2, 1, 3])
             .SetSummaryMemberPrefixSuffix(2, '(inputs ', ')')
             .SetSummaryMemberPrefixSuffix(1, '{Success Completes Package: ', '}')
@@ -9524,7 +9524,7 @@ begin
             .SetSummaryDelimiter(' ')
             .IncludeFlag(dfSummaryMembersNoName)
             .IncludeFlag(dfCollapsed, clpPackage in DefineOptions.Collapse)
-      ])
+      ]).IncludeFlag(dfAllowAnyMember)
     ]).SetSummaryKey([0, 3, 2])
       .SetSummaryMemberPrefixSuffix(0, '', ':')
       .SetSummaryMemberPrefixSuffix(2, 'Conditions: [', ']')

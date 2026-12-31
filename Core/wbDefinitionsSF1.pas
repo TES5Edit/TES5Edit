@@ -11553,7 +11553,7 @@ begin
           wbString(WX00, 'FlatIn - Noise Data Texture'),
           wbString(XX00, 'Talus - Noise Data Texture'),
           wbString(YX00, 'Solid - Noise Data Texture')
-        ]).SetDontShow(wbBIOMNoiseTextureDontShow)
+        ]).IncludeFlag(dfAllowAnyMember).SetDontShow(wbBIOMNoiseTextureDontShow)
       ]).SetSummaryKey([0, 1])
         .SetSummaryMemberPrefixSuffix(1, '(alternate ', ')')
         .SetSummaryDelimiter(' ')
@@ -14025,7 +14025,7 @@ begin
       ]).SetSummaryKey([0, 1])
         .SetSummaryMemberPrefixSuffix(1, '(', ')')
         .SetSummaryDelimiter(' ')
-        .IncludeFlag(dfSummaryMembersNoName)
+        .IncludeFlag(dfSummaryMembersNoName).IncludeFlag(dfAllowAnyMember)
         .SetRequired,
     wbRArray('Rewards', wbRStruct('Reward', [
       wbLStringKC(VOVS, 'Description'),
@@ -14079,7 +14079,7 @@ begin
     ], [], cpNormal, True).SetSummaryKey([0])
       .SetSummaryMemberPrefixSuffix(0, 'Root Group ', '')
       .SetSummaryDelimiter(' ')
-      .IncludeFlag(dfSummaryMembersNoName)
+      .IncludeFlag(dfSummaryMembersNoName).IncludeFlag(dfAllowAnyMember)
   ]).SetSummaryKey([1])
     .IncludeFlag(dfSummaryMembersNoName);
 
@@ -19668,7 +19668,7 @@ begin
                 {end Timeline Runion Data}
              ]).SetSummaryKey([0, 1, 2])
                .SetSummaryMemberPrefixSuffix(2, '(', ')')
-               .IncludeFlag(dfSummaryMembersAsList)
+               .IncludeFlag(dfSummaryMembersAsList).IncludeFlag(dfAllowAnyMember)
         {end Type Specific Union}
         ]),
         wbMarkerReq(ANAM)
@@ -20778,7 +20778,8 @@ begin
         {3} wbEmpty(NULL) // placeholder - can't actually be set
               .IncludeFlag(dfDontAssign)
               .IncludeFlag(dfDontSave)
-          ]).SetDontShow(wbTMLMTypeDontShow),
+          ]).IncludeFlag(dfAllowAnyMember)
+            .SetDontShow(wbTMLMTypeDontShow),
         wbConditions
       ]).SetSummaryKey([3, 0, 1, 2, 4, 5, 6])
         .SetSummaryMemberPrefixSuffix(3, '[', ']')
