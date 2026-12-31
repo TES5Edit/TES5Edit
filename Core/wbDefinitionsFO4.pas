@@ -246,7 +246,7 @@ type
 	  {27} ptEffectItem,      //ALCH, ENCH, INGR, SCRL, SPEL
 	  {28} ptEncounterZone,   //ECZN
     {29} ptEquipType,       //EQUP
-    {30} ptEventData,       //LCTN, KYWD or FLST
+    {30} ptEventData,       //LCTN, KYWD, FLST or nothing
     {31} ptFaction,         //FACT
     {32} ptFactionNull,     //FACT,NULL
     {33} ptFormList,        //FLST
@@ -5563,7 +5563,7 @@ begin
     {27} wbFormIDCkNoReach('Effect Item', [ALCH,ENCH,INGR,SCRL,SPEL]),
     {28} wbFormIDCkNoReach('Encounter Zone', [ECZN]),
     {29} wbFormIDCkNoReach('Equip Type', [EQUP]),
-    {30} wbFormIDCkNoReach('Event Data', [FLST,KYWD,LCTN]),
+    {30} wbFormIDCkNoReach('Event Data', [FLST,KYWD,LCTN,NULL]),
     {31} wbFormIDCkNoReach('Faction', [FACT]),
     {32} wbFormIDCkNoReach('Faction', [FACT,NULL]),
     {33} wbFormIDCkNoReach('Form List', [FLST]),

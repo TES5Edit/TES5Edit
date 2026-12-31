@@ -518,6 +518,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Fallout 76: the quest alias flag "Unknown 26" is named "Matching Ref - Players Only" (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" calculated capsules as cylinders, so their inertia came out too high, the most for short and thick ones (contributed by robertgk2017)
 * The script "Worldspace move references into another worldspace" finds a destination cell that only a plugin between the first and the last version of the worldspace has, and copies the last version of a cell. It stopped at the first, and copied a cell as the master has it, without what a plugin in between had changed.
+* Fallout 4, Fallout 76: in a condition with GetEventData, Check for Errors takes an empty Event Data. In Fallout 76 it takes a global there too, and a leveled list of perk cards inside another, and the challenge categories World Pets and Bounty Hunts have names
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (contributed by robertgk2017)

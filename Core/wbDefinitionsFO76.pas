@@ -335,7 +335,7 @@ type
     {37} ptEncounterZone,       //ECZN
     {38} ptEntitlement,         //ENTM
     {39} ptEquipType,           //EQUP
-    {40} ptEventData,           //FLST,KYWD,LCTN
+    {40} ptEventData,           //FLST,GLOB,KYWD,LCTN,NULL
     {41} ptFaction,             //FACT
     {42} ptFactionNull,         //FACT,NULL
     {43} ptFormList,            //FLST
@@ -6807,7 +6807,7 @@ begin
     {37} wbFormIDCkNoReach('Encounter Zone', [ECZN]),
     {38} wbFormIDCkNoReach('Entitlement', [ENTM]),
     {39} wbFormIDCkNoReach('Equip Type', [EQUP]),
-    {40} wbFormIDCkNoReach('Event Data', [FLST,KYWD,LCTN]),
+    {40} wbFormIDCkNoReach('Event Data', [FLST,GLOB,KYWD,LCTN,NULL]),
     {41} wbFormIDCkNoReach('Faction', [FACT]),
     {42} wbFormIDCkNoReach('Faction', [FACT,NULL]),
     {43} wbFormIDCkNoReach('Form List', [FLST]),
@@ -18003,7 +18003,7 @@ begin
         wbStructExSK([0, 2], [3], 'Base Data', [
           wbInteger('Level', itU16),
           wbUnused(2),
-          wbFormIDCk('Perk Card', [PCRD]),
+          wbFormIDCk('Perk Card', [LVPC, PCRD]),
           wbInteger('Count', itS16),
           wbInteger('Chance None', itU8),
           wbUnused(1)
@@ -18014,7 +18014,7 @@ begin
         .SetSummaryMemberPrefixSuffix(2, '', '')
         .SetSummaryMemberPrefixSuffix(4, '{Chance None = ', '%}')
         .IncludeFlag(dfSummaryMembersNoName),
-        wbFormIDCk('Reference', [PCRD])
+        wbFormIDCk('Reference', [LVPC, PCRD])
       ]),
       wbCOED,
       wbConditions,
@@ -18293,7 +18293,9 @@ begin
       {7}  'Tracker',
       {8}  'Sub Challenge (Unsorted)',
       {9}  'Fishing',
-      {10} 'Burning Springs'
+      {10} 'Burning Springs',
+      {11} 'World Pets',
+      {12} 'Bounty Hunts'
     ])),
     wbRArray('Pre-Requisites', wbFormIDCk(ANAM, 'Challenge', [CHAL])),
     wbConditions,
