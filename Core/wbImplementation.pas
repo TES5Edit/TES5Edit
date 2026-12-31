@@ -5716,18 +5716,28 @@ begin
 end;
 
 procedure TwbTopicGroups.Release;
+var
+  lError : TObject;
 
   procedure EndUpdates(aOfResponses: Boolean);
   begin
     for var lGroup in Values do
       if ((lGroup.GroupType = 7) = aOfResponses) and Assigned(lGroup.Container) then
-        lGroup.EndUpdate;
+        try
+          lGroup.EndUpdate;
+        except
+          if not Assigned(lError) then
+            lError := TObject(AcquireExceptionObject);
+        end;
   end;
 
 begin
+  lError := nil;
   EndUpdates(True);
   EndUpdates(False);
   Clear;
+  if Assigned(lError) then
+    raise lError;
 end;
 
 procedure TwbFile.AddCopies(const aElements: TDynElements; var aResult: TDynElements; var aOptions: TwbCopyOptions);
