@@ -13747,12 +13747,26 @@ end;
 function TwbFile.OthersAtKey(const aRecord: IwbMainRecord; const aKey: TwbFormID; aMax: Integer; out aOthers: Integer): TArray<IwbMainRecord>;
 var
   lCount : Integer;
+
+  function ChildGroupOfCell(const aReference: IwbMainRecord): TwbContainer;
+  begin
+    Result := nil;
+    var lGroup := TwbMainRecord(aReference.ElementID).eContainer;
+    if Assigned(lGroup) then
+      lGroup := IwbContainerInternal(lGroup).ContainerObj.eContainer;
+    if Assigned(lGroup) then
+      Result := IwbContainerInternal(lGroup).ContainerObj;
+  end;
+
 begin
   Result := nil;
   aOthers := 0;
+  var lCell: TwbContainer := nil;
+  if (aRecord as TObject as TwbMainRecord).IsEmbeddedReference then
+    lCell := ChildGroupOfCell(aRecord);
   var lFirst := RecordRunAt(aKey, lCount);
   for var lIdx := lFirst to lFirst + Pred(lCount) do
-    if not aRecord.Equals(flRecords[lIdx]) then begin
+    if not aRecord.Equals(flRecords[lIdx]) and (not Assigned(lCell) or (lCell = ChildGroupOfCell(flRecords[lIdx]))) then begin
       Inc(aOthers);
       if Length(Result) < aMax then
         Result := Result + [flRecords[lIdx]];
