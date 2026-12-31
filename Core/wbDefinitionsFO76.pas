@@ -7532,7 +7532,7 @@ begin
       wbRStruct('Combination', [
         wbEmpty(OBTF, 'Editor Only'),
         wbFULL,
-        wbOBTSReq.IncludeFlag(dfTerminator)
+        wbOBTSReq.IncludeFlag(dfTerminator).IncludeFlag(dfTerminatorTakesRest)
       ]).SetUnordered
         .SetSummaryKey([1, 2])
         .SetSummaryMemberPrefixSuffix(1, '"', '"')

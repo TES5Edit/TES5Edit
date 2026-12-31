@@ -565,6 +565,7 @@ type
     dfZeroSortKey, // not implemented for all Defs!!!
 
     dfTerminator,
+    dfTerminatorTakesRest,
     dfHasZeroTerminator,
     dfHasZeroTerminatorWhenEmpty,
     dfNoZeroTerminator,

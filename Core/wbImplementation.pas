@@ -36585,6 +36585,25 @@ var
   Element       : IwbElementInternal;
   LastElement   : IwbElementInternal;
   FoundMembers  : IwbElements;
+
+  function BelongsToLast(const aTerminator: IwbRecordMemberDef): Boolean;
+  var
+    lNext : IwbSubRecord;
+  begin
+    Result := False;
+    for var i := aPos to Pred(aContainer.ElementCount) do begin
+      if not Supports(aContainer[i], IwbSubRecord, lNext) then
+        Exit;
+      if lNext.Skipped then
+        Continue;
+      if aTerminator.CanHandle(Self, lNext.Signature, lNext) then
+        Exit(False);
+      if not srcDef.ContainsMemberFor(Self, lNext.Signature, lNext) then
+        Exit;
+      Result := True;
+    end;
+  end;
+
 begin
   Result := False;
   var lMarkerRemoved := False;
@@ -36715,7 +36734,7 @@ begin
     LastDef := CurrentDef;
     LastElement := Element;
 
-    if dfTerminator in CurrentDef.DefFlags then
+    if (dfTerminator in CurrentDef.DefFlags) and not ((dfTerminatorTakesRest in CurrentDef.DefFlags) and BelongsToLast(CurrentDef)) then
       Break;
 
     if srcDef.AllowUnordered then
