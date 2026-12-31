@@ -513,6 +513,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * The reminder about unsaved changes no longer opens the list of files to save while an operation or a script is running, or while "Compare to..." or "Create delta patch using..." loads a module. A click on it does nothing until that is done (contributed by robertgk2017)
 * The reminder about unsaved changes closes when it is clicked. It stayed open during the save and could still be there after it (contributed by robertgk2017)
 * Log Analyzer: a double click on an entry does nothing while an operation or a script is running. It moved the selection in the navigation tree and opened the record in the middle of it (contributed by robertgk2017)
+* Navigation tree: with a filter applied, records that a script removed no longer stay on screen until the mouse moves over the tree (contributed by robertgk2017)
 * Scripts: AddElement and InsertElement refuse an entry when the list is full: one more in a list with a fixed size, such as the Skill Values of an NPC, moved all values behind it, and a leveled list with 256 entries was saved with a count of 0 (contributed by robertgk2017)
 * Fallout 76: the quest alias flag "Unknown 26" is named "Matching Ref - Players Only" (contributed by robertgk2017)
 * Sniff: "Update Havok inertia" calculated capsules as cylinders, so their inertia came out too high, the most for short and thick ones (contributed by robertgk2017)

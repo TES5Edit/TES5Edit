@@ -7094,12 +7094,12 @@ begin
         wbProgressUnlock;
     end;
 
-    FrontNav.vstNav.Invalidate;
     if pgMain.ActivePage = PageOf(FrontView) then
       FrontView.CheckViewForChange;
   finally
     Script := nil;
     FrontNav.DropGoneNodes;
+    FrontNav.vstNav.Invalidate;
     ScriptPath := '';
     ScriptRunning := False;
   end;
