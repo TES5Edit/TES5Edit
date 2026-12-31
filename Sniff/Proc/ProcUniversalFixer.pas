@@ -108,6 +108,7 @@ begin
     BeginUpdate;
     Clear;
     Add('- Update invalid string indices');
+    Add('- Set text keys with string index -1 (None) to an empty string');
     Add('- Remove empty and invalid links from link arrays (children, extradatas, properties, etc.)');
     Add('- Remove absolute path and double slashes from assets');
     Add('- Remove useless redundant blocks including empty geometry shapes');
@@ -185,6 +186,33 @@ begin
         block.Strings[j].NativeValue := -1;
         Result := True;
       end;
+  end;
+end;
+
+//===========================================================================
+function FixTextKeys(const nif: TwbNifFile; const Log: TStrings): Boolean;
+begin
+  Result := False;
+
+  if nif.NifVersion < nfFO3 then
+    Exit;
+
+  for var lBlock in nif.BlocksByType('NiTextKeyExtraData') do
+  begin
+    var lKeys := lBlock.Elements['Text Keys'];
+    if not Assigned(lKeys) then
+      Continue;
+
+    for var lIndex := 0 to Pred(lKeys.Count) do
+    begin
+      var lKey := lKeys[lIndex];
+      if lKey.NativeValues['Value'] <> -1 then
+        Continue;
+
+      lKey.EditValues['Value'] := '';
+      Log.Add(#9 + lKey.Path + ': String index -1 (None) of the text key at ' + lKey.EditValues['Float'] + ' set to an empty string' + wbMissingTextKeys(lKeys));
+      Result := True;
+    end;
   end;
 end;
 
@@ -1625,6 +1653,7 @@ begin
 
     bChanged := False;
     bChanged := FixStringIndices(nif, Log) or bChanged;
+    bChanged := FixTextKeys(nif, Log) or bChanged;
     bChanged := FixArrayLinks(nif, Log) or bChanged;
     // remove empty geometry after fixing array links so it won't report empty links leaved by us
     // removed later by nfoCollapseLinkArrays on save

@@ -221,6 +221,7 @@ procedure wbNiObjectCheckDups;
 function wbNiObjectList: TArray<string>;
 function wbIsNiObject(const aNiObject, aTemplate: string): Boolean;
 function nifblk(const e: TdfElement): TwbNifBlock;
+function wbMissingTextKeys(const aKeys: TdfElement): string;
 function GetControlledBlockName(aControlledBlock: TdfElement; const aField: string): string;
 
 
@@ -3770,6 +3771,22 @@ begin
   Result := wbString(aName, '', []);
 end;
 
+function wbMissingTextKeys(const aKeys: TdfElement): string;
+begin
+  var lHasStart := False;
+  var lHasEnd := False;
+  for var lIndex := 0 to Pred(aKeys.Count) do
+    case IndexText(aKeys[lIndex].EditValues['Value'], ['start', 'end']) of
+      0: lHasStart := True;
+      1: lHasEnd := True;
+    end;
+
+  Result := '';
+  if not lHasStart then
+    Result := ', "start" key is missing';
+  if not lHasEnd then
+    Result := Result + ', "end" key is missing';
+end;
 
 { NiRef Type }
 
