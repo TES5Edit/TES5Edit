@@ -2391,14 +2391,18 @@ end;
 
 function wbINFOWEMFileToStr(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string;
 begin
-  Result := wbIntToHexStr(aInt and $FFFFFF, aElement, aType);
+  if aType <> ctToEditValue then
+    aInt := aInt and $FFFFFF;
+  Result := wbIntToHexStr(aInt, aElement, aType);
 end;
 
 function wbINFOWEMFileToInt(const aString: string; const aElement: IwbElement): Int64;
 begin
-  var lStoredValue: Int64 := aElement.NativeValue;
-
-  Result := (wbHexStrToInt(aString, aElement) and $FFFFFF) or (lStoredValue and $FF000000);
+  Result := wbHexStrToInt(aString, aElement);
+  if (Result <> 0) and (aString.Trim.Length < 8) then begin
+    var lStoredValue: Int64 := aElement.NativeValue;
+    Result := Result or (lStoredValue and $FF000000);
+  end;
 end;
 
 function wbResolveSnapTemplateNodeFromReference(const aReference    : IwbMainRecord;
