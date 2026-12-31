@@ -2525,6 +2525,7 @@ type
     function GetChildGroup: IwbGroupRecord;
     function EnsureChildGroup: IwbGroupRecord;
     function StandsWhere(const aOther: IwbMainRecord): Boolean;
+    function SameWhereCopiesDiffer(const aOther: IwbMainRecord): Boolean;
     function GetBaseRecord: IwbMainRecord;
     function GetBaseRecordID: TwbFormID;
     function GetBaseRecordSignature: TwbSignature;

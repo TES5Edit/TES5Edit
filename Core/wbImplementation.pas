@@ -1666,6 +1666,8 @@ type
     function IdentityWriteRefusal(const aEditorID: string): string;
     function NameChangeRefusal(out aIdentity: string; aWithText: Boolean; out aText: string): TwbNameChangeRefusal;
     function WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;
+    function KeepsMemberOver(const aSource: IwbMainRecord; const aMember: IwbElement): Boolean;
+    function KeepsMembersOver(const aSource: IwbMainRecord): Boolean;
     procedure TakePartialForm(const aSource: IwbMainRecord; aKeepData: Boolean; aTakeHeader: Boolean = False);
     procedure TakePartialFormAsNew(const aSource: IwbMainRecord);
     procedure TakePartialHeader(const aSource: IwbMainRecord);
@@ -1762,6 +1764,8 @@ type
     function GetChildGroup: IwbGroupRecord;
     function EnsureChildGroup: IwbGroupRecord;
     function StandsWhere(const aOther: IwbMainRecord): Boolean;
+    function SameWhereCopiesDiffer(const aOther: IwbMainRecord): Boolean;
+    function MergesFrom(const aSource: IwbMainRecord): Boolean;
     function OwnerGroup: IwbGroupRecord;
     function DeepCopiesChildGroup: Boolean;
     function GetBaseRecord: IwbMainRecord;
@@ -13189,7 +13193,8 @@ begin
                        ))
                     then begin
                       if (not flContextObj.Settings.MasterUpdateFilterONAM) or Current.IsWinningOverride then begin
-                        if flContextObj.Settings.MasterUpdateFixPersistence and not Current.IsPersistent and not Current.IsMaster then begin
+                        if flContextObj.Settings.MasterUpdateFixPersistence and not Current.IsPersistent and not Current.IsMaster and
+                           ([fsIsDeltaPatch, fsHasDeletionList] * flStates = []) then begin
                           Master := Current.Master;
                           if Assigned(Master) then begin
                             if Master.IsPersistent then begin
@@ -18658,9 +18663,16 @@ begin
         NeedUpdate := CheckChildOfCell;
 
         Exclude(mrStates, mrsDeletionKept);
+        var lKeepsMembers := Supports(aElement, IwbMainRecord, MainRecord) and KeepsMembersOver(MainRecord);
+
         SetModified(True);
         InvalidateStorage;
-        ReleaseElements;
+        if lKeepsMembers then begin
+          for i := High(cntElements) downto GetAdditionalElementCount do
+            if not KeepsMemberOver(MainRecord, cntElements[i]) then
+              RemoveElement(i, True);
+        end else
+          ReleaseElements;
 
         if Assigned(aElement) then begin
           Container := aElement as IwbContainerElementRef;
@@ -18680,19 +18692,21 @@ begin
           end;
         end;
 
-        if Supports(Self.GetContainer, IwbGroupRecord, GroupRecord) then
-          if lContext.Settings.CreateContainedIn and (GroupRecord.GroupType in [1, 4..10]) then
-            with TwbContainedInElement.Create(Self) do begin
-              _AddRef; _Release;
-            end;
-        GroupRecord := nil;
+        if not lKeepsMembers then begin
+          if Supports(Self.GetContainer, IwbGroupRecord, GroupRecord) then
+            if lContext.Settings.CreateContainedIn and (GroupRecord.GroupType in [1, 4..10]) then
+              with TwbContainedInElement.Create(Self) do begin
+                _AddRef; _Release;
+              end;
+          GroupRecord := nil;
 
-        BasePtr := dcBasePtr;
-        with TwbRecordHeaderStruct.Create(Self, BasePtr, PByte(BasePtr) + GameDefObj.SizeOfMainRecordStruct, mrDef.RecordHeaderStruct, '') do begin
-          Include(dcFlags, dcfDontSave);
-          SetSortOrder(-1);
-          SetMemoryOrder(Low(Integer));
-          _AddRef; _Release;
+          BasePtr := dcBasePtr;
+          with TwbRecordHeaderStruct.Create(Self, BasePtr, PByte(BasePtr) + GameDefObj.SizeOfMainRecordStruct, mrDef.RecordHeaderStruct, '') do begin
+            Include(dcFlags, dcfDontSave);
+            SetSortOrder(-1);
+            SetMemoryOrder(Low(Integer));
+            _AddRef; _Release;
+          end;
         end;
 
         var lTaken: TwbMemberIndices := [];
@@ -18704,7 +18718,8 @@ begin
             for i := 0 to Pred(Container.ElementCount) do begin
               Element := Container.Elements[i];
               if Assigned(Element.Def) and (dfNoCopyAsOverride in Element.Def.DefFlags) then
-                if GetMasterOrSelf.Equals(Element.ContainingMainRecord.MasterOrSelf) then
+                if GetMasterOrSelf.Equals(Element.ContainingMainRecord.MasterOrSelf) and
+                   not (MergesFrom(Element.ContainingMainRecord) and not (dfInternalEditOnly in Element.Def.DefFlags)) then
                   Continue;
               if (TObject(Element.ElementID) is TwbContainedInElement) and
                  not GetMasterOrSelf.Equals(Element.ContainingMainRecord.MasterOrSelf) then
@@ -19454,6 +19469,40 @@ begin
   var lContainer := GetContainer;
   while Supports(lContainer, IwbGroupRecord, Result) and not (Result.GroupType in [1, 6..10]) do
     lContainer := Result.Container;
+end;
+
+function TwbMainRecord.MergesFrom(const aSource: IwbMainRecord): Boolean;
+begin
+  Result := Assigned(aSource) and Assigned(aSource._File) and GetMasterOrSelf.Equals(aSource.MasterOrSelf) and
+    ((aSource._File.LoadOrder > GetFile.LoadOrder) or (fsIsDeltaPatch in aSource._File.FileStates));
+end;
+
+function TwbMainRecord.SameWhereCopiesDiffer(const aOther: IwbMainRecord): Boolean;
+
+  function SameBytes(const aLeft, aRight: IwbElement): Boolean;
+  var
+    lLeft, lRight     : IwbDataContainer;
+    lLeftIn, lRightIn : IwbContainerElementRef;
+  begin
+    if Supports(aLeft, IwbDataContainer, lLeft) and Supports(aRight, IwbDataContainer, lRight) then
+      Exit((lLeft.DataSize = lRight.DataSize) and CompareMem(lLeft.DataBasePtr, lRight.DataBasePtr, lLeft.DataSize));
+    Result := Supports(aLeft, IwbContainerElementRef, lLeftIn) and Supports(aRight, IwbContainerElementRef, lRightIn) and (lLeftIn.ElementCount = lRightIn.ElementCount);
+    if Result then
+      for var i := 0 to Pred(lLeftIn.ElementCount) do
+        if not SameBytes(lLeftIn.Elements[i], lRightIn.Elements[i]) then
+          Exit(False);
+  end;
+
+begin
+  Result := True;
+  var lOther := aOther as IwbContainerElementRef;
+  for var i := 0 to Pred(mrDef.MemberCount) do
+    if [dfNoCopyAsOverride, dfInternalEditOnly] * mrDef.Members[i].DefFlags = [dfNoCopyAsOverride] then begin
+      var lMine := GetElementBySortOrder(i + GetAdditionalElementCount);
+      var lOthers := lOther.ElementBySortOrder[i + lOther.AdditionalElementCount];
+      if (Assigned(lMine) <> Assigned(lOthers)) or Assigned(lMine) and not SameBytes(lMine, lOthers) then
+        Exit(False);
+    end;
 end;
 
 function TwbMainRecord.StandsWhere(const aOther: IwbMainRecord): Boolean;
@@ -22203,6 +22252,27 @@ begin
   var lGridBase := mrDef.GetGridFormIDBase;
   Result := (aHasGrid and (lGridBase > 0) and aGrid.ToGridKey(lGridBase, aKey)) or
     ContextObj.FindIdentity(mrDef.GetFormIDBase, mrDef.GetFormIDNameBase, aIdentity, aKey);
+end;
+
+function TwbMainRecord.KeepsMemberOver(const aSource: IwbMainRecord; const aMember: IwbElement): Boolean;
+begin
+  var lSource := aSource as IwbContainerElementRef;
+  Result := Assigned(aMember.Def) and ([dfNoCopyAsOverride, dfInternalEditOnly] * aMember.Def.DefFlags = [dfNoCopyAsOverride]) and
+    not Assigned(lSource.ElementBySortOrder[aMember.SortOrder + lSource.AdditionalElementCount]);
+end;
+
+function TwbMainRecord.KeepsMembersOver(const aSource: IwbMainRecord): Boolean;
+begin
+  Result := False;
+  if aSource.IsDeleted or not MergesFrom(aSource) or
+     ([fsIsDeltaPatch, fsHasDeletionList] * aSource._File.FileStates <> []) then
+    Exit;
+  for var i := 0 to Pred(mrDef.MemberCount) do
+    if [dfNoCopyAsOverride, dfInternalEditOnly] * mrDef.Members[i].DefFlags = [dfNoCopyAsOverride] then begin
+      var lMember := GetElementBySortOrder(i + GetAdditionalElementCount);
+      if Assigned(lMember) and KeepsMemberOver(aSource, lMember) then
+        Exit(True);
+    end;
 end;
 
 function TwbMainRecord.WholeAssignKeepsOwn(const aSource: IwbMainRecord): Boolean;

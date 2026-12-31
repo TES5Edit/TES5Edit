@@ -2474,7 +2474,7 @@ var
     var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
     if (lAction <> qcKeep) and lIsRec and lByFormID then begin
       var lWas := aOld.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False];
-      if Assigned(lWas) and not lWas.StandsWhere(lRecord) then
+      if Assigned(lWas) and not (lWas.StandsWhere(lRecord) and lWas.SameWhereCopiesDiffer(lRecord)) then
         lAction := qcKeep;
     end;
     if lAction <> qcKeep then begin
