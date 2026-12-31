@@ -1737,6 +1737,7 @@ begin
     lSelected.Free;
   end;
   vstReferencedBy.OffsetY := lTop;
+  vstReferencedBy.Invalidate;
 end;
 
 function TfrmMain.ReferencedByOutdated: Boolean;
@@ -12269,8 +12270,10 @@ begin
   if aShowMessageIfNothing and not FoundSomething then
     ShowMessage('No unsaved changes.');
 
-  if SavedAny then
+  if SavedAny then begin
     SetSaveInterval;
+    FrontNav.vstNav.Invalidate;
+  end;
 {$IFDEF XE_TEST_CONTROL_POINTS}
     except
       on E: Exception do begin
@@ -14509,8 +14512,10 @@ begin
       end;
     end;
     FrontView.ExpandWhenDue;
-    if Enabled and pnlClient.Enabled and (FrontTree = FrontNav) then
+    if Enabled and pnlClient.Enabled and (FrontTree = FrontNav) then begin
       FrontNav.NavUpdate(False);
+      FrontNav.PaintWhenDue;
+    end;
     if FrontView.ViewRefreshDue then
       FrontView.ResetActiveTree;
     if (pgMain.ActivePage = tbsReferencedBy) and not InNestedLoop and ReferencedByOutdated then

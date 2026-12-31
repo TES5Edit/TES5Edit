@@ -121,6 +121,8 @@ type
     nfHiddenChanges: Cardinal;
     nfEpoch: Cardinal;
     nfSweptAt: UInt64;
+    nfPaintedAt: Integer;
+    nfPaintedEpoch: Cardinal;
     nfPath: string;
     nfPathConflictAll: TConflictAll;
     nfPathConflictThis: TConflictThis;
@@ -183,6 +185,7 @@ type
     function NavCheckForChanges: Boolean;
     procedure NavCleanupCollapsedNodeChildren;
     procedure NavUpdate(aForce: Boolean);
+    procedure PaintWhenDue;
     function NavPathText(aNode: PVirtualNode): string;
     function FindNodeForElement(const aElement: IwbElement): PVirtualNode;
     function FindNodeOrAncestorForElement(const aElement: IwbElement): PVirtualNode;
@@ -1881,6 +1884,20 @@ begin
           vstNav.ScrollIntoView(vstNav.FocusedNode, False);
     end;
   end;
+end;
+
+procedure TxeNavFrame.PaintWhenDue;
+begin
+  if not xeContext.LoaderDone then begin
+    nfPaintedEpoch := 0;
+    Exit;
+  end;
+  if (nfPaintedAt = xeContext.GlobalGeneration) and (nfPaintedEpoch = ConflictView.Epoch) then
+    Exit;
+  vstNav.Invalidate;
+  vstNav.Update;
+  nfPaintedAt := xeContext.GlobalGeneration;
+  nfPaintedEpoch := ConflictView.Epoch;
 end;
 
 function TxeNavFrame.NavPathText(aNode: PVirtualNode): string;
