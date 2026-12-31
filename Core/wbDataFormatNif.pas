@@ -3725,7 +3725,7 @@ var
   i: integer;
 begin
   // empty string
-  if aText = '' then begin
+  if (aText = '') and ((aElement.Name <> 'Value') or (nifblk(aElement).BlockType <> 'NiTextKeyExtraData')) then begin
     aText := IntToStr(-1);
     Exit;
   end;
