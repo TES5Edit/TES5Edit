@@ -940,10 +940,13 @@ type
     function CopyAsNewIdentity(const aSource: IwbMainRecord; const aRules: TwbCopyRules; out aIdentity: string): string;
     function ReferenceMasterRefusal(const aItem: IwbElement): string;
     function RefusesRecordCopy(const aRecord: IwbMainRecord; aFlags: TwbCopyFlags; out aReason: string): Boolean;
+    function HolderOfAnotherKind(const aRecord: IwbMainRecord): IwbMainRecord;
+    function RefusesGroup(const aElement: IwbElement): Boolean;
     function FormIDRefusal(const aFormID: TwbFormID): string;
     function ContentRefusal(const aSource: IwbElement; aAsOverride: Boolean): string;
     function RemovesNothing(const aSource: IwbElement; aFlags: TwbCopyFlags): Boolean;
     function AddCopyAlongPath(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
+    function ChildGroupElsewhere(const aElement: IwbElement): IwbGroupRecord;
     class function CurrentIdentityIs(const aRecord: IwbMainRecord; const aLowerValue: string): Boolean; static;
     function HoldsCurrentIdentityAtNameKey(const aKey: TwbFormID; const aLowerValue: string): Boolean;
     function ViewNameKeyInternal(const aKey: TwbFormID; const aValue: string; out aSelected: IwbMainRecord): TwbNameKeyState;
@@ -1455,6 +1458,7 @@ type
     mrsReferencesInjected,
     mrsReferencesInjectedChecked,
     mrsSearchingChildGroup,
+    mrsLettingMovedGo,
     mrsHasVWDMeshChecked,
     mrsHasVWDMesh,
     mrsHasPrecombinedMeshChecked,
@@ -1757,6 +1761,8 @@ type
     function GetFlagsPtr: PwbMainRecordStructFlags;
     function GetChildGroup: IwbGroupRecord;
     function EnsureChildGroup: IwbGroupRecord;
+    function StandsWhere(const aOther: IwbMainRecord): Boolean;
+    function OwnerGroup: IwbGroupRecord;
     function DeepCopiesChildGroup: Boolean;
     function GetBaseRecord: IwbMainRecord;
     function GetBaseRecordID: TwbFormID;
@@ -5215,6 +5221,13 @@ begin
     aReason := FormIDRefusal(aRecord.LoadOrderFormID);
     if aReason <> '' then
       Exit(True);
+    if not ([cfDeepCopy, cfAllowOverwrite] <= aFlags) then begin
+      var lHolder := HolderOfAnotherKind(aRecord);
+      if Assigned(lHolder) then begin
+        aReason := Format('"%s" uses the FormID of %s for %s', [GetFileName, aRecord.Name, lHolder.Name]);
+        Exit(True);
+      end;
+    end;
   end;
   if (cfDeepCopy in aFlags) and not aRecord.IsDeleted and (([cfAsNew, cfAllowOverwrite] * aFlags <> []) or not Assigned(GetContainedRecordByLoadOrderFormID(aRecord.LoadOrderFormID, False))) then begin
     aReason := ContentRefusal(aRecord, not (cfAsNew in aFlags));
@@ -5240,6 +5253,32 @@ begin
     Exit(True);
   end;
   Result := False;
+end;
+
+function TwbFile.RefusesGroup(const aElement: IwbElement): Boolean;
+var
+  lGroup : IwbGroupRecord;
+begin
+  Result := False;
+  if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or not Supports(aElement, IwbGroupRecord, lGroup) or not (lGroup.GroupType in [1, 6..10]) then
+    Exit;
+  var lOwner := lGroup.ChildrenOf;
+  if not Assigned(lOwner) then
+    Exit;
+  var lHolder := HolderOfAnotherKind(lOwner);
+  Result := Assigned(lHolder);
+  if Result then
+    wbProgress('Error adding [%s] to [%s]: "%s" uses the FormID of %s for %s', [aElement.FullPath, GetFullPath, GetFileName, lOwner.Name, lHolder.Name]);
+end;
+
+function TwbFile.HolderOfAnotherKind(const aRecord: IwbMainRecord): IwbMainRecord;
+begin
+  Result := nil;
+  if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) then
+    Exit;
+  Result := GetContainedRecordByLoadOrderFormID(aRecord.LoadOrderFormID, False);
+  if Assigned(Result) and (Result.Signature = aRecord.Signature) then
+    Result := nil;
 end;
 
 function TwbFile.CopyRefusal(const aItem: IwbElement; aAsNew, aDeep: Boolean; const aRules: TwbCopyRules; aOwnersWritten: Boolean): string;
@@ -5575,6 +5614,22 @@ begin
   aIdentity := lRequested;
 end;
 
+function TwbFile.ChildGroupElsewhere(const aElement: IwbElement): IwbGroupRecord;
+var
+  lGroup : IwbGroupRecord;
+begin
+  Result := nil;
+  if not (gcFormIDInRecordHeader in flContextObj.GameDefObj.Capabilities) or not Supports(aElement, IwbGroupRecord, lGroup) then
+    Exit;
+  var lOwner := lGroup.ChildrenOf;
+  if not Assigned(lOwner) or not lGroup.Equals(lOwner.ChildGroup) then
+    Exit;
+  var lHeld := GetContainedRecordByLoadOrderFormID(lOwner.LoadOrderFormID, False);
+  if not Assigned(lHeld) or lHeld.StandsWhere(lOwner) then
+    Exit;
+  Result := lHeld.EnsureChildGroup;
+end;
+
 function TwbFile.AddCopyAlongPath(const aSource: IwbElement; aFlags: TwbCopyFlags; const aRules: TwbCopyRules): IwbElement;
 var
   lSelfRef    : IwbFile;
@@ -5589,6 +5644,13 @@ begin
     wbTick;
     if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and RemovesNothing(aSource, aFlags) then
       Exit(nil);
+    if RefusesGroup(aSource) then
+      Exit(nil);
+    if aFlags = [] then begin
+      Result := ChildGroupElsewhere(aSource);
+      if Assigned(Result) then
+        Exit;
+    end;
     lContainer := aSource.Container;
     if Supports(aSource, IwbMainRecord, lMainRecord) and Supports(lContainer, IwbGroupRecord, lGroup) and
        Assigned(lGroup.ChildrenOf) then begin
@@ -5662,6 +5724,14 @@ begin
       lMainRecord := aElements[j] as IwbMainRecord;
       wbCurrentProgress := Format('[%s] into [%s]', [lMainRecord.FullPath, lFile.FullPath]);
       wbProgress(aOptions.Operation + ' ' + wbCurrentProgress);
+
+      var lRefusal: string;
+      if RefusesRecordCopy(lMainRecord, [], lRefusal) then begin
+        if lRefusal <> '' then
+          wbProgress('Error adding [%s] to [%s]: %s', [lMainRecord.FullPath, lFile.FullPath, lRefusal]);
+        aResult[j] := nil;
+        Continue;
+      end;
 
       lMainRecord2 := AddCopy(lMainRecord, [cfAsNew, cfDeepCopy], lRules) as IwbMainRecord;
       wbProgress('');
@@ -13586,6 +13656,9 @@ begin
         if not CompareToMainRecord.ContentEquals(flRecordProcessing) then
           Continue;
 
+        if lByFormID and not CompareToMainRecord.StandsWhere(flRecordProcessing) then
+          Continue;
+
         Container := flRecordProcessing.Container as IwbContainerElementRef;
         flRecordProcessing.Remove;
         flRecords[i] := nil;
@@ -19373,6 +19446,29 @@ begin
   mrDisplayName := '';
   if not (gcFormIDInRecordHeader in GameDefObj.Capabilities) then
     UpdateIdentityKey;
+end;
+
+function TwbMainRecord.OwnerGroup: IwbGroupRecord;
+begin
+  Result := nil;
+  var lContainer := GetContainer;
+  while Supports(lContainer, IwbGroupRecord, Result) and not (Result.GroupType in [1, 6..10]) do
+    lContainer := Result.Container;
+end;
+
+function TwbMainRecord.StandsWhere(const aOther: IwbMainRecord): Boolean;
+
+  function LabelIn(const aGroup: IwbGroupRecord): TwbFormID;
+  begin
+    Result := aGroup._File.FileFormIDtoLoadOrderFormID(TwbFormID.FromCardinal(aGroup.GroupLabel), aGroup.MastersUpdated);
+  end;
+
+begin
+  var lOwn := OwnerGroup;
+  var lOther := (aOther as TObject as TwbMainRecord).OwnerGroup;
+  if not Assigned(lOwn) or not Assigned(lOther) then
+    Exit(not Assigned(lOwn) and not Assigned(lOther));
+  Result := (lOwn.GroupType = lOther.GroupType) and (LabelIn(lOwn) = LabelIn(lOther));
 end;
 
 function TwbMainRecord.EnsureChildGroup: IwbGroupRecord;
@@ -30462,6 +30558,71 @@ var
   SelfRef      : IwbContainerElementRef;
   _File        : IwbFile;
 
+  function IsBelow(const aRecord: IwbMainRecord): Boolean;
+  var
+    lGroup : IwbGroupRecord;
+  begin
+    Result := False;
+    var lContainer: IwbContainer := Self;
+    while Supports(lContainer, IwbGroupRecord, lGroup) do begin
+      if lGroup.Equals(aRecord.ChildGroup) then
+        Exit(True);
+      lContainer := lGroup.Container;
+    end;
+  end;
+
+  function LetMovedGo(const aHeld, aSource: IwbMainRecord): Boolean;
+  var
+    lMoved : TDynMainRecords;
+
+    procedure Collect(const aGroup: IwbGroupRecord);
+    var
+      lRecord : IwbMainRecord;
+      lGroup  : IwbGroupRecord;
+    begin
+      for var i := 0 to Pred(aGroup.ElementCount) do
+        if Supports(aGroup.Elements[i], IwbGroupRecord, lGroup) then begin
+          if lGroup.GroupType in [4, 5] then
+            Collect(lGroup);
+        end else if Supports(aGroup.Elements[i], IwbMainRecord, lRecord) and Assigned(lRecord.ChildGroup) then begin
+          var lThere := aSource._File.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False];
+          if Assigned(lThere) and not lThere.IsRemoval and (lThere.Signature = lRecord.Signature) and not lThere.StandsWhere(lRecord) then
+            lMoved := lMoved + [lThere];
+        end;
+    end;
+
+  begin
+    var lHeld := aHeld as TObject as TwbMainRecord;
+    Result := not (mrsLettingMovedGo in lHeld.mrStates);
+    if not Result then
+      wbProgress('Error adding [%s] to [%s]: %s and a record below it would have to change places', [aElement.FullPath, GetFullPath, aHeld.Name]);
+    if not Result or not Assigned(aHeld.ChildGroup) then
+      Exit;
+    lMoved := nil;
+    Collect(aHeld.ChildGroup);
+    Include(lHeld.mrStates, mrsLettingMovedGo);
+    try
+      var lRules := aRules;
+      lRules.CanOverwrite := nil;
+      for var lRecord in lMoved do begin
+        var lGroup := (lRecord as TObject as TwbMainRecord).OwnerGroup;
+        var lOwner: IwbMainRecord := nil;
+        if Assigned(lGroup) then
+          lOwner := lGroup.ChildrenOf;
+        if Assigned(lOwner) and Assigned((_File as TObject as TwbFile).HolderOfAnotherKind(lOwner)) then
+          _File.AddCopy(lOwner, aFlags, lRules);
+        _File.AddCopy(lRecord, aFlags, lRules);
+        var lHere := _File.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False];
+        if Assigned(lHere) and lHere.StandsWhere(lRecord) then
+          Continue;
+        wbProgress('Error adding [%s] to [%s]: %s would be lost with %s', [aElement.FullPath, GetFullPath, lRecord.Name, aHeld.Name]);
+        Exit(False);
+      end;
+    finally
+      Exclude(lHeld.mrStates, mrsLettingMovedGo);
+    end;
+  end;
+
   procedure CopyMainRecord(const aSource: IwbMainRecord);
   begin
     Result := nil;
@@ -30540,8 +30701,23 @@ var
           lAction := coDelete;
         case lAction of
           coCopy: begin
-            lKeepsData := (Result as TObject as TwbMainRecord).KeepsDataUnder(aSource);
-            if not lKeepsData and not lByIdentity and Assigned((Result as IwbMainRecord).ChildGroup) then
+            var lOtherKind := not lByIdentity and ((Result as IwbMainRecord).Signature <> aSource.Signature);
+            if lOtherKind and IsBelow(Result as IwbMainRecord) then begin
+              wbProgress('Error adding [%s] to [%s]: it would take the place of %s, which this group belongs to', [aElement.FullPath, GetFullPath, Result.Name]);
+              Result := nil;
+              Exit;
+            end;
+            lKeepsData := not lOtherKind and (Result as TObject as TwbMainRecord).KeepsDataUnder(aSource);
+            if lOtherKind then begin
+              if not LetMovedGo(Result as IwbMainRecord, aSource) then begin
+                Result := nil;
+                Exit;
+              end;
+              Result.Remove;
+              Result := nil;
+              Result := TwbMainRecord.Create(Self, aSource.Signature, lFormID, True);
+              lCreated := True;
+            end else if not lKeepsData and not lByIdentity and Assigned((Result as IwbMainRecord).ChildGroup) then
               (Result as TObject as TwbMainRecord).MoveWithChildren(Self)
             else if not lKeepsData and not Equals(Result.Container) or
                (lByIdentity and (gcDeletedBySubrecord in GameDefObj.Capabilities) and aSource.IsDeleted and not lKept) then begin
@@ -30560,6 +30736,10 @@ var
             end;
           end;
           coDelete: begin
+            if not lByIdentity and not LetMovedGo(Result as IwbMainRecord, aSource) then begin
+              Result := nil;
+              Exit;
+            end;
             Result.Remove;
             Exit;
           end;
@@ -30705,6 +30885,8 @@ begin
   end;
 
   if (aFlags * [cfAsNew, cfDeepCopy] = [cfDeepCopy]) and (_File as TObject as TwbFile).RemovesNothing(aElement, aFlags) then
+    Exit;
+  if (_File as TObject as TwbFile).RefusesGroup(aElement) then
     Exit;
 
   var lElementContainerElementRef: IwbContainerElementRef;

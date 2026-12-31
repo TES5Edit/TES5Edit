@@ -2372,7 +2372,20 @@ var
     end;
   end;
 
-  procedure FindRemovals(const aContainer: IwbContainer);
+  function GoesAlong(const aGroup: IwbGroupRecord; aGoes: Boolean): Boolean;
+  begin
+    Result := aGoes;
+    if not lByFormID or not (aGroup.GroupType in [1, 6..10]) then
+      Exit;
+    var lOwner := aGroup.ChildrenOf;
+    if not Assigned(lOwner) then
+      Exit;
+    var lHolder := aNew.ContainedRecordByLoadOrderFormID[lOwner.LoadOrderFormID, False];
+    if Assigned(lHolder) then
+      Result := lHolder.Signature <> lOwner.Signature;
+  end;
+
+  procedure FindRemovals(const aContainer: IwbContainer; aGoes: Boolean);
   var
     lRecord : IwbMainRecord;
     lGroup  : IwbGroupRecord;
@@ -2381,13 +2394,13 @@ var
       wbTick;
       if Supports(aContainer.Elements[i], IwbMainRecord, lRecord) then begin
         var lIdentity := lRecord.LoadOrderFormID.ToCardinal;
-        if (lRecord.Signature <> lContext.GameDefObj.HeaderSignature) and not lHeld.Contains(lIdentity) and
+        if not aGoes and (lRecord.Signature <> lContext.GameDefObj.HeaderSignature) and not lHeld.Contains(lIdentity) and
            not lOwners.Contains(lIdentity) and (lByFormID or not OwnsHeld(lRecord.ChildGroup)) then begin
           lToRemove.Add(lRecord);
           lMarked.Add(lIdentity);
         end;
       end else if Supports(aContainer.Elements[i], IwbGroupRecord, lGroup) and not GoesWithOwner(lGroup) then
-        FindRemovals(lGroup as IwbContainer);
+        FindRemovals(lGroup as IwbContainer, GoesAlong(lGroup, aGoes));
     end;
   end;
 
@@ -2459,6 +2472,11 @@ var
     if lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
       Exit;
     var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
+    if (lAction <> qcKeep) and lIsRec and lByFormID then begin
+      var lWas := aOld.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False];
+      if Assigned(lWas) and not lWas.StandsWhere(lRecord) then
+        lAction := qcKeep;
+    end;
     if lAction <> qcKeep then begin
       Inc(lCounts.Candidates);
       if lAction = qcCantRemove then begin
@@ -2523,7 +2541,7 @@ begin
         lView.Hidden.Hide(lFile);
 
     Capture(aNew);
-    FindRemovals(aOld);
+    FindRemovals(aOld, False);
     AddRemovals;
 
     aNew.RemoveIdenticalDeltaFast;
