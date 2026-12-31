@@ -75,6 +75,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Skyrim and later: an alias added to a quest gets the quest's "Next Alias ID", which goes up with it, as in the Creation Kit; it was 0 for each of them. The alias of a collection gets the collection's ID. "Check for Errors" names an alias ID that stands twice and a "Next Alias ID" that is taken. An action added to a scene gets the next "Index", where it had none, and "Last Action Index" goes up
 * The Information tab lists the command line switches -script, -autoload and -autoexit (contributed by robertgk2017)
 * Sniff: when the shape names of the _0 and _1 weight models differ, "Check for errors" shows both names (contributed by robertgk2017)
+* Sniff: "Check for errors" reports text keys without a valid text, which likely crash Skyrim SE when the animation plays (contributed by robertgk2017)
 
 ## Bugfixes
 * Fallout 3 and New Vegas: the section of an idle animation says "Loose Idle" where that is set. It never did.
