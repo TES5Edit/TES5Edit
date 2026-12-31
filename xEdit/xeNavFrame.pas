@@ -121,7 +121,11 @@ type
     nfHiddenChanges: Cardinal;
     nfEpoch: Cardinal;
     nfSweptAt: UInt64;
+    nfPath: string;
+    nfPathConflictAll: TConflictAll;
+    nfPathConflictThis: TConflictThis;
     procedure ColorPath;
+    procedure TakePath(const aPath: string);
     function IsNameShown(const aName: string): Boolean;
   protected
     function GetConflictView: TwbConflictView; override; final;
@@ -394,11 +398,22 @@ end;
 
 procedure TxeNavFrame.ShowPathNow;
 begin
-  if Assigned(vstNav.FocusedNode) then begin
+  if FollowingView.IsPinned then begin
+    if FollowingView.ViewShows = vsNothing then
+      nfPath := '';
+    Host.ColorPath(Self, nfPathConflictAll, nfPathConflictThis);
+    Host.ShowPath(Self, nfPath);
+  end else if Assigned(vstNav.FocusedNode) then begin
     ColorPath;
-    Host.ShowPath(Self, NavPathText(vstNav.FocusedNode));
+    TakePath(NavPathText(vstNav.FocusedNode));
   end else
-    Host.ShowPath(Self, '');
+    TakePath('');
+end;
+
+procedure TxeNavFrame.TakePath(const aPath: string);
+begin
+  nfPath := aPath;
+  Host.ShowPath(Self, aPath);
 end;
 
 procedure TxeNavFrame.ApplyPathColor;
@@ -410,8 +425,11 @@ end;
 procedure TxeNavFrame.ColorPath;
 begin
   var lData: PNavNodeData := vstNav.GetNodeData(vstNav.FocusedNode);
-  if Assigned(lData) then
-    Host.ColorPath(Self, lData.ConflictAll, lData.ConflictThis);
+  if Assigned(lData) then begin
+    nfPathConflictAll := lData.ConflictAll;
+    nfPathConflictThis := lData.ConflictThis;
+    Host.ColorPath(Self, nfPathConflictAll, nfPathConflictThis);
+  end;
 end;
 
 function FindSortElement(const aElement: IwbElement): IwbElement;
@@ -498,11 +516,11 @@ begin
 
     if not FollowingView.IsPinned then begin
       ApplyPathColor;
-      Host.ShowPath(Self, NavPathText(Node));
+      TakePath(NavPathText(Node));
     end;
   end
   else if not FollowingView.IsPinned then
-    Host.ShowPath(Self, '');
+    TakePath('');
 
   if not FollowingView.IsPinned then
     TryViewOrCompareSelectedRecords(Element);

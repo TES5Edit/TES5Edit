@@ -60,6 +60,7 @@ type
     ffFirst    : IxeNavigation;
     ffTree     : TwbResourceTree;
     ffSelected : IxeVersions;
+    ffPath     : string;
     function ShownFile: IxeVersions;
     function ChildNamed(aNode: PVirtualNode; const aName: string): PVirtualNode;
     function NodeOf(const aContainer: IwbResourceContainer; const aName: string): PVirtualNode;
@@ -504,12 +505,15 @@ end;
 
 procedure TxeFilesFrame.ShowPathNow;
 begin
-  var lNames := NamesTo(vstFiles.GetFirstSelected);
-  if Assigned(lNames) then begin
+  if not (FollowingView.IsPinned and Assigned(FollowingView.ActiveVersions)) then begin
+    ffPath := '';
+    var lNames := NamesTo(vstFiles.GetFirstSelected);
+    if Assigned(lNames) then
+      ffPath := ' ' + string.Join(' \ ', lNames);
+  end;
+  if ffPath <> '' then
     ApplyPathColor;
-    Host.ShowPath(Self, ' ' + string.Join(' \ ', lNames));
-  end else
-    Host.ShowPath(Self, '');
+  Host.ShowPath(Self, ffPath);
 end;
 
 procedure TxeFilesFrame.ApplyPathColor;
