@@ -5342,6 +5342,14 @@ var
     end;
   end;
 
+  function NumbersAnew(const aRecord: IwbMainRecord): string;
+  begin
+    Result := '';
+    for var lRecord in TArray<IwbMainRecord>.Create(aRecord, aRecord.MasterOrSelf) do
+      if (lRecord._File as TObject as TwbFile).RecordCountAt(lRecord.FixedFormID) > 1 then
+        Exit(lRecord._File.FileName);
+  end;
+
   function OfReference(const aRecord: IwbMainRecord): string;
   var
     lGroup : IwbGroupRecord;
@@ -5366,13 +5374,16 @@ var
       Exit(RecordRefused(aRecord, Format('its master byte is past the masters of "%s", which has no encoding in another file', [lSource.GetFileName])));
     if lRecord.IdentityKey <> lRecord.GetFixedFormID then
       Exit(RecordRefused(aRecord, Format('its FRMR does not give the key it sits at [%s]', [lRecord.GetFixedFormID.ToDisplayString(aContext.SlotLayout)])));
-    if aAsNew or not Assigned(aDest) or (lSource.RecordCountAt(lRecord.GetFixedFormID) < 2) then
+    if aAsNew or not Assigned(aDest) then
+      Exit;
+    var lNumbers := NumbersAnew(aRecord);
+    if lNumbers = '' then
       Exit;
     var lHeldIn: IwbGroupRecord;
     var lHeld := aDest.GetContainedRecordByLoadOrderFormID(aRecord.LoadOrderFormID, False);
     if Assigned(lHeld) and Supports(lHeld.Container, IwbGroupRecord, lHeldIn) and Assigned(lHeldIn.ChildrenOf) and Assigned(lGroup.ChildrenOf) and
        (lHeldIn.ChildrenOf.LoadOrderFormID <> lGroup.ChildrenOf.LoadOrderFormID) then
-      Result := RecordRefused(aRecord, Format('"%s" numbers the references of each cell anew, and "%s" holds this number already, for a reference in %s', [lSource.GetFileName, DestName, lHeldIn.ChildrenOf.Name]));
+      Result := RecordRefused(aRecord, Format('"%s" numbers the references of each cell anew, and "%s" holds this number already, for a reference in %s', [lNumbers, DestName, lHeldIn.ChildrenOf.Name]));
   end;
 
   function OfRecord(const aRecord: IwbMainRecord; aNew, aParent: Boolean): string;
