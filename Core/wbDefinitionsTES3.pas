@@ -167,8 +167,9 @@ begin
 
     if (Container.ElementNativeValues['DATA\Flags'] and 1) <> 0 then begin
       if not Assigned(MainRecord.ElementBySignature['WHGT']) and Assigned(MainRecord.ElementBySignature['INTV']) then begin
-        Container.ElementNativeValues['WHGT'] := Container.ElementNativeValues['INTV'];
+        var lHeight := Container.ElementNativeValues['INTV'];
         Container.RemoveElement('INTV');
+        Container.ElementNativeValues['WHGT'] := lHeight;
       end;
     end;
   finally
@@ -968,6 +969,35 @@ begin
     MISC, NPC_, PROB, REPA, STAT, WEAP], [], 0, True, nuError, cpNormal, False, aNotFoundFallback);
 end;
 
+// Morrowind.esm stores the water height as INTV, a whole number, later versions of the kit as WHGT
+function wbCellWaterHeight: IwbRecordMemberDef;
+begin
+  var lHeight := wbFloat('Water Height');
+  Result :=
+    wbRUnion('Water Height', [
+      wbFloat(WHGT, 'Water Height').SetDontShow(wbCellExteriorDontShow),
+      wbInteger(INTV, 'Water Height', itS32,
+        function(aInt: Int64; const aElement: IwbElement; aType: TwbCallbackType): string
+        begin
+          var lValue: Single := aInt;
+          var lEnd := PByte(@lValue) + SizeOf(lValue);
+          case aType of
+            ctToStr, ctToSummary: Result := lHeight.ToString(@lValue, lEnd, aElement);
+            ctToSortKey: Result := lHeight.ToSortKey(@lValue, lEnd, aElement, False);
+          else
+            Result := '';
+          end;
+        end,
+        function(const aString: string; const aElement: IwbElement): Int64
+        begin
+          var lValue := StrToFloat(aString.Trim);
+          if (Frac(lValue) <> 0) or (lValue < Low(Integer)) or (lValue > High(Integer)) then
+            raise Exception.Create('Water Height: this cell stores it in the old form (INTV), which holds whole numbers only. Remove it and add it again to enter ' + aString);
+          Result := Trunc(lValue);
+        end).SetDontShow(wbCellExteriorDontShow)
+    ]).SetDontShow(wbCellExteriorDontShow);
+end;
+
 function wbCellDataDef(aCollapsed, aSave: Boolean): IwbRecordMemberDef;
 var
   lFlags: IwbFlagsDef;
@@ -1253,10 +1283,9 @@ begin
     wbStringForward(NAME, 'Location').SetRequired,
     wbDeleted,
     wbCellDataDef(clpFlags in DefineOptions.Collapse, False),
-    wbInteger(INTV, 'Water Height', itS32, nil, cpIgnore).SetDontShow(wbCellExteriorDontShow),
+    wbCellWaterHeight,
     wbNameReference(RGNN, 'Region', [REGN]),
     wbByteColors(NAM5, 'Region Map Color').SetDontShow(wbCellInteriorDontShow),
-    wbFloat(WHGT, 'Water Height').SetDontShow(wbCellExteriorDontShow),
     wbStruct(AMBI, 'Ambience', [
       wbByteColors('Ambient Color'),
       wbByteColors('Sunlight Color'),
