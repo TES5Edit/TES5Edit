@@ -16,6 +16,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Starfield: "Merge into master" takes a delta patch of a small or medium module that numbers its own records like a full one, as most public small mods do. Until now it refused with "can not take copies of the groups of ...".
+* Oblivion, Fallout 3, New Vegas: the source text of a script is stored without a closing zero byte, as the games' own files have it. Until now every copy, merge and edit of a script added one.
 * Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
 * Morrowind: a plugin that changes a reference of a mod which numbers the references of each cell anew: copying that change as override into a plugin that holds the reference of another cell with the same number is refused, and the message names that cell. It was not copied, or took the other one's place, without a word.
 * Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.

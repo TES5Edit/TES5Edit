@@ -1586,7 +1586,7 @@ begin
   wbResultScript := wbRStruct('Result Script', [
     wbSCHR,
     wbByteArray(SCDA, 'Compiled result script'),
-    wbStringScript(SCTX, 'Result script source'),
+    wbStringScript(SCTX, 'Result script source').IncludeFlagOnValue(dfNoZeroTerminator),
     wbSCROs
   ]).SetToStr(wbScriptToStr);
 
@@ -3657,7 +3657,7 @@ begin
     wbByteArray(SCHD, 'Unknown (Script Header?)'),
     wbSCHR.SetRequired,
     wbByteArray(SCDA, 'Compiled Script').SetRequired,
-    wbStringScript(SCTX, 'Script Source').SetRequired,
+    wbStringScript(SCTX, 'Script Source').IncludeFlagOnValue(dfNoZeroTerminator).SetRequired,
     wbRArrayS('Local Variables',
       wbRStructSK([0], 'Local Variable', [
         wbStructSK(SLSD, [0], 'Local Variable Data', [

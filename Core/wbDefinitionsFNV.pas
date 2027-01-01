@@ -3250,7 +3250,7 @@ begin
   wbEmbeddedScript := wbRStruct('Embedded Script', [
     wbSCHRReq,
     wbByteArray(SCDA, 'Compiled Embedded Script', 0, cpNormal{, True}),
-    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal{, True}),
+    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal{, True}).IncludeFlagOnValue(dfNoZeroTerminator),
     wbRArrayS('Local Variables', wbRStructSK([0], 'Local Variable', [
       wbSLSD,
       wbString(SCVR, 'Name', 0, cpCritical, True)
@@ -3267,7 +3267,7 @@ begin
   wbEmbeddedScriptPerk := wbRStruct('Embedded Script', [
     wbSCHRReq,
     wbByteArray(SCDA, 'Compiled Embedded Script', 0, cpNormal, True),
-    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal, True),
+    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal, True).IncludeFlagOnValue(dfNoZeroTerminator),
     wbRArrayS('Local Variables', wbRStructSK([0], 'Local Variable', [
       wbSLSD,
       wbString(SCVR, 'Name', 0, cpCritical, True)
@@ -3285,7 +3285,7 @@ begin
   wbEmbeddedScriptReq := wbRStruct('Embedded Script', [
     wbSCHRReq,
     wbByteArray(SCDA, 'Compiled Embedded Script', 0, cpNormal{, True}),
-    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal{, True}),
+    wbStringScript(SCTX, 'Embedded Script Source', 0, cpNormal{, True}).IncludeFlagOnValue(dfNoZeroTerminator),
     wbRArrayS('Local Variables', wbRStructSK([0], 'Local Variable', [
       wbSLSD,
       wbString(SCVR, 'Name', 0, cpCritical, True)
@@ -5286,7 +5286,7 @@ begin
     wbEDIDReq,
     wbSCHRReq,
     wbByteArray(SCDA, 'Compiled Script'),
-    wbStringScript(SCTX, 'Script Source', 0, cpNormal{, True}),
+    wbStringScript(SCTX, 'Script Source', 0, cpNormal{, True}).IncludeFlagOnValue(dfNoZeroTerminator),
     wbRArrayS('Local Variables', wbRStructSK([0], 'Local Variable', [
       wbSLSD,
       wbString(SCVR, 'Name', 0, cpCritical, True)
