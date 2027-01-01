@@ -612,6 +612,7 @@ type
     {---IwbContainerBase---}
     function TryGetUnionMember(out aMember: IwbContainerElementRef): Boolean; virtual;
     function TryGetUnionList(out aList: IwbContainerElementRef): Boolean;
+    function TryGetUnionValue(out aValue: IwbContainerElementRef): Boolean;
 
     {---IwbContainerElementRef---}
     function ElementAddRef: Integer; stdcall;
@@ -18227,6 +18228,11 @@ begin
   Result := False;
 end;
 
+function TwbContainer.TryGetUnionValue(out aValue: IwbContainerElementRef): Boolean;
+begin
+  Result := TryGetUnionMember(aValue) and (aValue.ElementType = etValue);
+end;
+
 function TwbContainer.TryGetUnionList(out aList: IwbContainerElementRef): Boolean;
 begin
   Result := TryGetUnionMember(aList) and (aList.ElementType = etArray);
@@ -29066,6 +29072,10 @@ begin
   if (aIndex <> wbAssignThis) and TryGetUnionList(lList) then
     Exit(lList.Assign(aIndex, aElement, aOnlySK));
 
+  var lValue: IwbContainerElementRef;
+  if (aIndex = wbAssignThis) and Assigned(aElement) and (aElement.ElementType = etMainRecord) and TryGetUnionValue(lValue) then
+    Exit(lValue.Assign(aIndex, aElement, aOnlySK));
+
   if Assigned(aElement) and (IsReflection(srDef) or IsReflection(aElement.Def)) then begin
     if (aIndex <> wbAssignThis) or not TakesReflectionOf(aElement) or (Assigned(eContainer) and not IwbContainer(eContainer).IsElementEditable(Self)) then
       Exit;
@@ -29433,6 +29443,10 @@ begin
 
   if aCheckDontShow and GetDontShow then
     Exit;
+
+  var lValue: IwbContainerElementRef;
+  if (aIndex = wbAssignThis) and Assigned(aElement) and (aElement.ElementType = etMainRecord) and TryGetUnionValue(lValue) then
+    Exit(lValue.CanAssign(aIndex, aElement, aCheckDontShow));
 
   if srsIsArray in srStates then begin
     ArrayDef := srValueDef as IwbArrayDef;
