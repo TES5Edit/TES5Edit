@@ -29210,6 +29210,9 @@ begin
         var lMultipleElements: IwbMultipleElements;
         if  Supports(aElement, IwbMultipleElements, lMultipleElements) then begin
           for var lElementIdx := 0 to Pred(lMultipleElements.ElementCount) do begin
+            if not CanAssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], False) then
+              Continue;
+
             var lResult := AssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], aOnlySK);
             if Assigned(lResult) then
               Result := lResult;
@@ -37206,6 +37209,7 @@ var
 begin
   Result := False;
   var lMarkerRemoved := False;
+  var lLate := False;
   LastDef := nil;
   LastElement := nil;
 
@@ -37268,7 +37272,10 @@ begin
       if CurrentDefPos = srcDef.MemberCount then begin
         var lPlace := LatePlace;
         if lPlace >= 0 then
+        begin
           CurrentDefPos := lPlace;
+          lLate := True;
+        end;
       end;
       Continue;
     end;
@@ -37348,6 +37355,9 @@ begin
   end;
 
   FoundMembers := nil;
+
+  if lLate then
+    wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSortOrder);
 
   if lMarkerRemoved then
   begin
