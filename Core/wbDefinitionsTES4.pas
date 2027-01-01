@@ -1602,12 +1602,12 @@ begin
           wbInteger('EFIX Param Info', itU8, wbOBMEResolutionEnum),
           wbByteArray('Unknown')
         ]).SetDontShow(wbOBMEDontShow),
-        wbInteger(EFID, 'Magic Effect Name', itU32, wbChar4)
+        wbInteger(EFID, 'Magic Effect Name', itU32, wbEffectCode)
           .SetDefaultEditValue('FIDG')
           .SetRequired
           .SetToStr(wbEffectNameToStr),
         wbStructSK(EFIT, [4, 5], '', [
-          wbInteger('Magic Effect Name', itU32, wbChar4).SetDefaultEditValue('FIDG'),
+          wbInteger('Magic Effect Name', itU32, wbEffectCode).SetDefaultEditValue('FIDG'),
           wbInteger('Magnitude', itU32),
           wbInteger('Area', itU32),
           wbInteger('Duration', itU32),
@@ -1620,7 +1620,7 @@ begin
           wbStructSK(SCIT, [0], 'Script Effect Data', [
             wbFormIDCk('Script effect', [SCPT, NULL]).IncludeFlag(dfSummaryNoName),
             wbInteger('Magic school', itU32, wbMagicSchoolEnum),
-            wbInteger('Visual effect name', itU32, wbChar4).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbEffectNameToStr),
+            wbInteger('Visual effect name', itU32, wbEffectCode).IncludeFlag(dfSummaryExcludeEmpty).SetToStr(wbEffectNameToStr),
             wbInteger('Hostile', itU8, wbBoolEnum).IncludeFlag(dfSummaryExcludeEmpty),
             wbUnused(3)
           ]).SetOptionalFrom(1)
@@ -3076,7 +3076,7 @@ begin
       .SetSummaryPrefixSuffixOnValue(0, '{', '}')
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .SetRequired,
-    wbArrayS(ESCE, 'Counter Effects', wbInteger('Counter Effect Code', itU32, wbChar4))
+    wbArrayS(ESCE, 'Counter Effects', wbInteger('Counter Effect Code', itU32, wbEffectCode))
       .SetCountPathOnValue('DATA\Counter Effect Count', False)
   ]).SetAfterLoad(wbMGEFAfterLoad)
     .IncludeFlag(dfIndexEditorID);

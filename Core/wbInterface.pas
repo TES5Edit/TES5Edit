@@ -571,6 +571,7 @@ type
     dfNoZeroTerminator,
 
     dfCanContainFormID,
+    dfCanContainEffectCode,
     dfCanContainReflection,
     dfCanContainUnmappedFormID,
     dfIsReflection,
@@ -585,7 +586,7 @@ const
   wbSummaryEmpty = '<Empty>';
 
   _DefFlagsInheritUp:TwbDefFlags   = [dfNoReport, dfExcludeFromBuildRef, dfDontSave, dfDontAssign, dfSummaryExcludeNULL, dfInternalEditOnly, dfUnmappedFormID, dfUseLoadOrder, dfIsRecordFlags];
-  _DefFlagsInheritDown:TwbDefFlags = [dfCanContainFormID, dfCanContainReflection, dfCanContainUnmappedFormID, dfCanContainNameReference];
+  _DefFlagsInheritDown:TwbDefFlags = [dfCanContainFormID, dfCanContainEffectCode, dfCanContainReflection, dfCanContainUnmappedFormID, dfCanContainNameReference];
   _DefFlagsDontClone:TwbDefFlags   = [dfTemplate];
 
 var
@@ -6371,6 +6372,7 @@ function wbFormIDCkNoReach(const aName          : string;
                                                 : IwbIntegerWithFormIDCheckedDef; overload;
 
 function wbChar4: IwbChar4;
+function wbEffectCode: IwbChar4;
 
 function wbStr4: IwbStr4;
 
@@ -12010,17 +12012,27 @@ type
 
     {---IwbIntegerDefFormater---}
     function ToString(aInt: Int64; const aElement: IwbElement; aForSummary: Boolean): string; override; final;
-    function ToSortKey(aInt: Int64; const aElement: IwbElement): string; override; final;
+    function ToSortKey(aInt: Int64; const aElement: IwbElement): string; override;
     procedure BuildRef(aInt: Int64; const aElement: IwbElement); override; final;
     function CanAssign(const aElement: IwbElement; aIndex: Integer; const aDef: IwbDef): Boolean; override; final;
     function GetLinksTo(aInt: Int64; const aElement: IwbElement): IwbElement; override; final;
     function FromLinksTo(const aValue, aElement: IwbElement): Int64; override; final;
 
     function ToEditValue(aInt: Int64; const aElement: IwbElement): string; override; final;
-    function FromEditValue(const aValue: string; const aElement: IwbElement): Int64; override; final;
+    function FromEditValue(const aValue: string; const aElement: IwbElement): Int64; override;
     function GetIsEditable(aInt: Int64; const aElement: IwbElement): Boolean; override; final;
   public
+    procedure AfterConstruction; override;
+  end;
+
+  TwbEffectCode = class(TwbChar4)
+  public
     procedure AfterConstruction; override; final;
+  protected
+    function ToSortKey(aInt: Int64; const aElement: IwbElement): string; override; final;
+    function FromEditValue(const aValue: string; const aElement: IwbElement): Int64; override; final;
+    function MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64; override; final;
+    procedure FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement); override; final;
   end;
 
   TwbStr4 = class(TwbIntegerDefFormater, IwbStr4)
@@ -14106,6 +14118,11 @@ end;
 function wbChar4: IwbChar4;
 begin
   Result := TwbChar4.Create;
+end;
+
+function wbEffectCode: IwbChar4;
+begin
+  Result := TwbEffectCode.Create;
 end;
 
 function wbStr4: IwbStr4;
@@ -23164,6 +23181,149 @@ end;
 
 { TwbChar4 }
 
+{ codes of magic effects made by the Oblivion Magic Extender }
+
+function wbEffectCodeToText(aCode: Cardinal; const aElement: IwbElement): string;
+begin
+  var lFile := aElement._File;
+  var lFileID := aCode and $000000FF;
+  if lFileID >= Cardinal(lFile.MasterCount[aElement.MastersUpdated]) then
+    Result := lFile.FileName
+  else
+    Result := lFile.Masters[lFileID, aElement.MastersUpdated].FileName;
+  Result := Result + ':' + IntToStr((aCode and not $800000FF) shr 8);
+end;
+
+function wbEffectCodeFromText(const aValue: string; const aElement: IwbElement): Cardinal;
+var
+  s      : string;
+  i, j   : Integer;
+  _File  : IwbFile;
+  FileID : Cardinal;
+begin
+  i := Pos(':', aValue);
+  s := Copy(aValue, 1, Pred(i));
+
+  FileID := $FF;
+
+  if Assigned(aElement) then begin
+    _File := aElement._File;
+    if Assigned(_File) then begin
+      if SameText(s, _File.FileName) then
+        FileID := _File.MasterCount[aElement.MastersUpdated]
+      else if SameText(s, _File.Name) then
+        FileID := _File.MasterCount[aElement.MastersUpdated]
+      else begin
+        for j := 0 to Pred(_File.MasterCount[aElement.MastersUpdated]) do
+          if SameText(s, _File.Masters[j, aElement.MastersUpdated].Name) then begin
+            FileID := j;
+            break;
+          end;
+        if FileID = $FF then
+          for j := 0 to Pred(_File.MasterCount[aElement.MastersUpdated]) do
+            if SameText(s, _File.Masters[j, aElement.MastersUpdated].FileName) then begin
+              FileID := j;
+              break;
+            end;
+      end;
+    end;
+  end;
+
+  if FileID = $FF then begin
+    if i > 1 then
+      FileID := StrToInt('$' + s);
+
+    if Assigned(aElement) then begin
+      _File := aElement._File;
+      if Assigned(_File) then
+        if FileID = $FF then
+          FileID := _File.MasterCount[aElement.MastersUpdated]
+        else
+          FileID := _File.LoadOrderFileIDtoFileFileID(TwbFileID.CreateFull(FileID), aElement.MastersUpdated).FullSlot;
+    end;
+  end;
+
+  s := Copy(aValue, Succ(i), High(Integer));
+  Result := StrToInt(s);
+  if Result > $7FFFFF then
+    raise Exception.Create('"'+s+'" exceeds the maximum value for a dynamic magic effect code');
+  Result := (Result shl 8) or $80000000;
+
+  Result := Result or FileID;
+end;
+
+function wbEffectCodeMoved(var aCode: Cardinal; const aOld, aNew: TwbFileIDs; const aOldCount, aNewCount: TwbSlotCounts): Boolean;
+begin
+  Result := False;
+  //aOld and aNew are file specific, so we only need to look at FullSlot part.
+
+  Assert(Length(aOld) = Length(aNew));
+  if (aCode and $80000000) <> 0 then begin
+    { yes, it's a dynamic code }
+
+    if aNewCount.Total > aOldCount.Total then
+      if (aCode and $000000FF) >= Cardinal(aOldCount.Total) then begin
+        aCode := (aCode and $FFFFFF00) or Cardinal(aNewCount.Total);
+        Result := True;
+        Exit;
+      end;
+
+    for var i := Low(aOld) to High(aOld) do
+      if (aCode and $000000FF) = Cardinal(aOld[i].FullSlot) then begin
+        { yes, it refers to this file }
+        aCode := (aCode and $FFFFFF00) or Cardinal(aNew[i].FullSlot);
+        Result := True;
+        Exit;
+      end;
+
+    if aNewCount.Total < aOldCount.Total then
+      if (aCode and $000000FF) >= Cardinal(aOldCount.Total) then begin
+        aCode := (aCode and $FFFFFF00) or Cardinal(aNewCount.Total);
+        Result := True;
+        Exit;
+      end;
+  end;
+end;
+
+{ TwbEffectCode }
+
+procedure TwbEffectCode.AfterConstruction;
+begin
+  inherited;
+  Include(defFlags, dfCanContainEffectCode);
+end;
+
+function TwbEffectCode.ToSortKey(aInt: Int64; const aElement: IwbElement): string;
+begin
+  if (aInt and $80000000 <> 0) and Assigned(aElement) and Assigned(aElement._File) then
+    Result := wbEffectCodeToText(aInt, aElement)
+  else
+    Result := inherited;
+end;
+
+function TwbEffectCode.FromEditValue(const aValue: string; const aElement: IwbElement): Int64;
+begin
+  if (Length(aValue) <> 4) and aValue.Contains(':') then
+    Result := wbEffectCodeFromText(aValue, aElement)
+  else
+    Result := inherited;
+end;
+
+function TwbEffectCode.MastersUpdated(aInt: Int64; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts; const aElement: IwbElement): Int64;
+begin
+  var lCode: Cardinal := aInt;
+  wbEffectCodeMoved(lCode, aOld, aNew, aOldCount, aNewCount);
+  Result := lCode;
+end;
+
+procedure TwbEffectCode.FindUsedMasters(aInt: Int64; aMasters: PwbUsedMasters; const aElement: IwbElement);
+begin
+  if aInt and $80000000 <> 0 then
+    aMasters[aInt and $000000FF] := True;
+end;
+
+{ TwbChar4 }
+
 procedure TwbChar4.AfterConstruction;
 begin
   inherited;
@@ -23172,18 +23332,16 @@ end;
 
 procedure TwbChar4.BuildRef(aInt: Int64; const aElement: IwbElement);
 var
-  U32: Cardinal;
   _File: IwbFile;
   Rec: IwbMainRecord;
 begin
   if dfExcludeFromBuildRef in defFlags then
     Exit;
 
-  U32 := aInt;
 
   _File := aElement._File;
   if Assigned(_File) then begin
-    Rec := _File.RecordByEditorID[PwbSignature(@U32)^];
+    Rec := _File.RecordByEditorID[ToSortKey(aInt, aElement)];
     if Assigned(Rec) then
       aElement.AddReferencedFromID(defReferenceFormID(aElement, Rec));
   end;
@@ -23238,14 +23396,12 @@ end;
 
 function TwbChar4.GetLinksTo(aInt: Int64; const aElement: IwbElement): IwbElement;
 var
-  U32: Cardinal;
   _File: IwbFile;
 begin
   Result := nil;
-  U32 := aInt;
   _File := aElement._File;
   if Assigned(_File) then
-    Result := _File.RecordByEditorID[PwbSignature(@U32)^];
+    Result := _File.RecordByEditorID[ToSortKey(aInt, aElement)];
 end;
 
 function TwbChar4.ToEditValue(aInt: Int64; const aElement: IwbElement): string;
@@ -23268,7 +23424,7 @@ var
   Rec: IwbRecord;
 begin
   U32 := aInt;
-  Result := PwbSignature(@U32)^;
+  Result := ToSortKey(aInt, aElement);
 
   _File := aElement._File;
   if Assigned(_File) then begin
@@ -28455,6 +28611,7 @@ procedure TwbStringMgefCodeDef.AfterConstruction;
 begin
   inherited;
   Include(defFlags, dfCanContainFormID);
+  Include(defFlags, dfCanContainEffectCode);
 end;
 
 procedure TwbStringMgefCodeDef.BuildRef(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement);
@@ -28509,13 +28666,10 @@ end;
 procedure TwbStringMgefCodeDef.FromStringNative(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aValue: string; aTransformType: TwbStringTransformType);
 var
   Value    : string;
-  s        : string;
   t        : AnsiString;
   MgefCode : Cardinal;
   IsAlpha  : Boolean;
-  i, j     : Integer;
-  _File    : IwbFile;
-  FileID   : Cardinal;
+  i        : Integer;
   NewSize  : Integer;
   b        : TBytes;
 begin
@@ -28526,55 +28680,7 @@ begin
 
   i := Pos(':', Value);
   if i > 0 then begin
-    s := Copy(Value, 1, Pred(i));
-
-    FileID := $FF;
-
-    if Assigned(aElement) then begin
-      _File := aElement._File;
-      if Assigned(_File) then begin
-        if SameText(s, _File.FileName) then
-          FileID := _File.MasterCount[aElement.MastersUpdated]
-        else if SameText(s, _File.Name) then
-          FileID := _File.MasterCount[aElement.MastersUpdated]
-        else begin
-          for j := 0 to Pred(_File.MasterCount[aElement.MastersUpdated]) do
-            if SameText(s, _File.Masters[j, aElement.MastersUpdated].Name) then begin
-              FileID := j;
-              break;
-            end;
-          if FileID = $FF then
-            for j := 0 to Pred(_File.MasterCount[aElement.MastersUpdated]) do
-              if SameText(s, _File.Masters[j, aElement.MastersUpdated].FileName) then begin
-                FileID := j;
-                break;
-              end;
-        end;
-      end;
-    end;
-
-    if FileID = $FF then begin
-      if i > 1 then
-        FileID := StrToInt('$' + s);
-
-      if Assigned(aElement) then begin
-        _File := aElement._File;
-        if Assigned(_File) then
-          if FileID = $FF then
-            FileID := _File.MasterCount[aElement.MastersUpdated]
-          else
-            FileID := _File.LoadOrderFileIDtoFileFileID(TwbFileID.CreateFull(FileID), aElement.MastersUpdated).FullSlot;
-      end;
-    end;
-
-    s := Copy(Value, Succ(i), High(Integer));
-    MgefCode := StrToInt(s);
-    if MgefCode > $7FFFFF then
-      raise Exception.Create('"'+s+'" exceeds the maximum value for a dynamic magic effect code');
-    MgefCode := (MgefCode shl 8) or $80000000;
-
-    MgefCode := MgefCode or FileID;
-
+    MgefCode := wbEffectCodeFromText(Value, aElement);
   end else if Length(Value) = 8 then begin
 
     MgefCode := StrToInt('$' + Value);
@@ -28642,8 +28748,6 @@ end;
 function TwbStringMgefCodeDef.MastersUpdated(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement; const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean;
 var
   lLen, Len : NativeUInt;
-  MgefCode  : PCardinal;
-  i         : Integer;
 begin
   Result := False;
 
@@ -28668,35 +28772,11 @@ begin
   if Len <> 4 then
     Exit;
 
-  MgefCode := PCardinal(aBasePtr);
-
-  //aOld and aNew are file specific, so we only need to look at FullSlot part.
-
-  Assert(Length(aOld) = Length(aNew));
-  if (MgefCode^ and $80000000) <> 0 then begin
-    { yes, it's a dynamic code }
-
-    if aNewCount.Total > aOldCount.Total then
-      if (MgefCode^ and $000000FF) >= Cardinal(aOldCount.Total) then begin
-        MgefCode^ := (MgefCode^ and $FFFFFF00) or Cardinal(aNewCount.Total);
-        Result := True;
-        Exit;
-      end;
-
-    for i := Low(aOld) to High(aOld) do
-      if (MgefCode^ and $000000FF) = Cardinal(aOld[i].FullSlot) then begin
-        { yes, it refers to this file }
-        MgefCode^ := (MgefCode^ and $FFFFFF00) or Cardinal(aNew[i].FullSlot);
-        Result := True;
-        Exit;
-      end;
-
-    if aNewCount.Total < aOldCount.Total then
-      if (MgefCode^ and $000000FF) >= Cardinal(aOldCount.Total) then begin
-        MgefCode^ := (MgefCode^ and $FFFFFF00) or Cardinal(aNewCount.Total);
-        Result := True;
-        Exit;
-      end;
+  var lCode := PCardinal(aBasePtr)^;
+  Result := wbEffectCodeMoved(lCode, aOld, aNew, aOldCount, aNewCount) and (lCode <> PCardinal(aBasePtr)^);
+  if Result then begin
+    aElement.RequestStorageChange(aBasePtr, aEndPtr, NativeUInt(aEndPtr) - NativeUInt(aBasePtr));
+    PCardinal(aBasePtr)^ := lCode;
   end;
 end;
 
@@ -28736,7 +28816,6 @@ var
   i         : Integer;
   MgefCode  : Cardinal;
   _File     : IwbFile;
-  FileID    : Cardinal;
 begin
   Result := '';
   Len := NativeUInt(aEndPtr) - NativeUInt(aBasePtr);
@@ -28770,16 +28849,8 @@ begin
         if Assigned(aElement) then begin
           _File := aElement._File;
           if Assigned(_File) then begin
-            FileID := MgefCode and $000000FF;
-
-            if aTransformType <> ttCheck then begin
-              if FileID >= Cardinal(_File.MasterCount[aElement.MastersUpdated]) then
-                Result := _File.FileName
-              else
-                Result := _File.Masters[FileID, aElement.MastersUpdated].FileName;
-
-              Result := Result + ':' + IntToStr((MgefCode and not $800000FF) shr 8);
-            end;
+            if aTransformType <> ttCheck then
+              Result := wbEffectCodeToText(MgefCode, aElement);
             Exit;
           end;
         end;

@@ -1691,6 +1691,7 @@ type
     function KeepsDataUnder(const aSource: IwbMainRecord): Boolean;
     function IsSurplus(const aElement: IwbElement; var aTaken: TwbMemberIndices): Boolean;
     function LeftOutOfCopy(const aElement: IwbElement; var aTaken: TwbMemberIndices): string;
+    function HoldsEffectCodes: Boolean;
     function IdentityAssignRefusal(const aSource: IwbMainRecord; out aKept: string): string;
     function ReleaseNameEdges: Boolean;
     function ChainHoldsReferrer(const aReferrer: IwbMainRecord): Boolean;
@@ -21493,6 +21494,9 @@ begin
       MarkMaster(lFormID);
     end;
 
+    if HoldsEffectCodes then
+      inherited;
+
   end else
     inherited;
 end;
@@ -24998,6 +25002,11 @@ begin
 end;
 
 
+function TwbMainRecord.HoldsEffectCodes: Boolean;
+begin
+  Result := Assigned(mrDef) and (dfCanContainEffectCode in mrDef.DefFlags);
+end;
+
 function TwbMainRecord.MastersUpdated(const aOld, aNew: TwbFileIDs; aOldCount, aNewCount: TwbSlotCounts): Boolean;
 var
   KAR: IwbKeepAliveRoot;
@@ -25054,7 +25063,7 @@ var
           end;
         end;
 
-        FoundOne := False;
+        FoundOne := HoldsEffectCodes;
         if csRefsBuild in cntStates then begin
 
           for i := Low(mrReferences) to High(mrReferences) do begin
