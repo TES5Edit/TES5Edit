@@ -13,6 +13,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Copying many dialogue responses at once is a lot faster, most of all in New Vegas: 3,000 of them take 23 seconds instead of 8 minutes there, and half the time in Skyrim. Their topics are put in order once, when the last one is copied, not after every single one.
 * The navigation tree shows what "Build Reachable Info" and "Build Reference Info" found at once: rows that had been in sight before kept their old look, not struck out where the record can not be reached.
 * Morrowind: a landscape can be copied into any plugin. Its land textures come along, as the last plugin that changes them has them, and the landscape's texture numbers are written as the plugin it goes into has them. Until now the copy was refused unless the plugin already had the same textures at the same numbers, so never into a new one. No master is added for the textures.
+* "Create Delta Patch" is a lot faster where the newer version has lost many dialogue responses: a patch of a New Vegas mod with 3,200 removed records takes 11 seconds instead of 2 minutes.
 
 ## Bugfixes
 * Starfield: "Merge into master" takes a delta patch of a small or medium module that numbers its own records like a full one, as most public small mods do. Until now it refused with "can not take copies of the groups of ...".

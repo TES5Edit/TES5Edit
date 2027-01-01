@@ -2551,23 +2551,6 @@ var
     end;
   end;
 
-  procedure AddRemovals;
-  var
-    lCopy : IwbMainRecord;
-  begin
-    AddRemovalMasters;
-    SetLength(lRemovals, lToRemove.Count);
-    for var i := 0 to Pred(lToRemove.Count) do begin
-      var lRecord := lToRemove[i];
-      lCopy := nil;
-      if Assigned(aNew.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False]) or not Supports(aNew.AddCopy(lRecord, [], wbNoCopyRules), IwbMainRecord, lCopy) then
-        raise Exception.CreateFmt('Delta patch: the removal of %s can not be added to %s', [lRecord.Name, aNew.FileName]);
-      lCopy.IsDeleted := True;
-      lRemovals[i] := lCopy;
-      Inc(lCounts.Copied);
-    end;
-  end;
-
   procedure RemoveIdentical(aNode: TwbCleanNode);
   var
     lRecord : IwbMainRecord;
@@ -2655,7 +2638,9 @@ begin
 
     Capture(aNew);
     FindRemovals(aOld, False);
-    AddRemovals;
+    AddRemovalMasters;
+    lRemovals := aNew.AddRemovals(lToRemove.ToArray);
+    Inc(lCounts.Copied, Length(lRemovals));
 
     aNew.RemoveIdenticalDeltaFast;
 

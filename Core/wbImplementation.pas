@@ -1138,6 +1138,7 @@ type
     function GetEncoding(aTranslatable: Boolean): TEncoding;
 
     function GetCompareToFile: IwbFile;
+    function AddRemovals(const aRecords: TArray<IwbMainRecord>): TDynElements;
     procedure RemoveIdenticalDeltaFast;
     function ChangedTexts: THashSet<Cardinal>;
     procedure TakeOwnNumbers;
@@ -5887,6 +5888,30 @@ begin
   try
     try
       AddEachCopy(aElements, aResult, aOptions, lTopics);
+    finally
+      lTopics.Release;
+    end;
+  finally
+    lTopics.Free;
+  end;
+end;
+
+function TwbFile.AddRemovals(const aRecords: TArray<IwbMainRecord>): TDynElements;
+var
+  lCopy : IwbMainRecord;
+begin
+  SetLength(Result, Length(aRecords));
+  var lTopics := TwbTopicGroups.Create;
+  try
+    try
+      for var i := Low(aRecords) to High(aRecords) do begin
+        lCopy := nil;
+        if Assigned(GetContainedRecordByLoadOrderFormID(aRecords[i].LoadOrderFormID, False)) or not Supports(AddCopy(aRecords[i], [], wbNoCopyRules), IwbMainRecord, lCopy) then
+          raise Exception.CreateFmt('Delta patch: the removal of %s can not be added to %s', [aRecords[i].Name, GetFileName]);
+        lTopics.Hold(lCopy);
+        lCopy.IsDeleted := True;
+        Result[i] := lCopy;
+      end;
     finally
       lTopics.Release;
     end;

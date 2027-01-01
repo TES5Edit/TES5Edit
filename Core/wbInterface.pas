@@ -2142,6 +2142,7 @@ type
     function GetSaveTables: IwbSaveTables;
     procedure SetSaveTables(const aValue: IwbSaveTables);
 
+    function AddRemovals(const aRecords: TArray<IwbMainRecord>): TDynElements;
     procedure RemoveIdenticalDeltaFast;
     procedure FinishDeltaPatch(const aRemovals: TDynElements);
     function CanBeSaved(out aWhat: string): Boolean;
