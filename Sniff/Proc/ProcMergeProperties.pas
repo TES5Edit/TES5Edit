@@ -121,7 +121,8 @@ var
   js: TJsonObject;
   props: TStringList;
   token: string;
-  bChanged, bFound: Boolean;
+  bFound: Boolean;
+  merged: TwbNifBlocks;
 
   procedure UnlinkBlock(aBlock: TwbNifBlock);
   begin
@@ -134,7 +135,7 @@ var
   end;
 
 begin
-  bChanged := False;
+  merged := nil;
   nif := TwbNifFile.Create;
   nif.Options := [nfoCollapseLinkArrays, nfoRemoveUnusedStrings];
   js := TJsonObject.Create;
@@ -142,7 +143,7 @@ begin
   try
     nif.LoadFromData(aFile.GetData);
 
-    // in reverse order because we are goint to remove some
+    // in reverse order, so that what a property links to is merged before the property itself
     for var i := Pred(nif.BlocksCount) downto 0 do begin
       block := nif.Blocks[i];
 
@@ -168,16 +169,18 @@ begin
       var j := props.IndexOf(token);
       if j <> -1 then begin
         var idx := TwbNifBlock(props.Objects[j]).Index;
-        // relink to the matched prop and remove
+        // relink to the matched prop; it is removed at the end, the tokens hold links by block index
         for var ref in block.ReferencedBy do
           ref.NativeValue := idx;
-        block.RemoveBranch;
-        bChanged := True;
+        merged := merged + [block];
       end else
         props.AddObject(token, block);
     end;
 
-    if bChanged then
+    for var b in merged do
+      b.RemoveBranch;
+
+    if Length(merged) > 0 then
       nif.SaveToData(Result);
 
   finally
