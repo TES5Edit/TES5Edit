@@ -13323,7 +13323,7 @@ begin
         SetIsLight(True);
     end;
 
-    if not flContextObj.Settings.AllowESPMastersOnSave then
+    if not flContextObj.Settings.AllowESPMastersOnSave and not (fsHasDeletionList in flStates) then
       for i := Low(flModule.miMasters) to High(flModule.miMasters) do
         if flModule.miMasters[i].miExtension = meESP then
           raise Exception.CreateFmt('%s modules must never have .esp masters.', [flContextObj.GameDefObj.GameName]);
@@ -13354,7 +13354,7 @@ begin
       if GetIsBlueprint then
         raise Exception.Create('Saving blueprint modules is not currently supported.');
 
-      if HasBlueprintMaster then
+      if HasBlueprintMaster and not (fsHasDeletionList in flStates) then
         raise Exception.CreateFmt('%s modules must never have any blueprint masters.  Use Clean Masters to remove the ones this module does not use.', [flContextObj.GameDefObj.GameName]);
     end;
 

@@ -40,6 +40,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Apply transform" moved vertices twice that two shapes share, and shapes that are linked more than once; it straightened shapes with a mirrored or skewed rotation, and left the particles of Skyrim SE's emitter shapes where they were. A transformation that can not be applied without changing what is shown is kept.
 * Sniff: "Merge shapes" ended with an error for a node that has a child other than a shape. It merges only what can become one shape now: what has a skin, a controller, a collision or particles of its own stays, and hidden shapes, those with other vertex data than the rest and the levels of an LOD node are kept apart. Until now such shapes vanished, moved or changed their looks. Where a node has more than 65,535 vertices, one shape is filled after the other; it was left alone before.
 * "Create Delta Patch" leaves out dialogue topics in which nothing differs. Some stayed in the patch because the order of their responses, which xEdit works out and never saves, was another one.
+* Starfield: the delta patch of an .esp, or of a module that lists BlueprintShips-Starfield.esm as a master, as many mods do, can be saved. It was refused with "must never have .esp masters" or "must never have any blueprint masters", and Clean Masters did not help.
 
 # What's New in xEdit 4.1.5u?
 
