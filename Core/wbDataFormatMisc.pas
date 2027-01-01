@@ -24,6 +24,11 @@ type
     constructor Create; reintroduce; overload;
   end;
 
+  // Distant objects of one cell, distantlod\*.lod in Oblivion
+  TwbDistantLODFile = class(TdfArray)
+    constructor Create; reintroduce; overload;
+  end;
+
   // Tree LOD index file (*.LST in Skyrim, SSE, Fallout3 and New Vegas)
   TwbLODTreeLSTFile = class(TdfArray)
     constructor Create; reintroduce; overload;
@@ -53,6 +58,7 @@ uses
 var
   dfLODSettingsTES5: TdfStructDef;
   dfLODSettingsFO3: TdfStructDef;
+  dfDistantLOD: TdfArrayDef;
   dfLODTreeLST: TdfArrayDef;
   dfLODTreeBTT: TdfArrayDef;
   dfFUZ: TdfStructDef;
@@ -98,6 +104,23 @@ begin
     dfInteger('Max Y', dtS16),
     dfInteger('Object Level', dtU32)
   ]);
+
+  dfDistantLOD :=
+    dfArray('Objects', dfStruct('Object', [
+      dfHexInteger('FormID', dtU32),
+      dfInteger('Num References', dtU32),
+      dfArray('Positions', dfStruct('Position', [
+        dfFloat('X'),
+        dfFloat('Y'),
+        dfFloat('Z')
+      ]), 'Num References'),
+      dfArray('Rotations', dfStruct('Rotation', [
+        dfFloat('X'),
+        dfFloat('Y'),
+        dfFloat('Z')
+      ]), 'Num References'),
+      dfArray('Scales', dfFloat('Scale', '100.0'), 'Num References')
+    ]), -4);
 
   dfLODTreeLST :=
     dfArray('Trees', dfStruct('Tree', [
@@ -358,6 +381,11 @@ begin
   inherited Create(dfLODSettingsFO3, nil);
 end;
 
+constructor TwbDistantLODFile.Create;
+begin
+  inherited Create(dfDistantLOD, nil);
+end;
+
 constructor TwbLODTreeLSTFile.Create;
 begin
   inherited Create(dfLODTreeLST, nil);
@@ -402,6 +430,7 @@ finalization
 
   FreeAndNil(dfLODSettingsTES5);
   FreeAndNil(dfLODSettingsFO3);
+  FreeAndNil(dfDistantLOD);
   FreeAndNil(dfLODTreeLST);
   FreeAndNil(dfLODTreeBTT);
   FreeAndNil(dfFUZ);

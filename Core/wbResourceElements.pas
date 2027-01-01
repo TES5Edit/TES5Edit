@@ -125,6 +125,8 @@ begin
     Result := TwbBGEMFile.Create
   else if lExt = '.fuz' then
     Result := TwbFUZFile.Create
+  else if (lExt = '.lod') and aName.StartsWith('distantlod\', True) then
+    Result := TwbDistantLODFile.Create
   else if lExt = '.lod' then
     Result := TwbLODSettingsTES5File.Create
   else if lExt = '.dlodsettings' then
