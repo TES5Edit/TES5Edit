@@ -11,6 +11,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 ## Bugfixes
 * Sniff: when it ran over many meshes, now and then one was skipped, or the run stopped, with an access violation: a thread that had read or written a mesh used memory another one had got meanwhile.
 * Sniff: "Copy geometry blocks" gave each of several shapes with the same name the geometry of the first one, and none to a shape that has the name of a node. Blocks of one name are matched by their order now.
+* Sniff: "Copy geometry blocks" from a single file left out blocks at random when it ran over many meshes, since all threads read the same copy of the source.
 
 # What's New in xEdit 4.1.5u?
 

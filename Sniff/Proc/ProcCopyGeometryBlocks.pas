@@ -50,7 +50,7 @@ type
     fCopyShader: Boolean;
     fCopyTextureSet: Boolean;
     fCopyGeom: Boolean;
-    fSourceFile: TwbNifFile;
+    fSourceData: TBytes;
   public
     constructor Create(aManager: TProcManager); override;
     function GetFrame(aOwner: TComponent): TFrame; override;
@@ -67,6 +67,7 @@ implementation
 
 uses
   System.Generics.Collections,
+  System.IOUtils,
   System.StrUtils,
 
   Vcl.Dialogs,
@@ -132,7 +133,7 @@ begin
   StorageSetBool('bCopyTransform', Frame.chkCopyTransform.Checked);
   StorageSetBool('bCopyShader', Frame.chkCopyShader.Checked);
   StorageSetBool('bCopyTextureSet', Frame.chkCopyTextureSet.Checked);
-  FreeAndNil(fSourceFile);
+  fSourceData := nil;
 end;
 
 procedure TProcCopyGeometryBlocks.OnStart;
@@ -153,12 +154,17 @@ begin
   if Frame.rbSingleFile.Checked and ( (fSourceDirectory = '') or not FileExists(fSourceDirectory) ) then
     raise Exception.Create('Source file not found');
 
-  FreeAndNil(fSourceFile);
+  fSourceData := nil;
   if Frame.rbMatchingFiles.Checked then
     fSourceDirectory := IncludeTrailingPathDelimiter(fSourceDirectory)
   else begin
-    fSourceFile := TwbNifFile.Create;
-    fSourceFile.LoadFromFile(fSourceDirectory);
+    var lSource := TwbNifFile.Create;
+    try
+      lSource.LoadFromFile(fSourceDirectory);
+    finally
+      lSource.Free;
+    end;
+    fSourceData := TFile.ReadAllBytes(fSourceDirectory);
   end;
 end;
 
@@ -174,23 +180,21 @@ var
   end;
 
 begin
-  if not Assigned(fSourceFile) and not FileExists(fSourceDirectory + aFile.FileName) then
+  if not Assigned(fSourceData) and not FileExists(fSourceDirectory + aFile.FileName) then
     Exit;
 
   Nif := TwbNifFile.Create;
-  SrcNif := nil; // suppress compiler warning
-  if not Assigned(fSourceFile) then
-    SrcNif := TwbNifFile.Create;
+  SrcNif := TwbNifFile.Create;
   var lSources := TDictionary<string, TwbNifBlocks>.Create;
   var lPlaces := TDictionary<string, Integer>.Create;
   bChanged := False;
 
   try
     nif.LoadFromData(aFile.GetData);
-    if not Assigned(fSourceFile) then
-      SrcNif.LoadFromFile(fSourceDirectory + aFile.FileName)
+    if Assigned(fSourceData) then
+      SrcNif.LoadFromData(fSourceData)
     else
-      SrcNif := fSourceFile;
+      SrcNif.LoadFromFile(fSourceDirectory + aFile.FileName);
 
     for SrcBlock in SrcNif.BlocksByType('NiAVObject', True) do begin
       var lBlocks: TwbNifBlocks := nil;
@@ -303,8 +307,7 @@ begin
     lPlaces.Free;
     lSources.Free;
     Nif.Free;
-    if not Assigned(fSourceFile) then
-      SrcNif.Free;
+    SrcNif.Free;
   end;
 
 end;
