@@ -26,6 +26,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Scripts: copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. Until now it was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
 * Sniff: "Remove controlled blocks", "Quadratic to linear anim", "Copy anim priorities", "Copy anim controlled blocks", "Add blocks from skeleton" and "Fix 3DS exported KF" work on Oblivion's animations, which keep the names of their blocks in a list of their own. Until now these names were not found: mostly nothing happened, but removing all blocks except the named ones removed every block, priorities came from the wrong blocks, and bones that were there were added once more.
 * Sniff: "Merge properties" could give a shape the texture of another one where "NiTexturingProperty" is among the properties to merge (Morrowind, Oblivion), and left some identical properties as they were.
+* Sniff and scripts: Oblivion's meshes and animations of format 20.0.0.5 that some tools write with user version 10 are read. They were refused as an unknown version.
 
 # What's New in xEdit 4.1.5u?
 

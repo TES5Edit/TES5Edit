@@ -3605,7 +3605,7 @@ begin
   if Version = v4002 then
     FNifVersion := nfTES3
   // some 3rd party Oblivion meshes have user version 0
-  else if (Version = v20005) and (UserVersion in [0, 11]) and (UserVersion2 in [0, 11]) then
+  else if (Version = v20005) and (UserVersion in [0, 10, 11]) and (UserVersion2 in [0, 11]) then
     FNifVersion := nfTES4
   else if (Version = v20004) and (UserVersion in [10, 11]) and (UserVersion2 = 11) then
     FNifVersion := nfTES4
