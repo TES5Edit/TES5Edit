@@ -385,6 +385,16 @@ function TProcVertexPaint.ProcessFile(aFile: TProcFileObject): TBytes;
     hsl2rgb(h, s, l, r, g, b);
   end;
 
+  function AddOnce(var aBlocks: TwbNifBlocks; const aBlock: TwbNifBlock): Boolean;
+  begin
+    for var lBlock in aBlocks do
+      if lBlock = aBlock then
+        Exit(False);
+
+    aBlocks := aBlocks + [aBlock];
+    Result := True;
+  end;
+
 var
   nif: TwbNifFile;
   entries, entry: TdfElement;
@@ -403,10 +413,27 @@ begin
   try
     nif.LoadFromData(aFile.GetData);
 
-    for var block in nif.BlocksByType('NiAVObject', True) do begin
-      if (fName <> '') and not LowerCase(block.EditValues['Name']).Contains(fName) then
+    var lBlocks: TwbNifBlocks := nil;
+    for var lShape in nif.BlocksByType('NiAVObject', True) do begin
+      if (fName <> '') and not LowerCase(lShape.EditValues['Name']).Contains(fName) then
         Continue;
 
+      lBlocks := lBlocks + [lShape];
+
+      if (nif.NifVersion <> nfSSE) or not lShape.IsNiObject('BSTriShape') then
+        Continue;
+
+      // the vertices of a skinned shape are in its skin partition
+      var lSkin := lShape.GetSkin;
+      if Assigned(lSkin) and Assigned(lSkin.Elements['Skin Partition']) then begin
+        var lPartition := TwbNifBlock(lSkin.Elements['Skin Partition'].LinksTo);
+        if Assigned(lPartition) then
+          AddOnce(lBlocks, lPartition);
+      end;
+    end;
+
+    var lAdjusted: TwbNifBlocks := nil;
+    for var block in lBlocks do begin
       if block.IsNiObject('NiTriBasedGeom') then begin
         var Data := TwbNifBlock(Block.ElementByName('Data').LinksTo);
         if not Assigned(Data) then
@@ -437,7 +464,7 @@ begin
         // NiTriBasedGeomData: adjust vertex colors
         else if fMode = 1 then begin
           entries := Data.Elements['Vertex Colors'];
-          if not Assigned(entries) then
+          if not Assigned(entries) or not AddOnce(lAdjusted, Data) then
             Continue;
 
           for j := 0 to Pred(entries.Count) do begin
@@ -511,12 +538,16 @@ begin
         end;
       end
 
-      else if block.IsNiObject('BSTriShape') or ( (nif.NifVersion = nfSSE) and block.IsNiObject('NiSkinPartition') ) then begin
+      else if block.IsNiObject('BSTriShape') or block.IsNiObject('NiSkinPartition') then begin
         // BSTriShape: set vertex colors
         if fMode = 0 then begin
           if block.NativeValues['VertexDesc\VF\VF_COLORS'] = 0 then
             if fAddIfMissing then begin
               block.NativeValues['VertexDesc\VF\VF_COLORS'] := 1;
+              // the entries of a skin partition repeat its vertex layout
+              if block.IsNiObject('NiSkinPartition') then
+                for var lEntry in block.Elements['Partitions'] do
+                  lEntry.Elements['VertexDesc'].Assign(block.Elements['VertexDesc']);
               bChanged := True;
             end else
               Continue;

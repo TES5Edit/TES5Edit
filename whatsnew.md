@@ -17,6 +17,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Starfield: copying a Navmesh Info Map (NAVI) as override, or merging a plugin that has one, keeps its traversals. Every one of them was lost, each with an "Error assigning to ..." in the messages. If a mod of yours with navmeshes was merged with an earlier version, please do it again.
 * Several records dropped at once onto a list such as the keywords: one that does not fit is left out, it became an empty entry (Robert).
 * Fallout 3, New Vegas: a perk effect whose data stands behind its function values keeps them in a copy (Robert).
+* Sniff: "Vertex color painting" can set, adjust and replace the colors of skinned shapes of Skyrim SE again, such as bodies, armor and creatures; since 4.1.5q it left their vertices out. When two shapes of an older mesh share their vertex colors, adjusting changes them only once.
 
 # What's New in xEdit 4.1.5u?
 
