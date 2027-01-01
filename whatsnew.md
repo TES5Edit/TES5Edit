@@ -18,6 +18,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Several records dropped at once onto a list such as the keywords: one that does not fit is left out, it became an empty entry (Robert).
 * Fallout 3, New Vegas: a perk effect whose data stands behind its function values keeps them in a copy (Robert).
 * Sniff: "Vertex color painting" can set, adjust and replace the colors of skinned shapes of Skyrim SE again, such as bodies, armor and creatures; since 4.1.5q it left their vertices out. When two shapes of an older mesh share their vertex colors, adjusting changes them only once.
+* Oblivion, plugins made with the Oblivion Magic Extender (OBME): copying a magic effect, spell, enchantment, potion, ingredient or sigil stone as override, "Merge into Master" and "Create Delta Patch" keep what the extender stores in it. Since 4.1.5p it was left out. Compare such overrides with the versions they were made from: what is missing can be dragged over, row by row.
 
 # What's New in xEdit 4.1.5u?
 

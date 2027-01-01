@@ -2697,7 +2697,7 @@ type
 
     procedure TryAssignMembers(const aSource: IwbElement); override; final;
 
-    procedure AddRequiredElements;
+    procedure AddRequiredElements(aNew: Boolean);
     function VirtualMemberFor(const aElement: IwbElement): IwbElement;
     procedure ElementAssigned(const aElement, aSource: IwbElement); override; final;
     function ExchangeFormIDs(const aExchange: TwbFormIDExchange): Boolean; override; final;
@@ -36727,7 +36727,7 @@ begin
   end;
 end;
 
-procedure TwbSubRecordStruct.AddRequiredElements;
+procedure TwbSubRecordStruct.AddRequiredElements(aNew: Boolean);
 var
   CurrentDefPos : Integer;
   CurrentDef    : IwbRecordMemberDef;
@@ -36738,7 +36738,8 @@ begin
   repeat
     for CurrentDefPos := 0 to Pred(srcDef.MemberCount) do begin
       CurrentDef := srcDef.Members[CurrentDefPos];
-      if lRepeated or ((CurrentDefPos = 0) and not (srcDef.AllowUnordered or (dfStructFirstNotRequired in srcDef.DefFlags))) or CurrentDef.Required then begin
+      if lRepeated or ((CurrentDefPos = 0) and not (srcDef.AllowUnordered or (dfStructFirstNotRequired in srcDef.DefFlags))) or CurrentDef.Required or
+         (aNew and (dfInNewRecord in CurrentDef.DefFlags)) then begin
         if CurrentDef.DefType = dtSubRecordRecursive then
           Continue;
 
@@ -36836,7 +36837,7 @@ begin
     SetModified(True);
     InvalidateStorage;
     ReleaseElements;
-    AddRequiredElements;
+    AddRequiredElements(aOnlySK or not Assigned(lElementAsContainer));
 
     var lVirtualIndex := VirtualMemberIndex;
     if Assigned(lElementAsContainer) then
@@ -37124,7 +37125,7 @@ begin
     inherited Create(aOwner);
 
     if aPos = Low(Integer) then
-      AddRequiredElements
+      AddRequiredElements(True)
     else
       TakeMembers(aContainer, aPos);
 

@@ -722,19 +722,55 @@ begin
   end;
 end;
 
+function wbOBMEParamIsFormID(const aContainer: IwbContainer; const aInfo: string): Boolean;
+begin
+  var lInfo := aContainer.ElementNativeValues[aInfo];
+  Result := not VarIsNull(lInfo) and not VarIsEmpty(lInfo) and (lInfo = 1);
+end;
+
 function wbEFIXParamDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
 var
-  ParamInfo: Variant;
   Container: IwbContainer;
 begin
   Result := 0;
-  if not wbTryGetContainerFromUnion(aElement, Container) then
+  if wbTryGetContainerFromUnion(aElement, Container) and wbOBMEParamIsFormID(Container, '..\EFME\EFIX Param Info') then
+    Result := 1;
+end;
+
+function wbOBMEParamBDecider(aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement): Integer;
+var
+  Container: IwbContainer;
+begin
+  Result := 0;
+  if wbTryGetContainerFromUnion(aElement, Container) and wbOBMEParamIsFormID(Container, 'Param B Info') then
+    Result := 1;
+end;
+
+function wbOBMEDontShow(const aElement: IwbElement): Boolean;
+var
+  MainRecord: IwbMainRecord;
+
+  function Extended(const aRecord: IwbMainRecord): Boolean;
+  begin
+    Result := Assigned(aRecord.ElementBySignature[OBME]);
+  end;
+
+begin
+  Result := False;
+  if not wbTryGetContainingMainRecord(aElement, MainRecord) then
     Exit;
 
-  ParamInfo := Container.ElementNativeValues['..\EFME\EFIX Param Info'];
-  if VarIsNull(ParamInfo) or VarIsEmpty(ParamInfo) then
-  else
-    Result := ParamInfo;
+  if not (aElement.ElementType in [etMainRecord, etSubRecordStruct]) or
+     ((aElement.ElementType = etSubRecordStruct) and MainRecord.Equals(aElement.Container)) then
+    Exit;
+
+  MainRecord := MainRecord.MasterOrSelf;
+  if Extended(MainRecord) then
+    Exit;
+  for var i := 0 to Pred(MainRecord.OverrideCount) do
+    if Extended(MainRecord.Overrides[i]) then
+      Exit;
+  Result := True;
 end;
 
 procedure wbActorLevelToStr(var aValue: string; aBasePtr: Pointer; aEndPtr: Pointer; const aElement: IwbElement; aType: TwbCallbackType);
@@ -874,6 +910,8 @@ begin
     Result := 2
   else if s[19] = '1' then
     Result := 3
+  else if wbOBMEParamIsFormID(Container, '..\OBME\Param A Info') then
+    Result := 5
   else if s[25] = '1' then
     Result := 4;
 end;
@@ -1532,9 +1570,38 @@ begin
     ]);
 
 
+  var wbOBMEVersion :=
+    wbStruct('OBME Version', [
+      wbInteger('Beta', itU8),
+      wbInteger('Minor', itU8),
+      wbInteger('Major', itU8)
+    ]);
+
+  var wbOBMEResolutionEnum :=
+    wbEnum([
+      {0} 'None',
+      {1} 'FormID',
+      {2} 'Magic Effect Code',
+      {3} 'Actor Value'
+    ]);
+
+  var wbOBME :=
+    wbStruct(OBME, 'Oblivion Magic Extender', [
+      wbInteger('Record Version', itU8),
+      wbOBMEVersion,
+      wbByteArray('Unknown')
+    ]).SetDontShow(wbOBMEDontShow);
+
   wbEffects :=
     wbRArray('Effects',
-      wbRStructSK([0, 1], 'Effect', [
+      wbRStructSK([1, 2], 'Effect', [
+        wbStruct(EFME, 'Oblivion Magic Extender', [
+          wbInteger('Record Version', itU8),
+          wbOBMEVersion,
+          wbInteger('EFIT Param Info', itU8, wbOBMEResolutionEnum),
+          wbInteger('EFIX Param Info', itU8, wbOBMEResolutionEnum),
+          wbByteArray('Unknown')
+        ]).SetDontShow(wbOBMEDontShow),
         wbInteger(EFID, 'Magic Effect Name', itU32, wbChar4)
           .SetDefaultEditValue('FIDG')
           .SetRequired
@@ -1561,20 +1628,39 @@ begin
             .IncludeFlagOnValue(dfSummaryMembersAsList)
             .SetRequired,
           wbStringKC(FULL, 'Name', 0, cpTranslate)
-            .SetRequired
             .SetToStr(wbScriptEffectNameToStr)
             .IncludeFlag(dfSummaryExcludeEmpty)
+            .IncludeFlag(dfInNewRecord)
         ]).SetSummaryKey([1, 0])
           .SetSummaryMemberPrefixSuffix(1, '"', '"')
           .SetSummaryMemberPrefixSuffix(0, '(', ')')
           .SetSummaryDelimiter(' ')
           .IncludeFlag(dfSummaryMembersNoName)
-          .IncludeFlag(dfSummaryNoSortKey)
-      ]).SetSummaryKey([0, 2, 1])
+          .IncludeFlag(dfSummaryNoSortKey),
+        wbString(EFII, 'Icon').SetDontShow(wbOBMEDontShow),
+        wbStruct(EFIX, 'Overrides', [
+          wbByteArray('Override Flags', 4),
+          wbByteArray('Flags', 4),
+          wbFloat('Base Cost'),
+          wbUnion('Param #2', wbEFIXParamDecider, [
+            wbByteArray('Param #2', 4),
+            wbFormID('Param #2')
+          ]),
+          wbByteArray('Unknown')
+        ]).SetDontShow(wbOBMEDontShow)
+      ]).SetSummaryKey([1, 3, 2])
         .SetSummaryDelimiter(' ')
+        .SetUsualFirst(EFID)
+        .IncludeFlag(dfStructFirstNotRequired)
         .IncludeFlag(dfSummaryMembersNoName)
         .IncludeFlag(dfSummaryNoSortKey)
         .IncludeFlag(dfCollapsed, clpEffects in DefineOptions.Collapse));
+
+  var wbEffectsEnd :=
+    wbRStruct('Effects End', [
+      wbEmpty(EFXX, 'Effects End Marker'),
+      wbStringKC(FULL, 'Name', 0, cpTranslate)
+    ]).SetDontShow(wbOBMEDontShow);
 
   wbSCROs :=
     wbRArray('References',
@@ -1689,6 +1775,7 @@ begin
       10, 'Quest Item'
     ])), [
     wbEDID,
+    wbOBME,
     wbFULL,
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
     wbICON,
@@ -1707,7 +1794,8 @@ begin
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
       .SetRequired,
-    wbEffects.SetRequired
+    wbEffects.SetRequired,
+    wbEffectsEnd
   ]);
 
   RegisterRecordDef(AMMO, 'Ammunition',
@@ -2448,6 +2536,7 @@ begin
 
   RegisterRecordDef(ENCH, 'Enchantment', [
     wbEDID,
+    wbOBME,
     wbFULL,
     wbStruct(ENIT, 'Data', [
       wbInteger('Type', itU32,
@@ -2465,7 +2554,8 @@ begin
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
       .SetRequired,
-    wbEffects
+    wbEffects,
+    wbEffectsEnd
   ]);
 
   RegisterRecordDef(EYES, 'Eyes', [
@@ -2682,6 +2772,7 @@ begin
       10, 'Quest Item'
     ])), [
     wbEDID,
+    wbOBME,
     wbFULL,
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
     wbICON,
@@ -2700,7 +2791,8 @@ begin
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
       .SetRequired,
-    wbEffects
+    wbEffects,
+    wbEffectsEnd
   ]);
 
   RegisterRecordDef(KEYM, 'Key',
@@ -2897,6 +2989,21 @@ begin
       .IncludeFlagOnValue(dfHasZeroTerminator)
       .IncludeFlagOnValue(dfNeedsPrepareSave)
       .SetRequired,
+    wbStruct(OBME, 'Oblivion Magic Extender', [
+      wbInteger('Record Version', itU8),
+      wbOBMEVersion,
+      wbInteger('Param A Info', itU8, wbOBMEResolutionEnum),
+      wbInteger('Param B Info', itU8, wbOBMEResolutionEnum),
+      wbByteArray('Unknown', 2),
+      wbByteArray('Handler', 4),
+      wbByteArray('Flag Overrides', 4),
+      wbUnion('Param B', wbOBMEParamBDecider, [
+        wbByteArray('Param B', 4),
+        wbFormID('Param B')
+      ]),
+      wbByteArray('Unknown')
+    ]).SetDontShow(wbOBMEDontShow),
+    wbString(EDDX, 'EditorID').SetDontShow(wbOBMEDontShow),
     wbFULL.SetRequired,
     wbDESC.SetRequired,
     wbICON,
@@ -2935,7 +3042,8 @@ begin
         wbFormIDCk('Assoc. Weapon', [WEAP]),
         wbFormIDCk('Assoc. Armor', [ARMO, NULL{?}]),
         wbFormIDCk('Assoc. Creature', [CREA, LVLC, NPC_]),
-        wbInteger('Assoc. Actor Value', itS32, ActorValueEnum)
+        wbInteger('Assoc. Actor Value', itS32, ActorValueEnum),
+        wbFormID('Param A')
       ]),
       wbInteger('Magic School', itU32, wbMagicSchoolEnum),
       wbInteger('Resist value', itS32,
@@ -2948,7 +3056,8 @@ begin
           65, 'Resist Normal Weapons',
           66, 'Resist Paralysis',
           67, 'Resist Poison',
-          68, 'Resist Shock'
+          68, 'Resist Shock',
+         255, 'None (OBME)'
         ])),
       wbInteger('Counter Effect Count', itU16), //!!! must be updated automatically when ESCE length changes!
       wbUnused(2),
@@ -3674,11 +3783,13 @@ begin
 
   RegisterRecordDef(SGST, 'Sigil Stone', [
     wbEDID,
+    wbOBME,
     wbFULL,
     wbTexturedModel('Model', [MODL, MODB, MODT], []),
     wbICON,
     wbSCRI,
     wbEffects.SetRequired,
+    wbEffectsEnd,
     wbStruct(DATA, 'Data', [
       wbInteger('Uses ', itU8),
       wbInteger('Value', itU32),
@@ -3750,6 +3861,7 @@ begin
 
   RegisterRecordDef(SPEL, 'Spell', [
     wbEDID,
+    wbOBME,
     wbFULL,
     wbStruct(SPIT, 'Data', [
       wbInteger('Type', itU8,
@@ -3789,7 +3901,8 @@ begin
       .IncludeFlagOnValue(dfSummaryMembersAsList)
       .IncludeFlag(dfCollapsed, clpItemData in DefineOptions.Collapse)
       .SetRequired,
-    wbEffects.SetRequired
+    wbEffects.SetRequired,
+    wbEffectsEnd
   ]);
 
   RegisterRecordDef(STAT, 'Static',

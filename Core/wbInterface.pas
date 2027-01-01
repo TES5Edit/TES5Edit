@@ -3472,6 +3472,7 @@ type
     function SetSummaryMemberMaxDepth(aIndex, aMaxDepth: Integer): {Self}IwbSubRecordStructDef;
     function SetSummaryDelimiter(const aDelimiter: string): {Self}IwbSubRecordStructDef;
     function SetUnordered: IwbSubRecordStructDef;
+    function SetUsualFirst(const aSignature: TwbSignature): {Self}IwbSubRecordStructDef;
 
     function GetMember(aIndex: Integer): IwbRecordMemberDef;
     function GetMemberCount: Integer;
@@ -10546,6 +10547,7 @@ type
     srsSignatures        : TStringList;
     srsSkipSignatures    : TStringList;
     srsAllowUnordered    : Boolean;
+    srsUsualFirst        : TwbSignature;
     srsSummaryKey        : array of Integer;
     srsSummaryPrefix     : TwbStringArray;
     srsSummarySuffix     : TwbStringArray;
@@ -10626,6 +10628,7 @@ type
     function SetSummaryMemberMaxDepth(aIndex, aMaxDepth: Integer): {Self}IwbSubRecordStructDef;
     function SetSummaryDelimiter(const aDelimiter: string): {Self}IwbSubRecordStructDef;
     function SetUnordered: IwbSubRecordStructDef;
+    function SetUsualFirst(const aSignature: TwbSignature): {Self}IwbSubRecordStructDef;
   end;
 
   TwbSubRecordUnionDef = class(TwbRecordMemberDef, IwbSubRecordUnionDef, IwbRecordDef)
@@ -17187,6 +17190,7 @@ begin
   inherited AfterClone(aSource);
   with aSource as TwbSubRecordStructDef do begin
     Self.srsAllowUnordered := srsAllowUnordered;
+    Self.srsUsualFirst := srsUsualFirst;
     Self.srsSummaryKey := Copy(srsSummaryKey);
     Self.srsSummaryPrefix := Copy(srsSummaryPrefix);
     Self.srsSummarySuffix := Copy(srsSummarySuffix);
@@ -17258,7 +17262,8 @@ begin
   if srsAllowUnordered or (dfAllowAnyMember in defFlags) then
     Result := ContainsMemberFor(aContainer, aSignature, aDataContainer)
   else
-    Result := srsMembers[0].CanHandle(aContainer, aSignature, aDataContainer);
+    Result := srsMembers[0].CanHandle(aContainer, aSignature, aDataContainer) or
+      ((Cardinal(srsUsualFirst) <> 0) and (srsUsualFirst = aSignature));
 end;
 
 constructor TwbSubRecordStructDef.Clone(const aSource: TwbDef);
@@ -17411,7 +17416,10 @@ end;
 
 function TwbSubRecordStructDef.GetDefaultSignature: TwbSignature;
 begin
-  Result := srsMembers[0].GetDefaultSignature;
+  if Cardinal(srsUsualFirst) <> 0 then
+    Result := srsUsualFirst
+  else
+    Result := srsMembers[0].GetDefaultSignature;
 end;
 
 function TwbSubRecordStructDef.GetSignatureCount: Integer;
@@ -17419,13 +17427,15 @@ begin
   if srsAllowUnordered or (dfAllowAnyMember in defFlags) then
     Result := srsSignatures.Count
   else
-    Result := srsMembers[0].GetSignatureCount;
+    Result := srsMembers[0].GetSignatureCount + Ord(Cardinal(srsUsualFirst) <> 0);
 end;
 
 function TwbSubRecordStructDef.GetSignature(const aIndex: Integer): TwbSignature;
 begin
   if srsAllowUnordered or (dfAllowAnyMember in defFlags) then
     Result := StrToSignature(srsSignatures[aIndex])
+  else if aIndex >= srsMembers[0].GetSignatureCount then
+    Result := srsUsualFirst
   else
     Result := srsMembers[0].GetSignature(aIndex);
 end;
@@ -17540,6 +17550,15 @@ begin
 
   Result := Self;
   srsAllowUnordered := True;
+end;
+
+function TwbSubRecordStructDef.SetUsualFirst(const aSignature: TwbSignature): IwbSubRecordStructDef;
+begin
+  if defIsLocked then
+    Exit(TwbSubRecordStructDef(Duplicate).SetUsualFirst(aSignature));
+
+  Result := Self;
+  srsUsualFirst := aSignature;
 end;
 
 function TwbSubRecordStructDef.ToSummaryInternal(aDepth: Integer; const aElement: IwbElement; var aLinksTo: IwbElement): string;
