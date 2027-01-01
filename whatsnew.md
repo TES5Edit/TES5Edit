@@ -4,6 +4,20 @@ If you share your mods on Nexus Mods and use xEdit as a major component in devel
 
 xEdit is crucial to our shared modding community and your contribution - no matter the size - is invaluable and deeply appreciated.
 
+# What's New in xEdit 4.1.5v?
+
+## Improvements
+* **The heights of a landscape** ("Simple records" off) are absolute now, in the same units as the Z of a position, in comparisons, edits, copies and scripts. Before, each point showed the step from the one before it. "Offset" stays: changing it moves all heights. A height is rounded to a multiple of 8 from "Offset", and one that is more than about 1,000 from its neighbor can not be stored and is refused. Scripts that read `VHGT\Height Data` get heights instead of steps.
+* Members of a record that stand behind their place, as some mods have them, are put where they belong where only one place fits. Until now they were reported as "unexpected (or out of order)", were not shown under their names, and were lost when the record was copied or merged: keywords of magic effects, names of terminals, models of weapons. The names of such records, and the coordinates of cells that have their water height in front of them, are shown.
+* Copying many dialogue responses at once is a lot faster, most of all in New Vegas: 3,000 of them take 23 seconds instead of 8 minutes there, and half the time in Skyrim. Their topics are put in order once, when the last one is copied, not after every single one.
+* The navigation tree shows what "Build Reachable Info" and "Build Reference Info" found at once: rows that had been in sight before kept their old look, not struck out where the record can not be reached.
+
+## Bugfixes
+* Starfield: "Merge into master" takes a delta patch of a small or medium module that numbers its own records like a full one, as most public small mods do. Until now it refused with "can not take copies of the groups of ...".
+* Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
+* Morrowind: a plugin that changes a reference of a mod which numbers the references of each cell anew: copying that change as override into a plugin that holds the reference of another cell with the same number is refused, and the message names that cell. It was not copied, or took the other one's place, without a word.
+* Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
+
 # What's New in xEdit 4.1.5u?
 
 ## Please check what was made with earlier versions
