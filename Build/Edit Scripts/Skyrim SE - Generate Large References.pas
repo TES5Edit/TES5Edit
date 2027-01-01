@@ -12,6 +12,7 @@
   3. Click OK to add RNAM data for selected worldspace
      * CK default 'size' is 512 - see fLargeRefMinSize below
      * CK adds large references for STAT and MSTT - see sLargeRefBaseObjects below
+     * CK shows 'is not a large ref' for references that are listed, but not large in its eyes
      * afterwards generate static LOD for worldspaces with LOD
 
 }
@@ -22,6 +23,7 @@ const
   sLargeRefBaseObjects = 'STAT MSTT';
   fLargeRefMinSize = 512;
   bAddPrimitives = False;
+  fTolerance = 0.001; // CK only takes sizes above the limit, and calculates with less precision
 
 var
   cbPlugin, cbWorld: TComboBox;
@@ -72,12 +74,21 @@ begin
   if GetFile(wrld) <> GetFile(e) then
     Exit;
 
+  // Deleted
+  if GetElementNativeValues(e, 'Record Header\Record Flags') and $00000020 = $00000020 then
+    Exit;
+
+  // IsPersistent - causes large reference to never unload
+  if GetElementNativeValues(e, 'Record Header\Record Flags') and $00000400 = $00000400 then
+    Exit;
+
   // is a large reference that is overwritten
   if GetFile(wrld) <> GetFile(MasterOrSelf(e)) then begin
     if ReferencedByCount(MasterOrSelf(e)) > 0 then begin
       for i := 0 to Pred(ReferencedByCount(MasterOrSelf(e))) do begin
         stat := ReferencedByIndex(MasterOrSelf(e), i);
-        if SameText(Name(wrld), Name(stat)) then begin
+        // only the plugin's masters count, other plugins may not be loaded in the CK or the game
+        if SameText(Name(wrld), Name(stat)) and HasMaster(GetFile(wrld), GetFileName(GetFile(stat))) then begin
           Cell := LinksTo(ElementByPath(e, 'Cell'));
           if not Assigned(Cell) then
             Exit;
@@ -109,6 +120,10 @@ begin
   if GetElementNativeValues(stat, 'Record Header\Record Flags') and $00800000 = $00800000 then
     Exit;
 
+  // check MSTT has unkown2 flag set
+  if (Signature(stat) = 'MSTT') and (GetElementNativeValues(stat, 'DATA - Flags') and $4 <> $4) then
+    Exit;
+
   // Primitive
   if ElementExists(e, 'XPRM') then begin
     if not bAddPrimitives then
@@ -117,7 +132,7 @@ begin
     Dimensions.y := GetElementNativeValues(e, 'XPRM - Primitive\Bounds\Y') / 2;
     Dimensions.z := GetElementNativeValues(e, 'XPRM - Primitive\Bounds\Z') / 2;
     // rule based on debugging thanks to aers
-    if SQRT(Power(Dimensions.x, 2) + Power(Dimensions.y, 2) + Power(Dimensions.z, 2)) >= fLargeRefMinSize then begin
+    if SQRT(Power(Dimensions.x, 2) + Power(Dimensions.y, 2) + Power(Dimensions.z, 2)) > fLargeRefMinSize + fTolerance then begin
       Cell := LinksTo(ElementByPath(e, 'Cell'));
       if not Assigned(Cell) then
         Exit;
@@ -136,14 +151,13 @@ begin
   if not ElementExists(stat, 'OBND') then
     Exit;
 
-  // check MSTT has unkown2 flag set
-  if (Signature(stat) = 'MSTT') and (GetElementNativeValues(stat, 'DATA - Flags') and $4 <> $4) then
-    Exit;
-
   if ElementExists(e, 'XSCL') then
     fScale := GetElementEditValues(e, 'XSCL')
   else
     fScale := 1.0;
+
+  // CK only keeps two decimals
+  fScale := Round(fScale * 100) / 100;
 
   // get base object size
   Dimensions.x := GetElementNativeValues(stat, 'OBND\Max\X') - GetElementNativeValues(stat, 'OBND\Min\X');
@@ -159,7 +173,7 @@ begin
     
 
   // rule based on debugging thanks to aers
-  if  (SQRT(Power(Dimensions.x, 2) + Power(Dimensions.y, 2) + Power(Dimensions.z, 2)) * 0.5 * fscale >= fLargeRefMinSize) then begin
+  if  (SQRT(Power(Dimensions.x, 2) + Power(Dimensions.y, 2) + Power(Dimensions.z, 2)) * 0.5 * fscale > fLargeRefMinSize + fTolerance) then begin
     Cell := LinksTo(ElementByPath(e, 'Cell'));
     if not Assigned(Cell) then
       Exit;
