@@ -24,6 +24,7 @@ uses
   System.StrUtils,
   System.SysUtils,
   System.Types,
+  System.UITypes,
 
   Vcl.ActnList,
   Vcl.ComCtrls,
@@ -117,6 +118,7 @@ type
     procedure FlowRows(aFlow: TxeTestFlow);
     procedure FlowNavRows(aFlow: TxeTestFlow; aParent: PVirtualNode; aLevel, aLevels: Integer);
     procedure FlowNavStates(aFlow: TxeTestFlow);
+    procedure FlowNavMarks(aFlow: TxeTestFlow);
     function FlowFiles: TxeFilesFrame;
     procedure FlowMods(const aFolder: string);
     function FlowFilesNode(const aPath: TArray<string>): PVirtualNode;
@@ -1035,6 +1037,8 @@ begin
     FlowRows(aFlow)
   else if lVerb = 'navrows' then
     FlowNavRows(aFlow, nil, 0, StrToInt(aStep[1]))
+  else if lVerb = 'navmarks' then
+    FlowNavMarks(aFlow)
   else if lVerb = 'navstates' then
     FlowNavStates(aFlow)
   else if lVerb = 'idsearch' then begin
@@ -1120,6 +1124,26 @@ begin
     aFlow.Add(['state', StringOfChar(' ', 2 * Integer(FrontNav.vstNav.GetNodeLevel(lNode))) + FlowNavText(lNode), 'all ' + IntToStr(Ord(lData.ConflictAll)), 'this ' + IntToStr(Ord(lData.ConflictThis)),
       IfThen(FrontNav.vstNav.Selected[lNode], 'selected') + IfThen(FrontNav.vstNav.FocusedNode = lNode, ' focused')]);
     lNode := FrontNav.vstNav.GetNextVisible(lNode);
+  end;
+end;
+
+procedure TxeTestFlowHelper.FlowNavMarks(aFlow: TxeTestFlow);
+begin
+  var lTree := FrontNav.vstNav;
+  lTree.Update;
+  var lBitmap := Vcl.Graphics.TBitmap.Create;
+  try
+    var lNode := lTree.GetFirstVisible;
+    while Assigned(lNode) do begin
+      lBitmap.Canvas.Font := lTree.Font;
+      lTree.OnPaintText(lTree, lBitmap.Canvas, lNode, 0, ttNormal);
+      var lStyle := lBitmap.Canvas.Font.Style;
+      aFlow.Add(['marks', StringOfChar(' ', 2 * Integer(lTree.GetNodeLevel(lNode))) + FlowNavText(lNode),
+        (IfThen(fsBold in lStyle, 'bold ') + IfThen(fsItalic in lStyle, 'italic ') + IfThen(fsUnderline in lStyle, 'underlined ') + IfThen(fsStrikeOut in lStyle, 'struck out')).Trim]);
+      lNode := lTree.GetNextVisible(lNode);
+    end;
+  finally
+    lBitmap.Free;
   end;
 end;
 
