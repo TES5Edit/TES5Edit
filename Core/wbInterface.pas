@@ -62,12 +62,12 @@ var
     Major   : 4;
     Minor   : 1;
     Release : 5;
-    Build   : 'v';
+    Build   : 'u';
     Title   : '';
   );
 
 const
-  wbWhatsNewVersion : Integer = 04010516;
+  wbWhatsNewVersion : Integer = 04010517;
   wbDeveloperMessageVersion : Integer = 04010508;
   wbDevCRC32App : Cardinal = $FFFFFFE4;
 
