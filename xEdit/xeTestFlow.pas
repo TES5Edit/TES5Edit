@@ -1090,7 +1090,12 @@ begin
       Format('buffered %s hint %d colour %d lines %d ppi %d', [BoolToStr(FrontView.vstView.DoubleBuffered, True), Ord(FrontView.vstView.HintMode), FrontView.vstView.Color, FrontView.vstView.Colors.TreeLineColor, CurrentPPI])])
   else if lVerb = 'rebuild' then
     PostResetActiveTree
-  else if lVerb = 'ctrlcollapse' then begin
+  else if lVerb = 'translate' then begin
+    xeContext.Settings.TranslationMode := True;
+    xeContext.Settings.HideIgnored := True;
+    xeContext.Settings.HideNeverShow := True;
+    wbHideUnused := True;
+  end else if lVerb = 'ctrlcollapse' then begin
     aFlow.KeysDown([VK_CONTROL]);
     FrontView.vstView.Expanded[FlowViewNode(aStep[1])] := False;
     aFlow.KeysDown(nil);
