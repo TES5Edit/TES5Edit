@@ -1861,7 +1861,6 @@ begin
       wbByteArray(VHGT, 'Vertex Height Map'),
       wbStruct(VHGT, 'Vertex Height Map', [
         wbFloat('Offset'),
-        wbUnused(1),
         wbArray('Height Map',
           wbArray('Row',
             wbInteger('Column', itS8),
@@ -1873,7 +1872,7 @@ begin
            .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
            .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
-        wbUnused(2)
+        wbUnused(3)
       ]).IncludeFlag(dfFastCompare)),
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(WNAM, 'World Map Colors'),
