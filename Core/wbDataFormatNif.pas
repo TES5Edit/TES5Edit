@@ -2842,6 +2842,7 @@ begin
     else if (Block.BlockType = 'BSShaderNoLightingProperty') or
             (Block.BlockType = 'TallGrassShaderProperty') or
             (Block.BlockType = 'TileShaderProperty') or
+            (Block.BlockType = 'SkyShaderProperty') or
             Block.IsNiObject('NiTexture', True)
     then
       AddAsset(Block.Elements['File Name'])
