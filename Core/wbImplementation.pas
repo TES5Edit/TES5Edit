@@ -15909,7 +15909,7 @@ function TwbContainer.IsInLineageOf(const aElement     : IwbElement;
                                                        : Boolean;
 begin
   Result := False;
-  if not Assigned(aElement) or (aElement.ElementType = etTemplate) then
+  if not Assigned(aElement) or Supports(aElement, IwbMultipleElements) or (aElement.ElementType = etTemplate) then
     Exit;
 
   var lElement: IwbElement := Self;
@@ -35851,6 +35851,8 @@ begin
   var lMultipleElements: IwbMultipleElements;
   if  Supports(aElement, IwbMultipleElements, lMultipleElements) then begin
     for var lElementIdx := 0 to Pred(lMultipleElements.ElementCount) do begin
+      if not CanAssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], False) then
+        Continue;
       var lResult := AssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], aOnlySK);
       if Assigned(lResult) then
         Result := lResult;
@@ -36012,6 +36014,8 @@ function TwbSubRecordArray.CanAssignInternal(aIndex: Integer; const aElement: Iw
 
   function CheckAssign(const aElement: IwbElement): Boolean;
   begin
+    if IsInLineageOf(aElement, ReplacesEntries(aIndex, aElement)) then
+      Exit(False);
     if AtMaxCount and not Supports(aElement, IwbSubRecordArray) then
       Exit(False);
     Result := arcDef.CanAssign(Self, aIndex, aElement.Def);
@@ -36031,9 +36035,6 @@ begin
     if dfInternalEditOnly in arcDef.DefFlags then
       Exit;
   end;
-
-  if IsInLineageOf(aElement, ReplacesEntries(aIndex, aElement)) then
-    Exit;
 
   if Assigned(eContainer) then
     if not IwbContainer(eContainer).IsElementEditable(Self) then

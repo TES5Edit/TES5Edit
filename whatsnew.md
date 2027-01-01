@@ -34,6 +34,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * After an edit or a new entry in a field whose kind depends on another field, such as the object of a script property, the View finds its row again (Robert).
 * A record can be dropped again on a field whose kind depends on another field, such as the spell of a perk's effect. In 4.1.5u the field took it, but did not change (Robert).
 * The same fields, as far as 4.1.5u had lost more: a value within such a field can be edited, a parameter of some conditions in Fallout 3, New Vegas, Skyrim and Fallout 76. Translate mode shows the texts of game settings. Long texts, of a note for example, are not cut off. The value can be dragged onto another field and another field onto it. "Copy path" names the value, too, not only the field.
+* Several records dragged from the tree at once onto the forms of a FormID List, or another list of this kind, are taken again. In 4.1.5u that ended in an error.
 
 # What's New in xEdit 4.1.5u?
 
