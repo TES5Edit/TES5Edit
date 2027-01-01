@@ -309,6 +309,7 @@ type
     mniNavMarkModified: TMenuItem;
     mniNavApplyFixups: TMenuItem;
     mniNavCreateMergedPatch: TMenuItem;
+    mniNavCombineLandscapes: TMenuItem;
     mniNavCopyIdle: TMenuItem;
     mniNavRenumberFormIDsFrom: TMenuItem;
     mniNavCompactFormIDs: TMenuItem;
@@ -585,6 +586,7 @@ type
     procedure mniNavMarkModifiedClick(Sender: TObject);
     procedure mniNavApplyFixupsClick(Sender: TObject);
     procedure mniNavCreateMergedPatchClick(Sender: TObject);
+    procedure mniNavCombineLandscapesClick(Sender: TObject);
     procedure mniNavTestClick(Sender: TObject);
     procedure mniNavCopyIdleClick(Sender: TObject);
     procedure mniNavRenumberFormIDsFromClick(Sender: TObject);
@@ -1167,6 +1169,7 @@ uses
   wbDataFormatWwise,
   wbHardcoded,
   wbHelpers,
+  wbLandscape,
   wbImplementation,
   wbLOD,
   wbSort,
@@ -3990,6 +3993,154 @@ begin
     begin
       PostAddMessage(aMessage);
     end);
+end;
+
+procedure TfrmMain.mniNavCombineLandscapesClick(Sender: TObject);
+var
+  lLandscapes : TList<IwbMainRecord>;
+  lKnown      : THashSet<Pointer>;
+  lMerge      : TwbLandscapeMerge;
+  lTemplate   : PwbModuleInfo;
+  lTarget     : IwbFile;
+begin
+  if not xeContext.Settings.EditAllowed or xeContext.Settings.TranslationMode or not TwbLandscapeMerge.IsSupported(xeContext.GameDefObj) then
+    Exit;
+  if not EditWarn then
+    Exit;
+
+  var lIsWriting := False;
+  lMerge := nil;
+  lKnown := nil;
+  lLandscapes := TList<IwbMainRecord>.Create;
+  try
+    lKnown := THashSet<Pointer>.Create;
+    var lSelected: TDynElements := nil;
+    for var lNode in FrontNav.SelectedInSight do begin
+      var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
+      if Assigned(lData) and Assigned(lData.Element) then
+        lSelected := lSelected + [lData.Element];
+    end;
+    PerformLongAction('Looking for landscapes that several plugins change', '', procedure
+      begin
+        for var lElement in lSelected do
+          TwbLandscapeMerge.Collect(lElement, lLandscapes, lKnown);
+      end);
+    if lLandscapes.Count = 0 then begin
+      ShowMessage('No landscape of the selection is changed by more than one plugin.');
+      Exit;
+    end;
+
+    var lHighest := 0;
+    for var lLandscape in lLandscapes do
+      for var lVersion in TwbLandscapeMerge.VersionsOf(lLandscape) do
+        if lVersion._File.LoadOrder > lHighest then
+          lHighest := lVersion._File.LoadOrder;
+    // a new master would be loaded before the plugins next time
+    var lIsESMFirst := False;
+    if gcMastersLoadFirst in xeContext.GameDefObj.Capabilities then
+      for var lFile in Files do
+        lIsESMFirst := lIsESMFirst or not lFile.IsESM and not (fsIsHardcoded in lFile.FileStates);
+    lTarget := nil;
+    lTemplate := nil;
+    with TfrmModuleSelect.Create(Self) do try
+      AllModules := xeContext.ModuleList.ModulesByLoadOrder(True).FilteredByFlag(mfValid).FilteredBy(function(a: PwbModuleInfo): Boolean
+        begin
+          if mfTemplate in a.miFlags then
+            Result := not lIsESMFirst or not (mfIsESM in a.miFlags)
+          else
+            Result := Assigned(a.miFile) and a._File.IsEditable and (a._File.LoadOrder >= lHighest);
+        end);
+      AllModules.ExcludeAll(mfTagged);
+      SelectFlag := mfTagged;
+      FilterFlag := mfValid;
+      MinSelect := 1;
+      MaxSelect := 1;
+      AllowCancel;
+      Caption := Format('Which file do you want to add the combined landscapes to? (%d changed by more than one plugin)', [lLandscapes.Count]);
+      if ShowModal <> mrOk then
+        Exit;
+      if mfTemplate in SelectedModules[0].miFlags then
+        lTemplate := SelectedModules[0]
+      else
+        lTarget := SelectedModules[0]._File;
+    finally
+      Free;
+    end;
+
+    var lAnew := False;
+    if Assigned(lTarget) then begin
+      var lCount := 0;
+      for var lLandscape in lLandscapes do
+        for var lVersion in TwbLandscapeMerge.VersionsOf(lLandscape) do
+          if lVersion._File.Equals(lTarget) and not lVersion.Equals(lLandscape) then
+            Inc(lCount);
+      if lCount > 0 then
+        case MessageDlg(Format('"%s" has versions of %d of these landscapes already.' + CRLF + CRLF +
+          'Yes: they are made anew from the other plugins, with the cells they stand in, and what this plugin itself changed there is lost. Choose this if they come from this command.' + CRLF +
+          'No: they are changes like those of every other plugin, and are combined with them.', [lTarget.FileName, lCount]),
+          mtConfirmation, [mbYes, mbNo, mbCancel], 0, mbNo) of
+          mrYes: lAnew := True;
+          mrNo: ;
+        else
+          Exit;
+        end;
+    end;
+
+    if lAnew then begin
+      var lAlone := 0;
+      PerformLongAction('Looking for landscapes that only "' + lTarget.FileName + '" changes', '', procedure
+        begin
+          var lBefore := lLandscapes.Count;
+          for var lElement in lSelected do
+            TwbLandscapeMerge.Collect(lElement, lLandscapes, lKnown, lTarget);
+          lAlone := lLandscapes.Count - lBefore;
+          lLandscapes.Count := lBefore;
+        end);
+      if lAlone > 0 then
+        AddMessage(Format('"%s" changes %d more landscapes of the selection that no other plugin changes. They stay as they are.', [lTarget.FileName, lAlone]));
+    end;
+
+    lMerge := TwbLandscapeMerge.Create(lTarget, lAnew, procedure(aMessage: string)
+      begin
+        PostAddMessage(aMessage);
+      end);
+    PerformLongAction('Comparing landscapes', '', procedure
+      begin
+        lMerge.Plan(lLandscapes);
+      end);
+
+    var lWithOverlaps := False;
+    if lMerge.NeededCount(True) > 0 then
+      lWithOverlaps := MessageDlg(Format('In %d landscapes two plugins changed the same places differently. The Messages tab names them.' + CRLF + CRLF +
+        'Combine these as well, with the plugin that is loaded later having its way at those places? ' +
+        'If not, the version of the last of these plugins alone counts there.', [lMerge.NeededCount(True)]),
+        mtConfirmation, mbYesNo, 0, mbNo) = mrYes;
+
+    if not lMerge.HasWork(lWithOverlaps) then begin
+      ShowMessage('There is nothing to combine.' + CRLF + CRLF + lMerge.Summary);
+      Exit;
+    end;
+    if Assigned(lTemplate) and not AddNewFile(lTarget, lTemplate) or not Assigned(lTarget) then
+      Exit;
+
+    lIsWriting := True;
+    PerformLongAction('Combining landscapes', '', procedure
+      begin
+        lMerge.Write(lTarget, lWithOverlaps);
+      end);
+    AddMessage('"' + lTarget.FileName + '": ' + lMerge.Summary);
+  finally
+    lMerge.Free;
+    lKnown.Free;
+    lLandscapes.Free;
+    if lIsWriting then begin
+      FrontNav.SweepDue := True;
+      for var lNode in FrontNav.SelectedInSight do
+        FrontNav.vstNav.IterateSubtree(lNode, FrontNav.ClearConflict, nil);
+      PostResetActiveTree;
+      FrontNav.vstNav.Invalidate;
+    end;
+  end;
 end;
 
 function ModGroupNameTaken(const aFileName, aName: string): Boolean;
@@ -11706,6 +11857,15 @@ begin
   end;
 
   mniNavCreateMergedPatch.Visible := not xeContext.Settings.TranslationMode and xeContext.Settings.EditAllowed;
+  mniNavCombineLandscapes.Visible := False;
+  if mniNavCreateMergedPatch.Visible and TwbLandscapeMerge.IsSupported(lGameDef) then
+    for var lNode in FrontNav.SelectedInSight do begin
+      var lData: PNavNodeData := FrontNav.vstNav.GetNodeData(lNode);
+      if Assigned(lData) and Assigned(lData.Element) and TwbLandscapeMerge.MayHold(lData.Element) then begin
+        mniNavCombineLandscapes.Visible := True;
+        Break;
+      end;
+    end;
   mniNavBuildReachable.Visible := not lGameDef.IsMorrowind;
   mniMarkallfileswithoutONAMasmodified.Visible := not xeContext.Settings.TranslationMode and lGameDef.FileHeaderHasONAM;
 end;

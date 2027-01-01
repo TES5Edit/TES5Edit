@@ -1876,6 +1876,11 @@ object frmMain: TfrmMain
         GroupIndex = 4
         OnClick = mniNavCreateMergedPatchClick
       end
+      object mniNavCombineLandscapes: TMenuItem
+        Caption = 'Combine Landscape Changes...'
+        GroupIndex = 4
+        OnClick = mniNavCombineLandscapesClick
+      end
       object mniNavCreateSEQFile: TMenuItem
         Caption = 'Create SEQ File'
         GroupIndex = 4

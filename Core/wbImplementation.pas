@@ -2001,7 +2001,8 @@ type
     function IsDecoded: Boolean;
     procedure DecodeStorage;
     procedure SettleDecoded;
-    function StoredBytes: TBytes;
+    function GetStoredBytes: TBytes;
+    procedure SetStoredBytes(const aBytes: TBytes);
     function srStruct: PwbSubRecordHeaderStruct; inline;
 
     procedure InitDataPtr; override; final;
@@ -28922,7 +28923,36 @@ begin
     Include(srStates, srsStoredAsIs);
 end;
 
-function TwbSubRecord.StoredBytes: TBytes;
+procedure TwbSubRecord.SetStoredBytes(const aBytes: TBytes);
+var
+  lReason : string;
+begin
+  if not wbIsInternalEdit and not (ContextObj.Settings.EditAllowed and (not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self))) then
+    raise Exception.Create(GetFullPath + ' can not be edited.');
+
+  var lSelfRef := Self as IwbContainerElementRef;
+  var lHeld := Copy(aBytes);
+  Exclude(srStates, srsStoredAsIs);
+  if IsDecoded and (Length(aBytes) > 0) then begin
+    lHeld := srDef.Codec.Decode(@aBytes[0], Length(aBytes), lReason);
+    if Length(lHeld) = 0 then begin
+      Include(srStates, srsStoredAsIs);
+      lHeld := Copy(aBytes);
+    end;
+  end;
+
+  BeginUpdate;
+  try
+    ReplaceData(lHeld);
+    var lRecord := GetContainingMainRecord;
+    if Assigned(lRecord) then
+      lRecord.ResetConflict;
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TwbSubRecord.GetStoredBytes: TBytes;
 begin
   Result := GetDataBytes;
   if IsDecoded and (Length(Result) > 0) then
@@ -30554,7 +30584,7 @@ begin
   var lWasDecoded := IsDecoded;
   var lStored: TBytes;
   if lWasDecoded then
-    lStored := StoredBytes;
+    lStored := GetStoredBytes;
   srDef := aDef;
   DoReset(True);
   if lWasDecoded then
@@ -30840,7 +30870,7 @@ begin
 
       BigDataSize := GetDataSize;
       if IsDecoded then begin
-        lStored := StoredBytes;
+        lStored := GetStoredBytes;
         BigDataSize := Length(lStored);
       end;
       if (BigDataSize > High(Word)) and not lSize32Bit then begin
@@ -30876,7 +30906,7 @@ begin
       CurrentPosition := aStream.Position;
       NoteOffsetDataPayload;
       if IsDecoded then
-        lStored := StoredBytes;
+        lStored := GetStoredBytes;
       if Length(lStored) > 0 then begin
         aStream.WriteBuffer(lStored[0], Length(lStored));
         ResetModified(aResetModified);
@@ -41332,7 +41362,7 @@ function TwbSubRecord.GetRawDataAsString: string;
 begin
   if not IsDecoded then
     Exit(inherited);
-  var lStored := StoredBytes;
+  var lStored := GetStoredBytes;
   if Length(lStored) > 0 then
     Result := BytesAsHex(@lStored[0], PByte(@lStored[0]) + Length(lStored));
 end;

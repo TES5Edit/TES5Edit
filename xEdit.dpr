@@ -83,6 +83,7 @@ uses
   wbHelpers in 'Core\wbHelpers.pas',
   wbImplementation in 'Core\wbImplementation.pas',
   wbInterface in 'Core\wbInterface.pas',
+  wbLandscape in 'Core\wbLandscape.pas',
   wbLoadOrder in 'Core\wbLoadOrder.pas',
   wbLOD in 'Core\wbLOD.pas',
   wbModGroups in 'Core\wbModGroups.pas',

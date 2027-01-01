@@ -2837,8 +2837,15 @@ type
   IwbSubRecord = interface(IwbRecord)
     ['{CDE36A3D-64F6-4B8E-980E-FBAB8D9FCAF7}']
     function GetSubRecordHeaderSize: Integer;
+    function GetStoredBytes: TBytes;
+    procedure SetStoredBytes(const aBytes: TBytes);
+
     property SubRecordHeaderSize: Integer
       read GetSubRecordHeaderSize;
+    /// <summary>The data as the file stores them, whatever form they are held in.</summary>
+    property StoredBytes: TBytes
+      read GetStoredBytes
+      write SetStoredBytes;
   end;
 
   TDynGroupRecords = array of IwbGroupRecord;
