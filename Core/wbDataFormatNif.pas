@@ -2330,6 +2330,13 @@ end;
 
 { TwbNifFile }
 
+procedure FreeWithDef(const aElement: TdfElement);
+begin
+  var lDef := aElement.Def;
+  aElement.Free;
+  lDef.Free;
+end;
+
 constructor TwbNifFile.Create;
 begin
   inherited Create(wbNiObjectDef('NIF'), nil);
@@ -2396,8 +2403,7 @@ begin
           raise Exception.Create('Not a valid NIF file');
       end;
     finally
-      elMagic.Def.Free;
-      elMagic.Free;
+      FreeWithDef(elMagic);
     end;
   end;
 
@@ -2469,8 +2475,7 @@ begin
     //  raise Exception.CreateFmt('Read size is less than the available NIF stream data (%d bytes remaining)', [Integer(aDataEnd) - Integer(aDataStart) - Result]);
 
   finally
-    elBlockType.Def.Free;
-    elBlockType.Free;
+    FreeWithDef(elBlockType);
   end;
 
   inherited;
@@ -2501,8 +2506,7 @@ begin
       Result := Result + Items[i].Serialize(PByte(aDataStart) + Result, aDataEnd);
     end;
   finally
-    elBlockType.Def.Free;
-    elBlockType.Free;
+    FreeWithDef(elBlockType);
   end;
 end;
 

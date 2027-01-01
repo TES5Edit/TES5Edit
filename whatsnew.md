@@ -9,6 +9,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 ## Improvements
 
 ## Bugfixes
+* Sniff: when it ran over many meshes, now and then one was skipped, or the run stopped, with an access violation: a thread that had read or written a mesh used memory another one had got meanwhile.
 
 # What's New in xEdit 4.1.5u?
 
