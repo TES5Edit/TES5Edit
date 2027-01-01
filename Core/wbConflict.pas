@@ -2272,6 +2272,26 @@ begin
     Inc(Result, lChild.LiveCount(aMainRecords));
 end;
 
+function wbSameContent(const aLeft, aRight: IwbElement): Boolean;
+var
+  lLeft, lRight : IwbContainerElementRef;
+begin
+  if not Assigned(aLeft.Def) or not Assigned(aRight.Def) then
+    Exit(False);
+  var lCount := 0;
+  if Supports(aLeft, IwbContainerElementRef, lLeft) then
+    lCount := lLeft.ElementCount;
+  var lOtherCount := 0;
+  if Supports(aRight, IwbContainerElementRef, lRight) then
+    lOtherCount := lRight.ElementCount;
+  if (lCount <> lOtherCount) or (aLeft.DisplaySortKey[True] <> aRight.DisplaySortKey[True]) then
+    Exit(False);
+  for var i := 0 to Pred(lCount) do
+    if not wbSameContent(lLeft.Elements[i], lRight.Elements[i]) then
+      Exit(False);
+  Result := True;
+end;
+
 function wbCleanDecide(const aElement: IwbElement; aThis, aOrgThis: TConflictThis; aLiveChildren: Integer; aAllowMakePartial: Boolean; aCountedBelow: Boolean): TwbCleanAction;
 var
   lRecord : IwbMainRecord;
@@ -2297,26 +2317,6 @@ var
     Result := HoldsRecords(lGroup);
   end;
 
-  function SameContent(const aLeft, aRight: IwbElement): Boolean;
-  var
-    lLeft, lRight : IwbContainerElementRef;
-  begin
-    if not Assigned(aLeft.Def) or not Assigned(aRight.Def) then
-      Exit(False);
-    var lCount := 0;
-    if Supports(aLeft, IwbContainerElementRef, lLeft) then
-      lCount := lLeft.ElementCount;
-    var lOtherCount := 0;
-    if Supports(aRight, IwbContainerElementRef, lRight) then
-      lOtherCount := lRight.ElementCount;
-    if (lCount <> lOtherCount) or (aLeft.DisplaySortKey[True] <> aRight.DisplaySortKey[True]) then
-      Exit(False);
-    for var i := 0 to Pred(lCount) do
-      if not SameContent(lLeft.Elements[i], lRight.Elements[i]) then
-        Exit(False);
-    Result := True;
-  end;
-
   function MemberOf(const aVersion: IwbMainRecord; aSortOrder: Integer): IwbElement;
   begin
     var lVersion := aVersion as IwbContainerElementRef;
@@ -2336,13 +2336,13 @@ var
       if not Assigned(lMaster) then
         Exit(True);
       var lOther := MemberOf(lMaster, lElement.SortOrder);
-      if not Assigned(lOther) or not SameContent(lElement, lOther) then
+      if not Assigned(lOther) or not wbSameContent(lElement, lOther) then
         Exit(True);
       for var j := 0 to Pred(lMaster.OverrideCount) do begin
         if lMaster.Overrides[j].Equals(lRecord) then
           Break;
         lOther := MemberOf(lMaster.Overrides[j], lElement.SortOrder);
-        if Assigned(lOther) and not SameContent(lElement, lOther) or
+        if Assigned(lOther) and not wbSameContent(lElement, lOther) or
            not Assigned(lOther) and not lMaster.Overrides[j].IsPartialForm then
           Exit(True);
       end;
@@ -2551,6 +2551,32 @@ var
     end;
   end;
 
+  function SaysWhatItSaid(const aTopic: IwbMainRecord): Boolean;
+
+    function Saved(const aVersion: IwbMainRecord): TDynElements;
+    begin
+      Result := nil;
+      var lVersion := aVersion as IwbContainerElementRef;
+      for var i := lVersion.AdditionalElementCount to Pred(lVersion.ElementCount) do begin
+        var lElement := lVersion.Elements[i];
+        if not (Assigned(lElement.Def) and (dfDontSave in lElement.Def.DefFlags)) then
+          Result := Result + [lElement];
+      end;
+    end;
+
+  begin
+    var lWas := aOld.ContainedRecordByLoadOrderFormID[aTopic.LoadOrderFormID, False];
+    if not Assigned(lWas) or (lWas.Signature <> aTopic.Signature) then
+      Exit(False);
+    var lOld := Saved(lWas);
+    var lNew := Saved(aTopic);
+    Result := Length(lOld) = Length(lNew);
+    if Result then
+      for var i := Low(lOld) to High(lOld) do
+        if (lOld[i].SortOrder <> lNew[i].SortOrder) or not wbSameContent(lOld[i], lNew[i]) then
+          Exit(False);
+  end;
+
   procedure RemoveIdentical(aNode: TwbCleanNode);
   var
     lRecord : IwbMainRecord;
@@ -2567,7 +2593,10 @@ var
     Inc(lCounts.Processed);
     if lIsRec and lMarked.Contains(lRecord.LoadOrderFormID.ToCardinal) then
       Exit;
-    var lAction := wbCleanDecide(aNode.cnElement, aNode.cnThis, aNode.cnOwn, aNode.LiveChildCount, False);
+    var lThis := aNode.cnThis;
+    if (lThis = ctConflictBenign) and lIsRec and lByFormID and (lRecord.Signature = 'DIAL') and (aNode.LiveChildCount = 0) and SaysWhatItSaid(lRecord) then
+      lThis := ctIdenticalToMaster;
+    var lAction := wbCleanDecide(aNode.cnElement, lThis, aNode.cnOwn, aNode.LiveChildCount, False);
     if (lAction <> qcKeep) and lIsRec and lByFormID then begin
       var lWas := aOld.ContainedRecordByLoadOrderFormID[lRecord.LoadOrderFormID, False];
       if Assigned(lWas) and not (lWas.StandsWhere(lRecord) and lWas.SameWhereCopiesDiffer(lRecord)) then
