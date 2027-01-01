@@ -21,6 +21,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
 * Scripts: copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. Until now it was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
 * The View edits the values of game settings again, and those of other fields whose kind depends on another field, such as the data or ability of a perk's effect and the sound of a note. In 4.1.5u they were shown, but could not be edited and did not link to the record they name (Robert).
+* After an edit or a new entry in a field whose kind depends on another field, such as the object of a script property, the View finds its row again (Robert).
 
 # What's New in xEdit 4.1.5u?
 
