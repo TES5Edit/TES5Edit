@@ -233,6 +233,8 @@ type
 
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
 
+function wbConflictEditElement(const aNodeData: TwbConflictNodeData): IwbElement;
+
 function wbConflictRowMemberDef(const aNodeDatas: PwbConflictNodeDatas; aNodeCount, aRow: Integer): IwbRecordMemberDef;
 
 function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells = nil): TConflictAll;
@@ -908,6 +910,14 @@ begin
         if aIndex < Cardinal(Container.ElementCount) then
           Result := Container.Elements[aIndex];
     end;
+end;
+
+function wbConflictEditElement(const aNodeData: TwbConflictNodeData): IwbElement;
+begin
+  if Supports(aNodeData.Element, IwbSubRecord) and Assigned(aNodeData.Container) and (aNodeData.Container.ElementType = etValue) then
+    Result := aNodeData.Container
+  else
+    Result := aNodeData.Element;
 end;
 
 function SaysNothingInPartialForm(const aElement: IwbElement): Boolean;

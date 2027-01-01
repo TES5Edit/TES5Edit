@@ -12139,7 +12139,10 @@ begin
     NodeDatas := MenuView.ViewCells(MenuView.vstViewFocusedNode);
     if Assigned(NodeDatas) then begin
       Element := NodeDatas[Pred(MenuView.vstView.FocusedColumn)].Element;
-      mniViewEdit.Visible := Assigned(Element) and Element.IsEditable and TranslationAllows(Element);
+
+      var lEditElement := wbConflictEditElement(NodeDatas[Pred(MenuView.vstView.FocusedColumn)]);
+      mniViewEdit.Visible := Assigned(lEditElement) and lEditElement.IsEditable and TranslationAllows(lEditElement);
+
       mniViewSetToDefault.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element._File.IsEditable and
         (Supports(Element.ValueDef, IwbStructDef, StructDef) and (StructDef.OptionalFromElement <> -1));
       mniViewRemove.Visible := not xeContext.Settings.TranslationMode and Assigned(Element) and Element.IsRemovable;
