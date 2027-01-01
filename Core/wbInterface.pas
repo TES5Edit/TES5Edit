@@ -22216,11 +22216,11 @@ begin
     Exit;
 
   if vdsHasDefaultNativeValue in vdStates then begin
-    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToNativeValue(aBasePtr, aEndPtr, aElement) <> vdDefaultNativeValue); // <--
+    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToNativeValue(aBasePtr, aEndPtr, aElement) <> vdDefaultNativeValue);
     if Result then
       FromNativeValue(aBasePtr, aEndPtr, aElement, vdDefaultNativeValue);
   end else begin
-    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue); // <--
+    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue);
     if Result then
       FromEditValue(aBasePtr, aEndPtr, aElement, vdDefaultEditValue);
   end;
