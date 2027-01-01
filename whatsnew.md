@@ -157,6 +157,7 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * Reading localized plugins is faster, also where strings files are missing.
 * The Localization Editor asks before it drops a changed text, exports UTF-8 and no longer ends in an access violation without a selected row. After a text was stored or another language chosen, conflicts are worked out anew and a filter for cleaning has to be applied again: a record whose text had just been changed still counted as Identical to Master.
 * A text too long for its field is refused; it was stored with a wrong length.
+* An empty dialogue text (a topic's name, a response's text and its prompt) is stored as a single space again when it is added, copied or set to default (Robert).
 
 ## Loading, saving and windows
 * When the chosen plugins can not all be loaded, no plugin can be edited or saved any more; xEdit only said so. The errors and warnings of a load stand together at its end.

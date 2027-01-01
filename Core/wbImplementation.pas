@@ -30613,7 +30613,7 @@ begin
 
   BeginUpdate;
   try
-    if GetEditValue <> aValue then begin
+    if (GetEditValue <> aValue) or ((aValue = '') and Assigned(srValueDef) and (dfStringTrim in srValueDef.DefFlags)) then begin
       if Assigned(srValueDef) then begin
         OldValue := GetNativeValue;
         srValueDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
@@ -42301,7 +42301,7 @@ begin
 
   BeginUpdate;
   try
-    if aValue <> GetEditValue then begin
+    if (aValue <> GetEditValue) or ((aValue = '') and (dfStringTrim in vbValueDef.DefFlags)) then begin
       OldValue := GetNativeValue;
       vbValueDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
       SetModified(True);
