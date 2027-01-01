@@ -20,12 +20,19 @@ uses
   wbInterface;
 
 const
-  cLandPoints = 33;
-  cLandGrid   = cLandPoints * cLandPoints;
-  cLandCells  = 17 * 17;
+  cLandCells   = 17 * 17;
+  cLandSquares = 16 * 16;
+  cLandMap     = 9;
 
 type
   TLandPart = (lpHeights, lpColors, lpTextures, lpBase);
+
+  TLandLayout = record
+    Points     : Integer; // in a row, and in a column
+    HasSquares : Boolean; // one texture a square, by a number that counts in the own plugin, where the others have layers
+    constructor Create(aGameDef: TwbGameDef);
+    function Count: Integer;
+  end;
 
   TLandOpacity = packed record
     loPosition : Word;
@@ -49,10 +56,15 @@ type
     Element : IwbElement;
   end;
 
+  TwbLandscapeMerge = class;
+
   TLandVersion = class
   private
+    lvMerge   : TwbLandscapeMerge;
     lvLeftOut : string;
     procedure Read(aIsWhole: Boolean);
+    procedure ReadSquares;
+    procedure ReadLayers(const aRecord: IwbContainerElementRef);
   public
     Rec     : IwbMainRecord;
     Flags   : Cardinal;
@@ -63,15 +75,16 @@ type
     Normals : TBytes;
     Colors  : TBytes;
     Others  : TBytes;
+    Map     : TBytes;
+    Squares : TArray<string>;
+    HasList : Boolean;
     Bases   : array[0..3] of TLandBase;
     Layers  : TObjectList<TLandLayer>;
-    constructor Create(const aRecord: IwbMainRecord; aIsWhole: Boolean = True);
+    constructor Create(aMerge: TwbLandscapeMerge; const aRecord: IwbMainRecord; aIsWhole: Boolean);
     destructor Destroy; override;
     procedure LetGo;
     function LayerOf(aQuadrant: Integer; aTexture: Cardinal): TLandLayer;
   end;
-
-  TwbLandscapeMerge = class;
 
   TLandLayerPlan = record
     Texture : Cardinal;
@@ -85,11 +98,13 @@ type
       TSame = reference to function(aLeft, aRight: Integer): Boolean;
   strict private
     lsMerge      : TwbLandscapeMerge;
+    lsPoints     : Integer;
     lsKnows      : TArray<TArray<Boolean>>;
     lsHeads      : TArray<TArray<Integer>>;
+    lsForm       : IwbMainRecord; // what is copied
     lsNeighbors  : array[-1..1, -1..1] of TLandscape;
     lsHasNeighbors : Boolean;
-    lsSources    : array[0..Pred(cLandGrid)] of Integer;
+    lsSources    : TArray<Integer>;
     lsBases      : array[0..3] of Integer;
     lsLayers     : array[0..3] of TArray<TLandLayerPlan>;
     lsOverlaps   : array[TLandPart] of Integer;
@@ -100,7 +115,13 @@ type
     function LiveClaims(const aSame: TSame): TArray<Integer>;
     function Settled(aPart: TLandPart; const aSame: TSame): Integer;
     function SamePaint(aPoint, aLeft, aRight: Integer): Boolean;
+    procedure KeepLine;
+    procedure FindForm;
+    procedure PlanPaint;
+    procedure PlanSquares;
+    procedure PlanMap;
     procedure PlanLayers;
+    function LayersRefusal: string;
     function Current: TLandVersion;
     function Standing: TLandVersion;
     function FinalHeight(aRow, aColumn: Integer; out aHeight: Single): Boolean;
@@ -110,6 +131,8 @@ type
     function Encoded: TBytes;
     function MissingParents: TDynMainRecords;
     procedure WriteLayers(const aRecord: IwbMainRecord);
+    procedure BringTextures;
+    function Numbers: TBytes;
   public
     Master    : IwbMainRecord;
     Versions  : TObjectList<TLandVersion>;
@@ -129,6 +152,8 @@ type
     Heights   : TArray<Single>;
     Colors    : TBytes;
     Normals   : TBytes;
+    Map       : TBytes;
+    IsKept    : Boolean; // plugins have landscapes of their own there: the target's is not taken for an old result
     Gaps      : Integer;
     constructor Create(aMerge: TwbLandscapeMerge; const aMaster: IwbMainRecord; aIsPlanned: Boolean);
     destructor Destroy; override;
@@ -150,6 +175,11 @@ type
   /// <summary>Combines what the versions of landscapes changed into one override each. Nothing is written before Write.</summary>
   TwbLandscapeMerge = class
   strict private
+    type
+      TPalette = TDictionary<Int64, IwbMainRecord>;
+  strict private
+    lmLayout     : TLandLayout;
+    lmPalettes   : TObjectDictionary<Pointer, TPalette>;
     lmTarget     : IwbFile;
     lmAnew       : Boolean;
     lmReport     : TProc<string>;
@@ -161,9 +191,16 @@ type
     lmUnread     : Integer;
     lmRenewed    : TList<IwbMainRecord>;
     procedure PlanParents;
+    class function LandAt(const aBeside: IwbMainRecord; const aGrid: TwbGridCell): IwbMainRecord; static;
+    function LandBelow(const aWorld: IwbMainRecord; const aGrid: TwbGridCell): IwbMainRecord;
   protected
     procedure Report(const aText: string);
-    function NeighborAt(const aWorld: IwbMainRecord; const aGrid: TwbGridCell): TLandscape;
+    property Layout: TLandLayout read lmLayout;
+    function PaletteOf(const aFile: IwbFile): TPalette;
+    function TextureNamed(const aFile: IwbFile; const aName: string; out aNumber: Int64): IwbMainRecord;
+    procedure Bring(const aTexture: IwbMainRecord);
+    procedure ForgetPalette(const aFile: IwbFile);
+    function NeighborAt(const aLand, aWorld: IwbMainRecord; const aGrid: TwbGridCell): TLandscape;
     property Codec: IwbSubRecordCodec read lmCodec;
     function IsTarget(const aFile: IwbFile): Boolean;
     function WinnerBelowTarget(const aRecord: IwbMainRecord): IwbMainRecord;
@@ -210,11 +247,11 @@ type
   end;
 
 var
-  _Copies : array[0..Pred(cLandGrid)] of TArray<TLandCopy>; // where a point of the ground stands in the quadrants
+  _Copies : array[0..Pred(33 * 33)] of TArray<TLandCopy>; // where a point of the ground stands in the quadrants
 
 function PointOf(aQuadrant, aPosition: Integer): Integer;
 begin
-  Result := (aPosition div 17 + 16 * (aQuadrant div 2)) * cLandPoints + aPosition mod 17 + 16 * (aQuadrant mod 2);
+  Result := (aPosition div 17 + 16 * (aQuadrant div 2)) * 33 + aPosition mod 17 + 16 * (aQuadrant mod 2);
 end;
 
 procedure InitCopies;
@@ -300,31 +337,46 @@ begin
       Result := SameElement(lLeft[i], lRight[i]);
 end;
 
-function HoldsOnlyLandscapes(const aElement: IwbElement): Boolean;
+function HoldsOnly(const aElement: IwbElement; const aLand: IwbMainRecord): Boolean;
 var
   lRecord : IwbMainRecord;
   lGroup  : IwbContainerElementRef;
 begin
   Result := True;
   if Supports(aElement, IwbMainRecord, lRecord) then
-    Exit(lRecord.Signature = 'LAND');
+    Exit((lRecord.Signature = 'LAND') and lRecord.MasterOrSelf.Equals(aLand));
   if Supports(aElement, IwbContainerElementRef, lGroup) then
     for var i := 0 to Pred(lGroup.ElementCount) do
       if Result then
-        Result := HoldsOnlyLandscapes(lGroup.Elements[i]);
+        Result := HoldsOnly(lGroup.Elements[i], aLand);
 end;
 
 // nil for one that can not be read
-function ReadVersion(const aRecord: IwbMainRecord; aIsWhole: Boolean): TLandVersion;
+function ReadVersion(aMerge: TwbLandscapeMerge; const aRecord: IwbMainRecord; aIsWhole: Boolean): TLandVersion;
 begin
   try
-    Result := TLandVersion.Create(aRecord, aIsWhole);
+    Result := TLandVersion.Create(aMerge, aRecord, aIsWhole);
   except
     on E: EAbort do
       raise;
     on E: Exception do
       Result := nil;
   end;
+end;
+
+{ TLandLayout }
+
+constructor TLandLayout.Create(aGameDef: TwbGameDef);
+begin
+  HasSquares := aGameDef.IsMorrowind;
+  Points := 33;
+  if HasSquares then
+    Points := 65;
+end;
+
+function TLandLayout.Count: Integer;
+begin
+  Result := Points * Points;
 end;
 
 { TLandLayer }
@@ -355,9 +407,10 @@ end;
 
 { TLandVersion }
 
-constructor TLandVersion.Create(const aRecord: IwbMainRecord; aIsWhole: Boolean);
+constructor TLandVersion.Create(aMerge: TwbLandscapeMerge; const aRecord: IwbMainRecord; aIsWhole: Boolean);
 begin
   inherited Create;
+  lvMerge := aMerge;
   Rec := aRecord;
   Layers := TObjectList<TLandLayer>.Create;
   Read(aIsWhole);
@@ -377,6 +430,8 @@ begin
     Bases[lQuadrant].Element := nil;
   Colors := nil;
   Others := nil;
+  Map := nil;
+  Squares := nil;
 end;
 
 function TLandVersion.LayerOf(aQuadrant: Integer; aTexture: Cardinal): TLandLayer;
@@ -390,9 +445,83 @@ end;
 procedure TLandVersion.Read(aIsWhole: Boolean);
 var
   lKeepAlive : IwbContainerElementRef;
-  lLayers    : IwbContainerElementRef;
-  lEntry     : IwbContainerElementRef;
   lReason    : string;
+begin
+  lKeepAlive := Rec as IwbContainerElementRef;
+  if Rec.IsDeleted then begin
+    lvLeftOut := 'it is deleted';
+    Exit;
+  end;
+
+  var lCount := lvMerge.Layout.Count;
+  var lBytes := StoredOf(Rec, 'DATA');
+  HasFlags := Length(lBytes) >= SizeOf(Flags);
+  if HasFlags then
+    Flags := PCardinal(@lBytes[0])^;
+
+  lBytes := StoredOf(Rec, 'VHGT');
+  if Length(lBytes) > 0 then begin
+    lBytes := lvMerge.Codec.Decode(@lBytes[0], Length(lBytes), lReason);
+    if Length(lBytes) = 0 then begin
+      lvLeftOut := lReason;
+      Exit;
+    end;
+    Move(lBytes[0], Offset, SizeOf(Offset));
+    SetLength(Heights, lCount);
+    Move(lBytes[SizeOf(Offset)], Heights[0], lCount * SizeOf(Single));
+    Rest := Copy(lBytes, SizeOf(Offset) + lCount * SizeOf(Single));
+  end;
+
+  Normals := StoredOf(Rec, 'VNML');
+  Colors := StoredOf(Rec, 'VCLR');
+  if (Length(Normals) > 0) and (Length(Normals) <> lCount * 3) or (Length(Colors) > 0) and (Length(Colors) <> lCount * 3) then begin
+    lvLeftOut := 'its normals or colors are not ' + IntToStr(lCount * 3) + ' bytes';
+    Normals := nil;
+    Exit;
+  end;
+  if aIsWhole then
+    if lvMerge.Layout.HasSquares then
+      ReadSquares
+    else
+      ReadLayers(lKeepAlive);
+end;
+
+procedure TLandVersion.ReadSquares;
+var
+  lTexture : IwbMainRecord;
+begin
+  Map := StoredOf(Rec, 'WNAM');
+  if (Length(Map) > 0) and (Length(Map) <> cLandMap * cLandMap) then begin
+    lvLeftOut := 'its heights for the world map are not ' + IntToStr(cLandMap * cLandMap) + ' bytes';
+    Exit;
+  end;
+  SetLength(Squares, cLandSquares);
+  var lBytes := StoredOf(Rec, 'VTEX');
+  if Length(lBytes) = 0 then
+    Exit;
+  if Length(lBytes) <> cLandSquares * SizeOf(Word) then begin
+    lvLeftOut := 'its textures are not ' + IntToStr(cLandSquares * SizeOf(Word)) + ' bytes';
+    Exit;
+  end;
+  HasList := True;
+  var lPalette := lvMerge.PaletteOf(Rec._File);
+  for var i := 0 to Pred(cLandSquares) do begin
+    var lNumber := PWord(@lBytes[i * SizeOf(Word)])^;
+    if lNumber = 0 then
+      Continue;
+    if not lPalette.TryGetValue(Pred(Int64(lNumber)), lTexture) then begin
+      lvLeftOut := Format('its texture number %d names none', [lNumber]);
+      Exit;
+    end;
+    Squares[i] := lTexture.EditorID.ToLower;
+  end;
+end;
+
+procedure TLandVersion.ReadLayers(const aRecord: IwbContainerElementRef);
+var
+  lLayers : IwbContainerElementRef;
+  lEntry  : IwbContainerElementRef;
+  lBytes  : TBytes;
 
   function TextureOf(const aBytes: TBytes): Cardinal;
   begin
@@ -402,51 +531,17 @@ var
   end;
 
 begin
-  lKeepAlive := Rec as IwbContainerElementRef;
-  if Rec.IsDeleted then begin
-    lvLeftOut := 'it is deleted';
-    Exit;
-  end;
-
-  var lBytes := StoredOf(Rec, 'DATA');
-  HasFlags := Length(lBytes) >= SizeOf(Flags);
-  if HasFlags then
-    Flags := PCardinal(@lBytes[0])^;
-
-  lBytes := StoredOf(Rec, 'VHGT');
-  if Length(lBytes) > 0 then begin
-    lBytes := wbLandHeightsCodec(cLandPoints).Decode(@lBytes[0], Length(lBytes), lReason);
-    if Length(lBytes) = 0 then begin
-      lvLeftOut := lReason;
-      Exit;
-    end;
-    Move(lBytes[0], Offset, SizeOf(Offset));
-    SetLength(Heights, cLandGrid);
-    Move(lBytes[SizeOf(Offset)], Heights[0], cLandGrid * SizeOf(Single));
-    Rest := Copy(lBytes, SizeOf(Offset) + cLandGrid * SizeOf(Single));
-  end;
-
-  Normals := StoredOf(Rec, 'VNML');
-  Colors := StoredOf(Rec, 'VCLR');
-  if (Length(Normals) > 0) and (Length(Normals) <> cLandGrid * 3) or (Length(Colors) > 0) and (Length(Colors) <> cLandGrid * 3) then begin
-    lvLeftOut := 'its normals or colors are not ' + IntToStr(cLandGrid * 3) + ' bytes';
-    Normals := nil;
-    Exit;
-  end;
-  if not aIsWhole then
-    Exit;
-
-  for var i := 0 to Pred(lKeepAlive.ElementCount) do begin
+  for var i := 0 to Pred(aRecord.ElementCount) do begin
     var lSubRecord: IwbSubRecord;
-    if Supports(lKeepAlive.Elements[i], IwbSubRecord, lSubRecord) and ((lSubRecord.Signature = 'VTEX') or (lSubRecord.Signature = 'MPCD')) then begin
+    if Supports(aRecord.Elements[i], IwbSubRecord, lSubRecord) and ((lSubRecord.Signature = 'VTEX') or (lSubRecord.Signature = 'MPCD')) then begin
       lBytes := Copy(lSubRecord.StoredBytes);
       if lSubRecord.Signature = 'VTEX' then
         for var j := 0 to Pred(Length(lBytes) div SizeOf(Cardinal)) do
           PCardinal(@lBytes[j * SizeOf(Cardinal)])^ := TextureOf(Copy(lBytes, j * SizeOf(Cardinal), SizeOf(Cardinal)));
       Others := Others + BytesOf(IntToStr(Length(lBytes))) + lBytes;
     end
-    else if lKeepAlive.Elements[i].ElementType = etSubRecordArray then
-      if Supports(lKeepAlive.Elements[i], IwbContainerElementRef, lEntry) then
+    else if aRecord.Elements[i].ElementType = etSubRecordArray then
+      if Supports(aRecord.Elements[i], IwbContainerElementRef, lEntry) then
         for var j := 0 to Pred(lEntry.ElementCount) do
           if Supports(lEntry.Elements[j], IwbSubRecord, lSubRecord) and (lSubRecord.Signature = 'MPCD') then
             Others := Others + BytesOf(IntToStr(Length(lSubRecord.StoredBytes))) + lSubRecord.StoredBytes;
@@ -498,6 +593,7 @@ var
 begin
   inherited Create;
   lsMerge := aMerge;
+  lsPoints := aMerge.Layout.Points;
   Master := aMaster;
   IsPlanned := aIsPlanned;
   Versions := TObjectList<TLandVersion>.Create;
@@ -506,12 +602,21 @@ begin
     if aIsPlanned and aMerge.IsAnew and aMerge.IsTarget(lRecord._File) and not lRecord.Equals(aMaster) then
       Present := lRecord
     else
-      Versions.Add(TLandVersion.Create(lRecord, aIsPlanned));
+      Versions.Add(TLandVersion.Create(aMerge, lRecord, aIsPlanned));
   if not Assigned(Present) and aMerge.IsTarget(Winner.Rec._File) then
     Present := Winner.Rec;
 
+  if not aMerge.Layout.HasSquares then
+    lsForm := Winner.Rec
+  else begin
+    HasGrid := aMaster.GetGridCell(Grid);
+    FindForm;
+    if aIsPlanned then
+      KeepLine;
+    FindForm;
+  end;
   var lContainer := aMaster.Container;
-  while Assigned(lContainer) and not Assigned(Cell) do begin
+  while Assigned(lContainer) and not Assigned(Cell) and not aMerge.Layout.HasSquares do begin
     if Supports(lContainer, IwbGroupRecord, lGroup) and (lGroup.GroupType in [6, 8, 9, 10]) then
       Cell := lGroup.ChildrenOf;
     lContainer := lContainer.Container;
@@ -521,7 +626,8 @@ begin
       World := lGroup.ChildrenOf;
     lContainer := lContainer.Container;
   end;
-  HasGrid := Assigned(World) and Assigned(Cell) and Cell.GetGridCell(Grid);
+  if not aMerge.Layout.HasSquares then
+    HasGrid := Assigned(World) and Assigned(Cell) and Cell.GetGridCell(Grid);
 
   // who knows whom, and of those a version knows the ones no other of them knows
   SetLength(lsKnows, Versions.Count, Versions.Count);
@@ -549,6 +655,47 @@ begin
     SetLength(lsInvolved[lPart], Versions.Count);
 end;
 
+// Two plugins can make a landscape for one empty cell, and neither is built on the other. Only the versions that have a beginning in common with the winning one count.
+procedure TLandscape.KeepLine;
+var
+  lStarts : TArray<TArray<Boolean>>;
+begin
+  SetLength(lStarts, Versions.Count, Versions.Count);
+  for var i := 0 to Pred(Versions.Count) do begin
+    for var lFile in Versions[i].Rec._File.AllMasters do
+      for var j := 0 to Pred(i) do
+        if Versions[j].Rec._File.Equals(lFile) then begin
+          lStarts[i, i] := True; // it has a beginning, which is taken over below
+          for var lStart := 0 to Pred(i) do
+            lStarts[i, lStart] := lStarts[i, lStart] or lStarts[j, lStart];
+        end;
+    lStarts[i, i] := not lStarts[i, i];
+  end;
+  for var i := Pred(Pred(Versions.Count)) downto 0 do begin
+    var lIsInLine := False;
+    for var lStart := 0 to i do
+      lIsInLine := lIsInLine or lStarts[i, lStart] and lStarts[High(lStarts), lStart];
+    if not lIsInLine then begin
+      Versions.Delete(i);
+      IsKept := Assigned(Present);
+    end;
+  end;
+end;
+
+// A Morrowind landscape can stand behind any cell or none, and only one that stands in its own can be copied. Every part is written into the copy anyway.
+procedure TLandscape.FindForm;
+var
+  lGroup : IwbGroupRecord;
+  lGrid  : TwbGridCell;
+begin
+  for var i := Pred(Versions.Count) downto 0 do
+    if Supports(Versions[i].Rec.Container, IwbGroupRecord, lGroup) and (lGroup.GroupType = 9) and lGroup.ChildrenOf.GetGridCell(lGrid) and (lGrid = Grid) then begin
+      lsForm := Versions[i].Rec;
+      Cell := lGroup.ChildrenOf;
+      Exit;
+    end;
+end;
+
 destructor TLandscape.Destroy;
 begin
   lsPresent.Free;
@@ -564,6 +711,8 @@ end;
 function TLandscape.Name: string;
 begin
   Result := Master.Name;
+  if lsMerge.Layout.HasSquares and HasGrid then
+    Result := Format('%s at %d, %d', [Result, Grid.x, Grid.y]);
 end;
 
 function TLandscape.LiveClaims(const aSame: TSame): TArray<Integer>;
@@ -682,33 +831,26 @@ begin
       Leave(lVersion, lVersion.lvLeftOut);
       Exit;
     end;
+  if not Assigned(lsForm) then begin
+    Leave(nil, 'it stands in its own cell in no plugin');
+    Exit;
+  end;
   for var lVersion in Versions do
     if (Length(lVersion.Heights) <> Length(Winner.Heights)) or (Length(lVersion.Normals) <> Length(Winner.Normals)) or not SameBytes(lVersion.Others, Winner.Others) then begin
       Leave(nil, 'the versions do not have the same parts');
       Exit;
     end;
 
-  var lLast := Pred(Versions.Count);
   Heights := Copy(Winner.Heights);
   Normals := Copy(Winner.Normals);
   Colors := Copy(Winner.Colors);
-  for var lPoint := 0 to Pred(cLandGrid) do begin
-    if Length(Heights) > 0 then begin
-      Heights[lPoint] := Versions[Settled(lpHeights, function(aLeft, aRight: Integer): Boolean
-        begin
-          Result := Versions[aLeft].Heights[lPoint] = Versions[aRight].Heights[lPoint];
-        end)].Heights[lPoint];
-      if Heights[lPoint] <> Winner.Heights[lPoint] then
-        IsNeeded := True;
-    end;
-    lsSources[lPoint] := Settled(lpTextures, function(aLeft, aRight: Integer): Boolean
+  for var lPoint := 0 to High(Heights) do begin
+    Heights[lPoint] := Versions[Settled(lpHeights, function(aLeft, aRight: Integer): Boolean
       begin
-        Result := SamePaint(lPoint, aLeft, aRight);
-      end);
-    if (lsSources[lPoint] <> lLast) and not SamePaint(lPoint, lsSources[lPoint], lLast) then
-      IsNeeded := True
-    else
-      lsSources[lPoint] := lLast;
+        Result := Versions[aLeft].Heights[lPoint] = Versions[aRight].Heights[lPoint];
+      end)].Heights[lPoint];
+    if Heights[lPoint] <> Winner.Heights[lPoint] then
+      IsNeeded := True;
   end;
 
   var lHasColors := False;
@@ -716,13 +858,13 @@ begin
     lHasColors := lHasColors or (Length(lVersion.Colors) > 0);
   if lHasColors then begin
     var lWhite: TBytes;
-    SetLength(lWhite, cLandGrid * 3);
+    SetLength(lWhite, lsMerge.Layout.Count * 3);
     FillChar(lWhite[0], Length(lWhite), $FF);
     for var lVersion in Versions do
       if Length(lVersion.Colors) = 0 then
         lVersion.Colors := lWhite;
     var lResult := Copy(Winner.Colors);
-    for var lPoint := 0 to Pred(cLandGrid) do
+    for var lPoint := 0 to Pred(lsMerge.Layout.Count) do
       TakeTriple(Versions[Settled(lpColors, function(aLeft, aRight: Integer): Boolean
         begin
           Result := SameTriple(Versions[aLeft].Colors, Versions[aRight].Colors, lPoint);
@@ -733,6 +875,41 @@ begin
     end;
   end;
 
+  if lsMerge.Layout.HasSquares then begin
+    PlanSquares;
+    PlanMap;
+  end else
+    PlanPaint;
+  if not IsNeeded then
+    Exit;
+
+  var lRefusal := LayersRefusal;
+  if lRefusal <> '' then begin
+    IsNeeded := False;
+    Leave(nil, lRefusal);
+    Exit;
+  end;
+  if (Length(Heights) > 0) and not CompareMem(@Heights[0], @Winner.Heights[0], Length(Heights) * SizeOf(Single)) and (Length(Encoded) = 0) then begin
+    IsNeeded := False;
+    Leave(nil, 'the changes side by side make a step that can not be stored');
+  end;
+end;
+
+// what is painted, and the base textures
+procedure TLandscape.PlanPaint;
+begin
+  var lLast := Pred(Versions.Count);
+  SetLength(lsSources, lsMerge.Layout.Count);
+  for var lPoint := 0 to High(lsSources) do begin
+    lsSources[lPoint] := Settled(lpTextures, function(aLeft, aRight: Integer): Boolean
+      begin
+        Result := SamePaint(lPoint, aLeft, aRight);
+      end);
+    if (lsSources[lPoint] <> lLast) and not SamePaint(lPoint, lsSources[lPoint], lLast) then
+      IsNeeded := True
+    else
+      lsSources[lPoint] := lLast;
+  end;
   for var lQuadrant := 0 to 3 do begin
     lsBases[lQuadrant] := Settled(lpBase, function(aLeft, aRight: Integer): Boolean
       begin
@@ -746,9 +923,59 @@ begin
       lsBases[lQuadrant] := lLast;
   end;
   PlanLayers;
-  if not IsNeeded then
-    Exit;
+end;
 
+// Morrowind's textures
+procedure TLandscape.PlanSquares;
+begin
+  var lLast := Pred(Versions.Count);
+  SetLength(lsSources, cLandSquares);
+  for var lSquare := 0 to Pred(cLandSquares) do begin
+    lsSources[lSquare] := Settled(lpTextures, function(aLeft, aRight: Integer): Boolean
+      begin
+        Result := Versions[aLeft].Squares[lSquare] = Versions[aRight].Squares[lSquare];
+      end);
+    if Versions[lsSources[lSquare]].Squares[lSquare] <> Winner.Squares[lSquare] then
+      IsNeeded := True
+    else
+      lsSources[lSquare] := lLast;
+  end;
+end;
+
+// The heights the world map shows, every seventh point. They follow from the heights, but a plugin may have made them by hand, which counts where the ground below is the one it was made for.
+procedure TLandscape.PlanMap;
+begin
+  Map := Copy(Winner.Map);
+  if (Length(Map) = 0) or (Length(Heights) = 0) then
+    Exit;
+  for var i := 0 to High(Map) do begin
+    var lPoint := (i div cLandMap * lsPoints + i mod cLandMap) * 7;
+    var lLive := LiveClaims(function(aLeft, aRight: Integer): Boolean
+      begin
+        Result := (Length(Versions[aLeft].Map) = 0) or (Length(Versions[aRight].Map) = 0) or (Versions[aLeft].Map[i] = Versions[aRight].Map[i]);
+      end);
+    for var j := Pred(Versions.Count) downto 0 do
+      lLive := [j] + lLive;
+    var lSource := -1;
+    for var j := High(lLive) downto 0 do
+      if (lSource < 0) and (Length(Versions[lLive[j]].Map) > 0) and (Versions[lLive[j]].Heights[lPoint] = Heights[lPoint]) then
+        lSource := lLive[j];
+    if lSource >= 0 then
+      Map[i] := Versions[lSource].Map[i]
+    else if Heights[lPoint] > 0 then
+      Map[i] := Byte(EnsureRange(Floor(Heights[lPoint] / 128), -128, 127))
+    else
+      Map[i] := Byte(EnsureRange(Floor(Heights[lPoint] / 16), -128, 127));
+  end;
+  if not SameBytes(Map, Winner.Map) then
+    IsNeeded := True;
+end;
+
+function TLandscape.LayersRefusal: string;
+begin
+  Result := '';
+  if lsMerge.Layout.HasSquares then
+    Exit;
   var lGameDef := Master.GameDefObj;
   for var lQuadrant := 0 to 3 do begin
     var lMost := 9;
@@ -763,15 +990,8 @@ begin
           Inc(lCount);
       lMost := Max(lMost, lCount);
     end;
-    if Length(lsLayers[lQuadrant]) > lMost then begin
-      IsNeeded := False;
-      Leave(nil, Format('a quadrant would have %d layers, %d are known to work', [Length(lsLayers[lQuadrant]), lMost]));
-      Exit;
-    end;
-  end;
-  if (Length(Heights) > 0) and not CompareMem(@Heights[0], @Winner.Heights[0], cLandGrid * SizeOf(Single)) and (Length(Encoded) = 0) then begin
-    IsNeeded := False;
-    Leave(nil, 'the changes side by side make a step that can not be stored');
+    if Length(lsLayers[lQuadrant]) > lMost then
+      Exit(Format('a quadrant would have %d layers, %d are known to work', [Length(lsLayers[lQuadrant]), lMost]));
   end;
 end;
 
@@ -843,7 +1063,7 @@ begin
   Result := Winner;
   if Assigned(Present) and not Present.Equals(Winner.Rec) then begin
     if not lsIsPresentRead then
-      lsPresent := ReadVersion(Present, False);
+      lsPresent := ReadVersion(lsMerge, Present, False);
     lsIsPresentRead := True;
     if Assigned(lsPresent) and (lsPresent.lvLeftOut = '') then
       Result := lsPresent;
@@ -859,16 +1079,16 @@ begin
     Result := Current;
 end;
 
-// the height a point has in the end; -1 and 33 are the neighboring landscapes' points next to the border
+// the height a point has in the end; one row or column outside are the neighboring landscapes' points next to the border
 function TLandscape.FinalHeight(aRow, aColumn: Integer; out aHeight: Single): Boolean;
 begin
-  var dy := Ord(aRow >= cLandPoints) - Ord(aRow < 0);
-  var dx := Ord(aColumn >= cLandPoints) - Ord(aColumn < 0);
+  var dy := Ord(aRow >= lsPoints) - Ord(aRow < 0);
+  var dx := Ord(aColumn >= lsPoints) - Ord(aColumn < 0);
   var lThere := Self;
   if (dx <> 0) or (dy <> 0) then begin
     lThere := lsNeighbors[dy, dx];
-    Dec(aRow, dy * Pred(cLandPoints));
-    Dec(aColumn, dx * Pred(cLandPoints));
+    Dec(aRow, dy * Pred(lsPoints));
+    Dec(aColumn, dx * Pred(lsPoints));
   end;
   Result := Assigned(lThere);
   if not Result then
@@ -878,21 +1098,21 @@ begin
     lHeights := lThere.Standing.Heights;
   Result := Length(lHeights) > 0;
   if Result then
-    aHeight := lHeights[aRow * cLandPoints + aColumn];
+    aHeight := lHeights[aRow * lsPoints + aColumn];
 end;
 
 // the height a point had for the author of a version
 function TLandscape.SeenHeight(aVersion, aRow, aColumn: Integer; out aHeight: Single): Boolean;
 begin
-  var dy := Ord(aRow >= cLandPoints) - Ord(aRow < 0);
-  var dx := Ord(aColumn >= cLandPoints) - Ord(aColumn < 0);
+  var dy := Ord(aRow >= lsPoints) - Ord(aRow < 0);
+  var dx := Ord(aColumn >= lsPoints) - Ord(aColumn < 0);
   var lSeen := Versions[aVersion];
   if (dx <> 0) or (dy <> 0) then begin
     var lThere := lsNeighbors[dy, dx];
     if not Assigned(lThere) then
       Exit(False);
-    Dec(aRow, dy * Pred(cLandPoints));
-    Dec(aColumn, dx * Pred(cLandPoints));
+    Dec(aRow, dy * Pred(lsPoints));
+    Dec(aColumn, dx * Pred(lsPoints));
     var lFile := lSeen.Rec._File;
     lSeen := nil;
     for var i := 0 to Pred(lThere.Versions.Count) do begin
@@ -909,15 +1129,15 @@ begin
   end;
   Result := Length(lSeen.Heights) > 0;
   if Result then
-    aHeight := lSeen.Heights[aRow * cLandPoints + aColumn];
+    aHeight := lSeen.Heights[aRow * lsPoints + aColumn];
 end;
 
 function TLandscape.Fits(aVersion, aPoint: Integer): Boolean;
 var
   lFinal, lSeen : Single;
 begin
-  var lRow := aPoint div cLandPoints;
-  var lColumn := aPoint mod cLandPoints;
+  var lRow := aPoint div lsPoints;
+  var lColumn := aPoint mod lsPoints;
   if Versions[aVersion].Heights[aPoint] <> Heights[aPoint] then
     Exit(False);
   var lStep := 1 + Ord(Odd(lRow + lColumn));
@@ -939,8 +1159,8 @@ var
   lThis, lOne, lTwo : Single;
   lSum              : array[0..2] of Double;
 begin
-  var lRow := aPoint div cLandPoints;
-  var lColumn := aPoint mod cLandPoints;
+  var lRow := aPoint div lsPoints;
+  var lColumn := aPoint mod lsPoints;
   if not FinalHeight(lRow, lColumn, lThis) then
     Exit;
   FillChar(lSum, SizeOf(lSum), 0);
@@ -976,13 +1196,13 @@ begin
           var lGrid := Grid;
           Inc(lGrid.x, dx);
           Inc(lGrid.y, dy);
-          lsNeighbors[dy, dx] := lsMerge.NeighborAt(World, lGrid);
+          lsNeighbors[dy, dx] := lsMerge.NeighborAt(Master, World, lGrid);
         end;
   lsHasNeighbors := True;
   if (Length(Normals) = 0) or (Length(Heights) = 0) then
     Exit;
 
-  for var lPoint := 0 to Pred(cLandGrid) do begin
+  for var lPoint := 0 to Pred(lsMerge.Layout.Count) do begin
     var lLive := LiveClaims(function(aLeft, aRight: Integer): Boolean
       begin
         Result := SameTriple(Versions[aLeft].Normals, Versions[aRight].Normals, lPoint);
@@ -1009,11 +1229,11 @@ begin
   lsJoined := Copy(Normals);
   if Length(Heights) = 0 then
     Exit;
-  for var lRow := 0 to Pred(cLandPoints) do
-    for var lColumn := 0 to Pred(cLandPoints) do begin
-      if (lRow > 0) and (lRow < Pred(cLandPoints)) and (lColumn > 0) and (lColumn < Pred(cLandPoints)) then
+  for var lRow := 0 to Pred(lsPoints) do
+    for var lColumn := 0 to Pred(lsPoints) do begin
+      if (lRow > 0) and (lRow < Pred(lsPoints)) and (lColumn > 0) and (lColumn < Pred(lsPoints)) then
         Continue;
-      var lPoint := lRow * cLandPoints + lColumn;
+      var lPoint := lRow * lsPoints + lColumn;
       var lIsGap := False;
       var lDiffers := False;
       var lIsAsBefore := (Length(Normals) > 0) and (Length(Winner.Normals) > 0) and CompareMem(@Normals[lPoint * 3], @Winner.Normals[lPoint * 3], 3);
@@ -1021,12 +1241,12 @@ begin
       var lOutsideAt := 0;
       for var dy := -1 to 1 do
         for var dx := -1 to 1 do begin
-          if (dx = 0) and (dy = 0) or (dy < 0) and (lRow > 0) or (dy > 0) and (lRow < Pred(cLandPoints)) or (dx < 0) and (lColumn > 0) or (dx > 0) and (lColumn < Pred(cLandPoints)) then
+          if (dx = 0) and (dy = 0) or (dy < 0) and (lRow > 0) or (dy > 0) and (lRow < Pred(lsPoints)) or (dx < 0) and (lColumn > 0) or (dx > 0) and (lColumn < Pred(lsPoints)) then
             Continue;
           var lThere := lsNeighbors[dy, dx];
           if not Assigned(lThere) then
             Continue;
-          var lOther := (lRow - dy * Pred(cLandPoints)) * cLandPoints + lColumn - dx * Pred(cLandPoints);
+          var lOther := (lRow - dy * Pred(lsPoints)) * lsPoints + lColumn - dx * Pred(lsPoints);
           var lHeights := lThere.Standing.Heights;
           var lNormals := lThere.Standing.Normals;
           if lThere.IsWritten then begin
@@ -1081,8 +1301,8 @@ var
   end;
 
 begin
-  SetLength(lHeld, SizeOf(Single) + cLandGrid * SizeOf(Single));
-  Move(Heights[0], lHeld[SizeOf(Single)], cLandGrid * SizeOf(Single));
+  SetLength(lHeld, SizeOf(Single) + Length(Heights) * SizeOf(Single));
+  Move(Heights[0], lHeld[SizeOf(Single)], Length(Heights) * SizeOf(Single));
   lHeld := lHeld + Winner.Rest;
   Result := EncodedFrom(Winner.Offset);
   if Length(Result) = 0 then
@@ -1094,6 +1314,8 @@ begin
   Heights := nil;
   Colors := nil;
   Normals := nil;
+  Map := nil;
+  lsSources := nil;
   for var lVersion in Versions do
     lVersion.LetGo;
 end;
@@ -1114,7 +1336,7 @@ procedure TLandscape.ReportMasters(aMasters: TwbFilesSet);
 begin
   for var lParent in MissingParents do
     lParent.ReportRequiredMastersForCopy(aMasters, False, False, lsMerge.Target);
-  Winner.Rec.ReportRequiredMastersForCopy(aMasters, False, False, lsMerge.Target);
+  lsForm.ReportRequiredMastersForCopy(aMasters, False, False, lsMerge.Target);
   for var lQuadrant := 0 to 3 do begin
     for var lPlan in lsLayers[lQuadrant] do
       if lPlan.Donor < Pred(Versions.Count) then
@@ -1173,7 +1395,7 @@ var
   end;
 
 begin
-  lNow := TLandVersion.Create(aRecord);
+  lNow := TLandVersion.Create(lsMerge, aRecord, True);
   try
     for var lQuadrant := 0 to 3 do begin
       var lSource := Versions[lsBases[lQuadrant]].Bases[lQuadrant];
@@ -1208,6 +1430,40 @@ begin
   end;
 end;
 
+// the textures of other versions, each as the last plugin has it: the winning version brings its own along
+procedure TLandscape.BringTextures;
+var
+  lNumber : Int64;
+begin
+  for var i := 0 to High(lsSources) do begin
+    var lName := Versions[lsSources[i]].Squares[i];
+    if (lsSources[i] = Pred(Versions.Count)) and lsForm.Equals(Winner.Rec) or (lName = '') or Assigned(lsMerge.TextureNamed(lsMerge.Target, lName, lNumber)) then
+      Continue;
+    lsMerge.Bring(lsMerge.TextureNamed(Versions[lsSources[i]].Rec._File, lName, lNumber));
+  end;
+end;
+
+// the list with the numbers the target has for the textures, nil where there is none at all
+function TLandscape.Numbers: TBytes;
+var
+  lNumber : Int64;
+begin
+  Result := nil;
+  if Winner.HasList then
+    SetLength(Result, cLandSquares * SizeOf(Word));
+  for var i := 0 to High(lsSources) do begin
+    var lName := Versions[lsSources[i]].Squares[i];
+    if lName = '' then
+      Continue;
+    if not Assigned(lsMerge.TextureNamed(lsMerge.Target, lName, lNumber)) then
+      raise Exception.Create('the land texture "' + lName + '" is not in ' + lsMerge.Target.FileName);
+    if (lNumber < 0) or (lNumber >= High(Word)) then
+      raise Exception.Create(Format('the land texture "%s" has the number %d there, which no square can hold', [lName, lNumber]));
+    SetLength(Result, cLandSquares * SizeOf(Word));
+    PWord(@Result[i * SizeOf(Word)])^ := Succ(lNumber);
+  end;
+end;
+
 function TLandscape.FinalFlags: Cardinal;
 begin
   Result := Winner.Flags;
@@ -1215,6 +1471,12 @@ begin
     Exit;
   if Length(Colors) > 0 then
     Result := Result or 2;
+  if lsMerge.Layout.HasSquares then begin
+    for var i := 0 to High(lsSources) do
+      if Versions[lsSources[i]].Squares[i] <> '' then
+        Exit(Result or 4);
+    Exit;
+  end;
   for var lQuadrant := 0 to 3 do
     if (Length(lsLayers[lQuadrant]) > 0) or Assigned(Versions[lsBases[lQuadrant]].Bases[lQuadrant].Element) then
       Result := Result or 4;
@@ -1222,15 +1484,19 @@ end;
 
 function TLandscape.HoldsResult(const aRecord: IwbMainRecord): Boolean;
 begin
-  var lThere := ReadVersion(aRecord, True);
+  var lThere := ReadVersion(lsMerge, aRecord, True);
   if not Assigned(lThere) then
     Exit(False);
   try
     Result := (lThere.lvLeftOut = '') and (lThere.Flags = FinalFlags) and (Length(lThere.Heights) = Length(Heights)) and SameBytes(lThere.Normals, Normals) and SameBytes(lThere.Others, Winner.Others) and
       SameBytes(lThere.Colors, Colors) and
-      ((Length(Heights) = 0) or CompareMem(@lThere.Heights[0], @Heights[0], cLandGrid * SizeOf(Single)));
+      SameBytes(lThere.Map, Map) and
+      ((Length(Heights) = 0) or CompareMem(@lThere.Heights[0], @Heights[0], Length(Heights) * SizeOf(Single)));
+    for var i := 0 to High(lThere.Squares) do
+      if Result then
+        Result := lThere.Squares[i] = Versions[lsSources[i]].Squares[i];
     for var lQuadrant := 0 to 3 do
-      if Result then begin
+      if Result and not lsMerge.Layout.HasSquares then begin
         var lBase := Versions[lsBases[lQuadrant]].Bases[lQuadrant];
         Result := (lThere.Bases[lQuadrant].Texture = lBase.Texture) and (Assigned(lThere.Bases[lQuadrant].Element) = Assigned(lBase.Element));
         var lCount := 0;
@@ -1261,6 +1527,8 @@ var
 
   procedure Put(const aSignature: TwbSignature; const aBytes: TBytes);
   begin
+    if (Length(aBytes) = 0) and lsMerge.Layout.HasSquares and Assigned(lRecord.RecordBySignature[aSignature]) then
+      lRecord.RecordBySignature[aSignature].Remove;
     if (Length(aBytes) = 0) or SameBytes(StoredOf(lRecord, aSignature), aBytes) then
       Exit;
     if not Assigned(lRecord.RecordBySignature[aSignature]) then
@@ -1270,24 +1538,33 @@ var
 
 begin
   var lIsOwn := Assigned(Present) and Present.Equals(Winner.Rec);
+  if lsMerge.Layout.HasSquares then
+    BringTextures;
   if lIsOwn then
     lRecord := Present
   else begin
     for var lParent in MissingParents do
       if not Assigned(lParent.CopyInto(lsMerge.Target, [], wbNoCopyRules)) then
         raise Exception.Create(lParent.Name + ' can not be copied into ' + lsMerge.Target.FileName);
-    if not Supports(lsMerge.Target.AddCopy(Winner.Rec, [cfDeepCopy, cfAllowOverwrite], wbNoCopyRules), IwbMainRecord, lRecord) then
+    if not Supports(lsMerge.Target.AddCopy(lsForm, [cfDeepCopy, cfAllowOverwrite], wbNoCopyRules), IwbMainRecord, lRecord) then
       raise Exception.Create('it can not be copied into ' + lsMerge.Target.FileName);
   end;
   try
-    if Length(Heights) > 0 then
-      if CompareMem(@Heights[0], @Winner.Heights[0], cLandGrid * SizeOf(Single)) then
+    if Length(Heights) = 0 then
+      Put('VHGT', nil)
+    else
+      if CompareMem(@Heights[0], @Winner.Heights[0], Length(Heights) * SizeOf(Single)) then
         Put('VHGT', StoredOf(Winner.Rec, 'VHGT'))
       else
         Put('VHGT', Encoded);
     Put('VNML', Normals);
     Put('VCLR', Colors);
-    WriteLayers(lRecord);
+    if lsMerge.Layout.HasSquares then begin
+      lsMerge.ForgetPalette(lsMerge.Target);
+      Put('WNAM', Map);
+      Put('VTEX', Numbers);
+    end else
+      WriteLayers(lRecord);
 
     if Winner.HasFlags then begin
       var lFlags := FinalFlags;
@@ -1316,7 +1593,7 @@ begin
   lmTarget := aTarget;
   lmAnew := aAnew;
   lmReport := aReport;
-  lmCodec := wbLandHeightsCodec(cLandPoints);
+  lmPalettes := TObjectDictionary<Pointer, TPalette>.Create([doOwnsValues]);
   lmPlanned := TObjectList<TLandscape>.Create;
   lmRead := TObjectList<TLandscape>.Create;
   lmByRecord := TDictionary<Cardinal, TLandscape>.Create;
@@ -1331,12 +1608,13 @@ begin
   lmByRecord.Free;
   lmRead.Free;
   lmPlanned.Free;
+  lmPalettes.Free;
   inherited;
 end;
 
 class function TwbLandscapeMerge.IsSupported(aGameDef: TwbGameDef): Boolean;
 begin
-  Result := aGameDef.IsOblivion or aGameDef.IsFallout3 or aGameDef.IsSkyrim or aGameDef.IsFallout4 or aGameDef.IsFallout76;
+  Result := aGameDef.IsMorrowind or aGameDef.IsOblivion or aGameDef.IsFallout3 or aGameDef.IsSkyrim or aGameDef.IsFallout4 or aGameDef.IsFallout76;
 end;
 
 class function TwbLandscapeMerge.MayHold(const aElement: IwbElement): Boolean;
@@ -1345,11 +1623,13 @@ var
   lGroup  : IwbGroupRecord;
   lRecord : IwbMainRecord;
 begin
+  var lIsMorrowind := Assigned(aElement) and aElement.GameDefObj.IsMorrowind;
   if Supports(aElement, IwbFile, lFile) then
-    Exit(Assigned(lFile.GroupBySignature['WRLD']));
+    Exit(Assigned(lFile.GroupBySignature['WRLD']) or lIsMorrowind and (Assigned(lFile.GroupBySignature['CELL']) or Assigned(lFile.GroupBySignature['LAND'])));
   if Supports(aElement, IwbGroupRecord, lGroup) then begin
     var lLabel := lGroup.GroupLabel;
-    Exit((lGroup.GroupType in [1, 4, 5, 6, 8, 9, 10]) or (lGroup.GroupType = 0) and (TwbSignature(lLabel) = 'WRLD'));
+    Exit((lGroup.GroupType in [1, 4, 5, 6, 8, 9, 10]) or (lGroup.GroupType = 0) and
+      ((TwbSignature(lLabel) = 'WRLD') or lIsMorrowind and ((TwbSignature(lLabel) = 'CELL') or (TwbSignature(lLabel) = 'LAND'))));
   end;
   Result := Supports(aElement, IwbMainRecord, lRecord) and ((lRecord.Signature = 'WRLD') or (lRecord.Signature = 'CELL') or (lRecord.Signature = 'LAND'));
 end;
@@ -1390,6 +1670,50 @@ begin
   Result := Assigned(aBy) and aBy.IsDeleted;
 end;
 
+// Morrowind's land textures by the numbers they have in a plugin
+function TwbLandscapeMerge.PaletteOf(const aFile: IwbFile): TPalette;
+var
+  lTexture : IwbMainRecord;
+  lNumber  : IwbElement;
+begin
+  if lmPalettes.TryGetValue(aFile.ElementID, Result) then
+    Exit;
+  Result := TPalette.Create;
+  lmPalettes.Add(aFile.ElementID, Result);
+  for var lElement in aFile.LandTextures(False) do
+    if Supports(lElement, IwbMainRecord, lTexture) and not lTexture.IsMarkedDeleted and not lTexture.Flags.IsIgnored and (lTexture.EditorID <> '') then begin
+      lNumber := lTexture.RecordBySignature['INTV'];
+      if Assigned(lNumber) then
+        Result.TryAdd(lNumber.NativeValue, lTexture);
+    end;
+end;
+
+function TwbLandscapeMerge.TextureNamed(const aFile: IwbFile; const aName: string; out aNumber: Int64): IwbMainRecord;
+begin
+  for var lEntry in PaletteOf(aFile) do
+    if SameText(lEntry.Value.EditorID, aName) then begin
+      aNumber := lEntry.Key;
+      Exit(lEntry.Value);
+    end;
+  Result := nil;
+end;
+
+procedure TwbLandscapeMerge.Bring(const aTexture: IwbMainRecord);
+begin
+  var lLast := aTexture;
+  for var lVersion in VersionsOf(aTexture.MasterOrSelf) do
+    if not lVersion.IsMarkedDeleted and not lVersion.Flags.IsIgnored then
+      lLast := lVersion;
+  if Assigned(lmTarget.ContainedRecordByLoadOrderFormID[lLast.LoadOrderFormID, True]) or not Assigned(lmTarget.AddCopy(lLast, [cfDeepCopy], wbNoCopyRules)) then
+    raise Exception.Create(lLast.Name + ' can not be copied into ' + lmTarget.FileName);
+  ForgetPalette(lmTarget);
+end;
+
+procedure TwbLandscapeMerge.ForgetPalette(const aFile: IwbFile);
+begin
+  lmPalettes.Remove(aFile.ElementID);
+end;
+
 procedure TwbLandscapeMerge.Report(const aText: string);
 begin
   if Assigned(lmReport) then
@@ -1416,6 +1740,7 @@ var
   lRecord    : IwbMainRecord;
   lContainer : IwbContainerElementRef;
   lGroup     : IwbGroupRecord;
+  lGrid      : TwbGridCell;
 
   function IsWanted(const aMaster: IwbMainRecord): Boolean;
   begin
@@ -1430,6 +1755,13 @@ var
 
 begin
   if Supports(aElement, IwbMainRecord, lRecord) then begin
+    if (lRecord.Signature = 'CELL') and lRecord.GameDefObj.IsMorrowind then begin
+      if not lRecord.GetGridCell(lGrid) then
+        Exit;
+      lRecord := LandAt(lRecord, lGrid);
+      if not Assigned(lRecord) then
+        Exit;
+    end;
     if lRecord.Signature = 'LAND' then begin
       lRecord := lRecord.MasterOrSelf;
       if not aKnown.Contains(lRecord.ElementID) and IsWanted(lRecord) then begin
@@ -1443,53 +1775,83 @@ begin
     Exit;
   end;
   if Supports(aElement, IwbFile) then begin
-    lGroup := (aElement as IwbFile).GroupBySignature['WRLD'];
-    if Assigned(lGroup) then
-      Collect(lGroup, aInto, aKnown, aHeldBy);
+    for var lSignature in TArray<TwbSignature>.Create('WRLD', 'CELL', 'LAND') do
+      if (lSignature = 'WRLD') or aElement.GameDefObj.IsMorrowind then begin
+        lGroup := (aElement as IwbFile).GroupBySignature[lSignature];
+        if Assigned(lGroup) then
+          Collect(lGroup, aInto, aKnown, aHeldBy);
+      end;
     Exit;
   end;
-  if Supports(aElement, IwbGroupRecord, lGroup) and Supports(aElement, IwbContainerElementRef, lContainer) then
+  if Supports(aElement, IwbGroupRecord, lGroup) and ((lGroup.GroupType <> 8) or not aElement.GameDefObj.IsMorrowind) and Supports(aElement, IwbContainerElementRef, lContainer) then
     for var i := 0 to Pred(lContainer.ElementCount) do
       if Supports(lContainer.Elements[i], IwbGroupRecord) then
         Collect(lContainer.Elements[i], aInto, aKnown, aHeldBy)
-      else if Supports(lContainer.Elements[i], IwbMainRecord, lRecord) and (lRecord.Signature = 'LAND') then
+      else if Supports(lContainer.Elements[i], IwbMainRecord, lRecord) and ((lRecord.Signature = 'LAND') or (lRecord.Signature = 'CELL') and lRecord.GameDefObj.IsMorrowind) then
         Collect(lRecord, aInto, aKnown, aHeldBy);
 end;
 
-function TwbLandscapeMerge.NeighborAt(const aWorld: IwbMainRecord; const aGrid: TwbGridCell): TLandscape;
+// Morrowind: a landscape goes by its grid alone, whatever stands around it in a file
+class function TwbLandscapeMerge.LandAt(const aBeside: IwbMainRecord; const aGrid: TwbGridCell): IwbMainRecord;
+const
+  cLand : TwbSignature = 'LAND';
+var
+  lDef : PwbMainRecordDef;
+  lKey : TwbFormID;
 begin
-  var lWorld := aWorld.MasterOrSelf;
-  var lKey := Format('%.8x %d %d', [lWorld.LoadOrderFormID.ToCardinal, aGrid.x, aGrid.y]);
-  if lmNeighbors.TryGetValue(lKey, Result) then
-    Exit;
+  if aBeside.GameDefObj.FindRecordDef(cLand, lDef) and aGrid.ToGridKey(lDef^.GetGridFormIDBase, lKey) then
+    for var lFile in aBeside.ContextObj.Files do begin
+      Result := lFile.ContainedRecordByLoadOrderFormID[lKey, True];
+      if Assigned(Result) and (Result.Signature = 'LAND') then
+        Exit(Result.MasterOrSelf);
+    end;
   Result := nil;
-  for var lWorldVersion in VersionsOf(lWorld) do begin
+end;
+
+function TwbLandscapeMerge.LandBelow(const aWorld: IwbMainRecord; const aGrid: TwbGridCell): IwbMainRecord;
+begin
+  for var lWorldVersion in VersionsOf(aWorld) do begin
     var lCell := lWorldVersion.ChildByGridCell[aGrid];
     if Assigned(lCell) then begin
       for var lCellVersion in VersionsOf(lCell.MasterOrSelf) do begin
-        var lLand := lCellVersion.ChildBySignature['LAND'];
-        if Assigned(lLand) then begin
-          lLand := lLand.MasterOrSelf;
-          if not lmByRecord.TryGetValue(lLand.LoadOrderFormID.ToCardinal, Result) then begin
-            try
-              Result := TLandscape.Create(Self, lLand, False);
-            except
-              on E: EAbort do
-                raise;
-              on E: Exception do begin
-                Result := nil;
-                Report(Format('%s can not be read, and the border to it is not looked at: %s', [lLand.Name, E.Message]));
-              end;
-            end;
-            if Assigned(Result) then begin
-              lmRead.Add(Result);
-              lmByRecord.Add(lLand.LoadOrderFormID.ToCardinal, Result);
-            end;
-          end;
-          Break;
-        end;
+        Result := lCellVersion.ChildBySignature['LAND'];
+        if Assigned(Result) then
+          Exit(Result.MasterOrSelf);
       end;
       Break;
+    end;
+  end;
+  Result := nil;
+end;
+
+function TwbLandscapeMerge.NeighborAt(const aLand, aWorld: IwbMainRecord; const aGrid: TwbGridCell): TLandscape;
+var
+  lLand : IwbMainRecord;
+begin
+  var lKey := Format('%d %d', [aGrid.x, aGrid.y]);
+  if Assigned(aWorld) then
+    lKey := aWorld.MasterOrSelf.LoadOrderFormID.ToString + ' ' + lKey;
+  if lmNeighbors.TryGetValue(lKey, Result) then
+    Exit;
+  Result := nil;
+  if lmLayout.HasSquares then
+    lLand := LandAt(aLand, aGrid)
+  else
+    lLand := LandBelow(aWorld.MasterOrSelf, aGrid);
+  if Assigned(lLand) and not lmByRecord.TryGetValue(lLand.LoadOrderFormID.ToCardinal, Result) then begin
+    try
+      Result := TLandscape.Create(Self, lLand, False);
+    except
+      on E: EAbort do
+        raise;
+      on E: Exception do begin
+        Result := nil;
+        Report(Format('%s can not be read, and the border to it is not looked at: %s', [lLand.Name, E.Message]));
+      end;
+    end;
+    if Assigned(Result) then begin
+      lmRead.Add(Result);
+      lmByRecord.Add(lLand.LoadOrderFormID.ToCardinal, Result);
     end;
   end;
   lmNeighbors.Add(lKey, Result);
@@ -1497,6 +1859,9 @@ end;
 
 procedure TwbLandscapeMerge.Plan(aLandscapes: TList<IwbMainRecord>);
 begin
+  if aLandscapes.Count > 0 then
+    lmLayout := TLandLayout.Create(aLandscapes[0].GameDefObj);
+  lmCodec := wbLandHeightsCodec(lmLayout.Points);
   for var lMaster in aLandscapes do begin
     var lLandscape: TLandscape;
     try
@@ -1553,7 +1918,7 @@ begin
             var lOwn := lmTarget.ContainedRecordByLoadOrderFormID[lParent.LoadOrderFormID, True];
             if not Assigned(lOwn) then
               Continue;
-            var lIsCopy := (lOwn.Signature = 'CELL') and Assigned(lOwn.ChildGroup) and HoldsOnlyLandscapes(lOwn.ChildGroup);
+            var lIsCopy := (lOwn.Signature = 'CELL') and Assigned(lOwn.ChildGroup) and HoldsOnly(lOwn.ChildGroup, lLandscape.Master);
             lLandscape.IsCellRemoved := lIsCopy and lLandscape.IsRemoved;
             var lWinner := WinnerBelowTarget(lParent);
             if lLandscape.IsCellRemoved or not Assigned(lWinner) or lWinner.IsDeleted or SameRecord(lOwn, lWinner) then
@@ -1576,7 +1941,7 @@ begin
   Result := False;
   for var lLandscape in lmPlanned do begin
     lLandscape.IsWritten := lLandscape.IsNeeded and (aWithOverlaps or not lLandscape.HasOverlap);
-    lLandscape.IsRemoved := lmAnew and not lLandscape.IsWritten and Assigned(lLandscape.Present) and not lLandscape.Present.Equals(lLandscape.Winner.Rec);
+    lLandscape.IsRemoved := lmAnew and not lLandscape.IsWritten and not lLandscape.IsKept and Assigned(lLandscape.Present) and not lLandscape.Present.Equals(lLandscape.Winner.Rec);
     Result := Result or lLandscape.IsWritten or lLandscape.IsRemoved;
   end;
 end;
@@ -1640,6 +2005,7 @@ function TwbLandscapeMerge.Write(const aTarget: IwbFile; aWithOverlaps: Boolean)
 var
   lMasters : TwbFilesSet;
   lNames   : TStringList;
+  lBefore  : TDynElements;
 begin
   Result := 0;
   if not HasWork(aWithOverlaps) then
@@ -1661,6 +2027,9 @@ begin
     end;
 
   PlanParents;
+  lBefore := nil;
+  if lmLayout.HasSquares then
+    lBefore := lmTarget.LandTextures(False);
 
   lMasters := TwbFilesSet.Create;
   lNames := TStringList.Create;
@@ -1702,6 +2071,18 @@ begin
           Report(Format('Error: %s could not be written: %s', [lLandscape.Name, E.Message]));
         end;
       end;
+
+  // a winning version brings all its textures along, those too that others painted over
+  if lmLayout.HasSquares then begin
+    lBefore := lBefore + lmTarget.LandTextures(True);
+    for var lTexture in lmTarget.LandTextures(False) do begin
+      var lIsKept := False;
+      for var lOther in lBefore do
+        lIsKept := lIsKept or lOther.Equals(lTexture);
+      if not lIsKept then
+        lTexture.Remove;
+    end;
+  end;
 end;
 
 initialization
