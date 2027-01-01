@@ -151,6 +151,8 @@ uses
 const
   // Fallout 76: from here on a shader property starts with its name, and names a material or holds textures of its own
   cLaterShaders = 155;
+  cFallout3     = 11;
+  cVersion20207 = $14020007;
 
 //===========================================================================
 function TBaseNiNode.ReadLineString: string;
@@ -527,7 +529,7 @@ begin
     s := Trim(sl[i]);
     if s = '' then
       sl.Delete(i)
-    else
+    else if sl[i] <> s then
       sl[i] := s;
   end;
 end;
@@ -574,13 +576,28 @@ begin
     lNif.LaterGames := True;
     lNif.LoadFromData(aNifData);
     for var lAsset in lNif.GetAssets do
-      if lAsset.EditValue.EndsWith('.dds', True) then
+      if (lNif.NifVersion <= nfFO3) or (lAsset.Parent.Name = 'Textures') or Trim(lAsset.EditValue).EndsWith('.dds', True) then
         if lAsset.Parent.Name = 'Textures' then
           aTextures.AddObject(lAsset.EditValue, Pointer(lAsset.Index))
         else
           aTextures.Add(lAsset.EditValue);
   finally
     lNif.Free;
+  end;
+end;
+
+//===========================================================================
+// a mesh that can not be read has none
+function AllTextures(const aNifData: TBytes; aTextures: TStrings): Boolean;
+begin
+  try
+    AddLaterTextures(aNifData, aTextures);
+    Result := True;
+  except
+    on Exception do begin
+      aTextures.Clear;
+      Result := False;
+    end;
   end;
 end;
 
@@ -604,6 +621,17 @@ begin
   else
     Exit;
 
+  // Morrowind's and Oblivion's meshes have neither these shaders nor the sizes of their blocks
+  var lHead := TEncoding.ASCII.GetString(aNifData, 0, Min(Length(aNifData), 10));
+  var lLine := 0;
+  while (lLine < Length(aNifData)) and (aNifData[lLine] <> 10) do
+    Inc(lLine);
+  if (lHead.StartsWith('NetImmerse') or lHead.StartsWith('Gamebryo')) and (lLine + 4 < Length(aNifData)) and (PCardinal(@aNifData[Succ(lLine)])^ <> cVersion20207) then begin
+    Result := AllTextures(aNifData, aTextures);
+    StringsRemoveEmptyAndTrim(aTextures);
+    Exit;
+  end;
+
   bs := TBytesStream.Create(aNifData);
   nif := TNiFile.Create;
   try
@@ -611,7 +639,7 @@ begin
       Exit;
     if nif.Header.UserVersion2 >= cLaterShaders then
       AddLaterTextures(aNifData, aTextures)
-    else for i := Low(nif.Nodes) to High(nif.Nodes) do begin
+    else if (nif.Header.UserVersion <> cFallout3) or not AllTextures(aNifData, aTextures) then for i := Low(nif.Nodes) to High(nif.Nodes) do begin
       n := nif.Nodes[i];
       if not Assigned(n) then
         Continue;

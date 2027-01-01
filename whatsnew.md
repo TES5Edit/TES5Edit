@@ -27,6 +27,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Remove controlled blocks", "Quadratic to linear anim", "Copy anim priorities", "Copy anim controlled blocks", "Add blocks from skeleton" and "Fix 3DS exported KF" work on Oblivion's animations, which keep the names of their blocks in a list of their own. Until now these names were not found: mostly nothing happened, but removing all blocks except the named ones removed every block, priorities came from the wrong blocks, and bones that were there were added once more.
 * Sniff: "Merge properties" could give a shape the texture of another one where "NiTexturingProperty" is among the properties to merge (Morrowind, Oblivion), and left some identical properties as they were.
 * Sniff and scripts: Oblivion's meshes and animations of format 20.0.0.5 that some tools write with user version 10 are read. They were refused as an unknown version.
+* Scripts: NifTextureList names the textures of Morrowind's and Oblivion's meshes as well, and in Fallout 3 and New Vegas also those of shaders without light.
 
 # What's New in xEdit 4.1.5u?
 
