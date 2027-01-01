@@ -32318,6 +32318,8 @@ begin
 end;
 
 function TwbGroupRecord.FindChildGroup(aType: Integer; const aLabel: Cardinal): IwbGroupRecord;
+const
+  cBelowEveryFileID = $FFF;
 var
   SelfRef : IwbContainerElementRef;
   i       : Integer;
@@ -32327,11 +32329,13 @@ begin
   SelfRef := Self;
   DoInit(False);
   for i := Low(cntElements) to High(cntElements) do
-    if Supports(cntElements[i], IwbGroupRecord, Result) then
-      if Result.GroupType = aType then
-        if Result.GroupLabel = aLabel then
-          Exit;
-  Result := nil;
+    if Assigned(cntElements[i]) and (TObject(cntElements[i].ElementID) is TwbGroupRecord) then begin
+      var lGroup := TwbGroupRecord(cntElements[i].ElementID);
+      if (lGroup.grStruct.grsGroupType = aType) and ((lGroup.grStruct.grsLabel xor aLabel) and cBelowEveryFileID = 0) and (lGroup.GetGroupLabel = aLabel) then begin
+        Supports(cntElements[i], IwbGroupRecord, Result);
+        Exit;
+      end;
+    end;
 end;
 
 procedure TwbGroupRecord.FindUsedMasters(aMasters: PwbUsedMasters);
