@@ -18,6 +18,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
 * Morrowind: a plugin that changes a reference of a mod which numbers the references of each cell anew: copying that change as override into a plugin that holds the reference of another cell with the same number is refused, and the message names that cell. It was not copied, or took the other one's place, without a word.
 * Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
+* Scripts: copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. Until now it was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
 
 # What's New in xEdit 4.1.5u?
 

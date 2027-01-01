@@ -629,6 +629,7 @@ type
     procedure MoveElementTo(const aElement: IwbElement; aIndex: Integer);
     procedure CreatedEmpty;
     function EntriesToCopy(aMaxCount: UInt64; aCount: Integer): Integer;
+    function EntryInItsPlace(const aElement: IwbElement; aFlags: TwbCopyFlags; aKeyed: Boolean): IwbElement;
 
     function Reached: Boolean; override;
     function RemoveInjected(aCanRemove: Boolean): Boolean; override;
@@ -1039,6 +1040,7 @@ type
     function LandTexturesRefusal(const aSource: IwbElement; aOnlySK: Boolean = False): string;
     function LandTexturesToBring(const aTextures: IwbElement; out aBring: TArray<IwbMainRecord>; out aNumbers: TArray<Int64>): string;
     procedure BringLandTextures(const aTextures: IwbElement);
+    function LandPartRefusal(const aItem: IwbElement): string;
     function IsComparedWith(const aFile: IwbFile): Boolean;
     class function WritesLandList(const aTextures: IwbElement; aFlags: TwbCopyFlags): Boolean;
     function LandCopyRefusal(const aItem: IwbElement; aFlags: TwbCopyFlags): string;
@@ -5130,6 +5132,8 @@ begin
     var lRefusal := CopyRefusal(aSource, cfAsNew in aFlags, cfDeepCopy in aFlags, aRules);
     if (lRefusal = '') and not ((cfAsNew in aFlags) and Supports(aSource, IwbMainRecord)) then
       lRefusal := ReferenceMasterRefusal(aSource);
+    if (lRefusal = '') and (cfDeepCopy in aFlags) then
+      lRefusal := LandPartRefusal(aSource);
     if lRefusal = '' then
       lRefusal := LandCopyRefusal(aSource, aFlags);
     if lRefusal <> '' then
@@ -5230,6 +5234,28 @@ begin
     lMissing.Free;
     lUsed.Free;
     lNames.Free;
+  end;
+end;
+
+function TwbFile.LandPartRefusal(const aItem: IwbElement): string;
+var
+  lPart : IwbDataContainer;
+  lData : TBytes;
+begin
+  Result := '';
+  if not Supports(aItem, IwbDataContainer, lPart) then
+    Exit;
+  var lList := aItem.Container;
+  while Assigned(lList) and not Supports(lList, IwbMainRecord) do begin
+    if Assigned(lList.Def) and (dfLandTextureIndices in lList.Def.DefFlags) then begin
+      Result := TranslateLandTextures(aItem, lData);
+      if (Result = '') and (Length(lData) > 0) and not CompareMem(lPart.DataBasePtr, Pointer(lData), Length(lData)) then
+        Result := 'its numbers mean other land textures there';
+      if Result <> '' then
+        Result := Format('%s can not be copied into "%s": %s. Copy the whole list', [aItem.Path, GetFileName, Result]);
+      Exit;
+    end;
+    lList := lList.Container;
   end;
 end;
 
@@ -17624,6 +17650,24 @@ begin
   Exclude(cntStates, csSortedBySortOrder);
 end;
 
+function TwbContainer.EntryInItsPlace(const aElement: IwbElement; aFlags: TwbCopyFlags; aKeyed: Boolean): IwbElement;
+begin
+  var lPlace := aElement.Container.IndexOf(aElement);
+  if aKeyed then begin
+    var lKey := aElement.SortKey[False];
+    lPlace := 0;
+    while (lPlace < GetElementCount) and (cntElements[lPlace].SortKey[False] <> lKey) do
+      Inc(lPlace);
+  end;
+  if (lPlace < 0) or (lPlace >= GetElementCount) then
+    raise Exception.CreateFmt('%s can not be copied into %s: the number of entries is fixed there, and it has no place among them', [aElement.Path, GetFullPath]);
+  Result := ElementAt(lPlace);
+  if Assigned(Result.ValueDef) and (dfElementsFixed in Result.ValueDef.DefFlags) and ((Result as IwbContainerElementRef).ElementCount <> (aElement as IwbContainerElementRef).ElementCount) then
+    raise Exception.CreateFmt('%s can not be copied into %s: the two have another number of entries, which is fixed there', [aElement.Path, Result.FullPath]);
+  if cfDeepCopy in aFlags then
+    Result.Assign(wbAssignThis, aElement, False);
+end;
+
 function TwbContainer.EntriesToCopy(aMaxCount: UInt64; aCount: Integer): Integer;
 begin
   Result := aCount;
@@ -20644,6 +20688,12 @@ begin
     else
       Result := Self as IwbMainRecord;
     Exit;
+  end;
+
+  if GameDefObj.IsMorrowind and (cfDeepCopy in aFlags) then begin
+    var lRefusal := (GetFile as TObject as TwbFile).LandPartRefusal(aSource);
+    if lRefusal <> '' then
+      raise Exception.Create(lRefusal);
   end;
 
   lContainer := aSource.Container;
@@ -28528,6 +28578,9 @@ begin
           end;
         end;
 
+        if (ArrayDef.ElementCount > 0) or (dfElementsFixed in ArrayDef.DefFlags) then
+          Exit(EntryInItsPlace(aElement, aFlags, ArrayDef.Keyed[IwbContainer(eContainer)]));
+
         if srsSorted in srStates then
           s := ''
         else
@@ -35657,6 +35710,9 @@ begin
   if aElement.ContainsUnreadableReflection then
     raise Exception.Create(aElement.Name + ' contains unreadable Reflection and can not be assigned');
 
+  if (arcDef.Count > 1) and (dfNoMove in arcDef.DefFlags) and (aElement.Container.IndexOf(aElement) < GetElementCount) then
+    Exit(EntryInItsPlace(aElement, aFlags, False));
+
   var lPlaceholder: IwbElement := nil;
   if (csAsCreatedEmpty in cntStates) then begin
     SetModified(True);
@@ -37742,6 +37798,9 @@ begin
       Exit;
     end;
   end;
+
+  if (ArrayDef.ElementCount > 0) or (dfElementsFixed in ArrayDef.DefFlags) then
+    Exit(EntryInItsPlace(aElement, aFlags, ArrayDef.Keyed[IwbContainer(eContainer)]));
 
   RefuseEntryAtMaxCount;
 

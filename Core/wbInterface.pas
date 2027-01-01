@@ -3653,6 +3653,7 @@ type
     function GetCount: Integer;
     function GetElementLabel(aIndex: Integer): string;
     function GetElementNameSuffix(aIndex: Integer): string;
+    function GetKeyed(const aContainer: IwbContainer): Boolean;
     function GetSorted(const aContainer: IwbContainer): Boolean;
     function GetSortedByCallback: Boolean;
     function GetCanAddTo: Boolean;
@@ -3704,6 +3705,8 @@ type
 
     property Sorted[const aContainer: IwbContainer]: Boolean
       read GetSorted;
+    property Keyed[const aContainer: IwbContainer]: Boolean
+      read GetKeyed;
     property SortedByCallback: Boolean
       read GetSortedByCallback;
 
@@ -11578,6 +11581,7 @@ type
     function GetCount: Integer;
     function GetElementLabel(aIndex: Integer): string;
     function GetElementNameSuffix(aIndex: Integer): string;
+    function GetKeyed(const aContainer: IwbContainer): Boolean;
     function GetSorted(const aContainer: IwbContainer): Boolean;
     function GetSortedByCallback: Boolean;
     function GetCanAddTo: Boolean;
@@ -19365,11 +19369,16 @@ begin
   end;
 end;
 
-function TwbArrayDef.GetSorted(const aContainer: IwbContainer): Boolean;
+function TwbArrayDef.GetKeyed(const aContainer: IwbContainer): Boolean;
 begin
-  Result := arSorted and (wbCopyIsRunning = 0);
+  Result := arSorted;
   if Result and Assigned(arIsSorted) and Assigned(aContainer) then
     Result := arIsSorted(aContainer);
+end;
+
+function TwbArrayDef.GetSorted(const aContainer: IwbContainer): Boolean;
+begin
+  Result := (wbCopyIsRunning = 0) and GetKeyed(aContainer);
 end;
 
 function TwbArrayDef.GetSortedByCallback: Boolean;
