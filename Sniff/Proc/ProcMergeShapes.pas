@@ -106,76 +106,134 @@ begin
 end;
 
 function TProcMergeShapes.ProcessFile(aFile: TProcFileObject): TBytes;
+const
+  cColors = ' with colors';
 
-  function merge_arrays(dst, src: TdfElement): Boolean;
-  var
-    i, v: Integer;
+  // the block with the vertices, nil for everything that is no plain shape
+  function GetGeometry(aShape: TwbNifBlock): TwbNifBlock;
   begin
+    Result := nil;
+    if aShape.BlockType = 'BSTriShape' then
+      Result := aShape
+    else if (aShape.BlockType = 'NiTriShape') or (aShape.BlockType = 'NiTriStrips') then
+      Result := TwbNifBlock(aShape.Elements['Data'].LinksTo);
+  end;
+
+  // a shape that is linked more than once, or its vertices, is shown with each link; one with a skin, a controller, a collision, particles or additional data is more than its vertices
+  function CanMerge(aShape: TwbNifBlock): Boolean;
+  begin
+    if not Assigned(aShape) or (aShape.GetSkin <> nil) or (aShape.GetController <> nil) or (aShape.GetCollision <> nil) or aShape.IsShared then
+      Exit(False);
+
+    var geometry := GetGeometry(aShape);
+    if not Assigned(geometry) or (geometry.NativeValues['Num Vertices'] = 0) or (geometry.NativeValues['Num Triangles'] = 0) then
+      Exit(False);
+
+    if geometry <> aShape then begin
+      var additional := geometry.Elements['Additional Data'];
+      Exit(not geometry.IsShared and (not Assigned(additional) or (additional.LinksTo = nil)));
+    end;
+
+    var particles := aShape.Elements['Particle Data Size'];
+    Result := not Assigned(particles) or (particles.NativeValue = 0);
+  end;
+
+  // shapes become one only if they have the same vertex data, and the same transform where it could not be applied
+  function GetLayout(aShape, aGeometry: TwbNifBlock): string;
+  begin
+    Result := BoolToStr(aShape.Hidden);
+
+    // by its numbers, the text of a mirrored rotation is that of another one
+    var transform := aShape.Elements['Transform'];
+    for var s in ['Scale', 'Translation\X', 'Translation\Y', 'Translation\Z', 'Rotation\m11', 'Rotation\m12', 'Rotation\m13', 'Rotation\m21', 'Rotation\m22', 'Rotation\m23', 'Rotation\m31', 'Rotation\m32', 'Rotation\m33'] do begin
+      var v: Double := transform.NativeValues[s];
+      if Abs(v) < 0.00005 then
+        v := 0;
+      Result := Result + Format(' %.4f', [v]);
+    end;
+
+    if aGeometry = aShape then
+      for var s in ['VF_UV', 'VF_UV_2', 'VF_NORMAL', 'VF_TANGENT', 'VF_LANDDATA', 'VF_EYEDATA', 'VF_FULLPREC'] do
+        Result := Result + aGeometry.EditValues['VertexDesc\VF\' + s]
+    else begin
+      for var s in ['Normals', 'Tangents'] do
+        Result := Result + BoolToStr(Assigned(aGeometry.Elements[s]));
+      Result := Result + aGeometry.Elements['UV Sets'].Count.ToString;
+      // Oblivion has the tangents beside the vertices
+      Result := Result + BoolToStr(aShape.ExtraDataByName(sTES4TangentsExtraDataName) <> nil);
+    end;
+  end;
+
+  function HasColors(aShape, aGeometry: TwbNifBlock): Boolean;
+  begin
+    if aGeometry = aShape then
+      Result := aGeometry.NativeValues['VertexDesc\VF\VF_COLORS'] <> 0
+    else
+      Result := Assigned(aGeometry.Elements['Vertex Colors']);
+  end;
+
+  function HasRoom(dst, src: TwbNifBlock): Boolean;
+  begin
+    for var s in ['Num Vertices', 'Num Triangles'] do
+      if dst.NativeValues[s] + src.NativeValues[s] > High(Word) then
+        Exit(False);
     Result := True;
-    // both arrays are missing, nothing to do
-    if not Assigned(src) and not Assigned(dst) then
-      Exit;
-
-    // if either is missing, error
-    Result := Assigned(src) and Assigned(dst);
-    if not Result then
-      Exit;
-
-    v := dst.Count;
-    dst.Count := v + src.Count;
-    for i := 0 to Pred(src.Count) do
-      dst[v + i].Assign(src[i]);
   end;
 
-  function merge_tris(dst, src: TdfElement; v: Integer): Boolean;
-  var
-    i, t: Integer;
+  procedure merge_arrays(dst, src: TdfElement; aCount: Integer);
   begin
-    Result := Assigned(src) and Assigned(dst);
-    if not Result then
+    if not Assigned(dst) then
       Exit;
 
-    t := dst.Count;
+    // what the source does not have gets default values
+    var v := dst.Count;
+    dst.Count := v + aCount;
+    if Assigned(src) then
+      for var i := 0 to Pred(aCount) do
+        dst[v + i].Assign(src[i]);
+  end;
+
+  procedure merge_tris(dst, src: TdfElement; v: Integer);
+  begin
+    if not Assigned(src) or not Assigned(dst) then
+      Exit;
+
+    var t := dst.Count;
     dst.Count := t + src.Count;
-    for i := 0 to Pred(src.Count) do begin
-      dst[t + i].NativeValues['[0]'] := src[i].NativeValues['[0]'] + v;
-      dst[t + i].NativeValues['[1]'] := src[i].NativeValues['[1]'] + v;
-      dst[t + i].NativeValues['[2]'] := src[i].NativeValues['[2]'] + v;
-    end;
+    for var i := 0 to Pred(src.Count) do
+      for var s in ['[0]', '[1]', '[2]'] do
+        dst[t + i].NativeValues[s] := src[i].NativeValues[s] + v;
   end;
 
-  function GetVerts(aShape: TwbNifBlock): Integer;
+  procedure merge(dst, src: TwbNifBlock);
   begin
-    Result := 0;
-    if aShape.IsNiObject('BSTriShape') then
-      Result := aShape.NativeValues['Num Vertices']
-    else begin
-      var data := aShape.Elements['Data'].LinksTo;
-      if Assigned(data) then
-        Result := data.NativeValues['Num Vertices'];
-    end;
-  end;
+    var v: Integer := dst.NativeValues['Num Vertices'];
+    var n: Integer := src.NativeValues['Num Vertices'];
+    for var s in ['Vertex Data', 'Vertices', 'Normals', 'Tangents', 'Bitangents', 'Vertex Colors'] do
+      merge_arrays(dst.Elements[s], src.Elements[s], n);
 
-  function GetTris(aShape: TwbNifBlock): Integer;
-  begin
-    Result := 0;
-    if aShape.IsNiObject('BSTriShape') then
-      Result := aShape.NativeValues['Num Triangles']
-    else begin
-      var data := aShape.Elements['Data'].LinksTo;
-      if Assigned(data) then
-        Result := data.NativeValues['Num Triangles'];
-    end;
+    var dst_uv := dst.Elements['UV Sets'];
+    var src_uv := src.Elements['UV Sets'];
+    if Assigned(dst_uv) and Assigned(src_uv) then
+      for var i := 0 to Pred(dst_uv.Count) do
+        merge_arrays(dst_uv[i], src_uv[i], n);
+
+    merge_tris(dst.Elements['Triangles'], src.Elements['Triangles'], v);
+    dst.NativeValues['Num Vertices'] := v + n;
+    dst.NativeValues['Num Triangles'] := dst.NativeValues['Num Triangles'] + src.NativeValues['Num Triangles'];
   end;
 
 var
   nif: TwbNifFile;
-  n, shape, merged, mergedshape, toremove: TwbNifBlock;
-  children, shape_uv, merged_uv: TdfElement;
-  i, j, v, verts, tris: Integer;
-  bChanged, bMatched: Boolean;
+  n, shape, geometry, first: TwbNifBlock;
+  merged: TwbNifBlocks;
+  firsts: TStringList;
+  children: TdfElement;
+  i, j: Integer;
+  bMatched: Boolean;
 begin
-  bChanged := False;
+  merged := nil;
+  firsts := TStringList.Create;
   nif := TwbNifFile.Create;
   nif.Options := [nfoCollapseLinkArrays, nfoRemoveUnusedStrings];
 
@@ -192,132 +250,75 @@ begin
         if ( fExactMatch and SameText(name, s) ) or ( not fExactMatch and ContainsText(name, s) ) then
           bMatched := True;
 
-      if not bMatched then
+      // the children of a switch or LOD node are alternatives
+      if not bMatched or n.IsNiObject('NiSwitchNode') then
         Continue;
 
       children := n.Elements['Children'];
       if not Assigned(children) then
-        Exit;
-
-      // check for vertices and tris overflow before merging
-      verts := 0; tris := 0;
-      for i := 0 to Pred(Children.Count) do begin
-        shape := TwbNifBlock(children[i].LinksTo);
-        if Assigned(shape) then begin
-          Inc(verts, GetVerts(shape));
-          Inc(tris, GetTris(shape));
-        end;
-      end;
-
-      // just skip such nodes
-      if (verts > High(Word)) or (tris > High(Word)) then
         Continue;
 
-      merged := nil;
-      mergedshape := nil;
+      firsts.Clear;
+      for i := 0 to Pred(children.Count) do begin
+        shape := TwbNifBlock(children[i].LinksTo);
+        if not CanMerge(shape) then
+          Continue;
 
-      // merging BSTriShape
-      if nif.NifVersion in [nfSSE, nfFO4] then
-        for i := 0 to Pred(children.Count) do begin
-          shape := TwbNifBlock(children[i].LinksTo);
-          if not Assigned(shape) or (shape.BlockType <> 'BSTriShape') then
-            Continue;
-
-          shape.ApplyTransform;
-
-          if not Assigned(merged) then begin
-            merged := shape;
-            Continue;
-          end;
-
-          v := merged.Elements['Vertex Data'].Count;
-          // can't merge if vertices overflow
-          //if v + shape.Elements['Vertex Data'].Count > High(Word) then
-          //  Exit;
-
-          merge_arrays(merged.Elements['Vertex Data'], shape.Elements['Vertex Data']);
-          merge_tris(merged.Elements['Triangles'], shape.Elements['Triangles'], v);
-
-          merged.NativeValues['Num Vertices'] := merged.Elements['Vertex Data'].Count;
-          merged.NativeValues['Num Triangles'] := merged.Elements['Triangles'].Count;
-
-          children[i].NativeValue := -1;
-          shape.RemoveBranch;
-          bChanged := True;
+        // triangulate if strips
+        if shape.BlockType = 'NiTriStrips' then begin
+          j := shape.Index;
+          nif.ConvertBlock(j, 'NiTriShape');
+          shape := nif.Blocks[j];
         end;
 
+        shape.ApplyTransform;
 
-      // merging NiTriShape and NiTriStrips
-      if nif.NifVersion in [nfTES3, nfTES4, nfFO3, nfTES5] then
-        for i := 0 to Pred(children.Count) do begin
-          shape := TwbNifBlock(children[i].LinksTo);
-          if not Assigned(shape) or not shape.IsNiObject('NiTriBasedGeom') then
-            Continue;
-
-          // triangulate if strips
-          if shape.BlockType = 'NiTriStrips' then begin
-            j := shape.Index;
-            nif.ConvertBlock(j, 'NiTriShape');
-            shape := nif.Blocks[j];
-          end;
-
-          shape.ApplyTransform;
-
-          toremove := shape; // store shape block to remove later
-          shape := TwbNifBlock(shape.Elements['Data'].LinksTo);
-          if not Assigned(shape) then
-            Continue;
-
-          // triangulate if strips data
-          if shape.BlockType = 'NiTriStripsData' then begin
-            j := shape.Index;
-            nif.ConvertBlock(j, 'NiTriShapeData');
-            shape := nif.Blocks[j];
-          end;
-
-          if not Assigned(merged) then begin
-            merged := shape;
-            mergedshape := toremove;
-            Continue;
-          end;
-
-          v := merged.Elements['Vertices'].Count;
-          // can't merge if vertices overflow
-          //if v + shape.Elements['Vertices'].Count > High(Word) then
-          //  Exit;
-
-          merge_arrays(merged.Elements['Vertices'], shape.Elements['Vertices']);
-          merge_arrays(merged.Elements['Normals'], shape.Elements['Normals']);
-          merge_arrays(merged.Elements['Tangents'], shape.Elements['Tangents']);
-          merge_arrays(merged.Elements['Bitangents'], shape.Elements['Bitangents']);
-          merge_arrays(merged.Elements['Vertex Colors'], shape.Elements['Vertex Colors']);
-
-          merged_uv := merged.Elements['UV Sets'];
-          shape_uv := shape.Elements['UV Sets'];
-          if Assigned(merged_uv) and Assigned(shape_uv) and (merged_uv.Count > 0) and (shape_uv.Count > 0) then
-            merge_arrays(merged_uv[0], shape_uv[0]);
-
-          merge_tris(merged.Elements['Triangles'], shape.Elements['Triangles'], v);
-          merged.NativeValues['Num Vertices'] := merged.Elements['Vertices'].Count;
-          merged.NativeValues['Num Triangles'] := merged.Elements['Triangles'].Count;
-
-          children[i].NativeValue := -1;
-          toremove.RemoveBranch;
-          bChanged := True;
+        geometry := GetGeometry(shape);
+        if geometry.BlockType = 'NiTriStripsData' then begin
+          j := geometry.Index;
+          nif.ConvertBlock(j, 'NiTriShapeData');
+          geometry := nif.Blocks[j];
         end;
 
-      if Assigned(merged) then begin
-        merged.UpdateBounds;
-        if nif.NifVersion = nfTES4 then
-          mergedshape.UpdateTangents(False);
+        // a shape without colors is white, so it can go to one with colors, not the other way round
+        var layout := GetLayout(shape, geometry);
+        var idx := firsts.IndexOf(layout + cColors);
+        if HasColors(shape, geometry) then
+          layout := layout + cColors
+        else if idx = -1 then
+          idx := firsts.IndexOf(layout);
+
+        // the first one of its kind, or one the last has no room for
+        if (idx = -1) or not HasRoom(GetGeometry(TwbNifBlock(firsts.Objects[idx])), geometry) then begin
+          idx := firsts.IndexOf(layout);
+          if idx <> -1 then
+            firsts.Delete(idx);
+          firsts.AddObject(layout, shape);
+          Continue;
+        end;
+
+        first := TwbNifBlock(firsts.Objects[idx]);
+        merge(GetGeometry(first), geometry);
+        if (Length(merged) = 0) or (merged[High(merged)] <> first) then
+          merged := merged + [first];
+
+        children[i].NativeValue := -1;
+        shape.RemoveBranch;
       end;
     end;
 
-    if bChanged then
+    for shape in merged do begin
+      GetGeometry(shape).UpdateBounds;
+      if nif.NifVersion = nfTES4 then
+        shape.UpdateTangents(False);
+    end;
+
+    if Length(merged) > 0 then
       nif.SaveToData(Result);
 
   finally
     nif.Free;
+    firsts.Free;
   end;
 
 end;
