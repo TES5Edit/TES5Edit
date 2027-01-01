@@ -102,6 +102,8 @@ type
     function IsNiObject(const aTemplate: string; aInherited: Boolean = True): Boolean;
     function IsReferenced: Boolean;
     function ReferencedBy: TdfElements;
+    // more than one link leads to it, not counting the pointers back from controllers, collisions and the like
+    function IsShared: Boolean;
     function AddChild(const aBlockType: string): TwbNifBlock;
     function AddExtraData(const aBlockType: string): TwbNifBlock;
     function AddProperty(const aBlockType: string): TwbNifBlock;
@@ -796,6 +798,15 @@ begin
       if lBlock.Refs[j].LinksTo = Self then
         Exit(True);
   end;
+end;
+
+function TwbNifBlock.IsShared: Boolean;
+begin
+  var lLinks := 0;
+  for var lRef in ReferencedBy do
+    if not TwbNiRef(lRef).Ptr then
+      Inc(lLinks);
+  Result := lLinks > 1;
 end;
 
 function TwbNifBlock.GetIsHidden: Boolean;
@@ -1647,9 +1658,30 @@ end;
 
 function TwbNifBlock.ApplyTransform(aRecursive: Boolean = False; aOptions: TwbApplyTransformOptions = []): Boolean;
 
+  // a mirrored or skewed rotation does not survive as a quaternion
+  function HasRotation(aBlock: TwbNifBlock): Boolean;
+  var
+    t: TTransform;
+    m: TMatrix33;
+  begin
+    Result := aBlock.GetTransform(t);
+    if not Result then
+      Exit;
+
+    QuaternionToM33(t.Rotation, m);
+    var r := aBlock.Elements['Transform\Rotation'];
+    if not Assigned(r) then
+      Exit(False);
+
+    for var i := 0 to 2 do
+      for var j := 0 to 2 do
+        if not SameValue(r.NativeValues['m' + IntToStr(i + 1) + IntToStr(j + 1)], m[j, i], 0.001) then
+          Exit(False);
+  end;
+
   function CanTransform(aBlock: TwbNifBlock): Boolean;
   begin
-    if aBlock = aBlock.NifFile.RootNode then
+    if (aBlock = aBlock.NifFile.RootNode) or not HasRotation(aBlock) then
       Exit(False);
 
     // skip skinned, animated and nodes with collision
@@ -1702,6 +1734,10 @@ begin
     if not GetTransform(t) or t.IsNone then
       Exit;
 
+    // vertices that another block uses as well stay where they are
+    if data.IsShared then
+      Exit;
+
     var verts := data.Elements['Vertices'];
     if Assigned(verts) then
       for var i := 0 to Pred(verts.Count) do begin
@@ -1748,6 +1784,11 @@ begin
       Exit;
 
     if not GetTransform(t) or t.IsNone then
+      Exit;
+
+    // the particles of a mesh emitter have the vertices once more
+    var particles := Elements['Particle Data Size'];
+    if Assigned(particles) and (particles.NativeValue <> 0) then
       Exit;
 
     var verts := Elements['Vertex Data'];
@@ -1816,14 +1857,14 @@ begin
     var bChildTransformed := False;
     var children := Elements['Children'];
 
-    // check if any child node is animated, can't apply transform on such parent node
-    if bCanApplyTransform and not (atrAnimated in aOptions) then
+    // check if any child node is animated or can't take a transform, can't apply transform on such parent node
+    if bCanApplyTransform then
       for var i := 0 to Pred(children.Count) do begin
         var child := TwbNifBlock(children[i].LinksTo);
         if not Assigned(child) then
           Continue;
 
-        bCanApplyTransform := child.GetController = nil;
+        bCanApplyTransform := ((atrAnimated in aOptions) or (child.GetController = nil)) and HasRotation(child) and not child.IsShared;
         if not bCanApplyTransform then
           Break;
       end;
