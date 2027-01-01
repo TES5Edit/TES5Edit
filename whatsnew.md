@@ -19,6 +19,8 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
 * Morrowind: a plugin that changes a reference of a mod which numbers the references of each cell anew: copying that change as override into a plugin that holds the reference of another cell with the same number is refused, and the message names that cell. It was not copied, or took the other one's place, without a word.
 * Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
+* An empty dialogue text (a topic's name, a response's text or its prompt) is stored as a single space again, as the Creation Kits store it, when it is added, copied or set to its default. In 4.1.5u such a copy lost the space (Robert).
+* "Generate Large References" (bundled script, Skyrim SE) goes by the Creation Kit's own rules: only what is larger than the limit counts, a scale counts with two decimals, and deleted references are left out. A large reference of another plugin is taken over only from the plugin's masters, no longer from anything that happens to be loaded (Robert).
 * Scripts: copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. Until now it was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
 
 # What's New in xEdit 4.1.5u?
@@ -157,7 +159,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * Reading localized plugins is faster, also where strings files are missing.
 * The Localization Editor asks before it drops a changed text, exports UTF-8 and no longer ends in an access violation without a selected row. After a text was stored or another language chosen, conflicts are worked out anew and a filter for cleaning has to be applied again: a record whose text had just been changed still counted as Identical to Master.
 * A text too long for its field is refused; it was stored with a wrong length.
-* An empty dialogue text (a topic's name, a response's text and its prompt) is stored as a single space again when it is added, copied or set to default (Robert).
 
 ## Loading, saving and windows
 * When the chosen plugins can not all be loaded, no plugin can be edited or saved any more; xEdit only said so. The errors and warnings of a load stand together at its end.

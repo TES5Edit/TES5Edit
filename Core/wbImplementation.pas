@@ -30595,6 +30595,7 @@ end;
 procedure TwbSubRecord.SetEditValue(const aValue: string);
 var
   SelfRef : IwbContainerElementRef;
+  lStringDef : IwbStringDef;
   OldValue, NewValue: Variant;
 begin
   if not wbIsInternalEdit then begin
@@ -30613,7 +30614,7 @@ begin
 
   BeginUpdate;
   try
-    if (GetEditValue <> aValue) or ((aValue = '') and Assigned(srValueDef) and (dfStringTrim in srValueDef.DefFlags)) then begin
+    if (GetEditValue <> aValue) or (aValue = '') and Supports(srValueDef, IwbStringDef, lStringDef) and lStringDef.IsStoredBare(GetDataBasePtr, dcDataEndPtr, Self) then begin
       if Assigned(srValueDef) then begin
         OldValue := GetNativeValue;
         srValueDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
@@ -42291,6 +42292,7 @@ end;
 procedure TwbValueBase.SetEditValue(const aValue: string);
 var
   OldValue, NewValue: Variant;
+  lStringDef : IwbStringDef;
 begin
   if not wbIsInternalEdit then begin
     if not ContextObj.Settings.EditAllowed then
@@ -42301,7 +42303,7 @@ begin
 
   BeginUpdate;
   try
-    if (aValue <> GetEditValue) or ((aValue = '') and (dfStringTrim in vbValueDef.DefFlags)) then begin
+    if (aValue <> GetEditValue) or (aValue = '') and Supports(vbValueDef, IwbStringDef, lStringDef) and lStringDef.IsStoredBare(GetDataBasePtr, dcDataEndPtr, Self) then begin
       OldValue := GetNativeValue;
       vbValueDef.EditValue[GetDataBasePtr, dcDataEndPtr, Self] := aValue;
       SetModified(True);

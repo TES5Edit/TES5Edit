@@ -3542,6 +3542,8 @@ type
 
     function SetFormater(const aFormater: IwbStringDefFormater): IwbStringDef;
     function ElementValue(const aElement: IwbElement; out aValue: string; aToFirstZero: Boolean): Boolean;
+    /// <summary>Whether an empty text is stored without the single space that stands for one in a field with dfStringTrim.</summary>
+    function IsStoredBare(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
 
     property StringSize: Integer
       read GetStringSize;
@@ -11089,6 +11091,7 @@ type
     {---IwbStringDef---}
     function GetStringSize: Integer;
     function SetFormater(const aFormater: IwbStringDefFormater): IwbStringDef;
+    function IsStoredBare(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
   public
     function StoreRefusal(const aElement: IwbElement; const aValue: string): string;
     function StoredBytes(const aElement: IwbElement; const aValue: string): TBytes;
@@ -22139,6 +22142,11 @@ begin
   Result := sdSize;
 end;
 
+function TwbStringDef.IsStoredBare(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
+begin
+  Result := (dfStringTrim in DefFlags) and (ToStringNative(aBasePtr, aEndPtr, aElement, ttToNativeValue) = '');
+end;
+
 procedure TwbStringDef.NormalizeData(aBasePtr, aEndPtr: Pointer;
   const aElement: IwbElement);
 begin
@@ -22216,11 +22224,11 @@ begin
     Exit;
 
   if vdsHasDefaultNativeValue in vdStates then begin
-    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToNativeValue(aBasePtr, aEndPtr, aElement) <> vdDefaultNativeValue);
+    Result := not Assigned(aBasePtr) or IsStoredBare(aBasePtr, aEndPtr, aElement) or (ToNativeValue(aBasePtr, aEndPtr, aElement) <> vdDefaultNativeValue);
     if Result then
       FromNativeValue(aBasePtr, aEndPtr, aElement, vdDefaultNativeValue);
   end else begin
-    Result := not Assigned(aBasePtr) or (dfStringTrim in DefFlags) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue);
+    Result := not Assigned(aBasePtr) or IsStoredBare(aBasePtr, aEndPtr, aElement) or (ToEditValue(aBasePtr, aEndPtr, aElement) <> vdDefaultEditValue);
     if Result then
       FromEditValue(aBasePtr, aEndPtr, aElement, vdDefaultEditValue);
   end;
