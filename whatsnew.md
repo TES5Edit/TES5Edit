@@ -13,6 +13,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Copy geometry blocks" gave each of several shapes with the same name the geometry of the first one, and none to a shape that has the name of a node. Blocks of one name are matched by their order now.
 * Sniff: "Copy geometry blocks" from a single file left out blocks at random when it ran over many meshes, since all threads read the same copy of the source.
 * Sniff: "Copy geometry blocks" takes the weights of a skinned shape along. In Skyrim SE nothing was copied into such a shape, heads aside, in the older games it came out torn where the vertices stand in another order. Where the skin can not follow, because the mesh lacks a bone for example, the shape keeps its geometry and the log says why. The triangles of segments and levels of detail are copied as well.
+* Starfield: copying a Navmesh Info Map (NAVI) as override, or merging a plugin that has one, keeps its traversals. Every one of them was lost, each with an "Error assigning to ..." in the messages. If a mod of yours with navmeshes was merged with an earlier version, please do it again.
 
 # What's New in xEdit 4.1.5u?
 

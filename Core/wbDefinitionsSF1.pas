@@ -16705,7 +16705,7 @@ begin
         -1).IncludeFlag(dfCollapsed, clpNavmesh in DefineOptions.Collapse),
         wbArray('Traversals',
           wbStruct('Traversal', [
-            wbInteger('Type', itU32, wbCRCValuesEnum).SetDefaultEditValue('PathingTraversalLink'),
+            wbInteger('Type', itU32, wbCRCValuesEnum).SetDefaultEditValue('BSPathingTraversalLink'),
             wbFormIDCk('Cell or Object', [CELL, REFR]),
             wbFormIDCk('Traversal', [TRAV, REFR]),
             wbVec3('From Position'),
