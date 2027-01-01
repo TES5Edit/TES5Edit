@@ -3325,9 +3325,21 @@ type
 
   TwbSubRecordForValueCallback = reference to procedure(const v: IwbValueDef);
 
+  // a subrecord that is held in another form than the one it is stored in; the definition describes the one it is held in
+  IwbSubRecordCodec = interface
+    ['{6E0B3C0B-5D43-4C0C-9B9B-0E7C8B0C6A51}']
+    function Decode(aStored: PByte; aSize: Integer; out aReason: string): TBytes; // nil and the reason: the bytes are held as they are stored, by StoredDef
+    function Encode(const aData: TBytes): TBytes;
+    function StoredDef: IwbValueDef;
+    function Refusal(const aData: TBytes): string; // what of it can not be stored, '' if all of it can
+    function RefusalOfEdit(const aData: TBytes; aOffset: Integer; aValue: Extended): string;
+  end;
+
   IwbSubRecordDef = interface(IwbRecordMemberDef)
     ['{D848E426-8768-45F4-B192-4DEFBE34D40A}']
     function GetValue: IwbValueDef;
+    function GetCodec: IwbSubRecordCodec;
+    function SetCodec(const aCodec: IwbSubRecordCodec): IwbSubRecordDef{Self};
     procedure HasUnusedData;
     function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
 
@@ -3345,6 +3357,7 @@ type
     function SetLinksToCallbackOnValue(const aCallback: TwbLinksToCallback): IwbSubRecordDef{Self};
 
     property Value: IwbValueDef read GetValue;
+    property Codec: IwbSubRecordCodec read GetCodec;
   end;
 
   IwbSubRecordWithWwiseGuidDef = interface(IwbSubRecordDef)
@@ -10306,6 +10319,7 @@ type
   private
     srValue     : IwbValueDef;
     srSizeMatch : Boolean;
+    srCodec     : IwbSubRecordCodec;
 
     srHasUnusedData: Boolean;
   protected
@@ -10355,6 +10369,8 @@ type
 
     {---IwbSubRecordDef---}
     function GetValue: IwbValueDef;
+    function GetCodec: IwbSubRecordCodec;
+    function SetCodec(const aCodec: IwbSubRecordCodec): IwbSubRecordDef{Self};
     procedure HasUnusedData;
     function BuildStoredRefs(aBasePtr, aEndPtr: Pointer; const aElement: IwbElement): Boolean;
     function CanHandle(const aContainer     : IwbContainerElementRef;
@@ -16136,6 +16152,7 @@ begin
   with aSource as TwbSubRecordDef do
   begin
     Self.srSizeMatch := srSizeMatch;
+    Self.srCodec := srCodec;
     Self.srHasUnusedData := srHasUnusedData;
   end;
 end;
@@ -16614,6 +16631,20 @@ begin
   end;
 
   Result := Self;
+end;
+
+function TwbSubRecordDef.GetCodec: IwbSubRecordCodec;
+begin
+  Result := srCodec;
+end;
+
+function TwbSubRecordDef.SetCodec(const aCodec: IwbSubRecordCodec): IwbSubRecordDef;
+begin
+  if defIsLocked then
+    Exit(TwbSubRecordDef(Duplicate).SetCodec(aCodec));
+
+  Result := Self;
+  srCodec := aCodec;
 end;
 
 function TwbSubRecordDef.SetSizeMatch(const aSizeMatch: Boolean = True): IwbSubRecordDef;

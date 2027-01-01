@@ -487,6 +487,10 @@ function wbGetScriptObjFormat        (const aElement: IwbElement): Integer;
 
 {>>> Get Conflict Priority Callbacks <<<} //3
 procedure wbLandNormalsGetCP  (const aElement: IwbElement; var aConflictPriority: TwbConflictPriority);
+
+function wbLandHeightsCodec(aPoints: Integer): IwbSubRecordCodec;
+procedure wbLandOffsetAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+procedure wbLandHeightAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
 procedure wbModelInfoGetCP    (const aElement: IwbElement; var aConflictPriority: TwbConflictPriority);
 procedure wbNAVMEdgeLinksGetCP(const aElement: IwbElement; var aConflictPriority: TwbConflictPriority);
 
@@ -3119,6 +3123,290 @@ end;
 
 {>>> Get Conflict Priority Callbacks <<<} //3
 
+type
+  // VHGT: Offset, then for each point the step from the one before it in its row, for the first one from the row before, in units of 8; held, each point has its height
+  TwbLandHeightsCodec = class(TInterfacedObject, IwbSubRecordCodec)
+  private
+    lhPoints    : Integer;
+    lhStoredDef : IwbValueDef;
+  protected
+    type
+      TPointProc = reference to procedure(aRow, aColumn: Integer; const aHeight: Single; aFrom: Integer; var aAt: Integer);
+
+    function IsHeld(aSize: Integer): Boolean;
+    class function IsUsable(const aOffset: Double): Boolean; static;
+    class function StepsTo(const aHeight, aOffset: Double): Integer; static;
+    class function HeightAt(aSteps: Integer; const aOffset: Double): Single; static;
+    procedure Walk(const aData: TBytes; const aProc: TPointProc);
+    function RefusalOf(const aData: TBytes; aPoint: Integer): string;
+
+    {---IwbSubRecordCodec---}
+    function Decode(aStored: PByte; aSize: Integer; out aReason: string): TBytes;
+    function Encode(const aData: TBytes): TBytes;
+    function StoredDef: IwbValueDef;
+    function Refusal(const aData: TBytes): string;
+    function RefusalOfEdit(const aData: TBytes; aOffset: Integer; aValue: Extended): string;
+  public
+    constructor Create(aPoints: Integer);
+    procedure MoveTo(aHeld: PByte; const aOldOffset, aNewOffset: Double);
+    function SameHeights(const aLeft, aRight: IwbDataContainer): Boolean;
+  end;
+
+const
+  cLandHeightUnit = 8;
+  cLandGridAt     = SizeOf(Single); // behind Offset
+  cLandGridRest   = 3; // bytes that mean nothing, and can be missing
+  cLandOffsetMax  = 1 shl 20; // beyond it a height as Single has no room for the steps
+
+function wbLandHeightsCodec(aPoints: Integer): IwbSubRecordCodec;
+begin
+  Result := TwbLandHeightsCodec.Create(aPoints);
+end;
+
+constructor TwbLandHeightsCodec.Create(aPoints: Integer);
+begin
+  inherited Create;
+  lhPoints := aPoints;
+  lhStoredDef := wbByteArray('');
+end;
+
+class function TwbLandHeightsCodec.IsUsable(const aOffset: Double): Boolean;
+begin
+  Result := not aOffset.IsNan and not aOffset.IsInfinity and (Abs(aOffset) <= cLandOffsetMax);
+end;
+
+class function TwbLandHeightsCodec.StepsTo(const aHeight, aOffset: Double): Integer;
+begin
+  Result := Round(EnsureRange(aHeight / cLandHeightUnit - aOffset, -1.0E8, 1.0E8));
+end;
+
+class function TwbLandHeightsCodec.HeightAt(aSteps: Integer; const aOffset: Double): Single;
+begin
+  Result := (aOffset + aSteps) * cLandHeightUnit;
+end;
+
+function TwbLandHeightsCodec.IsHeld(aSize: Integer): Boolean;
+begin
+  Result := InRange(aSize - cLandGridAt - lhPoints * lhPoints * SizeOf(Single), 0, cLandGridRest);
+end;
+
+function TwbLandHeightsCodec.StoredDef: IwbValueDef;
+begin
+  Result := lhStoredDef;
+end;
+
+function TwbLandHeightsCodec.Decode(aStored: PByte; aSize: Integer; out aReason: string): TBytes;
+begin
+  Result := nil;
+  aReason := '';
+  var lGrid := lhPoints * lhPoints;
+  var lRest := aSize - cLandGridAt - lGrid;
+  if not InRange(lRest, 0, cLandGridRest) then begin
+    aReason := Format('Expected %d bytes of data, found %d', [cLandGridAt + lGrid + cLandGridRest, aSize]);
+    Exit;
+  end;
+  var lOffset: Double := PSingle(aStored)^;
+  if not IsUsable(lOffset) then begin
+    aReason := 'The heights can not be read, Offset is no number they can start from';
+    Exit;
+  end;
+
+  SetLength(Result, cLandGridAt + lGrid * SizeOf(Single) + lRest);
+  Move(aStored^, Result[0], cLandGridAt);
+  if lRest > 0 then
+    Move(aStored[cLandGridAt + lGrid], Result[cLandGridAt + lGrid * SizeOf(Single)], lRest);
+  var lStep := PShortInt(aStored + cLandGridAt);
+  var lHeight := PSingle(@Result[cLandGridAt]);
+  var lRow := 0;
+  for var lRowIdx := 0 to Pred(lhPoints) do begin
+    var lAt := lRow;
+    for var lColumnIdx := 0 to Pred(lhPoints) do begin
+      Inc(lAt, lStep^);
+      if lColumnIdx = 0 then
+        lRow := lAt;
+      lHeight^ := HeightAt(lAt, lOffset);
+      Inc(lStep);
+      Inc(lHeight);
+    end;
+  end;
+end;
+
+// each point with the one it is stored against, both in steps from Offset; aProc says in aAt where the point ends up
+procedure TwbLandHeightsCodec.Walk(const aData: TBytes; const aProc: TPointProc);
+begin
+  if not IsHeld(Length(aData)) then
+    Exit;
+  var lHeight := PSingle(@aData[cLandGridAt]);
+  var lRow := 0;
+  for var lRowIdx := 0 to Pred(lhPoints) do begin
+    var lFrom := lRow;
+    for var lColumnIdx := 0 to Pred(lhPoints) do begin
+      var lAt := lFrom;
+      if not lHeight^.IsNan and not lHeight^.IsInfinity then
+        lAt := StepsTo(lHeight^, PSingle(@aData[0])^);
+      aProc(lRowIdx, lColumnIdx, lHeight^, lFrom, lAt);
+      if lColumnIdx = 0 then
+        lRow := lAt;
+      lFrom := lAt;
+      Inc(lHeight);
+    end;
+  end;
+end;
+
+function TwbLandHeightsCodec.Encode(const aData: TBytes): TBytes;
+var
+  lStored: TBytes;
+begin
+  var lGrid := lhPoints * lhPoints;
+  if not IsHeld(Length(aData)) then
+    Exit(aData);
+  var lRest := Length(aData) - cLandGridAt - lGrid * SizeOf(Single);
+  SetLength(lStored, cLandGridAt + lGrid + lRest);
+  Move(aData[0], lStored[0], cLandGridAt);
+  if lRest > 0 then
+    Move(aData[cLandGridAt + lGrid * SizeOf(Single)], lStored[cLandGridAt + lGrid], lRest);
+  var lStep := PShortInt(@lStored[cLandGridAt]);
+  // each step from where the one before it really led, so that one that is too steep does not move all behind it
+  Walk(aData, procedure(aRow, aColumn: Integer; const aHeight: Single; aFrom: Integer; var aAt: Integer)
+    begin
+      lStep^ := EnsureRange(aAt - aFrom, Low(ShortInt), High(ShortInt));
+      aAt := aFrom + lStep^;
+      Inc(lStep);
+    end);
+  Result := lStored;
+end;
+
+function TwbLandHeightsCodec.Refusal(const aData: TBytes): string;
+begin
+  Result := RefusalOf(aData, -1);
+end;
+
+// of all points, or of the one named and those that are stored against it
+function TwbLandHeightsCodec.RefusalOf(const aData: TBytes; aPoint: Integer): string;
+var
+  lFirst : string;
+begin
+  var lCount := 0;
+  Walk(aData, procedure(aRow, aColumn: Integer; const aHeight: Single; aFrom: Integer; var aAt: Integer)
+    begin
+      if aPoint >= 0 then begin
+        var lThis := aRow * lhPoints + aColumn;
+        var lAgainst := Pred(lThis);
+        if aColumn = 0 then
+          lAgainst := lThis - lhPoints;
+        if (lThis <> aPoint) and (lAgainst <> aPoint) then
+          Exit;
+      end;
+      var lIsNumber := not aHeight.IsNan and not aHeight.IsInfinity;
+      var lStep := aAt - aFrom;
+      if aPoint < 0 then // the next one is stored against the place where this one ends up
+        aAt := aFrom + EnsureRange(lStep, Low(ShortInt), High(ShortInt));
+      if lIsNumber and InRange(lStep, Low(ShortInt), High(ShortInt)) then
+        Exit;
+      Inc(lCount);
+      if lCount > 1 then
+        Exit;
+      lFirst := Format('Row #%d, Column #%d can not be stored: ', [aRow, aColumn]);
+      if not lIsNumber then
+        lFirst := lFirst + 'it is no number'
+      else if (aRow = 0) and (aColumn = 0) then
+        lFirst := lFirst + Format('it is %d from Offset', [lStep * cLandHeightUnit])
+      else if aColumn = 0 then
+        lFirst := lFirst + Format('it is %d from the first point of the row before it', [lStep * cLandHeightUnit])
+      else
+        lFirst := lFirst + Format('it is %d from the point before it', [lStep * cLandHeightUnit]);
+      if lIsNumber then
+        lFirst := lFirst + Format(', and a step is %d to %d', [Low(ShortInt) * cLandHeightUnit, High(ShortInt) * cLandHeightUnit]);
+    end);
+  Result := lFirst;
+  if lCount > 1 then
+    Result := Result + Format(' (and %d more)', [Pred(lCount)]);
+end;
+
+function TwbLandHeightsCodec.RefusalOfEdit(const aData: TBytes; aOffset: Integer; aValue: Extended): string;
+begin
+  Result := '';
+  var lValue: Single := Single.NaN; // as it will be stored
+  if not aValue.IsNan then
+    lValue := EnsureRange(aValue, -MaxSingle, MaxSingle);
+  if aOffset = 0 then begin
+    if not IsUsable(lValue) then
+      Result := Format('Offset has to be a number from %d to %d', [-cLandOffsetMax, cLandOffsetMax]);
+    Exit;
+  end;
+  if not InRange(aOffset, cLandGridAt, cLandGridAt + Pred(lhPoints * lhPoints) * SizeOf(Single)) then
+    Exit;
+  var lData := Copy(aData);
+  PSingle(@lData[aOffset])^ := lValue;
+  Result := RefusalOf(lData, (aOffset - cLandGridAt) div SizeOf(Single));
+end;
+
+function TwbLandHeightsCodec.SameHeights(const aLeft, aRight: IwbDataContainer): Boolean;
+begin
+  var lSize := lhPoints * lhPoints * SizeOf(Single);
+  Result := IsHeld(aLeft.DataSize) and IsHeld(aRight.DataSize) and
+    CompareMem(PByte(aLeft.DataBasePtr) + cLandGridAt, PByte(aRight.DataBasePtr) + cLandGridAt, lSize);
+end;
+
+procedure TwbLandHeightsCodec.MoveTo(aHeld: PByte; const aOldOffset, aNewOffset: Double);
+begin
+  var lHeight := PSingle(aHeld + cLandGridAt);
+  for var i := 1 to lhPoints * lhPoints do begin
+    if not lHeight^.IsNan and not lHeight^.IsInfinity then
+      lHeight^ := HeightAt(StepsTo(lHeight^, aOldOffset), aNewOffset);
+    Inc(lHeight);
+  end;
+end;
+
+procedure wbLandOffsetAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+var
+  lSubRecordDef : IwbSubRecordDef;
+  lHeights      : IwbDataContainer;
+  lOffset       : IwbDataContainer;
+begin
+  if not Supports(aElement, IwbDataContainer, lOffset) or (lOffset.DataSize <> SizeOf(Single)) or not VarIsNumeric(aOldValue) or not TwbLandHeightsCodec.IsUsable(aOldValue) then
+    Exit;
+  // no number is Unassigned here
+  if not VarIsNumeric(aNewValue) or not TwbLandHeightsCodec.IsUsable(aNewValue) then begin
+    PSingle(lOffset.DataBasePtr)^ := aOldValue;
+    Exit;
+  end;
+  if aOldValue = aNewValue then
+    Exit;
+  var lSubRecord := aElement.ContainingSubRecord;
+  if not Supports(lSubRecord, IwbDataContainer, lHeights) or not Supports(lSubRecord.Def, IwbSubRecordDef, lSubRecordDef) then
+    Exit;
+  (lSubRecordDef.Codec as TObject as TwbLandHeightsCodec).MoveTo(lHeights.DataBasePtr, aOldValue, aNewValue);
+  lSubRecord.ResetConflict;
+end;
+
+procedure wbLandHeightAfterSet(const aElement: IwbElement; const aOldValue, aNewValue: Variant);
+var
+  lHeights : IwbContainerElementRef;
+  lOffset  : IwbDataContainer;
+  lHeight  : IwbDataContainer;
+begin
+  if not Supports(aElement, IwbDataContainer, lHeight) or (lHeight.DataSize <> SizeOf(Single)) or not Supports(aElement.ContainingSubRecord, IwbContainerElementRef, lHeights) or
+     not Supports(lHeights.Elements[0], IwbDataContainer, lOffset) or (lOffset.DataSize <> SizeOf(Single)) then
+    Exit;
+  var lFrom := PSingle(lOffset.DataBasePtr)^;
+  var lHeld := PSingle(lHeight.DataBasePtr);
+  if TwbLandHeightsCodec.IsUsable(lFrom) and not lHeld^.IsNan and not lHeld^.IsInfinity then
+    lHeld^ := TwbLandHeightsCodec.HeightAt(TwbLandHeightsCodec.StepsTo(lHeld^, lFrom), lFrom);
+end;
+
+function SameHeights(const aLeft, aRight: IwbElement): Boolean;
+var
+  lDef   : IwbSubRecordDef;
+  lLeft  : IwbDataContainer;
+  lRight : IwbDataContainer;
+begin
+  if not Supports(aLeft, IwbDataContainer, lLeft) or not Supports(aRight, IwbDataContainer, lRight) then
+    Exit(False);
+  Result := (lLeft.DataSize = lRight.DataSize) and CompareMem(lLeft.DataBasePtr, lRight.DataBasePtr, lLeft.DataSize) or
+    (Supports(aLeft.Def, IwbSubRecordDef, lDef) and Assigned(lDef.Codec) and (lDef.Codec as TObject as TwbLandHeightsCodec).SameHeights(lLeft, lRight));
+end;
+
 procedure wbLandNormalsGetCP(const aElement: IwbElement; var aConflictPriority: TwbConflictPriority);
 begin
   aConflictPriority := cpBenign;
@@ -3137,7 +3425,7 @@ begin
   var MasterHeightMap := Master.ElementBySignature[VHGT];
   if Assigned(HeightMap) <> Assigned(MasterHeightMap) then
     aConflictPriority := cpNormal
-  else if Assigned(HeightMap) and not SameStr(HeightMap.DisplaySortKey[True], MasterHeightMap.DisplaySortKey[True]) then
+  else if Assigned(HeightMap) and not SameHeights(HeightMap, MasterHeightMap) then
     aConflictPriority := cpNormal;
 end;
 
@@ -10575,10 +10863,10 @@ begin
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(VHGT, 'Vertex Height Map'),
       wbStruct(VHGT, 'Vertex Height Map', [
-        wbFloat('Offset'),
+        wbFloat('Offset').SetAfterSet(wbLandOffsetAfterSet),
         wbArray('Height Data',
           wbArray('Row',
-            wbInteger('Column', itS8),
+            wbFloat('Column').SetAfterSet(wbLandHeightAfterSet),
           33).SetSummaryName('Columns')
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
              .IncludeFlag(dfFastCompare)
@@ -10588,7 +10876,8 @@ begin
            .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
         wbUnused(3)
-      ]).IncludeFlag(dfFastCompare));
+      ]).SetCodec(wbLandHeightsCodec(33))
+        .IncludeFlag(dfFastCompare));
 end;
 
 function TwbGameDefCommon.wbLandLayers: IwbRecordMemberDef;

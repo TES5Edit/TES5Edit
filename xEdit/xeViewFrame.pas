@@ -1825,7 +1825,7 @@ begin
       //      vstView.BeginUpdate;
       Host.HoldMessages;
       try
-        Element.EditValue := Host.Cells.CommitText(Element, NewText);
+        Host.Cells.Commit(Element, NewText);
         ActiveRecords[Pred(vstView.FocusedColumn)].UpdateRefs;
         ViewFocusedElement := Element;
         EditFocusedViewElement := False;

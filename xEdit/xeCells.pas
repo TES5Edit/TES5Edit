@@ -33,6 +33,7 @@ type
     function Value(const aElement: IwbElement; const aValue: string): string;
     function EditInfo(const aElement: IwbElement): TArray<string>;
     function CommitText(const aElement: IwbElement; const aText: string): string;
+    procedure Commit(const aElement: IwbElement; const aText: string);
     function Calculated(const aElement: IwbElement; const aText: string): string;
     function FindColors(const s: string; out aColors: TArray<TColor>): Boolean;
     procedure CreateEditor(const aElement: IwbElement; out EditLink: IVTEditLink);
@@ -43,6 +44,7 @@ implementation
 uses
   System.Generics.Collections,
   System.Math,
+  System.StrUtils,
   System.Types,
 
   Vcl.StdCtrls,
@@ -118,6 +120,49 @@ begin
   else
     Result := aText;
   Result := Calculated(aElement, Result);
+end;
+
+function RefusalOf(const aElement: IwbElement; const aText: string): string;
+var
+  lDef   : IwbSubRecordDef;
+  lWhole : IwbDataContainer;
+  lField : IwbDataContainer;
+  lValue : Extended;
+begin
+  Result := '';
+  var lSubRecord := aElement.ContainingSubRecord;
+  if not Assigned(lSubRecord) or lSubRecord.Equals(aElement) or not Supports(lSubRecord.Def, IwbSubRecordDef, lDef) or not Assigned(lDef.Codec) then
+    Exit;
+  if not Supports(aElement.ResolvedValueDef, IwbFloatDef) then
+    Exit;
+  // what the field takes beside numbers: nothing for 0, and names of values no landscape has
+  if aText.Trim = '' then
+    lValue := 0
+  else if MatchText(aText.Trim, ['NaN', 'Inf', '+Inf', '-Inf', 'Default', 'Max', 'Min']) then
+    lValue := NaN
+  else if not TryStrToFloat(aText.Trim, lValue) then
+    Exit
+  else if Abs(lValue) < 1.0E9 then
+    lValue := RoundTo(lValue, -6);
+  if not Supports(lSubRecord, IwbDataContainer, lWhole) or not Supports(aElement, IwbDataContainer, lField) then
+    Exit;
+  var lStart: PByte := lWhole.DataBasePtr;
+  var lOffset := PByte(lField.DataBasePtr) - lStart;
+  var lBytes: TBytes;
+  SetLength(lBytes, lWhole.DataSize);
+  if not InRange(lOffset, 0, Pred(Length(lBytes))) then
+    Exit;
+  Move(lStart^, lBytes[0], Length(lBytes));
+  Result := lDef.Codec.RefusalOfEdit(lBytes, lOffset, lValue);
+end;
+
+procedure TxeCells.Commit(const aElement: IwbElement; const aText: string);
+begin
+  var lText := CommitText(aElement, aText);
+  var lRefusal := RefusalOf(aElement, lText);
+  if lRefusal <> '' then
+    raise Exception.Create(lRefusal);
+  aElement.EditValue := lText;
 end;
 
 function TxeCells.Calculated(const aElement: IwbElement; const aText: string): string;

@@ -1310,7 +1310,7 @@ type
     procedure WritePrefix(aDest: Pointer; aPayloadSize: Integer); virtual;
 
     {---IwbElement---}
-    function GetRawDataAsString: string; override; final;
+    function GetRawDataAsString: string; override;
     procedure Delocalize; override; final;
     function GetStringID: Cardinal; override; final;
 
@@ -1962,7 +1962,8 @@ type
     srsShapeOnly,
     srsSorted,
     srsSortedByCallback,
-    srsSortInvalid
+    srsSortInvalid,
+    srsStoredAsIs
   );
 
   TwbSubRecordStates = set of TwbSubRecordState;
@@ -1984,6 +1985,10 @@ type
     destructor Destroy; override; final;
 
     procedure SetDef(const aDef: IwbSubRecordDef);
+    function IsDecoded: Boolean;
+    procedure DecodeStorage;
+    procedure SettleDecoded;
+    function StoredBytes: TBytes;
     function srStruct: PwbSubRecordHeaderStruct; inline;
 
     procedure InitDataPtr; override; final;
@@ -1994,12 +1999,14 @@ type
     procedure TakePositionBaseline(aReplace: Boolean);
     function IsReflection(const aDef: IwbNamedDef): Boolean;
     function TakesReflectionOf(const aElement: IwbElement): Boolean;
+    function TakesBytesOf(const aElement: IwbElement): Boolean;
     function HasOtherLayoutThan(const aElement: IwbElement): Boolean;
     function MembersFor(aBasePtr, aEndPtr: Pointer): TArray<IwbValueDef>;
     function TakesShapeOf(const aElement: IwbElement; out aBlock: TBytes): Boolean;
     function AssignByName(const aElement: IwbElement): Boolean;
     function FormIDsAreInData: Boolean;
     function LayoutCoversData: Boolean;
+    procedure HoldBytes(const aData: TBytes);
     procedure ReplaceData(const aData: TBytes);
     procedure Init; override; final;
     procedure Reset; override; final;
@@ -2011,6 +2018,7 @@ type
     function GetDisplayName(aUseSuffix: Boolean): string; override; final;
 
     function GetDisplaySignature: string; override; final;
+    function GetRawDataAsString: string; override; final;
 
     procedure ResetMemoryOrder(aFrom: Integer = 0; aTo: Integer = High(Integer)); override; final;
 
@@ -28546,6 +28554,11 @@ begin
   Result := IsReflection(srDef) and srDef.Equals(aElement.Def);
 end;
 
+function TwbSubRecord.TakesBytesOf(const aElement: IwbElement): Boolean;
+begin
+  Result := Assigned(aElement) and Assigned(srDef) and Assigned(srDef.Codec) and srDef.Equals(aElement.Def) and (aElement as TObject is TwbSubRecord);
+end;
+
 // the data of the same subrecord in another layout, whose struct has other members
 function TwbSubRecord.AssignByName(const aElement: IwbElement): Boolean;
 
@@ -28628,11 +28641,58 @@ begin
   Result := inherited IsElementEditable(aElement) and (not IsReflection(srDef) or LayoutCoversData);
 end;
 
-procedure TwbSubRecord.ReplaceData(const aData: TBytes);
+function TwbSubRecord.IsDecoded: Boolean;
 begin
-  SetModified(True);
-  InvalidateStorage;
-  ReleaseElements;
+  Result := Assigned(srDef) and not (srsStoredAsIs in srStates) and Assigned(srDef.Codec);
+end;
+
+procedure TwbSubRecord.DecodeStorage;
+var
+  lReason: string;
+begin
+  Exclude(srStates, srsStoredAsIs);
+  if not IsDecoded then
+    Exit;
+  var lDecoded := srDef.Codec.Decode(dcDataBasePtr, NativeUInt(dcDataEndPtr) - NativeUInt(dcDataBasePtr), lReason);
+  if Length(lDecoded) > 0 then
+    HoldBytes(lDecoded)
+  else
+    Include(srStates, srsStoredAsIs);
+end;
+
+function TwbSubRecord.StoredBytes: TBytes;
+begin
+  Result := GetDataBytes;
+  if IsDecoded and (Length(Result) > 0) then
+    Result := srDef.Codec.Encode(Result);
+end;
+
+// what can not be stored as it was set is held as a file will have it
+procedure TwbSubRecord.SettleDecoded;
+var
+  lReason: string;
+begin
+  if not IsDecoded then
+    Exit;
+  var lHeld := GetDataBytes;
+  if Length(lHeld) < 1 then
+    Exit;
+  var lStored := srDef.Codec.Encode(lHeld);
+  var lSettled := srDef.Codec.Decode(@lStored[0], Length(lStored), lReason);
+  if (Length(lSettled) <> Length(lHeld)) or CompareMem(@lSettled[0], @lHeld[0], Length(lHeld)) then
+    Exit;
+  var lRefusal := srDef.Codec.Refusal(lHeld);
+  if (lRefusal <> '') and wbHasProgressCallback then
+    wbProgressCallback('Warning: ' + GetFullPath + ': ' + lRefusal);
+  Move(lSettled[0], dcDataBasePtr^, Length(lSettled));
+  ResetConflict;
+  var lRecord := GetContainingMainRecord;
+  if Assigned(lRecord) then
+    lRecord.ResetConflict;
+end;
+
+procedure TwbSubRecord.HoldBytes(const aData: TBytes);
+begin
   dcDataStorage := aData;
   dcDataBasePtr := @EmptyPtr;
   dcDataEndPtr := @EmptyPtr;
@@ -28640,6 +28700,14 @@ begin
     dcDataBasePtr := @dcDataStorage[0];
     dcDataEndPtr := PByte(dcDataBasePtr) + Length(aData);
   end;
+end;
+
+procedure TwbSubRecord.ReplaceData(const aData: TBytes);
+begin
+  SetModified(True);
+  InvalidateStorage;
+  ReleaseElements;
+  HoldBytes(aData);
   Exclude(dcFlags, dcfStorageInvalid);
   DoReset(True);
   NotifyChanged(eContainer);
@@ -28719,6 +28787,18 @@ begin
     SetLength(lBytes, lData.DataSize);
     if Length(lBytes) > 0 then
       Move(lData.DataBasePtr^, lBytes[0], Length(lBytes));
+    ReplaceData(lBytes);
+    Exit(Self);
+  end;
+
+  if (aIndex = wbAssignThis) and not aOnlySK and TakesBytesOf(aElement) and (not Assigned(eContainer) or IwbContainer(eContainer).IsElementEditable(Self)) then begin
+    var lSource := aElement as TObject as TwbSubRecord;
+    var lSourceRef := aElement as IwbContainerElementRef;
+    var lBytes := lSource.GetDataBytes;
+    if srsStoredAsIs in lSource.srStates then
+      Include(srStates, srsStoredAsIs)
+    else
+      Exclude(srStates, srsStoredAsIs);
     ReplaceData(lBytes);
     Exit(Self);
   end;
@@ -29007,6 +29087,8 @@ var
 
     if IsReflection(srDef) or IsReflection(aElement.Def) then
       Exit((aIndex = wbAssignThis) and TakesReflectionOf(aElement));
+    if (aIndex = wbAssignThis) and TakesBytesOf(aElement) then
+      Exit(True);
 
     var lDef: IwbDef := aElement.ValueDef;
     if not Assigned(lDef) then
@@ -29376,7 +29458,10 @@ begin
 
   BasePtr := GetDataBasePtr;
   var lInitEndPtr := dcDataEndPtr;
-  ValueDef := Resolve(srDef.Value, BasePtr, dcDataEndPtr, Self);
+  if srsStoredAsIs in srStates then
+    ValueDef := srDef.Codec.StoredDef
+  else
+    ValueDef := Resolve(srDef.Value, BasePtr, dcDataEndPtr, Self);
   srArraySizePrefix := 0;
   srResolvedDef := nil;
 
@@ -29524,6 +29609,10 @@ begin
     var lBasePtr := GetDataBasePtr;
     var lEndPtr := dcDataEndPtr;
     Result := srValueDef.CheckIn(lBasePtr, lEndPtr, Self, aRun);
+    if srsStoredAsIs in srStates then
+      srDef.Codec.Decode(lBasePtr, NativeUInt(lEndPtr) - NativeUInt(lBasePtr), Result)
+    else if Assigned(srDef.Codec) then
+      Result := (Result + ' ' + srDef.Codec.Refusal(GetDataBytes)).Trim;
     if (Result = '') and wbCheckExpectedBytes and Assigned(lBasePtr) and (lBasePtr = lEndPtr) and not srValueDef.IsVariableSize then begin
       var lExpected := MinimumSize(srValueDef);
       if (lExpected > 0) and (lExpected < High(Integer)) then
@@ -30107,6 +30196,7 @@ begin
   CheckTerminator;
   inherited;
   UpdateStorageFromElements;
+  SettleDecoded;
 end;
 
 function TwbSubRecord.RemoveInjected(aCanRemove: Boolean): Boolean;
@@ -30184,8 +30274,15 @@ end;
 
 procedure TwbSubRecord.SetDef(const aDef: IwbSubRecordDef);
 begin
+  var lWasDecoded := IsDecoded;
+  var lStored: TBytes;
+  if lWasDecoded then
+    lStored := StoredBytes;
   srDef := aDef;
   DoReset(True);
+  if lWasDecoded then
+    HoldBytes(lStored);
+  DecodeStorage;
 end;
 
 procedure TwbSubRecord.SetEditValue(const aValue: string);
@@ -30327,6 +30424,7 @@ begin
   dcDataBasePtr := nil;
   dcDataEndPtr := nil;
   dcDataStorage := nil;
+  Exclude(srStates, srsStoredAsIs);
   DoInit(True);
   if Assigned(srValueDef) then
     RequestStorageChange(BasePtr, EndPtr, srValueDef.DefaultSize[nil, nil, Self]);
@@ -30438,6 +30536,7 @@ var
   BigDataSize       : Cardinal;
   SubHeader         : TwbSubRecordHeaderStruct;
   SelfRef           : IwbContainerElementRef;
+  lStored           : TBytes;
 
   procedure NoteOffsetDataPayload;
   begin
@@ -30463,6 +30562,10 @@ begin
       end;
 
       BigDataSize := GetDataSize;
+      if IsDecoded then begin
+        lStored := StoredBytes;
+        BigDataSize := Length(lStored);
+      end;
       if (BigDataSize > High(Word)) and not lSize32Bit then begin
         SubHeader.srsSignature := 'XXXX';
         SubHeader.srsDataSize[lSize32Bit] := SizeOf(Cardinal);
@@ -30478,7 +30581,11 @@ begin
       aStream.WriteBuffer(SubHeader, TwbSubRecordHeaderStruct.SizeOf(lSize32Bit) );
       CurrentPosition := aStream.Position;
       NoteOffsetDataPayload;
-      inherited;
+      if Length(lStored) > 0 then begin
+        aStream.WriteBuffer(lStored[0], Length(lStored));
+        ResetModified(aResetModified);
+      end else
+        inherited;
       NewPosition := aStream.Position;
       if BigDataSize <> NewPosition - CurrentPosition then
         Assert(BigDataSize = NewPosition - CurrentPosition );
@@ -30491,7 +30598,13 @@ begin
       aStream.WriteBuffer(dcBasePtr^, TwbSubRecordHeaderStruct.SizeOf(lSize32Bit) );
       CurrentPosition := aStream.Position;
       NoteOffsetDataPayload;
-      inherited;
+      if IsDecoded then
+        lStored := StoredBytes;
+      if Length(lStored) > 0 then begin
+        aStream.WriteBuffer(lStored[0], Length(lStored));
+        ResetModified(aResetModified);
+      end else
+        inherited;
       if CurrentPosition + srStruct.srsDataSize[lSize32Bit] <> aStream.Position then
         Assert(CurrentPosition + srStruct.srsDataSize[lSize32Bit] = aStream.Position, 'CurrentPosition + srStruct.srsDataSize <> aStream.Position');
     end;
@@ -40904,26 +41017,37 @@ begin
     Result := ValueDef.EditType[GetDataBasePtr, dcDataEndPtr, Self];
 end;
 
-function TwbDataContainer.GetRawDataAsString: string;
+function BytesAsHex(aData, aEnd: PByte): string;
 const
   HexDigits: PChar = '0123456789ABCDEF';
 begin
   Result := '';
-  var lData: PByte := GetDataBasePtr;
-  if not Assigned(lData) then
-    Exit;
-
-  var lDataSize := NativeInt(dcDataEndPtr) - NativeInt(lData);
-  if lDataSize < 1 then
+  var lDataSize := NativeInt(aEnd) - NativeInt(aData);
+  if not Assigned(aData) or (lDataSize < 1) then
     Exit;
 
   Result := StringOfChar(' ', Pred(lDataSize*3));
   var pResult := PChar(Result);
   for var lByteIdx := 0 to Pred(lDataSize) do begin
-    var lByte := lData[lByteIdx];
+    var lByte := aData[lByteIdx];
     pResult[     lByteIdx * 3 ] := HexDigits[lByte shr 4];
     pResult[Succ(lByteIdx * 3)] := HexDigits[lByte and $0F];
   end;
+end;
+
+function TwbDataContainer.GetRawDataAsString: string;
+begin
+  var lData: PByte := GetDataBasePtr;
+  Result := BytesAsHex(lData, dcDataEndPtr);
+end;
+
+function TwbSubRecord.GetRawDataAsString: string;
+begin
+  if not IsDecoded then
+    Exit(inherited);
+  var lStored := StoredBytes;
+  if Length(lStored) > 0 then
+    Result := BytesAsHex(@lStored[0], PByte(@lStored[0]) + Length(lStored));
 end;
 
 function TwbDataContainer.GetResolvedValueDef: IwbValueDef;

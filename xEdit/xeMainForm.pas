@@ -13911,7 +13911,7 @@ begin
       if not EditWarn then
         Exit;
 
-      Element.EditValue := Cells.CommitText(Element, NewText);
+      Cells.Commit(Element, NewText);
     end;
   end;
 end;

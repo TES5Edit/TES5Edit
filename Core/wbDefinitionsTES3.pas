@@ -1860,10 +1860,10 @@ begin
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(VHGT, 'Vertex Height Map'),
       wbStruct(VHGT, 'Vertex Height Map', [
-        wbFloat('Offset'),
+        wbFloat('Offset').SetAfterSet(wbLandOffsetAfterSet),
         wbArray('Height Map',
           wbArray('Row',
-            wbInteger('Column', itS8),
+            wbFloat('Column').SetAfterSet(wbLandHeightAfterSet),
           65).SetSummaryName('Columns')
              .IncludeFlag(dfCollapsed, clpVertices in DefineOptions.Collapse)
              .IncludeFlag(dfFastCompare)
@@ -1873,7 +1873,8 @@ begin
            .IncludeFlag(dfFastCompare)
            .IncludeFlag(dfNoMove),
         wbUnused(3)
-      ]).IncludeFlag(dfFastCompare)),
+      ]).SetCodec(wbLandHeightsCodec(65))
+        .IncludeFlag(dfFastCompare)),
     IfThen(DefineOptions.SimpleRecords,
       wbByteArray(WNAM, 'World Map Colors'),
       wbArray(WNAM, 'World Map Colors',
