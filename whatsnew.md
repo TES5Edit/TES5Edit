@@ -29,6 +29,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff and scripts: Oblivion's meshes and animations of format 20.0.0.5 that some tools write with user version 10 are read. They were refused as an unknown version.
 * Scripts: NifTextureList names the textures of Morrowind's and Oblivion's meshes as well, and in Fallout 3 and New Vegas also those of shaders without light.
 * Scripts and "Game Files": LOD settings of Skyrim and later games (.lod) show the right lowest and highest level. A script that saved such a file with TwbLODSettingsTES5File left its last six bytes out.
+* Morrowind: a deletion that a delta patch takes over from the newer version stays one when undeleting it is refused. Until now merging the patch would have removed the record instead.
 
 # What's New in xEdit 4.1.5u?
 

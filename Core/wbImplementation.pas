@@ -20524,6 +20524,7 @@ begin
   if lRefusal <> '' then
     raise Exception.Create(lRefusal);
 
+  Exclude(mrStates, mrsDeletionKept);
   SelfRef := Self;
   DoInit(True);
 
@@ -26543,12 +26544,13 @@ var
   _File       : IwbFile;
 begin
   if aValue <> GetIsDeleted then begin
-    Exclude(mrStates, mrsDeletionKept);
     if aValue then
       Delete
-    else if gcDeletedBySubrecord in GameDefObj.Capabilities then
-      UndeleteBySubrecord
-    else begin
+    else if gcDeletedBySubrecord in GameDefObj.Capabilities then begin
+      UndeleteBySubrecord;
+      Exclude(mrStates, mrsDeletionKept);
+    end else begin
+      Exclude(mrStates, mrsDeletionKept);
       SelfRef := Self;
       DoInit(False);
 
