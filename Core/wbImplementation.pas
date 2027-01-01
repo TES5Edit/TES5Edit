@@ -37110,6 +37110,41 @@ var
     end;
   end;
 
+  function LatePlace: Integer;
+  var
+    lEnd    : IwbRecordMemberDef;
+    lEndSub : IwbSubRecordDef;
+    lNext   : IwbSubRecord;
+  begin
+    Result := -1;
+    if srcDef.AllowUnordered then
+      Exit;
+    lEnd := srcDef.Members[Pred(srcDef.MemberCount)];
+    if not lEnd.Required or not Supports(lEnd, IwbSubRecordDef, lEndSub) or (lEndSub.Value.DefType <> dtEmpty) then
+      Exit;
+    for var i := 0 to Pred(srcDef.MemberCount) do
+      if srcDef.Members[i].CanHandle(Self, CurrentRec.Signature, CurrentRec) then begin
+        if Result >= 0 then
+          Exit(-1);
+        Result := i;
+      end;
+    if Result < 0 then
+      Exit;
+    for var i := aPos to Pred(aContainer.ElementCount) do begin
+      if not Supports(aContainer[i], IwbSubRecord, lNext) then
+        Break;
+      if lNext.Skipped then
+        Continue;
+      if srcDef.Members[0].CanHandle(Self, lNext.Signature, lNext) then
+        Break;
+      if lEnd.CanHandle(Self, lNext.Signature, lNext) then
+        Exit;
+      if not HoldsSignature(srcDef as IwbRecordMemberDef, lNext.Signature) then
+        Break;
+    end;
+    Result := -1;
+  end;
+
 begin
   Result := False;
   var lMarkerRemoved := False;
@@ -37172,6 +37207,11 @@ begin
         end;
       end;
       Inc(CurrentDefPos);
+      if CurrentDefPos = srcDef.MemberCount then begin
+        var lPlace := LatePlace;
+        if lPlace >= 0 then
+          CurrentDefPos := lPlace;
+      end;
       Continue;
     end;
 
