@@ -136,14 +136,14 @@ begin
 
     // building a list of controlled blocks and priorities in source nif
     for i := 0 to Pred(SrcBlocks.Count) do
-      SrcList.AddObject(SrcBlocks[i].EditValues['Node Name'], Pointer(Integer(SrcBlocks[i].NativeValues['Priority'])));
+      SrcList.AddObject(GetControlledBlockName(SrcBlocks[i], 'Node Name'), Pointer(Integer(SrcBlocks[i].NativeValues['Priority'])));
 
     SrcList.Sorted := True;
 
     // copying priorities from the source nif
     for i := 0 to Pred(DstBlocks.Count) do begin
       entry := DstBlocks[i];
-      var idx := SrcList.IndexOf(entry.EditValues['Node Name']);
+      var idx := SrcList.IndexOf(GetControlledBlockName(entry, 'Node Name'));
       // skip if block with the same name doesn't exists in the source nif
       if idx = -1 then
         Continue;

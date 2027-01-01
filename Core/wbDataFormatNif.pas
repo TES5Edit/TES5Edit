@@ -129,7 +129,8 @@ type
     function GetCollision: TwbNifBlock;
     function GetController(const aBlockType: string = ''; aChained: Boolean = False): TwbNifBlock;
     function GetAssetsList: TStringDynArray; // deprecated, use TwbNifFile.GetAssetsList
-    function GetStringPaletteString(aIndex: Integer): string;
+    function GetStringPaletteString(aIndex: Int64): string;
+    function AddStringPaletteString(const aString: string): Integer;
     function ApplyTransform(aRecursive: Boolean = False; aOptions: TwbApplyTransformOptions = []): Boolean;
     function UpdateBounds: Boolean;
     function UpdateNormals(aAddIfMissing: Boolean = True): Boolean;
@@ -223,6 +224,7 @@ function wbIsNiObject(const aNiObject, aTemplate: string): Boolean;
 function nifblk(const e: TdfElement): TwbNifBlock;
 function wbMissingTextKeys(const aKeys: TdfElement): string;
 function GetControlledBlockName(aControlledBlock: TdfElement; const aField: string): string;
+procedure SetControlledBlockName(aControlledBlock: TdfElement; const aField, aValue: string);
 
 
 implementation
@@ -355,6 +357,53 @@ begin
       Result := p.GetStringPaletteString(aControlledBlock.NativeValues[aField + ' Offset']);
   end else
     Result := aControlledBlock.EditValues[aField];
+end;
+
+// the palette a block is given when it has none is the one of the sequence or of the blocks beside it
+procedure SetControlledBlockName(aControlledBlock: TdfElement; const aField, aValue: string);
+
+  function SharedPalette: TwbNifBlock;
+  begin
+    Result := nil;
+    var lSequence := nifblk(aControlledBlock);
+    var lLink := lSequence.Elements['String Palette'];
+    if Assigned(lLink) then
+      Result := TwbNifBlock(lLink.LinksTo);
+    var lBlocks := aControlledBlock.Parent;
+    for var i := 0 to Pred(lBlocks.Count) do
+      if not Assigned(Result) then
+        Result := TwbNifBlock(lBlocks[i].Elements['String Palette'].LinksTo);
+    if not Assigned(Result) then begin
+      Result := lSequence.NifFile.AddBlock('NiStringPalette');
+      if Assigned(lLink) then
+        lLink.NativeValue := Result.Index;
+    end;
+  end;
+
+  // none is all bits set, in a field without a sign as well
+  procedure SetOffset(const aName: string; aOffset: Integer);
+  begin
+    if aName = 'Node Name' then
+      aControlledBlock.NativeValues[aName + ' Offset'] := Int64(Cardinal(aOffset))
+    else
+      aControlledBlock.NativeValues[aName + ' Offset'] := aOffset;
+  end;
+
+begin
+  var lLink := aControlledBlock.Elements['String Palette'];
+  if not Assigned(lLink) then begin
+    aControlledBlock.EditValues[aField] := aValue;
+    Exit;
+  end;
+
+  var lPalette := TwbNifBlock(lLink.LinksTo);
+  if not Assigned(lPalette) then begin
+    lPalette := SharedPalette;
+    lLink.NativeValue := lPalette.Index;
+    for var lName in ['Node Name', 'Property Type', 'Controller Type', 'Controller ID', 'Interpolator ID'] do
+      SetOffset(lName, -1);
+  end;
+  SetOffset(aField, lPalette.AddStringPaletteString(aValue));
 end;
 
 procedure wbGetVector2(var Vector: TVector2; const aElement: TdfElement; asText: Boolean = False); inline;
@@ -1535,28 +1584,65 @@ begin
   Result := nil;
 end;
 
-function TwbNifBlock.GetStringPaletteString(aIndex: Integer): string;
+// offsets into a palette count its bytes
+function StringPaletteBytes(aPalette: TwbNifBlock): TBytes;
+begin
+  aPalette.Elements['Palette'].SaveToData(Result);
+  Result := Copy(Result, SizeOf(Cardinal), Length(Result));
+end;
+
+function TwbNifBlock.GetStringPaletteString(aIndex: Int64): string;
+var
+  lName: RawByteString;
 begin
   Result := '';
-
   if BlockType <> 'NiStringPalette' then
     Exit;
 
-  var p: string := NativeValues['Palette'];
-  if (aIndex < 0) or (aIndex > Length(p)) then
+  var lBytes := StringPaletteBytes(Self);
+  if (aIndex < 0) or (aIndex >= Length(lBytes)) then
     Exit;
 
-  var palette := p.Split([#0]);
-  // index is an offset into palette string ending with #0 terminator
-  var idx := 0;
-  for var s in palette do begin
-    if aIndex = idx then begin
-      Result := s;
-      Break;
+  var lEnd := Integer(aIndex);
+  while (lEnd < Length(lBytes)) and (lBytes[lEnd] <> 0) do
+    Inc(lEnd);
+  SetString(lName, PAnsiChar(@lBytes[aIndex]), lEnd - aIndex);
+  Result := UTF8ToString(lName);
+end;
+
+// the offset of a string in the palette, where it is put unless it is there; -1 for none
+function TwbNifBlock.AddStringPaletteString(const aString: string): Integer;
+begin
+  Result := -1;
+  if (BlockType <> 'NiStringPalette') or (aString = '') then
+    Exit;
+
+  var lBytes := StringPaletteBytes(Self);
+  var lChanged := (Length(lBytes) > 0) and (lBytes[High(lBytes)] <> 0);
+  if lChanged then
+    lBytes := lBytes + [0];
+
+  var lStart := 0;
+  for var i := 0 to High(lBytes) do
+    if lBytes[i] = 0 then begin
+      if (Result < 0) and (GetStringPaletteString(lStart) = aString) then
+        Result := lStart;
+      lStart := Succ(i);
     end;
-    idx := idx + Length(s) + 1;
+
+  if Result < 0 then begin
+    Result := Length(lBytes);
+    lBytes := lBytes + TEncoding.UTF8.GetBytes(aString) + [0];
+    lChanged := True;
   end;
 
+  if lChanged then begin
+    var lSize: TBytes;
+    SetLength(lSize, SizeOf(Cardinal));
+    PCardinal(@lSize[0])^ := Length(lBytes);
+    Elements['Palette'].LoadFromData(lSize + lBytes);
+    NativeValues['Length'] := Length(lBytes);
+  end;
 end;
 
 function TwbNifBlock.ApplyTransform(aRecursive: Boolean = False; aOptions: TwbApplyTransformOptions = []): Boolean;

@@ -90,8 +90,8 @@ begin
     for i := 0 to Pred(entries.Count) do begin
       entry := entries[i];
 
-      if entry.EditValues['Controller Type'] = '' then begin
-        entry.EditValues['Controller Type'] := 'NiTransformController';
+      if GetControlledBlockName(entry, 'Controller Type') = '' then begin
+        SetControlledBlockName(entry, 'Controller Type', 'NiTransformController');
         bChanged := True;
       end;
 

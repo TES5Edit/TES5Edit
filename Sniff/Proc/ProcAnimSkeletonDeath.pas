@@ -158,7 +158,7 @@ begin
       // check if controlled block already exists for this bone
       bFound := False;
       for var i: Integer := 0 to Pred(entries.Count) do
-        if entries[i].EditValues['Node Name'] = name then begin
+        if GetControlledBlockName(entries[i], 'Node Name') = name then begin
           bFound := True;
           Break;
         end;
@@ -168,9 +168,9 @@ begin
 
       // adding a new controlled block
       entry := entries.Add;
-      entry.EditValues['Node Name'] := name;
+      SetControlledBlockName(entry, 'Node Name', name);
       entry.NativeValues['Priority'] := 99;
-      entry.EditValues['Controller Type'] := 'NiTransformController';
+      SetControlledBlockName(entry, 'Controller Type', 'NiTransformController');
 
       // interpolator with the same transform as on a bone
       interpolator := nif.AddBlock('NiTransformInterpolator');
@@ -181,7 +181,7 @@ begin
     end;
 
     if bChanged then
-      nif.Blocks[0].NativeValues['Num Controlled Blocks'] := entries.Count;
+      nif.RootNode.NativeValues['Num Controlled Blocks'] := entries.Count;
 
     if bChanged then
       nif.SaveToData(Result);

@@ -473,15 +473,7 @@ var
   begin
     Result := nil;
 
-    var lName := '';
-    if nif.NifVersion >= nfFO3 then
-      lName := b.EditValues['Node Name']
-    // Oblivion meshes store Node Name in string palette
-    else if Assigned(b.Elements['String Palette']) then begin
-      var p := TwbNifBlock(b.Elements['String Palette'].LinksTo);
-      if Assigned(p) then
-        lName := p.GetStringPaletteString(b.NativeValues['Node Name Offset']);
-    end;
+    var lName := GetControlledBlockName(b, 'Node Name');
 
     if lName = '' then
       Exit;

@@ -134,7 +134,7 @@ begin
         entry := entries[i];
 
         bMatched := False;
-        name := entry.EditValues['Node Name'];
+        name := GetControlledBlockName(entry, 'Node Name');
         for var s: String in fNames do
           if ( fExactMatch and SameText(name, s) ) or ( not fExactMatch and ContainsText(name, s) ) then
             bMatched := True;

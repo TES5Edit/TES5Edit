@@ -118,7 +118,7 @@ var
   function ControlledBlockToken(entry: TdfElement): string;
   begin
     // unique token string for controlled block
-    Result := entry.EditValues['Node Name'] + ' ' + entry.EditValues['Controller Type'];
+    Result := GetControlledBlockName(entry, 'Node Name') + ' ' + GetControlledBlockName(entry, 'Controller Type');
   end;
 
   function CopyInterpolator(Block: TwbNifBlock; Nif: TwbNifFile): TwbNifBlock;
@@ -195,6 +195,13 @@ begin
       // copy controlled block
       newentry := DstBlocks.Add;
       newentry.Assign(entry);
+      newentry.NativeValues['Controller'] := -1;
+      // the names are the source's, their places in the palette are not
+      if Assigned(newentry.Elements['String Palette']) then begin
+        newentry.NativeValues['String Palette'] := -1;
+        for var lField in ['Node Name', 'Property Type', 'Controller Type', 'Controller ID', 'Interpolator ID'] do
+          SetControlledBlockName(newentry, lField, GetControlledBlockName(entry, lField));
+      end;
       DstBlocks.NativeValues['..\Num Controlled Blocks'] := DstBlocks.NativeValues['..\Num Controlled Blocks'] + 1;
 
       // copy interpolator if any
