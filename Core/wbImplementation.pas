@@ -13463,6 +13463,8 @@ begin
     lOld[i] := TwbFileID.CreateFull(lOwn + i);
     lNew[i] := GetCompareSelfFileID(True);
   end;
+  lOld := lOld + [GetFileFileID(True)];
+  lNew := lNew + [GetCompareSelfFileID(True)];
 
   flOldMasters := Copy(flMasters);
   wbCancelLock;
