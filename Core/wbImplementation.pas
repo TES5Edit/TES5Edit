@@ -1851,6 +1851,7 @@ type
     procedure ClampFormID(aAbove, aTo: Byte);
 
     function ContentEquals(const aMainRecord: IwbMainRecord): Boolean;
+    function LatePlaceFor(const aSubRecord: IwbSubRecord; aBefore: Integer; const aPresent: TwbMemberIndices): Integer;
     function FindNumbers(aNumbers: THashSet<Cardinal>; const aLow: TArray<Boolean>; aFound: THashSet<Cardinal>): Boolean;
     function MayHoldChangedText(const aMainRecord: IwbMainRecord): Boolean;
     function GetSurplusElements: TDynElements;
@@ -20640,6 +20641,38 @@ begin
   inherited;
 end;
 
+function HoldsSignature(const aMember: IwbRecordMemberDef; const aSignature: TwbSignature): Boolean;
+var
+  lList   : IwbSubRecordArrayDef;
+  lRecord : IwbRecordDef;
+begin
+  Result := False;
+  if Supports(aMember, IwbSubRecordArrayDef, lList) then
+    Result := HoldsSignature(lList.Element, aSignature)
+  else if Supports(aMember, IwbRecordDef, lRecord) then begin
+    for var i := 0 to Pred(lRecord.MemberCount) do
+      if HoldsSignature(lRecord.Members[i], aSignature) then
+        Exit(True);
+  end else
+    for var i := 0 to Pred(aMember.SignatureCount) do
+      if aMember.Signatures[i] = aSignature then
+        Exit(True);
+end;
+
+function TwbMainRecord.LatePlaceFor(const aSubRecord: IwbSubRecord; aBefore: Integer; const aPresent: TwbMemberIndices): Integer;
+begin
+  var lSignature := aSubRecord.Signature;
+  Result := mrDef.FindMemberIndexFrom(0, Self, lSignature, aSubRecord);
+  if (Result >= aBefore) or ((Result in aPresent) and (mrDef.Members[Result].DefType <> dtSubRecordArray)) then
+    Exit(-1);
+  for var i := 0 to Pred(mrDef.MemberCount) do
+    if (i <> Result) and
+       (mrDef.Members[i].CanHandle(Self, lSignature, aSubRecord) or
+        ((i in aPresent) and HoldsSignature(mrDef.Members[i], lSignature)))
+    then
+      Exit(-1);
+end;
+
 procedure TwbMainRecord.Init;
 var
   FoundError           : Boolean;
@@ -20677,6 +20710,14 @@ var
     end;
   end;
   {$ENDIF}
+
+  procedure PassOver;
+  begin
+    if wbHasProgressCallback then
+      wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature));
+    FoundError := True;
+    Inc(CurrentRecPos);
+  end;
 
 begin
   var lContext := ContextObj;
@@ -20729,7 +20770,9 @@ begin
   {$ENDIF}
 
   var lNamedByField := not (gcFormIDInRecordHeader in lCapabilities);
-  var lSeeksNames := lNamedByField and Assigned(mrDef) and mrDef.AllowUnordered;
+  var lKnown: PwbKnownSubRecordSignatures := nil;
+  if Assigned(mrDef) then
+    lKnown := mrDef.KnownSubRecordSignatures;
   var lNames: TwbMemberIndices := [];
 
   CurrentPtr := GetDataBasePtr;
@@ -20748,10 +20791,10 @@ begin
         var lSignature := CurrentRec.Signature;
         if lGameDef.IgnoreRecords.Find(lSignature, Dummy) or (Assigned(mrDef) and mrDef.ShouldIgnore(lSignature)) or lContext.SubRecordToSkip.Find(lSignature, Dummy) then
           CurrentRec.Skipped := True;
-        if lSeeksNames and not CurrentRec.Skipped then
-          for var lKnown in [ksrEditorID, ksrFullName, ksrGridCell] do
-            if (mrDef.KnownSubRecordMemberIndex[lKnown] >= 0) and (lSignature = mrDef.KnownSubRecordSignatures[lKnown]) then
-              Include(lNames, mrDef.KnownSubRecordMemberIndex[lKnown]);
+        if Assigned(lKnown) and not CurrentRec.Skipped then
+          for var lName in [ksrEditorID, ksrFullName, ksrGridCell] do
+            if (Cardinal(lSignature) = Cardinal(lKnown[lName])) and (mrDef.KnownSubRecordMemberIndex[lName] >= 0) then
+              Include(lNames, mrDef.KnownSubRecordMemberIndex[lName]);
         {$IFDEF DBGSUBREC}
         if lSubRecordCount >= Length(lSubRecords) then
           SetLength(lSubRecords, 2 * lSubRecordCount); 
@@ -20780,7 +20823,9 @@ begin
   Exclude(mrStates, mrsGridCellChecked);
   var lDeletedIndex := mrDef.KnownSubRecordMemberIndex[ksrDeleted];
   var lDeletedSignature := mrDef.KnownSubRecordSignatures[ksrDeleted];
-  var lOverflowBound := False;
+  var lMembersMoved := False;
+  var lResumeAt := -1;
+  var lNamesAwaited := False;
 
   while (CurrentRecPos < Length(cntElements)) do begin
     if cntElements[CurrentRecPos].ElementType <> etSubRecord then begin
@@ -20807,10 +20852,7 @@ begin
         var lOverflow := mrDef.GetOverflowIndex(CurrentDefPos);
         if lOverflow >= 0 then begin
           if lOverflow in PresentRecords then begin
-            if wbHasProgressCallback then
-              wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature));
-            FoundError := True;
-            Inc(CurrentRecPos);
+            PassOver;
             Continue;
           end;
           var lEarlier := LastElementForMember[CurrentDefPos];
@@ -20819,12 +20861,9 @@ begin
           (lEarlier as IwbElementInternal).SetMemoryOrder(lOverflow);
           Include(PresentRecords, lOverflow);
           LastElementForMember[lOverflow] := lEarlier;
-          lOverflowBound := True;
+          lMembersMoved := True;
         end else if lNamedByField then begin
-          if wbHasProgressCallback then
-            wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature));
-          FoundError := True;
-          Inc(CurrentRecPos);
+          PassOver;
           Continue;
         end;
       end;
@@ -20854,19 +20893,22 @@ begin
       end;
 
       var lFoundDefPos := mrDef.FindMemberIndexFrom(CurrentDefPos, Self, CurrentRec.Signature, CurrentRec);
-      if lFoundDefPos < mrDef.MemberCount then begin
-        CurrentDefPos := lFoundDefPos;
-        CurrentDef := mrDef.Members[CurrentDefPos];
-      end else begin
-        if wbHasProgressCallback then
-          wbProgressCallback('Error: record ' + String(GetSignature) + ' contains unexpected (or out of order) subrecord ' + String(CurrentRec.DisplaySignature) );
-        FoundError := True;
-        Inc(CurrentRecPos);
-        Continue;
+      if lFoundDefPos >= mrDef.MemberCount then begin
+        lFoundDefPos := LatePlaceFor(CurrentRec, CurrentDefPos, PresentRecords);
+        if lFoundDefPos < 0 then begin
+          PassOver;
+          Continue;
+        end;
+        lResumeAt := CurrentDefPos;
+        lMembersMoved := True;
       end;
+      CurrentDefPos := lFoundDefPos;
+      CurrentDef := mrDef.Members[CurrentDefPos];
     end;
 
-    if (CurrentDefPos > mrDef.QuickInitLimit) and (lNames <= PresentRecords) then begin
+    if (CurrentDefPos > mrDef.QuickInitLimit) and not (lNames <= PresentRecords) then
+      lNamesAwaited := True
+    else if CurrentDefPos > mrDef.QuickInitLimit then begin
       Include(mrStates, mrsQuickInitDone);
       Include(mrStates, mrsGridCellChecked);
       if mrsQuickInit in mrStates then begin
@@ -20908,7 +20950,13 @@ begin
       end;
       dtSubRecordArray  : begin
         if Supports(LastElementForMember[CurrentDefPos], IwbSubRecordArrayInternal, SubRecordArray) then begin
+          var lLength := Length(cntElements);
           SubRecordArray.DoProcess(Self, CurrentRecPos);
+          if Length(cntElements) = lLength then
+            PassOver;
+          if lResumeAt >= 0 then
+            CurrentDefPos := lResumeAt;
+          lResumeAt := -1;
           Continue;
         end else
           InsertElement(CurrentRecPos, TwbSubRecordArray.Create(nil, Self, CurrentRecPos, CurrentDef as IwbSubRecordArrayDef));
@@ -20934,7 +20982,11 @@ begin
     LastElementForMember[CurrentDefPos] := cntElements[CurrentRecPos];
 
     Inc(CurrentRecPos);
-    Inc(CurrentDefPos);
+    if lResumeAt >= 0 then
+      CurrentDefPos := lResumeAt
+    else
+      Inc(CurrentDefPos);
+    lResumeAt := -1;
   end;
 
   while CurrentRecPos < Length(cntElements) do begin
@@ -20966,7 +21018,13 @@ begin
 {$ENDIF}
     end;
 
-  if (lOverflowBound or (lContext.Settings.SortSubRecords and (mrDef.AllowUnordered or (esModified in eStates)))) and
+  if lNamesAwaited and (mrsQuickInit in mrStates) then begin
+    Include(mrStates, mrsQuickInitDone);
+    Include(mrStates, mrsGridCellChecked);
+    Exit;
+  end;
+
+  if (lMembersMoved or (lContext.Settings.SortSubRecords and (mrDef.AllowUnordered or (esModified in eStates)))) and
      (Length(cntElements) > 1) then
     wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSubRecords);
 
