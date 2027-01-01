@@ -18888,7 +18888,15 @@ function wbRecordNotTaken(const aSource, aCreated: IwbElement): Boolean;
 begin
   Result := False;
   if Supports(aSource, IwbMainRecord) then begin
-    var lValue := aCreated.NativeValue;
+    var lField := aCreated;
+    var lUnion: IwbContainerElementRef;
+    var lMember: IwbContainerElementRef;
+    if Supports(aCreated, IwbContainerElementRef, lUnion) and lUnion.TryGetUnionMember(lMember) then begin
+      if not lMember.CanAssign(wbAssignThis, aSource, False) then
+        Exit(True);
+      lField := lMember;
+    end;
+    var lValue := lField.NativeValue;
     Result := VarIsOrdinal(lValue) and (lValue = 0);
   end;
 end;
@@ -29075,8 +29083,11 @@ begin
     Exit(lList.Assign(aIndex, aElement, aOnlySK));
 
   var lValue: IwbContainerElementRef;
-  if (aIndex = wbAssignThis) and Assigned(aElement) and (aElement.ElementType = etMainRecord) and TryGetUnionValue(lValue) then
-    Exit(lValue.Assign(aIndex, aElement, aOnlySK));
+  if (aIndex = wbAssignThis) and Supports(aElement, IwbMainRecord) and TryGetUnionValue(lValue) then
+    if lValue.CanAssign(aIndex, aElement, False) then
+      Exit(lValue.Assign(aIndex, aElement, aOnlySK))
+    else
+      Exit;
 
   if Assigned(aElement) and (IsReflection(srDef) or IsReflection(aElement.Def)) then begin
     if (aIndex <> wbAssignThis) or not TakesReflectionOf(aElement) or (Assigned(eContainer) and not IwbContainer(eContainer).IsElementEditable(Self)) then
@@ -29447,7 +29458,7 @@ begin
     Exit;
 
   var lValue: IwbContainerElementRef;
-  if (aIndex = wbAssignThis) and Assigned(aElement) and (aElement.ElementType = etMainRecord) and TryGetUnionValue(lValue) then
+  if (aIndex = wbAssignThis) and Supports(aElement, IwbMainRecord) and TryGetUnionValue(lValue) then
     Exit(lValue.CanAssign(aIndex, aElement, aCheckDontShow));
 
   if srsIsArray in srStates then begin
@@ -29461,11 +29472,12 @@ begin
 
   var lMultipleElements: IwbMultipleElements;
   if  Supports(aElement, IwbMultipleElements, lMultipleElements) then begin
-    for var lElementIdx := 0 to Pred(lMultipleElements.ElementCount) do begin
-      Result := CheckAssign(lMultipleElements.Elements[lElementIdx]);
-      if Result then
-        Exit;
-    end;
+    if srsIsArray in srStates then
+      for var lElementIdx := 0 to Pred(lMultipleElements.ElementCount) do begin
+        Result := CheckAssign(lMultipleElements.Elements[lElementIdx]);
+        if Result then
+          Exit;
+      end;
   end else
     Result := CheckAssign(aElement);
 end;

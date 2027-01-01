@@ -263,7 +263,7 @@ type
     function IsPinned: Boolean;
     procedure JumpTo(aInterface: IInterface; aBackward: Boolean);
     procedure Follow(const aElement: IwbElement);
-    function GetFocusedViewElementSafely: IwbElement;
+    function GetFocusedViewElementSafely(aOfValue: Boolean = False): IwbElement;
     function PerformDrop(TargetTree: TBaseVirtualTree; TargetNode: PVirtualNode; TargetColumn: Integer; const SourceElement: IwbElement): Boolean; overload;
     function PerformDrop(const TargetElement: IwbElement; TargetIndex, AlignedMemoryIndex: Integer; TargetCell: TwbConflictNodeData; const SourceElement: IwbElement): Boolean; overload;
     procedure PostResetActiveTree;
@@ -1120,8 +1120,11 @@ begin
   TargetNode := Sender.DropTargetNode;
   TargetColumn := Sender.DropTargetColumn;
 
-  Accept := DraggedElement(Source, SourceElement) and GetTargetElement(Sender, TargetNode, TargetColumn, TargetIndex, TargetElement, AlignedMemoryIndex) and
-    (TargetElement <> SourceElement) and
+  if not DraggedElement(Source, SourceElement) or not GetTargetElement(Sender, TargetNode, TargetColumn, TargetIndex, TargetElement, AlignedMemoryIndex) then
+    Exit;
+  wbConflictSettleAssign(TargetIndex, TargetElement, SourceElement);
+
+  Accept := (TargetElement <> SourceElement) and
     TargetElement.CanAssign(TargetIndex, SourceElement, True) and
     Host.TranslationAllowsDrop(TargetElement, TargetIndex, SourceElement);
 end;
@@ -1231,7 +1234,7 @@ begin
         if not Assigned(NodeDatas) then
           Exit;
 
-        Element := NodeDatas[lColumn].Element;
+        Element := wbConflictEditElement(NodeDatas[lColumn]);
         if not Assigned(Element) then
           Continue;
 
@@ -1403,7 +1406,7 @@ begin
       end;
 
   end else
-    Element := NodeDatas[Pred(Column)].Element;
+    Element := wbConflictEditElement(NodeDatas[Pred(Column)]);
 
   if Assigned(Element) then begin
     if TextType = ttNormal then begin
@@ -1416,7 +1419,7 @@ begin
       end else begin
         CellText := '';
         if wbShowRawData then
-          CellText := Element.RawDataAsString;
+          CellText := NodeDatas[Pred(Column)].Element.RawDataAsString;
         if CellText = '' then
           if (Element.ConflictPriority <> cpIgnore) or not xeContext.Settings.HideIgnored then begin
             CellText := Host.Cells.Value(Element, Element.Value);
@@ -2478,7 +2481,16 @@ begin
   Dec(LockOutPinnedCount);
 end;
 
-function TxeViewFrame.GetFocusedViewElementSafely: IwbElement;
+function TxeViewFrame.GetFocusedViewElementSafely(aOfValue: Boolean): IwbElement;
+
+  function Cell(const aData: TwbConflictNodeData): IwbElement;
+  begin
+    if aOfValue then
+      Result := wbConflictEditElement(aData)
+    else
+      Result := aData.Element;
+  end;
+
 begin
   Result := nil;
 
@@ -2494,12 +2506,12 @@ begin
 
   Result := nil;
   if (FocusedColumn > 0) and (Pred(FocusedColumn) <= High(ActiveRecords)) then
-    Result := NodeDatas[Pred(FocusedColumn)].Element;
+    Result := Cell(NodeDatas[Pred(FocusedColumn)]);
 
   if not Assigned(Result) then
     for var i := Low(ActiveRecords) to High(ActiveRecords) do
     begin
-      Result := NodeDatas[i].Element;
+      Result := Cell(NodeDatas[i]);
       if Assigned(Result) then
         Break;
     end;
@@ -2531,24 +2543,28 @@ var
 begin
   Result := False;
 
-  if SourceElement.Equals(TargetElement) then
+  var lTarget := TargetElement;
+  var lSource := SourceElement;
+  wbConflictSettleAssign(TargetIndex, lTarget, lSource);
+
+  if lSource.Equals(lTarget) then
     Exit;
 
-  if not Host.TranslationAllowsDrop(TargetElement, TargetIndex, SourceElement) then
+  if not Host.TranslationAllowsDrop(lTarget, TargetIndex, lSource) then
     Exit;
 
   if not Host.EditWarn then
     Exit;
 
-  if not Host.AddRequiredMasters(TargetElement, TargetIndex, SourceElement) then
+  if not Host.AddRequiredMasters(lTarget, TargetIndex, lSource) then
     Exit;
 
   vstView.BeginUpdate;
   try
     if AlignedMemoryIndex >= 0 then
-      NewElement := wbConflictAssignAligned(TargetElement as IwbContainerElementRef, TargetIndex, AlignedMemoryIndex, SourceElement, False)
+      NewElement := wbConflictAssignAligned(lTarget as IwbContainerElementRef, TargetIndex, AlignedMemoryIndex, lSource, False)
     else
-      NewElement := TargetElement.Assign(TargetIndex, SourceElement, False);
+      NewElement := lTarget.Assign(TargetIndex, lSource, False);
 
     TargetCell.UpdateRefs;
     ViewFocusedElement := NewElement;
@@ -3491,9 +3507,13 @@ begin
 
     for i := Low(ActiveRecords) to High(ActiveRecords) do
       if i <> Pred(SourceColumn) then
-        if Assigned(ActiveRecords[i].Element) and Targets[i].Found and (Targets[i].Element <> SourceElement) and
-           Targets[i].Element.CanAssign(Targets[i].Index, SourceElement, True) then
-          CheckListBox1.AddItem(ActiveRecords[i].Element.Name, Pointer(i));
+        if Assigned(ActiveRecords[i].Element) and Targets[i].Found and (Targets[i].Element <> SourceElement) then begin
+          var lTarget := Targets[i].Element;
+          var lSource := SourceElement;
+          wbConflictSettleAssign(Targets[i].Index, lTarget, lSource);
+          if lTarget.CanAssign(Targets[i].Index, lSource, True) then
+            CheckListBox1.AddItem(ActiveRecords[i].Element.Name, Pointer(i));
+        end;
     if CheckListBox1.Count < 1 then begin
       ShowMessage('None of the compared records can receive this copy.');
       Exit;

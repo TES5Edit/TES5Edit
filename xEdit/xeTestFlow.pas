@@ -735,6 +735,33 @@ begin
     FlowHot(lNode, StrToInt(aStep[2]), lHot);
     FrontView.vstView.OnClick(FrontView.vstView);
     FlowHot(nil, NoColumn, False);
+  end else if lVerb = 'drop' then begin
+    var lTarget := FlowViewNode(aStep[1]);
+    FocusCell(aStep[1], StrToInt(aStep[2]));
+    var lSource: TBaseVirtualTree := FrontView.vstView;
+    var lDragged: TNodeArray := nil;
+    if High(aStep) > 3 then
+      lDragged := [FlowViewNode(aStep[3])]
+    else begin
+      lSource := FrontNav.vstNav;
+      for var lName in aStep[3].Split([';']) do
+        lDragged := lDragged + [FrontNav.FindNodeForElement(FlowRecord(lName))];
+    end;
+    var lRtti := TRttiContext.Create;
+    var lType := lRtti.GetType(TBaseVirtualTree);
+    lType.GetField('FDragSelection').SetValue(lSource, TValue.From<TNodeArray>(lDragged));
+    if High(aStep) > 3 then
+      lType.GetField('FDragColumn').SetValue(lSource, TValue.From<TColumnIndex>(StrToInt(aStep[4])));
+    lType.GetField('FDropTargetNode').SetValue(FrontView.vstView, TValue.From<PVirtualNode>(lTarget));
+    lType.GetField('FDropTargetColumn').SetValue(FrontView.vstView, TValue.From<TColumnIndex>(StrToInt(aStep[2])));
+    var lEffect := 0;
+    var lAccept := False;
+    FrontView.vstView.OnDragOver(FrontView.vstView, lSource, [], dsDragMove, Point(0, 0), dmOnNode, lEffect, lAccept);
+    aFlow.Add(['drop', 'taken=' + BoolToStr(lAccept, True)]);
+    if lAccept then
+      FrontView.vstView.OnDragDrop(FrontView.vstView, lSource, nil, nil, [], Point(0, 0), lEffect, dmOnNode);
+    lType.GetField('FDropTargetNode').SetValue(FrontView.vstView, TValue.From<PVirtualNode>(nil));
+    lType.GetField('FDragSelection').SetValue(lSource, TValue.From<TNodeArray>(nil));
   end else if lVerb = 'dblclick' then begin
     FocusCell(aStep[1], StrToInt(aStep[2]));
     FrontView.vstViewDblClick(FrontView.vstView);

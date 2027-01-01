@@ -6808,10 +6808,11 @@ begin
   if not Assigned(Element) then
     Exit;
 
-  SetupCopyMni(mniCopyPathToClipboard, 'Copy path', Element.Path);
-  SetupCopyMni(mniCopyPathNameToClipboard, 'Copy full path (short names)', Element.PathName);
-  SetupCopyMni(mniCopyFullPathToClipboard, 'Copy full path', Element.FullPath);
-  SetupCopyMni(mniCopyIndexedPathToClipboard, 'Copy indexed path', Element.IndexedPath[False]);
+  var lValue := MenuView.GetFocusedViewElementSafely(True);
+  SetupCopyMni(mniCopyPathToClipboard, 'Copy path', lValue.Path);
+  SetupCopyMni(mniCopyPathNameToClipboard, 'Copy full path (short names)', lValue.PathName);
+  SetupCopyMni(mniCopyFullPathToClipboard, 'Copy full path', lValue.FullPath);
+  SetupCopyMni(mniCopyIndexedPathToClipboard, 'Copy indexed path', lValue.IndexedPath[False]);
 
   var lHasSignature: IwbHasSignature;
   if Supports(Element, IwbHasSignature, lHasSignature) then
@@ -10422,14 +10423,14 @@ end;
 
 procedure TfrmMain.mniCopyFullPathToClipboardClick(Sender: TObject);
 begin
-  var Element := MenuView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely(True);
   if Assigned(Element) then
     Clipboard.AsText := Element.FullPath;
 end;
 
 procedure TfrmMain.mniCopyIndexedPathToClipboardClick(Sender: TObject);
 begin
-  var Element := MenuView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely(True);
   if Assigned(Element) then
     Clipboard.AsText := Element.IndexedPath[False];
 end;
@@ -10443,14 +10444,14 @@ end;
 
 procedure TfrmMain.mniCopyPathNameToClipboardClick(Sender: TObject);
 begin
-  var Element := MenuView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely(True);
   if Assigned(Element) then
     Clipboard.AsText := Element.PathName;
 end;
 
 procedure TfrmMain.mniCopyPathToClipboardClick(Sender: TObject);
 begin
-  var Element := MenuView.GetFocusedViewElementSafely;
+  var Element := MenuView.GetFocusedViewElementSafely(True);
   if Assigned(Element) then
     Clipboard.AsText := Element.Path;
 end;
