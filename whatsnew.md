@@ -7,8 +7,24 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 # What's New in xEdit 4.1.5v?
 
 ## Improvements
+* **Combine Landscape Changes...** ("Other" in the navigation tree's menu; Oblivion to Fallout 76). Where several plugins change a landscape, the game takes the last one's alone. This makes one override with the changes of all, heights, colors and textures, wherever they do not meet. Landscapes that can be combined only if the plugin loaded later has its way where two changed the same places are named first, and made only if you agree. Objects, navigation meshes and distant terrain are not touched: look at places where buildings of one mod stand on ground of another.
+* **The heights of a landscape** ("Simple records" off) are absolute now, in the same units as the Z of a position, in comparisons, edits, copies and scripts. Before, each point showed the step from the one before it. "Offset" stays: changing it moves all heights. A height is rounded to a multiple of 8 from "Offset", and one that is more than about 1,000 from its neighbor can not be stored and is refused. Scripts that read `VHGT\Height Data` get heights instead of steps.
+* Members of a record that stand behind their place, as some mods have them, are put where they belong where only one place fits. Until now they were reported as "unexpected (or out of order)", were not shown under their names, and were lost when the record was copied or merged: keywords of magic effects, names of terminals, models of weapons. The names of such records, and the coordinates of cells that have their water height in front of them, are shown.
+* Copying many dialogue responses at once is a lot faster, most of all in New Vegas: 3,000 of them take 23 seconds instead of 8 minutes there, and half the time in Skyrim. Their topics are put in order once, when the last one is copied, not after every single one.
+* The navigation tree shows what "Build Reachable Info" and "Build Reference Info" found at once: rows that had been in sight before kept their old look, not struck out where the record can not be reached.
+* Morrowind: a landscape can be copied into any plugin. Its land textures come along, as the last plugin that changes them has them, and the landscape's texture numbers are written as the plugin it goes into has them. Until now the copy was refused unless the plugin already had the same textures at the same numbers, so never into a new one. No master is added for the textures.
 
 ## Bugfixes
+* Starfield: "Merge into master" takes a delta patch of a small or medium module that numbers its own records like a full one, as most public small mods do. Until now it refused with "can not take copies of the groups of ...".
+* Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
+* Morrowind: a plugin that changes a reference of a mod which numbers the references of each cell anew: copying that change as override into a plugin that holds the reference of another cell with the same number is refused, and the message names that cell. It was not copied, or took the other one's place, without a word.
+* Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
+* Scripts: copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. Until now it was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
+* The View edits the values of game settings again, and those of other fields whose kind depends on another field, such as the data or ability of a perk's effect and the sound of a note. In 4.1.5u they were shown, but could not be edited and did not link to the record they name (Robert).
+* After an edit or a new entry in a field whose kind depends on another field, such as the object of a script property, the View finds its row again (Robert).
+* A record can be dropped again on a field whose kind depends on another field, such as the spell of a perk's effect. In 4.1.5u the field took it, but did not change (Robert).
+* An empty dialogue text (a topic's name, a response's text and its prompt) is stored as a single space again when it is added, copied or set to default (Robert).
+* Several records dropped at once onto a list such as the keywords: one that does not fit is left out, it became an empty entry (Robert).
 
 # What's New in xEdit 4.1.5u?
 
@@ -28,12 +44,11 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * **Fallout 3, New Vegas:** a package copied since 4.1.5p lost the flags "Sit Down" and "Remain Near Reference to Guard".
 * **"Worldspace displacement"** (bundled script) left cells in the wrong blocks of the worldspace, references in the wrong cells and many new, nearly empty cells. Run it again on the worldspace as it was before.
 * **"Worldspace region move"** (bundled script), 4.1.5r to 4.1.5t: references that lie a little beside their cell were lost. It, "Worldspace move references into another worldspace" and "Worldspace scale refs position" also left cells behind that nothing needs. "Check for Errors" names two cells at one place.
-* **Sniff:** the Universal fixer took repeated and empty bones out of skinned meshes, so the vertices behind them follow other bones (ten in one of Skyrim's own dead pines), and animations of nodes whose name differs in upper and lower case. "Optimize Animations" deleted keys that differ in their values alone. "Merge shapes" and "Apply transform" could lose or move shapes. Run them on the original meshes again. (the first two Robert)
+* **Sniff:** the Universal fixer took repeated and empty bones out of skinned meshes, so the vertices behind them follow other bones (ten in one of Skyrim's own dead pines), and animations of nodes whose name differs in upper and lower case. "Optimize Animations" deleted keys that differ in their values alone. Run them on the original meshes again. (Robert)
 * **LOD:** TES4LODGen left out every tree since 4.1.5p; please generate Oblivion's LOD again. "Filter LOD Tiles" of the script "Worldspace browser" deleted every normal map and files whose names begin like a tile's.
 * **Merging a plugin into its master** with "Copy as override (with overwriting)": the worldspaces of the master lost their Large References, Max Height Data and Visible Cells where the plugin was made with xEdit. Compare them with the master as it was before.
 * **Delta patches** left out a placed object, cell, topic or response that only stands in another place in the newer version, and merging the patch could lose it. Please make them again.
 * **Delta patches of modules that keep their texts in string tables** (Fallout 76, Starfield, the games' own modules since Skyrim): merging one lost texts. Please make them again.
-* **Records of some mods whose parts stand in an unusual order** lost those parts when they were copied or merged: keywords of magic effects, names of terminals, models of weapons, the package of a quest's alias. Compare such copies with the records they were made from.
 * **Fallout 4, Fallout 76, armors and weapons:** a copy or a merge moved the mark "Editor Only" and the names in the object template up by one combination, where the first one has none, as in many armors: the first combination became one for the editor only, the last one lost the mark. Compare copied armors and weapons with their masters.
 
 ## Key highlights
@@ -42,7 +57,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * **Starfield's Reflection data** is shown with the names of the Creation Kit, can be edited, copied and checked, and its FormIDs are known.
 * **Closed rows say what is in them,** in every game from Oblivion to Starfield, and most of them start closed.
 * **Faster and smaller:** starting, reference information, conflicts, Check for Errors, renumbering, and up to 600 MB less memory.
-* **Landscapes:** the heights are shown and edited as absolute heights, and "Combine Landscape Changes..." makes one override out of what several plugins changed.
 * **Fixups are off by default.** xEdit no longer adds missing required members or corrects values the Creation Kit writes differently while it reads, so Check for Errors and scripts see records as they are stored, in the game's own files as well. "Apply Fixups", in the navigation tree's menu, applies them to the selected records or plugins, not to the records below them. -fixup turns them on while reading, as before. The cleaning modes still read with them on; Check for Errors, Master Update, Master Restore, ONAM Update, ESMify, ESPify and Sort and Clean Masters read with them off now.
 * **Morrowind:** Create Merged Patch, and saves open in the Saves mode and in xDump.
 * **Wishes from GitHub:** sums in number fields, search from hit to hit in the View, the next changed record, Compare To with backups and more.
@@ -83,12 +97,9 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * Copying with overwriting: a selected cell, worldspace, topic or quest is overwritten itself, not only what is below it; what only the target has below a topic or cell stays; a removed one no longer comes back.
 * A copy keeps what it lost before: flag bits without a name, the bits of a value that can be of several kinds, fields that only xEdit changes, values that depend on others (the last three Robert), the "Reset Hours" of a response, a third decimal of an actor's Level Mult, and texts that are not valid in their code page.
 * Starfield: a copy keeps an empty text of a planet, projectile or bone modifier as the Creation Kit stores it.
-* An empty dialogue text (a topic's name, a response's text or its prompt) is stored as a single space again, as the Creation Kits store it, when it is added, copied or set to its default. In 4.1.5t such a copy lost the space (Robert).
 * A long form of a value dropped onto a short one adds the fields the short one lacks. A New Vegas weather with four times of day keeps its colours.
 * Fallout 76: copies keep the navmesh of a record, decal data and region objects, and records stored in an older form stay in it. This matters for delta patches, which are made of such copies.
 * A copy says which subrecords it could not take, and a record with a subrecord too many or out of place shows what stands behind it; all of that was left out without a word.
-* Members of a record that stand behind their place, as some mods have them, are put where they belong where only one place fits. Until now they were reported as "unexpected (or out of order)", were not shown under their names, and were lost when the record was copied or merged: keywords of magic effects, names of terminals, models of weapons. The names of such records, and the coordinates of cells that have their water height in front of them, are shown.
-* Skyrim and later, and the perks of Fallout 3 and New Vegas: members of a quest's alias, a perk's effect or a stage of destruction that stand behind their place, as some mods have them, are put where they belong. Until now they and what stood behind them were reported as "unexpected (or out of order)" and were lost when the record was copied or merged, the package of an alias for example.
 * Skyrim: seven explosions of the first months of the Creation Kit, FXDragonFireExplosion among them, are read by their own layout. A copy had no force, damage and radius.
 * Scripts that copy one part of a record into another version of it (wbCopyElementToRecord, wbCopyElementToFile) no longer empty what stands beside it (Robert), and copy parts of every kind: a single flag, a field of a structure inside another one, a part of data that can be of several kinds.
 * A cell or reference whose owner and rank stand apart, as in some cells of Fallout 4, keeps its owner in a copy.
@@ -97,10 +108,8 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * A reference whose X and Y are typed one after the other no longer leaves the cell of the place in between in the plugin (since 4.1.5r).
 * Create Merged Patch (Oblivion, Fallout 3, New Vegas) no longer loses the master's entries when one plugin deletes a list that a later one has whole.
 * Oblivion, Fallout 3, New Vegas: the first animation or model put into the list of a creature that had none is no longer lost.
-* Oblivion, Fallout 3, New Vegas: the source text of a script is stored without a closing zero byte, as the games' own files have it. Until now every copy, merge and edit of a script added one.
 * "Compare To" and "Create Delta Patch" take xEdit's own backups (Mod.esp.backup...) and files that wait to be renamed (Mod.esp.save...); a name with dots or a name that is no file name is handled, and the edit warning comes before the file is asked for.
 * "Copy as spawn rate override" works again; in 4.1.5t it ended with an access violation.
-* Several records dragged from the tree at once onto the forms of a FormID List, or another list of this kind, are taken again. In 4.1.5t that ended in an error.
 * Fallout 4: the components of an item with Component Display Indices stay in the order the indices go by.
 * Entries of a sorted list with the same key keep their order; the same work could be saved differently each time.
 * A cell moved by its "Worldspace", or a topic moved by its "Quest", takes its references or responses along; in Fallout 4 and Starfield such a topic, dialog branch or scene names the new quest in its own field too.
@@ -109,24 +118,12 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * Changing the Type of a package's input value, a Skyrim package's Branch Type or a condition replaces what belongs to the old type and keeps what is entered next (Robert).
 * Scripts: a magic effect of Fallout 4 or Starfield copied into a record is added to the effects there, as in the other games; it replaced the first one. These effects can be moved up and down now.
 * The first edit of a record updates the counters that depend on it (Robert).
-* Copying many dialogue responses at once is a lot faster, most of all in New Vegas: 3,000 of them take 23 seconds instead of 8 minutes there, and half the time in Skyrim. Their topics are put in order once, when the last one is copied, not after every single one.
 * A partial form copied as override keeps its record flags, such as "Is Unique" of a cell in Starfield; one made from a full record with `-AllowMakePartial` gets the flags of that record.
-* Morrowind: references copied as override out of a mod that numbers them anew in each cell, as grass and coral mods do, or out of a plugin that changes such a mod, are no longer lost without a word. Where another cell of the target holds the number, the copy is refused and the message names that cell; copied as new they get numbers of their own.
+* Morrowind: references copied as override out of a mod that numbers them anew in each cell, as grass and coral mods do, are no longer lost without a word. Where another cell of the target holds the number, the copy is refused and the message names that cell; copied as new they get numbers of their own.
 * "Copy as override": where the plugin uses the FormID of the copied record, or of its cell, worldspace, topic or quest, for another kind of record, nothing is copied and the messages say so. With overwriting, the copied record takes the place of the one with its FormID; an actor copied over a placed object of the same cell became a placed object without a position.
 * "Create Delta Patch" no longer stops with an assertion where the newer version uses a FormID for another kind of record, and a placed object that is temporary in the newer version is so in the patch.
-* "Create Delta Patch" is a lot faster where the newer version has lost many dialogue responses: a patch of a New Vegas mod with 3,200 removed records takes 11 seconds instead of 2 minutes.
-* "Create Delta Patch" leaves out dialogue topics in which nothing differs. Some stayed in the patch because the order of their responses, which xEdit works out and never saves, was another one.
 * "Compare To" and "Create Delta Patch" read the string tables beside the file you choose, loose ones or those in its archives; its texts read "<Error: No strings file ...>". A record in which only a text has changed is found too, and a delta patch is saved with string tables of its own, so it needs a name that no other tables have; xEdit suggests one.
 * A delta patch can be merged where the newer version has links to itself under too high a number, as versions of Realistic Water Two and NAT-ENB do; "Merge into master" refused it.
-* Starfield: "Merge into master" takes a delta patch of a small or medium module that numbers its own records like a full one, as most public small mods do. Until now it refused with "can not take copies of the groups of ...".
-* Morrowind: a deletion that a delta patch takes over from the newer version stays one when undeleting it is refused. Until now merging the patch would have removed the record instead.
-* Starfield: the delta patch of an .esp, or of a module that lists BlueprintShips-Starfield.esm as a master, as many mods do, can be saved. It was refused with "must never have .esp masters" or "must never have any blueprint masters", and Clean Masters did not help.
-
-## Landscapes
-* **Combine Landscape Changes...** ("Other" in the navigation tree's menu; Morrowind to Fallout 76). Where several plugins change a landscape, the game takes the last one's alone. This makes one override with the changes of all, heights, colors and textures, wherever they do not meet. Landscapes that can be combined only if the plugin loaded later has its way where two changed the same places are named first, and made only if you agree. Objects, navigation meshes and distant terrain are not touched: look at places where buildings of one mod stand on ground of another.
-* **The heights of a landscape** ("Simple records" off) are absolute now, in the same units as the Z of a position, in comparisons, edits, copies and scripts. Before, each point showed the step from the one before it. "Offset" stays: changing it moves all heights. A height is rounded to a multiple of 8 from "Offset", and one that is more than about 1,000 from its neighbor can not be stored and is refused. Scripts that read `VHGT\Height Data` get heights instead of steps.
-* Morrowind: a landscape can be copied into any plugin. Its land textures come along, as the last plugin that changes them has them, and the landscape's texture numbers are written as the plugin it goes into has them. Until now the copy was refused unless the plugin already had the same textures at the same numbers, so never into a new one. No master is added for the textures.
-* Morrowind: the height map of a landscape ("Simple records" off) was shown one point too early: each point had the step of the one behind it.
 
 ## Cleaning and conflicts
 * Remove "Identical to Master" records asks for the filter for cleaning where another one leaves records out, works on a single selected record, and is refused while something is hidden or the options changed since the filter was applied.
@@ -186,7 +183,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * The Information tab lists the switches `-script`, `-autoload` and `-autoexit` (Robert).
 * Referenced By offers "Remove" and "Mark Modified" only where one of the selected records takes it.
 * The navigation tree shows changes at once. Records seen while plugins were still loading stayed without colors, and after an edit, "Mark Modified" or hiding a version a row could keep its old look until the mouse moved over it, above all with a filter.
-* The same goes for what "Build Reachable Info" and "Build Reference Info" find: rows that had been in sight before kept their old look, not struck out where the record can not be reached.
 
 ## Values and Check for Errors
 * The 64-bit version stored many typed decimal numbers as the one next to it, and showed others with a wrong last digit. Very large numbers are shown, compared and stored as what they are.
@@ -219,7 +215,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 **Some scripts can behave differently now**, because the script language follows Delphi where it did not:
 * and, xor, <= and >= bind as in Delphi, operators of equal rank go from left to right, and "and" and "or" stop at the first side that decides. Parentheses keep the order you mean.
 * A typecast converts a value instead of its bytes; Exit(5) sets a function's result; High gives the upper bound of a variant array.
-* A landscape's `VHGT\Height Data` holds absolute heights, no longer the steps from one point to the next.
 * Min and Max with a real number among their arguments give a real number, so use Round where an integer is needed. Round, Trunc, Ceil and Floor give numbers above 2147483647 as they are, and storing such a number in an Integer stops the script.
 * GetNativeValue and SetNativeValue of a placed light's Radius use the full radius, not the difference to the base light (Robert); a biome's Noise Contrast and Alt Texture Coverage go from 0 to 1, as in the Creation Kit.
 * Calling ApplyFilter or RemoveFilter from the script's own Filter function stops the script, and so do Move, Broadcast and variables of a wrong type where they did something senseless before.
@@ -235,7 +230,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 **Functions**
 * Reading and writing streams and files, InputQuery, FmtStr, DecodeDate, DecodeTime, TBinaryWriter, colours above $7FFFFFFF and calls of OLE objects work with a script's variables; a value they can not take stops the script with a message.
 * AddElement and InsertElement put what was taken out of one plugin into another with its FormIDs and texts; where a master is missing there, they say so and change nothing.
-* Copying one entry of a list of fixed length, such as one skill of an actor, with wbCopyElementToFile or wbCopyElementToRecord writes it at its own place. It was added behind the others, so the record grew with every copy. Skill boosts of a race go to the boost for the same skill. If the list has no place for the entry, the copy is refused.
 * ReverseElements reverses lists inside a subrecord and refuses what is no list; GetPosition, GetRotation and GetGridCell give zero where there is none.
 * A path that begins with "...\" and a signature gives the element's own record or subrecord. A number of the wrong kind for a record's "Cell", "Worldspace" or "Quest" is refused.
 * Setting the "Cell" of a reference to the cell it stands in changes nothing; the reference could be lost.
@@ -246,8 +240,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * CreateProcessWait and ShellExecuteWait check their arguments first and keep no handles.
 * Scripts read the materials and meshes of Fallout 76, Starfield's meshes (not the geometry files they name), 79 more meshes of Oblivion and Fallout 4 materials stored as text; damaged files give an error.
 * NifTextureList, NifTextureListUVRange, wbFlipBitmap and wbBuildAtlasFromAtlasMap were corrected.
-* NifTextureList also names the textures of Morrowind's and Oblivion's meshes, and in Fallout 3 and New Vegas those of shaders without light.
-* TwbLODSettingsTES5File reads the right lowest and highest level of Skyrim's and later LOD settings (.lod) and saves the whole file; it left the last six bytes out.
 
 **The script window**
 * A changed script is no longer lost without a question, is saved where it came from and in an encoding that holds its letters.
@@ -269,7 +261,6 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * "Update records form version" raises the number of a record only where its data means the same with it, and names those it leaves.
 * **Merge overrides into master**, "Find records", "ExportImportTexts", "Replace model file name", "Conflict Status", "Workshop Menu Editor", "Read Books Aloud", "Make outfits from inventories", the weapon spreadsheet, SCLP import, mipmap, vendor and navmesh checks: each did something else than it says in some cases.
 * "Worldspace move references into another worldspace" finds a destination cell that only a plugin in the middle of the load order has, and copies the last version of a cell instead of the master's.
-* "Generate Large References" (bundled script, Skyrim SE) goes by the Creation Kit's own rules: only what is larger than the limit counts, a scale counts with two decimals, and deleted references are left out. A large reference of another plugin is taken over only from the plugin's masters, no longer from anything that happens to be loaded (Robert).
 
 ## Definition Updates
 * CREA/NPC_ \ ACBS \ Flags - Flag 8 is Has Base Sounds, for creatures in Oblivion, Fallout 3 and New Vegas and for NPCs from Skyrim on. It is set when the actor has its own sounds. Setting Inherits Sounds From clears it and removes the actor's own sounds, as the Construction Set does (Robert)
@@ -312,16 +303,9 @@ Each of these is corrected now. What an earlier version stored stays as it is un
 * Scripts: ConvertBlock takes the vertices and triangles of an old shape along into a BSTriShape. (Robert)
 * xDump takes 56 to 67 of 100 of the time for a save.
 * xDump: errors during -sro and -sroe are shown; -xbloat beside -xg and -xcg without -dg work; the export for the UESP wiki names lists of bytes.
-* Sniff (Robert): "Update Havok inertia" gives boxes and capsules the values of the games' own meshes: it took a box's half sizes for its whole size, a capsule for a cylinder along the nearest axis, left out the rotation of transform shapes, and gave thin shapes a far too large penetration depth. "Check for errors" shows both names where the shapes of the _0 and _1 models differ. Meshes with a behavior graph, such as bows, need the Animated flag, or the game does not play their behavior: the Universal fixer adds it, and "Check for errors" names the meshes that lack it.
+* Sniff (Robert): "Update Havok inertia" gives boxes and capsules the values of the games' own meshes: it took a box's half sizes for its whole size, a capsule for a cylinder along the nearest axis, left out the rotation of transform shapes, and gave thin shapes a far too large penetration depth. "Check for errors" shows both names where the shapes of the _0 and _1 models differ, and meshes such as bows keep the Animated flag.
 * Sniff (Robert): a text key without a text became an invalid one when a mesh was converted to JSON and back, which likely crashes Skyrim SE when the animation plays. "Check for errors" finds such keys, and the Universal fixer repairs them. Both also find a string index below -1.
 * Sniff: Fallout 4 meshes that connect to others, such as the parts of weapons, can be converted to JSON and back. Convert them anew, JSON files made before can not be read.
-* Sniff: head meshes and particle systems of Skyrim SE keep the size of their dynamic vertex data, which they lost by way of JSON, and head meshes also where normals, tangents or vertex colors were added or taken out.
-* Sniff: "Remove controlled blocks", "Quadratic to linear anim", "Copy anim priorities", "Copy anim controlled blocks", "Add blocks from skeleton" and "Fix 3DS exported KF" work on Oblivion's animations, which keep the names of their blocks in a list of their own. Until now these names were not found: mostly nothing happened, but removing all blocks except the named ones removed every block, priorities came from the wrong blocks, and bones that were there were added once more.
-* Sniff: "Merge properties" could give a shape the texture of another one where "NiTexturingProperty" is among the properties to merge (Morrowind, Oblivion), and left some identical properties as they were.
-* Sniff and scripts: Oblivion's meshes and animations of format 20.0.0.5 that some tools write with user version 10 are read. They were refused as an unknown version.
-* Sniff and scripts: the textures of Fallout 3's and New Vegas' sky meshes are among the files a mesh uses ("Assets manager", "Assets browser", NifTextureList, "Replace assets", "Universal fixer").
-* Sniff: "Apply transform" moved vertices twice that two shapes share, and shapes that are linked more than once; it straightened shapes with a mirrored or skewed rotation, and left the particles of Skyrim SE's emitter shapes where they were. A transformation that can not be applied without changing what is shown is kept.
-* Sniff: "Merge shapes" ended with an error for a node that has a child other than a shape. It merges only what can become one shape now: what has a skin, a controller, a collision or particles of its own stays, and hidden shapes, those with other vertex data than the rest and the levels of an LOD node are kept apart. Until now such shapes vanished, moved or changed their looks. Where a node has more than 65,535 vertices, one shape is filled after the other; it was left alone before.
 
 # What's New in xEdit 4.1.5t?
 

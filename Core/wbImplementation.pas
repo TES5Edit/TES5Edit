@@ -29210,6 +29210,9 @@ begin
         var lMultipleElements: IwbMultipleElements;
         if  Supports(aElement, IwbMultipleElements, lMultipleElements) then begin
           for var lElementIdx := 0 to Pred(lMultipleElements.ElementCount) do begin
+            if not CanAssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], False) then
+              Continue;
+
             var lResult := AssignInternal(aIndex, lMultipleElements.Elements[lElementIdx], aOnlySK);
             if Assigned(lResult) then
               Result := lResult;
