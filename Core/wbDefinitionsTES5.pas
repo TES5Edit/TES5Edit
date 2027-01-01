@@ -10886,7 +10886,14 @@ begin
         75, 'Expert',
        100, 'Master',
        255, 'Requires Key'
-      ])).IncludeFlag(dfSummaryNoName),
+      ])).AddOverlay(wbReadAs(
+        function(aInt: Int64): Int64
+        begin
+          if aInt = 0 then
+            Result := 1
+          else
+            Result := aInt;
+        end)).IncludeFlag(dfSummaryNoName),
       wbUnused(3),
       wbFormIDCkNoReach('Key', [KEYM, NULL]).IncludeFlag(dfSummaryExcludeNULL),
       wbInteger('Flags', itU8, wbFlags(['', '', 'Leveled Lock'])).IncludeFlag(dfCollapsed, clpFlags in DefineOptions.Collapse),
