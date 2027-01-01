@@ -83,9 +83,9 @@ begin
   dfLODSettingsTES5 := dfStruct('LOD', [
     dfInteger('Min X', dtS16),
     dfInteger('Min Y', dtS16),
-    dfInteger('Stride', dtU16),
-    dfInteger('Min Level', dtU16),
-    dfInteger('Max Level', dtU16)
+    dfInteger('Stride', dtU32),
+    dfInteger('Min Level', dtU32),
+    dfInteger('Max Level', dtU32)
   ]);
 
   dfLODSettingsFO3 := dfStruct('LOD', [

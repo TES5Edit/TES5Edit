@@ -28,6 +28,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Sniff: "Merge properties" could give a shape the texture of another one where "NiTexturingProperty" is among the properties to merge (Morrowind, Oblivion), and left some identical properties as they were.
 * Sniff and scripts: Oblivion's meshes and animations of format 20.0.0.5 that some tools write with user version 10 are read. They were refused as an unknown version.
 * Scripts: NifTextureList names the textures of Morrowind's and Oblivion's meshes as well, and in Fallout 3 and New Vegas also those of shaders without light.
+* Scripts and "Game Files": LOD settings of Skyrim and later games (.lod) show the right lowest and highest level. A script that saved such a file with TwbLODSettingsTES5File left its last six bytes out.
 
 # What's New in xEdit 4.1.5u?
 
