@@ -66,6 +66,7 @@ implementation
 {$R *.dfm}
 
 uses
+  System.Generics.Collections,
   System.StrUtils,
 
   Vcl.Dialogs,
@@ -166,6 +167,12 @@ var
   Nif, SrcNif: TwbNifFile;
   Block, SrcBlock: TwbNifBlock;
   bChanged: Boolean;
+
+  function KeyOf(const aBlock: TwbNifBlock): string;
+  begin
+    Result := aBlock.BlockType + #0 + aBlock.EditValues['Name'];
+  end;
+
 begin
   if not Assigned(fSourceFile) and not FileExists(fSourceDirectory + aFile.FileName) then
     Exit;
@@ -174,6 +181,8 @@ begin
   SrcNif := nil; // suppress compiler warning
   if not Assigned(fSourceFile) then
     SrcNif := TwbNifFile.Create;
+  var lSources := TDictionary<string, TwbNifBlocks>.Create;
+  var lPlaces := TDictionary<string, Integer>.Create;
   bChanged := False;
 
   try
@@ -183,18 +192,31 @@ begin
     else
       SrcNif := fSourceFile;
 
+    for SrcBlock in SrcNif.BlocksByType('NiAVObject', True) do begin
+      var lBlocks: TwbNifBlocks := nil;
+      var lKey := KeyOf(SrcBlock);
+      lSources.TryGetValue(lKey, lBlocks);
+      lSources.AddOrSetValue(lKey, lBlocks + [SrcBlock]);
+    end;
+
     for Block in Nif.BlocksByType('NiAVObject', True) do begin
-      var name := Block.EditValues['Name'];
-      if name = '' then
+      if Block.EditValues['Name'] = '' then
         Continue;
 
-      // find the same block to copy from
-      SrcBlock := SrcNif.BlockByName(name);
-      if not Assigned(SrcBlock) then
+      // find the same block to copy from, the n-th of its name and type
+      var lBlocks: TwbNifBlocks;
+      var lKey := KeyOf(Block);
+      if not lSources.TryGetValue(lKey, lBlocks) then
         Continue;
 
-      if Block.BlockType <> SrcBlock.BlockType then
+      var lPlace := 0;
+      lPlaces.TryGetValue(lKey, lPlace);
+      lPlaces.AddOrSetValue(lKey, Succ(lPlace));
+      if Length(lBlocks) = 1 then
+        lPlace := 0;
+      if lPlace > High(lBlocks) then
         Continue;
+      SrcBlock := lBlocks[lPlace];
 
       // copy Transform
       if fCopyTransform then begin
@@ -278,6 +300,8 @@ begin
       Nif.SaveToData(Result);
 
   finally
+    lPlaces.Free;
+    lSources.Free;
     Nif.Free;
     if not Assigned(fSourceFile) then
       SrcNif.Free;
