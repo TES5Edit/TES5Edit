@@ -179,6 +179,87 @@ var
     Result := aBlock.BlockType + #0 + aBlock.EditValues['Name'];
   end;
 
+  function LinkOf(const aBlock: TwbNifBlock; const aName: string): TwbNifBlock;
+  begin
+    Result := nil;
+    if Assigned(aBlock) and Assigned(aBlock.Elements[aName]) then
+      Result := TwbNifBlock(aBlock.Elements[aName].LinksTo);
+  end;
+
+  function PartitionOf(const aSkin: TwbNifBlock): TwbNifBlock;
+  begin
+    Result := LinkOf(aSkin, 'Skin Partition');
+    if not Assigned(Result) then
+      Result := LinkOf(LinkOf(aSkin, 'Data'), 'Skin Partition');
+  end;
+
+  function CopySkin(const aSkin, aSource: TwbNifBlock): string;
+  begin
+    if aSkin.BlockType <> aSource.BlockType then
+      Exit('the skins are of different types');
+
+    var lData := LinkOf(aSkin, 'Data');
+    var lSourceData := LinkOf(aSource, 'Data');
+    var lPartition := PartitionOf(aSkin);
+    var lSourcePartition := PartitionOf(aSource);
+    if not Assigned(lData) or not Assigned(lSourceData) or (Assigned(lPartition) <> Assigned(lSourcePartition)) then
+      Exit('one of the skins is not complete');
+
+    if aSkin.IsShared or lData.IsShared or (Assigned(lPartition) and lPartition.IsShared) then
+      Exit('another shape uses its skin');
+
+    var lNodes: TArray<Integer> := nil;
+    for var lBone in aSource.Elements['Bones'] do begin
+      var lNode := TwbNifBlock(lBone.LinksTo);
+      if Assigned(lNode) then begin
+        var lName := lNode.EditValues['Name'];
+        lNode := nil;
+        if lName <> '' then
+          lNode := Nif.BlockByName(lName, 'NiNode');
+        if not Assigned(lNode) then
+          Exit('bone "' + lName + '" is missing');
+        lNodes := lNodes + [lNode.Index];
+      end else
+        lNodes := lNodes + [-1];
+    end;
+
+    var lBones := aSkin.Elements['Bones'];
+    lBones.Count := Length(lNodes);
+    for var i := 0 to High(lNodes) do
+      lBones[i].NativeValue := lNodes[i];
+
+    for var lElement in aSkin do
+      if IndexText(lElement.Name, ['Data', 'Skin Partition', 'Skeleton Root', 'Bones']) = -1 then
+        lElement.Assign(aSource.Elements[lElement.Name]);
+    for var lElement in lData do
+      if lElement.Name <> 'Skin Partition' then
+        lElement.Assign(lSourceData.Elements[lElement.Name]);
+    if Assigned(lPartition) then
+      lPartition.Assign(lSourcePartition);
+  end;
+
+  function FitsSkin(const aShape, aSource: TwbNifBlock): Boolean;
+  begin
+    var lWhy := '';
+    var lSkin := aShape.GetSkin;
+    var lSourceSkin := aSource.GetSkin;
+    var lData := LinkOf(aShape, 'Data');
+    if Assigned(lSkin) and Assigned(lData) and lData.IsShared then
+      lWhy := 'another shape uses its vertices'
+    else if Assigned(lSkin) and Assigned(lSourceSkin) then
+      lWhy := CopySkin(lSkin, lSourceSkin)
+    else if aShape.IsNiObject('BSTriShape') then begin
+      if Assigned(lSkin) <> Assigned(lSourceSkin) then
+        lWhy := 'only one of the two is skinned'
+    end
+    else if Assigned(lSkin) and (lData.NativeValues['Num Vertices'] <> LinkOf(aSource, 'Data').NativeValues['Num Vertices']) then
+      lWhy := 'the source has no skin and another number of vertices';
+
+    Result := lWhy = '';
+    if not Result then
+      AddMessage(Format('%s: geometry of "%s" not copied: %s', [aFile.FileName, aShape.EditValues['Name'], lWhy]));
+  end;
+
 begin
   if not Assigned(fSourceData) and not FileExists(fSourceDirectory + aFile.FileName) then
     Exit;
@@ -261,12 +342,16 @@ begin
         var SrcData := TwbNifBlock(SrcBlock.Elements['Data'].LinksTo);
         var DstData := TwbNifBlock(Block.Elements['Data'].LinksTo);
 
-        if not Assigned(SrcData) or not Assigned(DstData) then
+        if not Assigned(SrcData) or not Assigned(DstData) or not FitsSkin(Block, SrcBlock) then
           Continue;
 
         var lAdditionalData: Integer := DstData.NativeValues['Additional Data'];
         DstData.Assign(SrcData);
         DstData.NativeValues['Additional Data'] := lAdditionalData;
+
+        for var lElement in Block do
+          if IndexText(lElement.Name, ['Segment', 'LOD0 Size', 'LOD1 Size', 'LOD2 Size']) <> -1 then
+            lElement.Assign(SrcBlock.Elements[lElement.Name]);
 
         // copy Oblivion tangents in extra data block
         if Nif.NifVersion = nfTES4 then begin
@@ -290,6 +375,9 @@ begin
       end
 
       else if Block.IsNiObject('BSTriShape') then begin
+        if not FitsSkin(Block, SrcBlock) then
+          Continue;
+
         for var el in Block do
           if IndexText(el.Name, ['Name', 'Extra Data List', 'Controller', 'Flags', 'Transform',
                                  'Collision Object', 'Skin', 'Shader Property', 'Alpha Property']) = -1 then
