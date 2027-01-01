@@ -10,6 +10,7 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 
 ## Bugfixes
 * Several records dropped at once onto a list such as the keywords: one that does not fit is left out, it became an empty entry (Robert).
+* Fallout 3, New Vegas: a perk effect whose data stands behind its function values keeps them in a copy (Robert).
 
 # What's New in xEdit 4.1.5u?
 

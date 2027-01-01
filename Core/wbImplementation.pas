@@ -37209,6 +37209,7 @@ var
 begin
   Result := False;
   var lMarkerRemoved := False;
+  var lLate := False;
   LastDef := nil;
   LastElement := nil;
 
@@ -37271,7 +37272,10 @@ begin
       if CurrentDefPos = srcDef.MemberCount then begin
         var lPlace := LatePlace;
         if lPlace >= 0 then
+        begin
           CurrentDefPos := lPlace;
+          lLate := True;
+        end;
       end;
       Continue;
     end;
@@ -37351,6 +37355,9 @@ begin
   end;
 
   FoundMembers := nil;
+
+  if lLate then
+    wbMergeSortPtr(@cntElements[0], Length(cntElements), CompareSortOrder);
 
   if lMarkerRemoved then
   begin
