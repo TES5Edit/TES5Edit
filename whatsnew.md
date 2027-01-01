@@ -30,6 +30,9 @@ xEdit is crucial to our shared modding community and your contribution - no matt
 * Scripts: NifTextureList names the textures of Morrowind's and Oblivion's meshes as well, and in Fallout 3 and New Vegas also those of shaders without light.
 * Scripts and "Game Files": LOD settings of Skyrim and later games (.lod) show the right lowest and highest level. A script that saved such a file with TwbLODSettingsTES5File left its last six bytes out.
 * Morrowind: a deletion that a delta patch takes over from the newer version stays one when undeleting it is refused. Until now merging the patch would have removed the record instead.
+* The View edits the values of game settings again, and those of other fields whose kind depends on another field, such as the data or ability of a perk's effect and the sound of a note. In 4.1.5u they were shown, but could not be edited and did not link to the record they name (Robert).
+* After an edit or a new entry in a field whose kind depends on another field, such as the object of a script property, the View finds its row again (Robert).
+* A record can be dropped again on a field whose kind depends on another field, such as the spell of a perk's effect. In 4.1.5u the field took it, but did not change (Robert).
 
 # What's New in xEdit 4.1.5u?
 

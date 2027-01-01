@@ -1001,7 +1001,7 @@ begin
   if not Assigned(NodeDatas) then
     Exit;
 
-  Element := NodeDatas[Column].Element;
+  Element := wbConflictEditElement(NodeDatas[Column]);
   if not Assigned(Element) then
     Exit;
 
@@ -1027,7 +1027,7 @@ begin
 
     var ViewFocusedElement: IwbElement;
     if vstView.FocusedColumn > 0 then
-      ViewFocusedElement := NodeDatas[Pred(vstView.FocusedColumn)].Element
+      ViewFocusedElement := wbConflictEditElement(NodeDatas[Pred(vstView.FocusedColumn)])
     else
       ViewFocusedElement := nil;
 
@@ -1060,7 +1060,7 @@ begin
         Caption := ActiveVersions.Name + '\' + Caption;
 
       for var I := Low(ActiveRecords) to High(ActiveRecords) do begin
-        var lNodeElement := NodeDatas[i].Element;
+        var lNodeElement := wbConflictEditElement(NodeDatas[i]);
         if Assigned(lNodeElement) then
           AddElement(lNodeElement, vstView.FocusedColumn = Succ(i), lNodeElement.IsEditable and Host.TranslationAllows(lNodeElement), ViewColumnText(i));
       end;
@@ -1199,7 +1199,7 @@ begin
   if not Assigned(NodeDatas) then
     Exit;
 
-  var Element := NodeDatas[lColumn].Element;
+  var Element := wbConflictEditElement(NodeDatas[lColumn]);
 
   if not Assigned(Element) then begin
     if not EditFocusedViewElement then begin
@@ -1358,7 +1358,7 @@ begin
   if not Assigned(NodeDatas) then
     Exit;
 
-  Element := NodeDatas[Column].Element;
+  Element := wbConflictEditElement(NodeDatas[Column]);
   if Assigned(Element) and Element.IsEditable then
     CellText := Host.Cells.Value(Element, Element.EditValue);
 end;
@@ -1662,6 +1662,11 @@ begin
       Exit;
 
     case Key of
+      Ord('C'), Ord('V'), Ord('X'):
+        Element := wbConflictEditElement(NodeDatas[Column]);
+    end;
+
+    case Key of
       VK_INSERT: begin
         if not xeContext.Settings.EditAllowed then
           Exit;
@@ -1816,7 +1821,7 @@ begin
 
   NodeDatas := ViewCells(Node);
   if Assigned(NodeDatas) then begin
-    Element := NodeDatas[Pred(Column)].Element;
+    Element := wbConflictEditElement(NodeDatas[Pred(Column)]);
     if Assigned(Element) and Element.IsEditable then begin
 
       if not Host.EditWarn then
@@ -3334,7 +3339,7 @@ begin
   if not Assigned(lCells) or not Assigned(lCells[aColumn].Element) then
     Exit;
 
-  Result := lCells[aColumn].Element.LinksTo;
+  Result := wbConflictEditElement(lCells[aColumn]).LinksTo;
   if not Assigned(Result) and (not (vsExpanded in aNode.States) or (lCells[aColumn].Element.Value <> '')) then
     Result := lCells[aColumn].Element.SummaryLinksTo;
   if Assigned(Result) and Result.Equals(ActiveRecord) then
@@ -3356,7 +3361,7 @@ var
 begin
   Result := nil;
   for var i := 0 to Pred(aNodeCount) do begin
-    var lElement := aNodeDatas[i].Element;
+    var lElement := wbConflictEditElement(aNodeDatas[i]);
     if not Assigned(lElement) or not Supports(lElement.LinksTo, IwbMainRecord, lRecord) then
       Continue;
     lRecord := lRecord.MasterOrSelf;
@@ -3604,7 +3609,7 @@ begin
     var lRow: TArray<IwbElement>;
     SetLength(lRow, Length(ActiveRecords));
     for var c := Low(lRow) to High(lRow) do
-      lRow[c] := NodeDatas[c].Element;
+      lRow[c] := wbConflictEditElement(NodeDatas[c]);
     var lPath := vstView.Path(vstViewFocusedNode, 0, '\');
     var lMaster := ActiveMaster;
     Element := lRow[lColumn];

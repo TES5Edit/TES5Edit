@@ -233,6 +233,8 @@ type
 
 function wbConflictCellElement(const aParentData: TwbConflictNodeData; aIndex: Cardinal): IwbElement;
 
+function wbConflictEditElement(const aNodeData: TwbConflictNodeData): IwbElement;
+
 function wbConflictRowMemberDef(const aNodeDatas: PwbConflictNodeDatas; aNodeCount, aRow: Integer): IwbRecordMemberDef;
 
 function wbConflictLevelForNodeDatas(const aNodeDatas: PwbConflictNodeDatas; aNodeCount: Integer; aSiblingCompare, aInjected: Boolean; const aCells: TwbConflictCells = nil): TConflictAll;
@@ -908,6 +910,14 @@ begin
         if aIndex < Cardinal(Container.ElementCount) then
           Result := Container.Elements[aIndex];
     end;
+end;
+
+function wbConflictEditElement(const aNodeData: TwbConflictNodeData): IwbElement;
+begin
+  if Supports(aNodeData.Element, IwbSubRecord) and Assigned(aNodeData.Container) and (aNodeData.Container.ElementType = etValue) then
+    Result := aNodeData.Container
+  else
+    Result := aNodeData.Element;
 end;
 
 function SaysNothingInPartialForm(const aElement: IwbElement): Boolean;
@@ -3456,10 +3466,12 @@ end;
 
 function TwbConflictTree.NodeFor(const aElement: IwbElement; out aColumn: Integer): TwbConflictTreeNode;
 var
-  lPath    : TDynElements;
-  lElement : IwbElement;
-  lNode    : TwbConflictTreeNode;
-  lFound   : Integer;
+  lPath      : TDynElements;
+  lElement   : IwbElement;
+  lContainer : IwbContainerElementRef;
+  lMember    : IwbContainerElementRef;
+  lNode      : TwbConflictTreeNode;
+  lFound     : Integer;
 begin
   Result := nil;
   aColumn := -1;
@@ -3473,7 +3485,8 @@ begin
       end;
     if aColumn >= 0 then
       Break;
-    lPath := [lElement] + lPath;
+    if not Supports(lElement.Container, IwbContainerElementRef, lContainer) or not lContainer.TryGetUnionMember(lMember) then
+      lPath := [lElement] + lPath;
     lElement := lElement.Container;
   end;
   if aColumn < 0 then
